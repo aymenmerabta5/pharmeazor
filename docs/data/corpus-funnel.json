@@ -1,0 +1,224 @@
+{
+  "generated_from": {
+    "documents": "tooling/retrieval-lab/data/metadata/documents.csv",
+    "medicines": "docs/data/medicines.csv",
+    "structured": "tooling/cleaning-lab/output/structured",
+    "manifest": "tooling/cleaning-lab/output/manifest.jsonl",
+    "chunks": "tooling/embedding-lab/output/embeddings/chunks.jsonl"
+  },
+  "medicines": 40,
+  "documents": {
+    "planned_rows": 649,
+    "collected": 463,
+    "verified": 454,
+    "needs_review": 7,
+    "rejected": 2,
+    "surviving": 461,
+    "quarantined": [
+      "gentamicine__dailymed__doc001__gentamicin-sulfate-solution.pdf",
+      "meloxicam__dailymed__doc002__meloxidyl-suspension.pdf"
+    ]
+  },
+  "sources": [
+    {
+      "source_id": "ANPP_RCP",
+      "planned": 63,
+      "collected": 38,
+      "verified": 36,
+      "needs_review": 0,
+      "rejected": 2,
+      "collection_status": {
+        "collected": 38,
+        "no_results": 25
+      },
+      "methods": ["requests"],
+      "first_collected_at": "2026-11-20T13:01:58",
+      "last_collected_at": "2026-11-20T15:30:03"
+    },
+    {
+      "source_id": "ANPP_SITE",
+      "planned": 40,
+      "collected": 0,
+      "verified": 0,
+      "needs_review": 0,
+      "rejected": 0,
+      "collection_status": {
+        "REVIEW_REQUIRED": 40
+      },
+      "methods": [],
+      "first_collected_at": null,
+      "last_collected_at": null
+    },
+    {
+      "source_id": "BDPM_FR",
+      "planned": 197,
+      "collected": 197,
+      "verified": 190,
+      "needs_review": 7,
+      "rejected": 0,
+      "collection_status": {
+        "collected": 197
+      },
+      "methods": ["requests"],
+      "first_collected_at": "2026-11-20T12:59:20",
+      "last_collected_at": "2026-11-20T15:29:12"
+    },
+    {
+      "source_id": "DAILYMED",
+      "planned": 150,
+      "collected": 149,
+      "verified": 149,
+      "needs_review": 0,
+      "rejected": 0,
+      "collection_status": {
+        "collected": 149,
+        "no_results": 1
+      },
+      "methods": ["requests"],
+      "first_collected_at": "2026-11-20T12:59:55",
+      "last_collected_at": "2026-11-20T15:30:16"
+    },
+    {
+      "source_id": "EMA",
+      "planned": 40,
+      "collected": 0,
+      "verified": 0,
+      "needs_review": 0,
+      "rejected": 0,
+      "collection_status": {
+        "REVIEW_REQUIRED": 40
+      },
+      "methods": [],
+      "first_collected_at": null,
+      "last_collected_at": null
+    },
+    {
+      "source_id": "PHARMNET",
+      "planned": 40,
+      "collected": 0,
+      "verified": 0,
+      "needs_review": 0,
+      "rejected": 0,
+      "collection_status": {
+        "superseded": 40
+      },
+      "methods": [],
+      "first_collected_at": null,
+      "last_collected_at": null
+    },
+    {
+      "source_id": "PHARMNET_CATALOG",
+      "planned": 40,
+      "collected": 40,
+      "verified": 40,
+      "needs_review": 0,
+      "rejected": 0,
+      "collection_status": {
+        "collected": 40
+      },
+      "methods": ["automated-api"],
+      "first_collected_at": "2026-11-21T17:47:02",
+      "last_collected_at": "2026-11-21T17:47:02"
+    },
+    {
+      "source_id": "SANTE_MSP",
+      "planned": 79,
+      "collected": 39,
+      "verified": 39,
+      "needs_review": 0,
+      "rejected": 0,
+      "collection_status": {
+        "MANUAL": 40,
+        "collected": 39
+      },
+      "methods": ["manual-download"],
+      "first_collected_at": "2026-11-20T12:53:48",
+      "last_collected_at": "2026-11-20T12:53:48"
+    }
+  ],
+  "registers": [
+    {
+      "register": "nomenclature_products",
+      "rows": 9595,
+      "in_scope": 2101,
+      "product_type": {
+        "BIO": 58,
+        "GE": 7395,
+        "RE": 2092,
+        "blank": 50
+      },
+      "in_scope_product_type": {
+        "GE": 1897,
+        "RE": 201,
+        "blank": 3
+      },
+      "medicines": 40,
+      "raw_rows": 9595
+    },
+    {
+      "register": "pharmnet_products",
+      "rows": 9560,
+      "in_scope": 2100,
+      "product_type": {
+        "BIO": 54,
+        "GE": 5454,
+        "RE": 1326,
+        "blank": 2726
+      },
+      "in_scope_product_type": {
+        "GE": 1249,
+        "RE": 125,
+        "blank": 726
+      },
+      "medicines": 40,
+      "raw_rows": 9560
+    },
+    {
+      "register": "bdpm_cis",
+      "rows": 1389,
+      "in_scope": 1389,
+      "unique_cis": 1389,
+      "medicines": 39,
+      "raw_rows": 15845
+    }
+  ],
+  "manifest": {
+    "manifest_rows": 559,
+    "document_artifacts": 556,
+    "clean_documents": 528,
+    "duplicate_documents": 28,
+    "structured_references": 3,
+    "clean_by_source": {
+      "ANPP_RCP": 30,
+      "BDPM_FR": 296,
+      "DAILYMED": 122,
+      "PHARMNET_CATALOG": 40,
+      "SANTE_MSP": 40
+    },
+    "clean_by_language": {
+      "en": 122,
+      "fr": 406
+    },
+    "clean_by_type": {
+      "label": 122,
+      "nomenclature": 80,
+      "notice": 146,
+      "smpc": 180
+    }
+  },
+  "chunks": {
+    "chunks": 7245,
+    "artifacts": 528,
+    "by_language": {
+      "en": 2640,
+      "fr": 4605
+    },
+    "by_source": {
+      "ANPP_RCP": 456,
+      "BDPM_FR": 3552,
+      "DAILYMED": 2640,
+      "PHARMNET_CATALOG": 291,
+      "SANTE_MSP": 306
+    }
+  }
+}

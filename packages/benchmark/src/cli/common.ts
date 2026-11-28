@@ -94,6 +94,7 @@ export function printUsage(): void {
   benchmark rag-graph run    [--category <CAT>] [--limit <N>] [--allow-draft]
   benchmark rag-graph resume --run-id <ID>
   benchmark retrieval evaluate [--write-baseline]
+  benchmark retrieval compare  [--json] [--write <path>]
   benchmark evaluate run     --run-id <ID> [--force]
   benchmark review prepare   --run-id <ID>
   benchmark review submit    --run-id <ID> --reviewer <ID> --file <path>

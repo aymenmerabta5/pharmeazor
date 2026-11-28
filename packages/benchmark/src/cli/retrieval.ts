@@ -1,13 +1,15 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { logger } from "../shared/logger";
 import { loadGoldAnnotationsFromFile } from "../dataset/gold-loader";
+import { compareRetrievalOrderings, type RetrievalComparison } from "../retrieval/compare";
 import { computeRetrievalMetrics } from "../retrieval/metrics";
 import { loadRetrievalTrace } from "../retrieval/trace";
 import { dataV1Path, runsDir } from "./common";
 
 const BASELINE_NAME = "retrieval-baseline.json";
 const METRICS_NAME = "retrieval-metrics.json";
+const COMPARISON_NAME = "retrieval-comparison.json";
 const TOLERANCE = 0.01;
 
 export async function runRetrievalEvaluate(flags: Record<string, string>): Promise<number> {
@@ -62,5 +64,98 @@ export async function runRetrievalEvaluate(flags: Record<string, string>): Promi
   logger.info(
     `retrieval gate passed {"questions":${metrics.questions},"configHash":"${trace.configHash.slice(0, 12)}…"}`,
   );
+  return 0;
+}
+
+const COMPARISON_METRICS = [
+  ["recall@1", "Recall@1"],
+  ["recall@5", "Recall@5"],
+  ["recall@10", "Recall@10"],
+  ["precision@5", "Precision@5"],
+  ["precision@10", "Precision@10"],
+  ["mrr", "MRR"],
+  ["ndcg@10", "nDCG@10"],
+] as const;
+
+function formatDelta(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(4)}`;
+}
+
+function comparisonMarkdown(comparison: RetrievalComparison): string {
+  const depth = comparison.depth;
+  const lines = [
+    `Equal-depth retrieval comparison: ${comparison.questions} questions, ` +
+      `${depth} passages per question.`,
+    `configHash: ${comparison.configHash}`,
+    `traceHash: ${comparison.traceHash}`,
+    "",
+    `| Metric | Fusion top ${depth} | Reranked top ${depth} | Delta (rerank - fusion) |`,
+    "| --- | ---: | ---: | ---: |",
+  ];
+  for (const [key, label] of COMPARISON_METRICS) {
+    const fusion = comparison.fusion[key];
+    const rerank = comparison.rerank[key];
+    lines.push(
+      `| ${label} | ${fusion.toFixed(4)} | ${rerank.toFixed(4)} | ${formatDelta(rerank - fusion)} |`,
+    );
+  }
+  lines.push(
+    "",
+    `Candidate list (shared, before reranking): ` +
+      `recall@20 ${comparison.candidate.recall_at_20.toFixed(4)}, ` +
+      `recall@50 ${comparison.candidate.recall_at_50.toFixed(4)}.`,
+  );
+
+  const changed = comparison.per_question.filter((row) => row.delta !== 0);
+  lines.push("", `Questions whose Recall@10 changed (${changed.length}/${comparison.questions}):`);
+  if (changed.length === 0) {
+    lines.push("", "None.");
+  } else {
+    lines.push(
+      "",
+      "| Question | Refs | Fusion | Reranked | Delta |",
+      "| --- | ---: | ---: | ---: | ---: |",
+    );
+    for (const row of changed) {
+      lines.push(
+        `| ${row.question_id} | ${row.references} | ${row.fusion_recall_at_10.toFixed(2)} | ` +
+          `${row.rerank_recall_at_10.toFixed(2)} | ${formatDelta(row.delta)} |`,
+      );
+    }
+  }
+  return lines.join("\n") + "\n";
+}
+
+/**
+ * Reorders the same recorded passages by RRF and by cross-encoder and scores
+ * both at the same depth. The gate keeps scoring the recorded order; this
+ * command exists so the reranker delta cannot be measured against a deeper
+ * fusion list again.
+ */
+export async function runRetrievalCompare(flags: Record<string, string>): Promise<number> {
+  const trace = await loadRetrievalTrace(dataV1Path("retrieval-trace.jsonl"));
+  const annotations = await loadGoldAnnotationsFromFile(dataV1Path("gold_annotations.jsonl"));
+  const comparison = compareRetrievalOrderings(trace, annotations);
+
+  if (comparison.depth < 10) {
+    logger.warn(
+      `comparison depth is ${comparison.depth}; Recall@10 is truncated to the returned list`,
+    );
+  }
+
+  if (flags.write !== undefined) {
+    const path =
+      flags.write === "true" ? join(runsDir(), COMPARISON_NAME) : (flags.write as string);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, JSON.stringify(comparison, null, 2) + "\n", "utf8");
+    logger.info(`retrieval comparison written {"path":"${path}"}`);
+  }
+
+  if (flags.json === "true") {
+    console.log(JSON.stringify(comparison, null, 2));
+  } else {
+    process.stdout.write(comparisonMarkdown(comparison));
+  }
   return 0;
 }

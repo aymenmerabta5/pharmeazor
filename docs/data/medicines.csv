@@ -1,0 +1,41 @@
+medicine_id,name,inn,atc,class
+MED001,paracétamol,paracétamol,N02BE01,Antalgiques et anti-inflammatoires
+MED002,ibuprofène,ibuprofène,M01AE01,Antalgiques et anti-inflammatoires
+MED003,diclofénac,diclofénac,M01AB05,Antalgiques et anti-inflammatoires
+MED004,kétoprofène,kétoprofène,M01AE03,Antalgiques et anti-inflammatoires
+MED005,naproxène,naproxène,M01AE02,Antalgiques et anti-inflammatoires
+MED006,acide acétylsalicylique,acide acétylsalicylique,N02BA01,Antalgiques et anti-inflammatoires
+MED007,méloxicam,méloxicam,M01AC06,Antalgiques et anti-inflammatoires
+MED008,piroxicam,piroxicam,M01AC01,Antalgiques et anti-inflammatoires
+MED009,célécoxib,célécoxib,M01AH01,Antalgiques et anti-inflammatoires
+MED010,tramadol,tramadol,N02AX02,Antalgiques et anti-inflammatoires
+MED011,paracétamol + codéine,paracétamol + codéine,N02AA59,Antalgiques et anti-inflammatoires
+MED012,néfopam,néfopam,N02BG06,Antalgiques et anti-inflammatoires
+MED013,amoxicilline,amoxicilline,J01CA04,Antibiotiques
+MED014,amoxicilline + acide clavulanique,amoxicilline + acide clavulanique,J01CR02,Antibiotiques
+MED015,céfixime,céfixime,J01DD08,Antibiotiques
+MED016,céfuroxime,céfuroxime,J01DC02,Antibiotiques
+MED017,ceftriaxone,ceftriaxone,J01DD04,Antibiotiques
+MED018,azithromycine,azithromycine,J01FA10,Antibiotiques
+MED019,clarithromycine,clarithromycine,J01FA09,Antibiotiques
+MED020,ciprofloxacine,ciprofloxacine,J01MA02,Antibiotiques
+MED021,lévofloxacine,lévofloxacine,J01MA12,Antibiotiques
+MED022,doxycycline,doxycycline,J01AA02,Antibiotiques
+MED023,cotrimoxazole (sulfaméthoxazole + triméthoprime),cotrimoxazole (sulfaméthoxazole + triméthoprime),J01EE01,Antibiotiques
+MED024,métronidazole,métronidazole,J01XD01,Antibiotiques
+MED025,gentamicine,gentamicine,J01GB03,Antibiotiques
+MED026,clindamycine,clindamycine,J01FF01,Antibiotiques
+MED027,amlodipine,amlodipine,C08CA01,Antihypertenseurs
+MED028,nifédipine,nifédipine,C08CA05,Antihypertenseurs
+MED029,périndopril,périndopril,C09AA04,Antihypertenseurs
+MED030,ramipril,ramipril,C09AA05,Antihypertenseurs
+MED031,énalapril,énalapril,C09AA02,Antihypertenseurs
+MED032,losartan,losartan,C09CA01,Antihypertenseurs
+MED033,valsartan,valsartan,C09CA03,Antihypertenseurs
+MED034,bisoprolol,bisoprolol,C07AB07,Antihypertenseurs
+MED035,aténolol,aténolol,C07AB03,Antihypertenseurs
+MED036,nébivolol,nébivolol,C07AB12,Antihypertenseurs
+MED037,hydrochlorothiazide,hydrochlorothiazide,C03AA03,Antihypertenseurs
+MED038,indapamide,indapamide,C03BA11,Antihypertenseurs
+MED039,spironolactone,spironolactone,C03DA01,Antihypertenseurs
+MED040,méthyldopa,méthyldopa,C02AB01,Antihypertenseurs

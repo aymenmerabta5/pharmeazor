@@ -53,8 +53,8 @@ function ndcgAt10(retrieved: readonly string[], relevant: ReadonlySet<string>): 
   for (let rank = 1; rank <= idealCount; rank += 1) ideal += 1 / Math.log2(rank + 1);
   if (ideal === 0) return 0;
   let score = 0;
-  hitsAt(retrieved, relevant, 10).forEach((_id, index) => {
-    score += 1 / Math.log2(index + 2);
+  retrieved.slice(0, 10).forEach((id, index) => {
+    if (relevant.has(id)) score += 1 / Math.log2(index + 2);
   });
   return score / ideal;
 }

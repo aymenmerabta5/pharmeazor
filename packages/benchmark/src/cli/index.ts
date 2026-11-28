@@ -22,7 +22,7 @@ import {
 } from "./evaluate";
 import { runCompare } from "./compare";
 import { runReproduce } from "./reproduce";
-import { runRetrievalEvaluate } from "./retrieval";
+import { runRetrievalCompare, runRetrievalEvaluate } from "./retrieval";
 
 async function main(argv: string[]): Promise<number> {
   const { command, subcommand, flags } = parseArgs(argv);
@@ -59,6 +59,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === "review" && subcommand === "submit") return runReviewSubmit(flags);
 
   if (command === "retrieval" && subcommand === "evaluate") return runRetrievalEvaluate(flags);
+  if (command === "retrieval" && subcommand === "compare") return runRetrievalCompare(flags);
 
   if (command === "summary") return runSummary(flags);
   if (command === "report") return runReport(flags);

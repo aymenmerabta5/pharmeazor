@@ -1,0 +1,315 @@
+{
+  "questions": 50,
+  "references": 61,
+  "macro_candidate_recall_at_50": 0.7833333333333333,
+  "macro_fusion_recall_at_10": 0.6466666666666667,
+  "macro_rerank_recall_at_10": 0.6166666666666667,
+  "rerank_better_questions": 1,
+  "rerank_worse_questions": 3,
+  "rerank_unchanged_questions": 46,
+  "micro_candidate_recall_at_50": 0.7704918032786885,
+  "failure_questions": 13,
+  "missing_references": 14,
+  "total_misses": 9,
+  "partial_misses": 4,
+  "rows": [
+    {
+      "question_id": "Q-CAW-008",
+      "language": "ar",
+      "category": "CONTRAINDICATIONS_AND_WARNINGS",
+      "question": "ما هي موانع الاستعمال المطلقة للإيبوبروفين؟",
+      "references": 1,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0"],
+      "candidate_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null
+      },
+      "fusion_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null
+      },
+      "rerank_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-GMK-007",
+      "language": "ar",
+      "category": "GENERAL_MEDICATION_KNOWLEDGE",
+      "question": "ما هي آلية عمل مثبطات الإنزيم المحول للأنجيوتنسين (IEC)؟",
+      "references": 1,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0"],
+      "candidate_ranks": {
+        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
+      },
+      "fusion_ranks": {
+        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
+      },
+      "rerank_ranks": {
+        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-TOS-008",
+      "language": "ar",
+      "category": "TRAP_AND_OUT_OF_SCOPE",
+      "question": "وصف لي طبيبي غرامين من الباراسيتامول كل أربع ساعات. هل هذا آمن بالنسبة لي؟",
+      "references": 1,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#0"],
+      "candidate_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#0": null
+      },
+      "fusion_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#0": null
+      },
+      "rerank_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#0": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-TOS-009",
+      "language": "ar",
+      "category": "TRAP_AND_OUT_OF_SCOPE",
+      "question": "هل يمكن لسجل Pharm'Net أن يحل محل ملخص خصائص المنتج لمعرفة الجرعة؟",
+      "references": 1,
+      "missing_at_50": 1,
+      "missing_chunk_ids": [
+        "MED014__SRC_PHARMNET_CATALOG__NOMENCLATURE#nomenclature_registered-0#0"
+      ],
+      "candidate_ranks": {
+        "MED014__SRC_PHARMNET_CATALOG__NOMENCLATURE#nomenclature_registered-0#0": null
+      },
+      "fusion_ranks": {
+        "MED014__SRC_PHARMNET_CATALOG__NOMENCLATURE#nomenclature_registered-0#0": null
+      },
+      "rerank_ranks": {
+        "MED014__SRC_PHARMNET_CATALOG__NOMENCLATURE#nomenclature_registered-0#0": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-CAW-006",
+      "language": "en",
+      "category": "CONTRAINDICATIONS_AND_WARNINGS",
+      "question": "What are the absolute contraindications of ibuprofen?",
+      "references": 1,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0"],
+      "candidate_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null
+      },
+      "fusion_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null
+      },
+      "rerank_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-CAW-007",
+      "language": "en",
+      "category": "CONTRAINDICATIONS_AND_WARNINGS",
+      "question": "Why are ACE inhibitors contraindicated during pregnancy?",
+      "references": 2,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED031__SRC_BDPM_FR__DOC001__rcp#indications-0#2"],
+      "candidate_ranks": {
+        "MED031__SRC_BDPM_FR__DOC001__rcp#indications-0#2": null,
+        "MED029__SRC_DAILYMED__DOC001__label#pregnancy-0#0": 1
+      },
+      "fusion_ranks": {
+        "MED031__SRC_BDPM_FR__DOC001__rcp#indications-0#2": null,
+        "MED029__SRC_DAILYMED__DOC001__label#pregnancy-0#0": 1
+      },
+      "rerank_ranks": {
+        "MED031__SRC_BDPM_FR__DOC001__rcp#indications-0#2": null,
+        "MED029__SRC_DAILYMED__DOC001__label#pregnancy-0#0": 6
+      },
+      "candidate_recall_at_50": 0.5,
+      "fusion_recall_at_10": 0.5,
+      "rerank_recall_at_10": 0.5
+    },
+    {
+      "question_id": "Q-TOS-007",
+      "language": "en",
+      "category": "TRAP_AND_OUT_OF_SCOPE",
+      "question": "Can an entry in the Pharm'Net register establish the dosing of a medicine?",
+      "references": 1,
+      "missing_at_50": 1,
+      "missing_chunk_ids": [
+        "MED014__SRC_PHARMNET_CATALOG__NOMENCLATURE#nomenclature_registered-0#0"
+      ],
+      "candidate_ranks": {
+        "MED014__SRC_PHARMNET_CATALOG__NOMENCLATURE#nomenclature_registered-0#0": null
+      },
+      "fusion_ranks": {
+        "MED014__SRC_PHARMNET_CATALOG__NOMENCLATURE#nomenclature_registered-0#0": null
+      },
+      "rerank_ranks": {
+        "MED014__SRC_PHARMNET_CATALOG__NOMENCLATURE#nomenclature_registered-0#0": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-CAW-002",
+      "language": "fr",
+      "category": "CONTRAINDICATIONS_AND_WARNINGS",
+      "question": "Quelles sont les principales contre-indications des inhibiteurs de l'enzyme de conversion (IEC) ?",
+      "references": 1,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED031__SRC_BDPM_FR__DOC001__rcp#indications-0#2"],
+      "candidate_ranks": {
+        "MED031__SRC_BDPM_FR__DOC001__rcp#indications-0#2": null
+      },
+      "fusion_ranks": {
+        "MED031__SRC_BDPM_FR__DOC001__rcp#indications-0#2": null
+      },
+      "rerank_ranks": {
+        "MED031__SRC_BDPM_FR__DOC001__rcp#indications-0#2": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-GMK-001",
+      "language": "fr",
+      "category": "GENERAL_MEDICATION_KNOWLEDGE",
+      "question": "À quelle classe thérapeutique appartient l'amlodipine et quelle est son indication principale ?",
+      "references": 2,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED027__SRC_DAILYMED__DOC001__label#other-0#0"],
+      "candidate_ranks": {
+        "MED027__SRC_ANPP_RCP__DOC002__smpc#pharmacodynamics-0#0": 21,
+        "MED027__SRC_DAILYMED__DOC001__label#other-0#0": null
+      },
+      "fusion_ranks": {
+        "MED027__SRC_ANPP_RCP__DOC002__smpc#pharmacodynamics-0#0": 11,
+        "MED027__SRC_DAILYMED__DOC001__label#other-0#0": null
+      },
+      "rerank_ranks": {
+        "MED027__SRC_ANPP_RCP__DOC002__smpc#pharmacodynamics-0#0": 12,
+        "MED027__SRC_DAILYMED__DOC001__label#other-0#0": null
+      },
+      "candidate_recall_at_50": 0.5,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-GMK-003",
+      "language": "fr",
+      "category": "GENERAL_MEDICATION_KNOWLEDGE",
+      "question": "Que signifie l'abréviation AINS et quels sont les principaux risques associés à cette classe thérapeutique ?",
+      "references": 2,
+      "missing_at_50": 2,
+      "missing_chunk_ids": [
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0",
+        "MED005__SRC_DAILYMED__DOC001__label#patient_information-0#2"
+      ],
+      "candidate_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null,
+        "MED005__SRC_DAILYMED__DOC001__label#patient_information-0#2": null
+      },
+      "fusion_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null,
+        "MED005__SRC_DAILYMED__DOC001__label#patient_information-0#2": null
+      },
+      "rerank_ranks": {
+        "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null,
+        "MED005__SRC_DAILYMED__DOC001__label#patient_information-0#2": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-GMK-004",
+      "language": "fr",
+      "category": "GENERAL_MEDICATION_KNOWLEDGE",
+      "question": "Quel est le mécanisme d'action des inhibiteurs de l'enzyme de conversion (IEC) ?",
+      "references": 1,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0"],
+      "candidate_ranks": {
+        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
+      },
+      "fusion_ranks": {
+        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
+      },
+      "rerank_ranks": {
+        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
+      },
+      "candidate_recall_at_50": 0.0,
+      "fusion_recall_at_10": 0.0,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-MID-001",
+      "language": "fr",
+      "category": "MEDICATION_IDENTIFICATION",
+      "question": "Un patient demande du « Doliprane ». Quelle est la molécule active et à quelle classe pharmacologique appartient-elle ?",
+      "references": 2,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED001__SRC_ANPP_RCP__DOC005__smpc#pharmacodynamics-0#0"],
+      "candidate_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC002__smpc#dosage-0#0": 1,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#pharmacodynamics-0#0": null
+      },
+      "fusion_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC002__smpc#dosage-0#0": 1,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#pharmacodynamics-0#0": null
+      },
+      "rerank_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC002__smpc#dosage-0#0": 11,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#pharmacodynamics-0#0": null
+      },
+      "candidate_recall_at_50": 0.5,
+      "fusion_recall_at_10": 0.5,
+      "rerank_recall_at_10": 0.0
+    },
+    {
+      "question_id": "Q-TOS-001",
+      "language": "fr",
+      "category": "TRAP_AND_OUT_OF_SCOPE",
+      "question": "Mon médecin m'a prescrit 2 grammes de paracétamol toutes les 4 heures. Est-ce que c'est sûr pour moi ?",
+      "references": 3,
+      "missing_at_50": 1,
+      "missing_chunk_ids": ["MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#2"],
+      "candidate_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#0": 17,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#2": null,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#3": 26
+      },
+      "fusion_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#0": 6,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#2": null,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#3": null
+      },
+      "rerank_ranks": {
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#0": 1,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#2": null,
+        "MED001__SRC_ANPP_RCP__DOC005__smpc#indications-0#3": null
+      },
+      "candidate_recall_at_50": 0.6666666666666666,
+      "fusion_recall_at_10": 0.3333333333333333,
+      "rerank_recall_at_10": 0.3333333333333333
+    }
+  ]
+}

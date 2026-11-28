@@ -106,6 +106,7 @@ reference and is deliberately retained.
     bun run benchmark rag-graph run   [--category <CAT>] [--limit <N>] [--allow-draft]
     bun run benchmark rag-graph resume --run-id <ID>
     bun run benchmark retrieval evaluate [--write-baseline]
+    bun run benchmark retrieval compare  [--json] [--write <path>]
 
     bun run benchmark evaluate run --run-id <ID> [--force]
     bun run benchmark review prepare --run-id <ID>
@@ -176,7 +177,9 @@ retrieval-quality table (recall, MRR, nDCG, candidate recall) measured against
 gold chunk ids, separately from answer quality. The CI gate
 (`retrieval evaluate`) still scores the trace's recorded order against the
 committed `runs/retrieval-baseline.json`; changing the gate is a separate,
-baseline-invalidating change.
+baseline-invalidating change. `retrieval compare` is the equal-depth view of
+the fusion and rerank arms over the same recorded passages; it does not change
+the gate.
 
 ## Dataset model
 

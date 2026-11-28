@@ -78,6 +78,7 @@ extract → chunk → contextualize → embed + index → hybrid retrieve → re
 - Gate pull requests on retrieval metrics only; it is fast, deterministic, and needs no judge. Run judge-based generation metrics on a schedule and track them as trends.
 - Derive thresholds from a measured baseline committed next to the golden set and gate on the delta. Measure run-to-run spread before setting a tolerance. Absolute targets picked in advance either always pass or always fail.
 - Change one stage at a time and re-run the golden set. The stages interact, so a combined change cannot be attributed.
+- The published record is `docs/benchmark.md` (all arms, metric definitions, denominators, reproduction), `docs/sources.md` (per-source collection table and the corpus funnel), and `docs/retrieval-failures.md` (the missed questions and their causes). Update them in the same change as the numbers they describe; `docs/data/` holds their generated snapshots.
 
 ### Layout
 

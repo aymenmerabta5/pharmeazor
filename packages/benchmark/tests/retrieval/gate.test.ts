@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createTraceGateway } from "../../src/retrieval/trace";
+import { compareRetrievalOrderings } from "../../src/retrieval/compare";
 import { computeRetrievalMetrics } from "../../src/retrieval/metrics";
 import type { GoldAnnotation } from "../../src/dataset/schema";
 import type { RetrievalTraceRow } from "../../src/retrieval/types";
@@ -60,6 +61,46 @@ describe("retrieval metrics", () => {
     expect(metrics.averages["precision@5"]).toBeCloseTo(0.2);
     expect(metrics.averages.mrr).toBe(0.75);
     expect(metrics.averages["ndcg@10"]).toBeGreaterThan(0);
+  });
+
+  it("scores nDCG at the retrieved rank, not at the hit index", () => {
+    const metrics = computeRetrievalMetrics(
+      [traceRow("Q-1", ["x", "c1"])],
+      [annotation("Q-1", ["c1"])],
+      "a".repeat(64),
+      "b".repeat(64),
+    );
+
+    // One relevant passage at rank 2: (1 / log2(3)) / (1 / log2(2)).
+    expect(metrics.averages["ndcg@10"]).toBeCloseTo(0.6309, 4);
+  });
+
+  it("compares fusion and rerank over the same recorded depth", () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `c${index + 1}`);
+    const base = traceRow("Q-1", ids);
+    const row = {
+      ...base,
+      chunks: base.chunks.map((chunk) => ({
+        ...chunk,
+        // The last recorded chunk is the gold one. Fusion puts it first; the
+        // recorded (rerank) order leaves it at rank 12, outside Recall@10.
+        scores: { rrf: chunk.chunk_id === "c12" ? 1 : 0 },
+      })),
+    };
+    const trace = {
+      rows: new Map([["Q-1", row]]),
+      configHash: "a".repeat(64),
+      traceHash: "b".repeat(64),
+    };
+
+    const comparison = compareRetrievalOrderings(trace, [annotation("Q-1", ["c12"])], 12);
+
+    expect(comparison.depth).toBe(12);
+    expect(comparison.fusion["recall@1"]).toBe(1);
+    expect(comparison.rerank["recall@1"]).toBe(0);
+    expect(comparison.per_question[0]?.fusion_recall_at_10).toBe(1);
+    expect(comparison.per_question[0]?.rerank_recall_at_10).toBe(0);
+    expect(comparison.per_question[0]?.delta).toBe(-1);
   });
 });
 
