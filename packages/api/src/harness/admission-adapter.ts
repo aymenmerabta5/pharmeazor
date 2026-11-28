@@ -91,6 +91,11 @@ export const agentAdmissionPort = {
         tokens: 0,
       }));
       const oldestByWindow = new Map<AgentQuotaWindow, Date>();
+      // A failed statement aborts the enclosing PostgreSQL transaction, so the
+      // missing-table fallback only works if the probe runs inside a savepoint
+      // that is rolled back. Catching the driver error alone would leave the
+      // transaction unusable and turn every operation into a 503.
+      await transaction.execute(sql`savepoint agent_ai_usage_probe`);
       try {
         const [usageRow] = await transaction
           .select({
@@ -122,7 +127,9 @@ export const agentAdmissionPort = {
             if (oldest instanceof Date) oldestByWindow.set(window, oldest);
           }
         }
+        await transaction.execute(sql`release savepoint agent_ai_usage_probe`);
       } catch (error) {
+        await transaction.execute(sql`rollback to savepoint agent_ai_usage_probe`);
         if (!isMissingUsageTable(error)) throw error;
       }
       // Administrators are never metered, even when they also hold a paid plan:
