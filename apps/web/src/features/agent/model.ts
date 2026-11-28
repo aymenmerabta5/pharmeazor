@@ -1,9 +1,26 @@
 import type { SurfaceMessageKey } from "@/lib/translations";
 
+/** The part fields this surface reads. Eve's parts carry more; unknown fields are ignored. */
+export interface AgentMessagePartLike {
+  readonly type: string;
+  readonly text?: string;
+  readonly id?: string;
+  readonly state?: string;
+  readonly stepIndex?: number;
+  readonly callId?: string;
+  readonly kind?: string;
+  readonly name?: string;
+  readonly label?: string;
+  readonly hidden?: boolean;
+  readonly input?: unknown;
+  readonly output?: unknown;
+  readonly error?: { readonly message?: string; readonly hint?: string } | string;
+}
+
 export interface AgentMessageLike {
   readonly id: string;
   readonly role: string;
-  readonly parts: readonly { readonly type: string; readonly text?: string }[];
+  readonly parts: readonly AgentMessagePartLike[];
 }
 
 export interface AgentSuggestionDefinition {
@@ -156,6 +173,189 @@ export function messageText(message: AgentMessageLike): string {
     .flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
     .join("\n")
     .trim();
+}
+
+/** What a call invokes. Eve's own task controls are filtered out of the trace. */
+export type AgentCallKind = "tool" | "agent" | "skill";
+
+/** Where a call stands, from Eve's call projection. */
+export type AgentCallState =
+  | "streaming"
+  | "requested"
+  | "approval"
+  | "running"
+  | "blocked"
+  | "completed"
+  | "failed"
+  | "rejected"
+  | "cancelled";
+
+export type AgentCallCountNoun = "passage" | "row" | "result";
+
+/**
+ * A fact about a call the trace can state without interpreting it: what was
+ * asked, or how many results came back.
+ */
+export type AgentCallDetail =
+  | { readonly kind: "query"; readonly text: string }
+  | { readonly kind: "count"; readonly noun: AgentCallCountNoun; readonly value: number };
+
+export interface AgentTraceReasoning {
+  readonly type: "reasoning";
+  readonly id: string;
+  readonly text: string;
+  readonly streaming: boolean;
+}
+
+export interface AgentTraceCall {
+  readonly type: "call";
+  readonly id: string;
+  readonly kind: AgentCallKind;
+  readonly name: string;
+  readonly label: string;
+  readonly state: AgentCallState;
+  readonly details: readonly AgentCallDetail[];
+  readonly error: string | null;
+}
+
+/** One step of a turn, in the order the model and the harness produced it. */
+export type AgentTraceEntry = AgentTraceReasoning | AgentTraceCall;
+
+const CALL_KINDS: readonly string[] = ["tool", "agent", "skill"];
+const CALL_STATES: readonly string[] = [
+  "streaming",
+  "requested",
+  "approval",
+  "running",
+  "blocked",
+  "completed",
+  "failed",
+  "rejected",
+  "cancelled",
+];
+const TRACE_QUERY_LENGTH = 88;
+const COUNTED_OUTPUTS: readonly { readonly key: string; readonly noun: AgentCallCountNoun }[] = [
+  { key: "chunks", noun: "passage" },
+  { key: "passages", noun: "passage" },
+  { key: "products", noun: "row" },
+  { key: "rows", noun: "row" },
+  { key: "results", noun: "result" },
+];
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function shorten(value: string, maxLength: number): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+}
+
+function humaniseCallName(name: string | undefined): string {
+  const value = name?.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!value) return "";
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function callKind(value: string | undefined): AgentCallKind {
+  return value && CALL_KINDS.includes(value) ? (value as AgentCallKind) : "tool";
+}
+
+function callState(value: string | undefined): AgentCallState {
+  return value && CALL_STATES.includes(value) ? (value as AgentCallState) : "requested";
+}
+
+function errorText(error: AgentMessagePartLike["error"]): string | null {
+  if (!error) return null;
+  if (typeof error === "string") return error.trim() || null;
+  return error.message?.trim() || error.hint?.trim() || null;
+}
+
+/** What the call asked and how much it returned, read from its own input and output. */
+function callDetails(part: AgentMessagePartLike): AgentCallDetail[] {
+  const details: AgentCallDetail[] = [];
+  const input = asRecord(part.input);
+  const query = typeof input?.query === "string" ? shorten(input.query, TRACE_QUERY_LENGTH) : "";
+  if (query) details.push({ kind: "query", text: query });
+
+  const output = asRecord(part.output);
+  if (!output) return details;
+  for (const counted of COUNTED_OUTPUTS) {
+    const value = output[counted.key];
+    if (!Array.isArray(value) || value.length === 0) continue;
+    // A register lookup reports how many rows matched even when it returns a page.
+    const total = output.total;
+    const count =
+      typeof total === "number" && Number.isFinite(total) && total > value.length
+        ? total
+        : value.length;
+    details.push({ kind: "count", noun: counted.noun, value: count });
+    break;
+  }
+  return details;
+}
+
+export function isRunningCall(state: AgentCallState): boolean {
+  return (
+    state === "streaming" || state === "requested" || state === "approval" || state === "running"
+  );
+}
+
+export function isStoppedCall(state: AgentCallState): boolean {
+  return state === "failed" || state === "blocked" || state === "rejected" || state === "cancelled";
+}
+
+/**
+ * The reasoning and calls a turn produced, in order.
+ *
+ * Eve already decides which calls a reader should see: task controls and calls
+ * whose tool set `label: false` stay out, because they describe bookkeeping
+ * rather than work on the answer.
+ */
+export function messageTrace(message: AgentMessageLike): AgentTraceEntry[] {
+  const entries: AgentTraceEntry[] = [];
+  for (const part of message.parts) {
+    if (part.type === "reasoning") {
+      const text = part.text?.trim();
+      if (!text) continue;
+      entries.push({
+        type: "reasoning",
+        id: part.id ?? `reasoning:${entries.length}`,
+        text,
+        streaming: part.state === "streaming",
+      });
+      continue;
+    }
+    if (part.type !== "tool" || part.hidden === true || part.kind === "control") continue;
+    entries.push({
+      type: "call",
+      id: part.callId ?? `call:${entries.length}`,
+      kind: callKind(part.kind),
+      name: part.name?.trim() ?? "",
+      label: part.label?.trim() || humaniseCallName(part.name),
+      state: callState(part.state),
+      details: callDetails(part),
+      error: errorText(part.error),
+    });
+  }
+  return entries;
+}
+
+/** The call the turn is waiting on right now, if any. */
+export function runningTraceCall(entries: readonly AgentTraceEntry[]): AgentTraceCall | null {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index];
+    if (entry?.type === "call" && isRunningCall(entry.state)) return entry;
+  }
+  return null;
+}
+
+/** The reasoning block still arriving at the end of the trace, if any. */
+export function trailingReasoning(entries: readonly AgentTraceEntry[]): AgentTraceReasoning | null {
+  const last = entries[entries.length - 1];
+  return last?.type === "reasoning" && last.streaming ? last : null;
 }
 
 export interface AgentSource {

@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from "react";
 import { useAuthOwnedMutation } from "@/hooks/use-auth-owned-mutation";
 import { invokeAgent, type EveSessionCursor } from "./mutations";
-import { conversationReducer } from "./model";
+import { agentTrace, conversationReducer } from "./model";
 export function useAgentConversation(waitingMessage: string, errorMessage: string) {
   const [messages, dispatch] = useReducer(conversationReducer, []);
   const sequence = useRef(0);
@@ -17,14 +17,26 @@ export function useAgentConversation(waitingMessage: string, errorMessage: strin
     try {
       const result = await invokeAgent(message, session.current, {
         signal: active.signal,
-        onText: (text) => {
+        onUpdate: (snapshot) => {
           if (isCurrent() && !active.signal.aborted)
-            dispatch({ kind: "assistant", id: assistantId, text });
+            dispatch({
+              kind: "assistant",
+              id: assistantId,
+              text: snapshot.message,
+              trace: agentTrace(snapshot.trace),
+            });
         },
       });
       if (!isCurrent() || active.signal.aborted) return;
       session.current = result.session;
-      if (!result.message) dispatch({ kind: "assistant", id: assistantId, text: waitingMessage });
+      // The final snapshot settles every step, even when the transport
+      // delivered the turn in one batch and no update was published.
+      dispatch({
+        kind: "assistant",
+        id: assistantId,
+        text: result.message || waitingMessage,
+        trace: agentTrace(result.trace),
+      });
     } finally {
       if (controller.current === active) controller.current = null;
     }

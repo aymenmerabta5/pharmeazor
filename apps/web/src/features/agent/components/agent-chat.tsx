@@ -16,10 +16,10 @@ import {
 } from "@/components/ui/chat";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
-import { messageText } from "../model";
-import { AgentAnswer } from "./agent-answer";
+import { messageText, messageTrace } from "../model";
 import { AgentBrandMark } from "./agent-brand-mark";
 import { AgentComposer } from "./agent-composer";
+import { AgentTurn } from "./agent-turn";
 
 export function AgentChat({
   conversation,
@@ -28,8 +28,14 @@ export function AgentChat({
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
   let lastAssistantId: string | null = null;
+  let streamingTrace = false;
   for (const message of conversation.messages) {
     if (message.role === "assistant" && messageText(message)) lastAssistantId = message.id;
+    // A live trace already shows the turn working; a second marker would only
+    // repeat it.
+    if (message.metadata?.status === "streaming" && messageTrace(message).length > 0) {
+      streamingTrace = true;
+    }
   }
   return (
     <section className="flex min-h-0 flex-1 flex-col px-4 sm:px-6">
@@ -63,8 +69,8 @@ export function AgentChat({
               >
                 {conversation.messages.map((message) => {
                   const text = messageText(message);
-                  if (!text) return null;
                   if (message.role === "user") {
+                    if (!text) return null;
                     return (
                       <MessageScrollerItem
                         key={message.id}
@@ -86,10 +92,14 @@ export function AgentChat({
                       </MessageScrollerItem>
                     );
                   }
+                  const trace = messageTrace(message);
+                  if (!text && trace.length === 0) return null;
                   return (
                     <MessageScrollerItem key={message.id} id={message.id} messageId={message.id}>
-                      <AgentAnswer
+                      <AgentTurn
                         text={text}
+                        trace={trace}
+                        streaming={message.metadata?.status === "streaming"}
                         isLast={message.id === lastAssistantId}
                         busy={conversation.busy}
                         onAsk={conversation.ask}
@@ -98,7 +108,7 @@ export function AgentChat({
                     </MessageScrollerItem>
                   );
                 })}
-                {conversation.streaming ? (
+                {conversation.streaming && !streamingTrace ? (
                   <MessageScrollerItem messageId="streaming">
                     <Marker>
                       <MarkerContent className="shimmer">{t("streaming")}</MarkerContent>

@@ -4,14 +4,16 @@ import { LeafGlyph } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
 import type { ChatMessage } from "../model";
 import type { NamespaceTranslate } from "@/lib/i18n";
+import { AgentTrace } from "./agent-trace";
 
 /**
  * The running conversation.
  *
  * User turns are solid olive pills aligned to the end; assistant turns keep the
  * leaf beside a bordered card so the reader can tell who is speaking without
- * reading the text first. The list follows streaming text and stays polite for
- * screen readers.
+ * reading the text first. The trace sits inside that card, so the reasoning and
+ * the answer read as one reply. The list follows streaming text and stays
+ * polite for screen readers.
  */
 export function AgentConversation({
   messages,
@@ -26,6 +28,11 @@ export function AgentConversation({
   scrollRef: React.RefObject<ScrollView | null>;
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element {
+  const lastMessage = messages[messages.length - 1];
+  // A live trace already shows the turn working; a second marker would only
+  // repeat it.
+  const liveTrace = lastMessage?.role === "assistant" && (lastMessage.trace?.length ?? 0) > 0;
+
   return (
     <ScrollView
       ref={scrollRef}
@@ -36,7 +43,7 @@ export function AgentConversation({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      {messages.map((message) =>
+      {messages.map((message, index) =>
         message.role === "user" ? (
           <View key={message.id} className="max-w-[85%] self-end rounded-3xl bg-primary px-4 py-3">
             <Text className="text-[15px] leading-6 text-primary-foreground">{message.text}</Text>
@@ -47,12 +54,19 @@ export function AgentConversation({
               <LeafGlyph size={13} toneClassName="bg-primary" />
             </View>
             <View className="flex-1 rounded-3xl border border-border bg-card px-4 py-3">
-              <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
+              <AgentTrace
+                trace={message.trace ?? []}
+                streaming={pending && index === messages.length - 1}
+                t={t}
+              />
+              {message.text ? (
+                <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
+              ) : null}
             </View>
           </View>
         ),
       )}
-      {pending ? <TypingBubble label={t("working")} /> : null}
+      {pending && !liveTrace ? <TypingBubble label={t("working")} /> : null}
       {error ? (
         <Text accessibilityRole="alert" className="text-sm text-destructive">
           {error}

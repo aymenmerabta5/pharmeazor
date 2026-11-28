@@ -3,8 +3,44 @@ export interface EveSessionCursor {
   readonly nextIndex: number;
 }
 
-export interface EveInvokeResult {
+/** What a call invokes. Eve's own task controls are reported so a reader can skip them. */
+export type EveTraceCallKind = "tool" | "agent" | "skill" | "control";
+
+/** Where a call stands, collapsed from Eve's settlement outcomes. */
+export type EveTraceCallState = "requested" | "running" | "completed" | "failed" | "stopped";
+
+export interface EveTraceReasoning {
+  readonly type: "reasoning";
+  readonly id: string;
+  readonly text: string;
+  readonly streaming: boolean;
+}
+
+export interface EveTraceCall {
+  readonly type: "call";
+  readonly id: string;
+  readonly kind: EveTraceCallKind;
+  readonly name: string;
+  readonly label: string | null;
+  readonly state: EveTraceCallState;
+  /** The tool set `label: false`: it is bookkeeping, not work on the answer. */
+  readonly hidden: boolean;
+  readonly input: unknown;
+  /** The input preview Eve streamed, for calls whose input is not in `call.requested`. */
+  readonly inputText: string;
+  readonly output: unknown;
+  readonly error: string | null;
+}
+
+/** One step of a turn, in the order the model and the harness produced it. */
+export type EveTraceEntry = EveTraceReasoning | EveTraceCall;
+
+export interface EveTurnSnapshot {
   readonly message: string;
+  readonly trace: readonly EveTraceEntry[];
+}
+
+export interface EveInvokeResult extends EveTurnSnapshot {
   readonly session: EveSessionCursor;
   readonly status: "completed" | "waiting";
 }
@@ -20,7 +56,7 @@ export interface EveTransport {
 }
 
 export interface EveInvokeOptions {
-  readonly onText?: (text: string) => void;
+  readonly onUpdate?: (snapshot: EveTurnSnapshot) => void;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
 }
@@ -49,6 +85,8 @@ const MAX_MESSAGE_LENGTH = 64 * 1024;
 const MAX_EVENT_BATCH_BYTES = 2 * 1024 * 1024;
 const SESSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
 const DELIVERY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
+/** Marks a call in the shared order; a content part id never starts with it. */
+const CALL_PREFIX = "call:";
 /** Eve retires a session when it ends or the server restarts with fresh state. */
 const STALE_SESSION_STATUSES = new Set([404, 409]);
 
@@ -220,6 +258,28 @@ interface PartState {
   kind: string;
   phase: string | null;
   text: string;
+  done: boolean;
+}
+
+interface CallState {
+  kind: EveTraceCallKind;
+  name: string;
+  label: string | null;
+  state: EveTraceCallState;
+  hidden: boolean;
+  input: unknown;
+  inputText: string;
+  output: unknown;
+  error: string | null;
+}
+
+function traceCallKind(value: unknown): EveTraceCallKind {
+  return value === "agent" || value === "skill" || value === "control" ? value : "tool";
+}
+
+function traceError(value: unknown): string | null {
+  if (isObject(value)) return text(value.message) ?? text(value.hint) ?? null;
+  return text(value);
 }
 
 export function createEveClient(transport: EveTransport) {
@@ -268,6 +328,9 @@ export function createEveClient(transport: EveTransport) {
       const { sessionId, deliveryId } = receipt;
 
       const parts = new Map<string, PartState>();
+      const calls = new Map<string, CallState>();
+      // Content parts and calls share one order: a turn can think, call a tool,
+      // think again, and only then answer.
       const order: string[] = [];
       let replyIds: readonly string[] = [];
       let nextIndex = resumed && previous ? previous.nextIndex : 0;
@@ -279,9 +342,28 @@ export function createEveClient(transport: EveTransport) {
           if (kind !== undefined && existing.text.length === 0) existing.kind = kind;
           return existing;
         }
-        const created: PartState = { kind: kind ?? "text", phase: null, text: "" };
+        const created: PartState = { kind: kind ?? "text", phase: null, text: "", done: false };
         parts.set(partId, created);
         order.push(partId);
+        return created;
+      };
+
+      const callFor = (callId: string): CallState => {
+        const existing = calls.get(callId);
+        if (existing) return existing;
+        const created: CallState = {
+          kind: "tool",
+          name: "",
+          label: null,
+          state: "requested",
+          hidden: false,
+          input: undefined,
+          inputText: "",
+          output: undefined,
+          error: null,
+        };
+        calls.set(callId, created);
+        order.push(CALL_PREFIX + callId);
         return created;
       };
 
@@ -315,11 +397,61 @@ export function createEveClient(transport: EveTransport) {
         return hasReply ? replied : rendered();
       };
 
+      const trace = (): EveTraceEntry[] => {
+        const entries: EveTraceEntry[] = [];
+        for (const entryId of order) {
+          if (entryId.startsWith(CALL_PREFIX)) {
+            const callId = entryId.slice(CALL_PREFIX.length);
+            const call = calls.get(callId);
+            if (!call) continue;
+            entries.push({
+              type: "call",
+              id: callId,
+              kind: call.kind,
+              name: call.name,
+              label: call.label,
+              state: call.state,
+              hidden: call.hidden,
+              input: call.input,
+              inputText: call.inputText,
+              output: call.output,
+              error: call.error,
+            });
+            continue;
+          }
+          const part = parts.get(entryId);
+          if (!part || part.kind !== "reasoning") continue;
+          const value = part.text.trim();
+          if (!value) continue;
+          entries.push({ type: "reasoning", id: entryId, text: value, streaming: !part.done });
+        }
+        return entries;
+      };
+
+      const snapshot = (): EveTurnSnapshot => ({ message: finalMessage(), trace: trace() });
+      // React Native reads the whole response body before this loop runs, so a
+      // per-delta callback would rebuild the transcript thousands of times
+      // before React paints once. Mark the snapshot dirty and publish it per
+      // batch instead.
+      let dirty = false;
+      const notify = (): void => {
+        dirty = true;
+      };
+      const publish = (): void => {
+        if (!dirty) return;
+        dirty = false;
+        options.onUpdate?.(snapshot());
+      };
+
       const finish = (status: "completed" | "waiting"): EveInvokeResult => ({
-        message: finalMessage(),
+        ...snapshot(),
         session: { sessionId, nextIndex },
         status,
       });
+      const settle = (status: "completed" | "waiting"): EveInvokeResult => {
+        publish();
+        return finish(status);
+      };
 
       for (;;) {
         throwIfAborted(options.signal);
@@ -351,20 +483,43 @@ export function createEveClient(transport: EveTransport) {
 
         for (const record of records) {
           if (record.kind === "transport") {
-            if (record.name === "stream.ended") return finish("completed");
+            if (record.name === "stream.ended") return settle("completed");
             continue;
           }
           if (record.kind === "position") continue;
           if (record.kind === "progress") {
             const { type, data } = record.progress;
-            if (type !== "content.delta") continue;
-            const partId = text(data.partId);
-            const delta = typeof data.delta === "string" ? data.delta : null;
-            if (!partId || delta === null) continue;
-            const part = partFor(partId, typeof data.kind === "string" ? data.kind : undefined);
-            if (part.kind !== "text") continue;
-            part.text += delta;
-            options.onText?.(rendered());
+            if (type === "content.delta") {
+              const partId = text(data.partId);
+              const delta = typeof data.delta === "string" ? data.delta : null;
+              if (!partId || delta === null) continue;
+              const part = partFor(partId, typeof data.kind === "string" ? data.kind : undefined);
+              if (part.kind !== "text" && part.kind !== "reasoning") continue;
+              part.text += delta;
+              part.done = false;
+              notify();
+              continue;
+            }
+            if (type === "call.input") {
+              const callId = text(data.callId);
+              if (!callId) continue;
+              const call = callFor(callId);
+              if (typeof data.kind === "string") call.kind = traceCallKind(data.kind);
+              if (typeof data.name === "string" && data.name) call.name = data.name;
+              if (typeof data.delta === "string") call.inputText += data.delta;
+              notify();
+              continue;
+            }
+            if (type === "call.progress") {
+              const callId = text(data.callId);
+              if (!callId) continue;
+              const call = callFor(callId);
+              if (data.output !== undefined) call.output = data.output;
+              if (typeof data.label === "string" && data.label) call.label = data.label;
+              if (call.state === "requested") call.state = "running";
+              notify();
+              continue;
+            }
             continue;
           }
 
@@ -378,7 +533,46 @@ export function createEveClient(transport: EveTransport) {
               part.kind = kind;
               if (typeof data.phase === "string") part.phase = data.phase;
               if (typeof data.value === "string") part.text = data.value;
-              if (part.kind === "text") options.onText?.(rendered());
+              part.done = true;
+              if (part.kind === "text" || part.kind === "reasoning") notify();
+              continue;
+            }
+            if (fact.type === "call.requested") {
+              const callId = text(data.callId);
+              if (!callId) continue;
+              const call = callFor(callId);
+              const capability = isObject(data.capability) ? data.capability : null;
+              if (capability) {
+                call.kind = traceCallKind(capability.kind);
+                if (typeof capability.name === "string") call.name = capability.name;
+                if (typeof capability.label === "string" && capability.label) {
+                  call.label = capability.label;
+                }
+                call.hidden = capability.hidden === true;
+              }
+              if (data.input !== undefined) call.input = data.input;
+              call.error = traceError(data.inputError) ?? call.error;
+              notify();
+              continue;
+            }
+            if (fact.type === "call.started") {
+              const callId = text(data.callId);
+              if (!callId) continue;
+              callFor(callId).state = "running";
+              notify();
+              continue;
+            }
+            if (fact.type === "call.settled") {
+              const callId = text(data.callId);
+              if (!callId) continue;
+              const call = callFor(callId);
+              if (data.output !== undefined) call.output = data.output;
+              if (typeof data.label === "string" && data.label) call.label = data.label;
+              const outcome = text(data.outcome);
+              call.state =
+                outcome === "completed" ? "completed" : outcome === "failed" ? "failed" : "stopped";
+              call.error = traceError(data.error) ?? call.error;
+              notify();
               continue;
             }
             if (fact.type === "turn.settled") {
@@ -390,7 +584,7 @@ export function createEveClient(transport: EveTransport) {
               if (Array.isArray(data.reply)) {
                 replyIds = data.reply.filter((id): id is string => typeof id === "string");
               }
-              if (deliveryId === null && outcome === "completed") return finish("waiting");
+              if (deliveryId === null && outcome === "completed") return settle("waiting");
               continue;
             }
             if (fact.type === "delivery.settled") {
@@ -402,14 +596,14 @@ export function createEveClient(transport: EveTransport) {
               if (outcome === "ignored") {
                 throw new EveClientError("Eve ignored the message because the session changed.");
               }
-              return finish("waiting");
+              return settle("waiting");
             }
             if (fact.type === "session.ended") {
               if (text(data.outcome) === "failed") throw new EveClientError(failureMessage(data));
-              return finish("completed");
+              return settle("completed");
             }
             if (fact.type === "turn.paused" && deliveryId === null) {
-              return finish("waiting");
+              return settle("waiting");
             }
           }
         }

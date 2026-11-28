@@ -1,6 +1,6 @@
 "use client";
 import type * as React from "react";
-import { Copy, Plus, RefreshCw, ThumbsUp } from "lucide-react";
+import { Copy, RefreshCw, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
@@ -36,52 +36,44 @@ export function AgentAnswer({
   };
 
   return (
-    <div className="flex gap-3 sm:gap-4">
-      <span
-        aria-hidden
-        className="mt-1 hidden size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground sm:flex"
-      >
-        <Plus className="size-4" strokeWidth={2.4} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <AgentMarkdown text={text} streaming={busy && isLast} />
-        <AgentSources sources={sources} />
-        <p className="mt-4 text-xs leading-5 text-muted-foreground">{t("patientContextNote")}</p>
-        <div className="mt-4 flex items-center gap-1 text-muted-foreground">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8 rounded-lg"
-            aria-label={t("copyAnswer")}
-            onClick={() => void copyAnswer()}
-          >
-            <Copy className="size-4" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8 rounded-lg"
-            aria-label={t("markHelpful")}
-            onClick={() => toast.success(t("feedbackThanks"))}
-          >
-            <ThumbsUp className="size-4" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-8 rounded-lg"
-            aria-label={t("retryAnswer")}
-            disabled={busy}
-            onClick={onRetry}
-          >
-            <RefreshCw className="size-4" aria-hidden />
-          </Button>
-        </div>
-        {isLast && !busy ? <AgentFollowUps onAsk={onAsk} busy={busy} /> : null}
+    <>
+      <AgentMarkdown text={text} streaming={busy && isLast} />
+      <AgentSources sources={sources} />
+      <p className="mt-4 text-xs leading-5 text-muted-foreground">{t("patientContextNote")}</p>
+      <div className="mt-4 flex items-center gap-1 text-muted-foreground">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 rounded-lg"
+          aria-label={t("copyAnswer")}
+          onClick={() => void copyAnswer()}
+        >
+          <Copy className="size-4" aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 rounded-lg"
+          aria-label={t("markHelpful")}
+          onClick={() => toast.success(t("feedbackThanks"))}
+        >
+          <ThumbsUp className="size-4" aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 rounded-lg"
+          aria-label={t("retryAnswer")}
+          disabled={busy}
+          onClick={onRetry}
+        >
+          <RefreshCw className="size-4" aria-hidden />
+        </Button>
       </div>
-    </div>
+      {isLast && !busy ? <AgentFollowUps onAsk={onAsk} busy={busy} /> : null}
+    </>
   );
 }

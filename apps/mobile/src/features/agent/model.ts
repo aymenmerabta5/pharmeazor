@@ -1,20 +1,63 @@
+import type { EveTraceEntry } from "@/lib/eve-protocol";
+
+export type AgentCallKind = "tool" | "agent" | "skill";
+export type AgentCallState = "requested" | "running" | "completed" | "failed" | "stopped";
+export type AgentCallCountNoun = "passage" | "row" | "result";
+
+/** A fact about a call the transcript can state without interpreting it. */
+export type AgentCallDetail =
+  | { readonly kind: "query"; readonly text: string }
+  | { readonly kind: "count"; readonly noun: AgentCallCountNoun; readonly value: number };
+
+export interface AgentTraceReasoning {
+  readonly type: "reasoning";
+  readonly id: string;
+  readonly text: string;
+  readonly streaming: boolean;
+}
+
+export interface AgentTraceCall {
+  readonly type: "call";
+  readonly id: string;
+  readonly kind: AgentCallKind;
+  readonly label: string;
+  readonly state: AgentCallState;
+  readonly details: readonly AgentCallDetail[];
+  readonly error: string | null;
+}
+
+/** One step of a turn, in the order the model and the harness produced it. */
+export type AgentTraceStep = AgentTraceReasoning | AgentTraceCall;
+
 export interface ChatMessage {
   readonly id: number;
   readonly role: "assistant" | "user";
   readonly text: string;
+  readonly trace?: readonly AgentTraceStep[];
 }
 export interface AgentSuggestion {
   readonly key: string;
   readonly label: string;
   readonly question: string;
 }
-export type ConversationEvent = { kind: "user" | "assistant"; id: number; text: string };
+export type ConversationEvent =
+  | { kind: "user"; id: number; text: string }
+  | { kind: "assistant"; id: number; text: string; trace: readonly AgentTraceStep[] };
 
 const PLAN_TIER_NAMES: Readonly<Record<string, string>> = {
   basic: "Basic",
   standard: "Standard",
   pro: "Pro",
 };
+
+const COUNTED_OUTPUTS: readonly { readonly key: string; readonly noun: AgentCallCountNoun }[] = [
+  { key: "chunks", noun: "passage" },
+  { key: "passages", noun: "passage" },
+  { key: "products", noun: "row" },
+  { key: "rows", noun: "row" },
+  { key: "results", noun: "result" },
+];
+const TRACE_QUERY_LENGTH = 88;
 
 /** Turn a stored plan id into the short name shown beside the account. */
 export function planDisplayName(planId: string | null | undefined): string | null {
@@ -41,14 +84,134 @@ export function resolveAgentEntitlement(input: {
     ? { planId: "sponsored", subscribed: true }
     : { planId: null, subscribed: false };
 }
+
 export function conversationReducer(
   messages: readonly ChatMessage[],
   event: ConversationEvent,
 ): readonly ChatMessage[] {
   if (event.kind === "user") return [...messages, { id: event.id, role: "user", text: event.text }];
+  const next: ChatMessage = {
+    id: event.id,
+    role: "assistant",
+    text: event.text,
+    trace: event.trace,
+  };
   return messages.some((message) => message.id === event.id)
-    ? messages.map((message) =>
-        message.id === event.id ? { ...message, text: event.text } : message,
-      )
-    : [...messages, { id: event.id, role: "assistant", text: event.text }];
+    ? messages.map((message) => (message.id === event.id ? next : message))
+    : [...messages, next];
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function shorten(value: string): string {
+  const text = value.replace(/\s+/g, " ").trim();
+  return text.length > TRACE_QUERY_LENGTH ? `${text.slice(0, TRACE_QUERY_LENGTH - 1)}…` : text;
+}
+
+function humaniseCallName(name: string): string {
+  const value = name.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!value) return "";
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function parsedPreview(inputText: string): Record<string, unknown> | null {
+  if (!inputText.trim()) return null;
+  try {
+    return asRecord(JSON.parse(inputText));
+  } catch {
+    return null;
+  }
+}
+
+function queryText(entry: Extract<EveTraceEntry, { type: "call" }>): string {
+  const direct = asRecord(entry.input);
+  const query = typeof direct?.query === "string" ? direct.query : null;
+  if (query) return shorten(query);
+  const preview = parsedPreview(entry.inputText);
+  return typeof preview?.query === "string" ? shorten(preview.query) : "";
+}
+
+function callDetails(entry: Extract<EveTraceEntry, { type: "call" }>): AgentCallDetail[] {
+  const details: AgentCallDetail[] = [];
+  const query = queryText(entry);
+  if (query) details.push({ kind: "query", text: query });
+  const output = asRecord(entry.output);
+  if (!output) return details;
+  for (const counted of COUNTED_OUTPUTS) {
+    const value = output[counted.key];
+    if (!Array.isArray(value) || value.length === 0) continue;
+    // A register lookup reports how many rows matched even when it returns a page.
+    const total = output.total;
+    const count =
+      typeof total === "number" && Number.isFinite(total) && total > value.length
+        ? total
+        : value.length;
+    details.push({ kind: "count", noun: counted.noun, value: count });
+    break;
+  }
+  return details;
+}
+
+/**
+ * What the turn did, ready to render.
+ *
+ * Eve already decides which calls a reader should see: task controls and calls
+ * whose tool set `label: false` stay out, because they describe bookkeeping
+ * rather than work on the answer.
+ */
+export function agentTrace(entries: readonly EveTraceEntry[]): AgentTraceStep[] {
+  const steps: AgentTraceStep[] = [];
+  for (const entry of entries) {
+    if (entry.type === "reasoning") {
+      steps.push({
+        type: "reasoning",
+        id: entry.id,
+        text: entry.text,
+        streaming: entry.streaming,
+      });
+      continue;
+    }
+    if (entry.hidden || entry.kind === "control") continue;
+    steps.push({
+      type: "call",
+      id: entry.id,
+      kind: entry.kind,
+      label: entry.label?.trim() || humaniseCallName(entry.name),
+      state: entry.state,
+      details: callDetails(entry),
+      error: entry.error?.trim() || null,
+    });
+  }
+  return steps;
+}
+
+export function isRunningCall(state: AgentCallState): boolean {
+  return state === "requested" || state === "running";
+}
+
+export function isStoppedCall(state: AgentCallState): boolean {
+  return state === "failed" || state === "stopped";
+}
+
+/** The call the turn is waiting on right now, if any. */
+export function runningTraceCall(
+  steps: readonly AgentTraceStep[],
+): Extract<AgentTraceStep, { type: "call" }> | null {
+  for (let index = steps.length - 1; index >= 0; index -= 1) {
+    const step = steps[index];
+    if (step?.type === "call" && isRunningCall(step.state)) return step;
+  }
+  return null;
+}
+
+/** The reasoning block still arriving at the end of the trace, if any. */
+export function trailingReasoning(
+  steps: readonly AgentTraceStep[],
+): Extract<AgentTraceStep, { type: "reasoning" }> | null {
+  const last = steps[steps.length - 1];
+  return last?.type === "reasoning" && last.streaming ? last : null;
 }
