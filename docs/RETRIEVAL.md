@@ -1,9 +1,9 @@
 # Retrieval (RAG) strategy
 
-Status: **implemented** — dense + BM25 + RRF + optional cross-encoder reranker,
-with the evaluation baseline still to be established. This document is the design
-contract for retrieval in pharmeazor. It exists so that the first implementation follows a measured,
-maintained strategy instead of a re-invented one.
+Status: **implemented** — dense + BM25 + RRF, a published Neo4j graph arm,
+and an optional cross-encoder reranker. The lexical baseline is measured; the
+hybrid and graph paths are smoke-tested, not yet scored against gold labels.
+This document is the design contract for retrieval in pharmeazor.
 
 Retrieval is not a GhostInit capability in this configuration. It is an
 owner-approved extension assembled from the packages already in this
@@ -14,21 +14,23 @@ repository.
 The strategy is a four-stage retrieval pipeline with an adaptive agent on top:
 
 ```text
-extract → chunk → contextualize → embed + index → hybrid retrieve → rerank → compose → cite
+extract → chunk → contextualize → embed + index → hybrid + graph retrieve → rerank → compose → cite
 ```
 
 1. **Contextualize at ingest.** Prepend a short model-written note that situates
    each chunk inside its source document, and index the contextualized text in
    both the dense and the lexical arm.
 2. **Retrieve hybrid.** Dense vectors (pgvector) and lexical terms (a BM25
-   postings index) in parallel, fused with Reciprocal Rank Fusion.
+   postings index) in parallel, fused with Reciprocal Rank Fusion, plus a third
+   RRF list from the published Neo4j projection when it is configured.
 3. **Rerank.** A cross-encoder reorders the fused candidates down to the
    handful that actually reach the model.
 4. **Answer adaptively.** The agent decides whether to retrieve at all, cites
    chunk identifiers, and abstains when the evidence is insufficient.
 
-Storage stays in the PostgreSQL the application already runs. There is no
-second datastore.
+The corpus and both index arms stay in the PostgreSQL the application already
+runs. Neo4j holds only a derived, rebuildable projection of the register; it is
+not a second source of truth and a graph outage degrades to the hybrid result.
 
 ## Why this shape
 
@@ -158,12 +160,13 @@ from the signed PGDG apt repository that image already trusts.
 
 ```bash
 docker compose --env-file .env.local up -d postgres  # builds the image on first run
-docker compose --env-file .env.local up -d neo4j     # optional graph target
+docker compose --env-file .env.local up -d neo4j     # graph target for the retrieval arm
 ```
 
 Compose interpolation is fail-closed for the Neo4j credentials, so add the
 `NEO4J_*` variables from `.env.example` to `.env.local` before running either
-command. Starting Neo4j does not import graph data; population remains
+command. Starting Neo4j does not import graph data: the registry projection is
+written by `retrieval:graph:apply`, and extracted candidates remain
 approval-gated.
 
 Two paths register the extension in a database:
@@ -181,7 +184,7 @@ unchanged.
 `ghostinit sync` may rewrite the compose file. It is the main local compose
 file: the pgvector service, Neo4j 5, Redis, and the Upstash-compatible REST
 proxy all live in it, with the third-party images pinned by digest. Starting
-Neo4j does not import graph data; population remains approval-gated. Restore
+Neo4j does not import graph data; `retrieval:graph:apply` does that. Restore
 the compose file from version control after a regeneration rather than
 splitting it again.
 
@@ -392,37 +395,28 @@ The current slice owns stages 1 to 3 and exposes them to the agent. The
 this repository.
 
 A separate, additive `graph-evidence-v1` profile lives in
-`packages/modules/src/retrieval/graph-chunk.ts` and is documented in
-[GRAPH_CHUNKING_PROFILE.md](./GRAPH_CHUNKING_PROFILE.md). It prepares exact
-source-mapped evidence units for the proposed graph schema. The offline
-`retrieval:graph:export` worker writes versioned evidence files with source and
-output checksums. The additive `retrieval:entities:export` worker then writes
-candidate-only entity mentions and structured observations with exact spans and
-provenance. The downstream `retrieval:relationships:export` worker writes
-candidate-only relationships whose endpoints reference those mentions or
-observations and whose support is either an exact text span or an explicit
-structured row. The parallel `retrieval:links:export` worker groups candidate
-mentions and observations into confident, ambiguous, and unresolved candidate
-clusters without creating canonical entities. The approval-gated
-`retrieval:graph:import` worker validates those artifacts and can build or apply
-an ontology-mapped Neo4j plan. Its default validation mode is read-only; `--plan`
-and `--apply` require a recorded approval artifact matching exact checksums.
-`retrieval:graph:evaluate` is independent of Neo4j and the approval gate: it
-validates artifact evidence and computes entity, relationship, and entity-link
-metrics when manually labelled gold data exists. No gold labels are committed.
-None of these commands feeds the hybrid index, alters chunk IDs, resolves
-entities, or publishes unapproved relationships. They produce evidence and an
-import plan; the optional read path described below is a separate,
-disabled-by-default retrieval arm that serves only fully published records. The
-temporary mention, relationship, and link taxonomies require Person 1 review
-before canonical use.
+`packages/modules/src/retrieval/graph-chunk.ts`. It prepares exact source-mapped
+evidence units for the graph, offline, and never feeds the hybrid index or alters
+a chunk id. The `retrieval:graph:export`, `retrieval:entities:export`,
+`retrieval:relationships:export` and `retrieval:links:export` workers write
+candidate-only artifacts with exact spans and provenance; they never create
+canonical entities or publish a relationship. The approval-gated
+`retrieval:graph:import` worker is read-only by default, and `--plan`/`--apply`
+require a recorded approval artifact matching exact checksums. No approval is
+recorded in this repository, so no candidate is published. The design history
+and the candidate taxonomies are in [`archive/`](./archive/README.md); their
+review remains outstanding.
+
+The graph _retrieval_ path does not depend on those candidates. It reads the
+deterministic register projection described in [KG.md](./KG.md) and in the graph
+arm below.
 
 ```text
 offline:  manifest.jsonl -> structure-aware chunker -> contextual note
           -> BGE-M3 embed -> pgvector halfvec(1024) + BM25 postings
 online:   query -> BGE-M3 embed ─┬─> dense search (cosine, HNSW)
                                  ├─> BM25 search (postings, k1=1.2, b=0.75)
-                                 └─> graph evidence (optional, published only)
+                                 └─> graph (anchors + evidence, published only)
           -> reciprocal rank fusion (k=60) -> cross-encoder rerank -> top-k
           -> injection scan -> citation-labelled passages
 ```
@@ -436,6 +430,8 @@ online:   query -> BGE-M3 embed ─┬─> dense search (cosine, HNSW)
 | Idempotent DDL                | `packages/database/src/workers/database/ensure-retrieval.ts`                 |
 | Postgres hybrid adapter       | `packages/api/src/adapters/retrieval/postgres.ts`                            |
 | Graph reader and bridge       | `packages/api/src/adapters/retrieval/{graph,graph-evidence,graph-bridge}.ts` |
+| Graph schema and builder      | `packages/modules/src/retrieval/kg/graph/`                                   |
+| Graph build, apply, verify    | `packages/api/src/workers/retrieval/{build,apply,verify}-registry-graph.ts`  |
 | Graph publication gate        | `packages/modules/src/retrieval/kg/population/graph-publication.ts`          |
 | Embedding and reranker HTTP   | `packages/api/src/adapters/retrieval/{embedding,reranker}.ts`                |
 | Composition root              | `packages/api/src/composition/retrieval.ts`                                  |
@@ -483,6 +479,11 @@ bun run retrieval:import-aliases               # brand -> substance expansion ta
 bun run retrieval:import-aliases -- --dry-run
 bun run retrieval:import-registry              # merge the two register catalogues
 bun run retrieval:import-registry -- --dry-run
+bun run retrieval:graph:build -- --dry-run          # validate the registry graph; write nothing
+bun run retrieval:graph:build                       # write the deterministic graph artifact
+bun run retrieval:graph:apply                       # verify the artifact and print the Neo4j plan
+bun run retrieval:graph:apply -- --apply            # write the registry graph to Neo4j
+bun run retrieval:graph:verify                      # compare Neo4j against the artifact; read-only
 bun run retrieval:graph:export -- --dry-run     # validate graph evidence chunks; write nothing
 bun run retrieval:graph:export                  # write versioned graph evidence files
 bun run retrieval:entities:export -- --dry-run        # validate candidate entity extraction; write nothing
@@ -623,13 +624,20 @@ never an indication, a dose, or a recommendation. A `withdrawn` or
 `total` reports how many rows match before the page limit, so "how many
 paracetamol products are registered" is answerable without paging.
 
-### Optional graph arm
+### Graph arm
 
-The graph arm is a third RRF list beside dense and BM25. It is disabled by
-default (`RETRIEVAL_GRAPH_ENABLED=false`) and runs only when a Neo4j target is
-configured. It never replaces the hybrid pipeline: a graph outage is caught by
+The graph arm is the third RRF list beside dense and BM25. It is on by default
+whenever Neo4j is configured; `RETRIEVAL_GRAPH_ENABLED=false` is the explicit
+off switch. It never replaces the hybrid pipeline: a graph outage is caught by
 the service, recorded as `diagnostics.graph = "failed"`, and the hybrid result
 is returned. A graph-only candidate survives when both hybrid arms are empty.
+
+The graph is a derived projection of the Postgres register, rebuilt
+deterministically from `retrieval_products`, `retrieval_documents`, the
+collection lab's medicine map and the source registry. It is not a second source
+of truth, no model writes to it, and deleting it loses no fact.
+[KG.md](./KG.md) is the normative contract: nine nodes, nine edges, canonical
+ids, and the build/apply/verify commands.
 
 **Published only.** The reader starts from `GraphEntity` nodes whose label or
 aliases contain a query term, expands one hop, and returns text evidence only
@@ -645,30 +653,38 @@ observationState = "promoted"
 The Cypher predicate is the first gate and `isPublishedGraphRecord` re-checks
 every returned row in TypeScript, so a future query edit cannot widen what is
 served. Candidate, quarantined, superseded, and retracted records never enter
-the candidate set. A one-hop neighbour scores half the strongest seed; evidence
-inherits its entity score, and the same quote attached to several entities is
-counted once at the strongest score.
+the candidate set. A one-hop neighbour scores half the strongest seed.
 
-**Exact-quote bridge.** Graph evidence is joined to the hybrid index by
-`artifactId` plus the exact evidence `quote` contained in the raw
+**Seed terms.** The seed is a substring test on folded labels and aliases, not a
+scored lexical search, so the graph drops terms that cannot name an entity:
+measurements (`1000`), function words (`de`, `pour`, `une`), and generic section
+words (`traitement`, `posologie`, `indication`). `CONTAINS` has no IDF; without
+that filter `de` matches `acide`, `codéine` and `hydrochlorothiazide`, and `mal`
+matches `MALEATE`, which pulls unrelated dossiers into the arm. The lexical arm
+keeps those terms because BM25 already discounts them. The ontology has no
+indication edge, so an indication-only query such as
+`traitement de l'hypertension` produces no anchors; the class is reachable as
+`antihypertenseur`.
+
+**Two bridges.** Evidence attached as `HAS_EVIDENCE` text spans joins on
+`artifactId` plus the exact evidence `quote` contained in raw
 `retrieval_chunks.content`. `legacyChunkId` is diagnostic only: the same id can
 describe different text in the graph and hybrid profiles, so it is never a
-lookup key. The bridge applies every `RetrievalFilter`, the active embedding
-model, and `injection_risk = false` inside the SQL query before ranking, then
-re-checks exact inclusion in code. It cannot read a chunk the hybrid arms could
-not read.
+lookup key. Graph anchors also carry the dossier ids they resolved to
+(`medicineIds`), and the structural bridge selects the chunks of those dossiers.
+The anchor resolves the dossier; the query terms order the passages inside it:
+first by distinct matching terms in `retrieval_chunk_terms`, then
+`authority_level ASC, ordinal ASC`; chunks that match no term follow. A
+chunk reachable from several anchors takes the strongest anchor score. The
+anchor bridge is what makes a registry-only graph useful: a brand the corpus
+never spells out still reaches the right dossier, without inventing evidence
+that does not exist. Both bridges apply every `RetrievalFilter`, the active
+embedding model and `injection_risk = false` inside SQL before ranking.
 
 **Scores and diagnostics.** Graph candidates are capped at
 `RETRIEVAL_LIMITS.graphCandidates` (30) and fused by rank like the other arms.
 Returned chunks expose `scores.graph` and `scores.graphRank`; diagnostics expose
 `graph` (`applied`, `disabled`, or `failed`) and `graphCandidates`.
-
-The arm is deliberately inert today. The importer writes candidate records
-(`reviewState: "approved_candidate"`, `observationState: "quarantined"`) and no
-`publicationState`, and no publication stage exists in this repository. Enabling
-the arm without published data therefore returns an empty graph list and leaves
-the hybrid answer unchanged. Do not fabricate a publication state to populate
-it.
 
 ### Serving the models
 
@@ -692,6 +708,11 @@ documents in different embedding spaces.
 | `retrieval-embeddings` | `BAAI/bge-m3`             | 8081 |
 | `retrieval-reranker`   | `BAAI/bge-reranker-v2-m3` | 8082 |
 
+The reranker declares `depends_on` the embedding service's health, so a compose
+start serializes the two CUDA backends. Starting both at once can leave the
+second one stuck in backend startup on WSL, where the container never answers
+its healthcheck even though the GPU has free memory.
+
 Measured on an RTX 3060: TEI's vectors match the ones already indexed at cosine
 0.9996 minimum / 0.9998 mean (TEI approximates GeLU with tanh), and the
 reranker separates a matching indication from an unrelated one at 0.99 vs 0.09.
@@ -713,32 +734,33 @@ reranker.
 
 Server-only variables, read by `packages/api/src/adapters/retrieval/config.ts`:
 
-| Variable                          | Default                                             | Meaning                                                                  |
-| --------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
-| `RETRIEVAL_EMBEDDING_URL`         | required                                            | BGE-M3 endpoint, TEI `/embed` or OpenAI `/v1/embeddings`                 |
-| `RETRIEVAL_EMBEDDING_MODE`        | `tei`                                               | `tei` or `openai`                                                        |
-| `RETRIEVAL_EMBEDDING_MODEL`       | `BAAI/bge-m3`                                       | Stored on every chunk; changing it forces re-embedding                   |
-| `RETRIEVAL_EMBEDDING_DIMENSIONS`  | `1024`                                              | Must stay 1024 to match the `halfvec` column                             |
-| `RETRIEVAL_EMBEDDING_API_KEY`     | unset                                               | Sent as `Authorization: Bearer` when set                                 |
-| `RETRIEVAL_EMBEDDING_TIMEOUT_MS`  | `20000`                                             | Per-request timeout                                                      |
-| `RETRIEVAL_EMBEDDING_BATCH_SIZE`  | `16`                                                | Texts per request, capped at 64                                          |
-| `RETRIEVAL_RERANKER_URL`          | unset                                               | TEI `/rerank`; unset returns fusion order                                |
-| `RETRIEVAL_RERANKER_MODEL`        | `BAAI/bge-reranker-v2-m3`                           | Model name reported in diagnostics                                       |
-| `RETRIEVAL_RERANKER_API_KEY`      | unset                                               | Sent as `Authorization: Bearer` when set                                 |
-| `RETRIEVAL_RERANKER_TIMEOUT_MS`   | `10000`                                             | Per-request timeout, applied to each batch                               |
-| `RETRIEVAL_RERANKER_BATCH_SIZE`   | `32`                                                | Documents per request, capped at 64; match TEI's `max_client_batch_size` |
-| `RETRIEVAL_REQUIRE_RERANK`        | `false`                                             | Fail the request instead of degrading                                    |
-| `RETRIEVAL_GRAPH_ENABLED`         | `false`                                             | Enable the optional published-graph arm; requires Neo4j credentials      |
-| `RETRIEVAL_GRAPH_TIMEOUT_MS`      | `3000`                                              | Per-transaction Neo4j timeout; a slow graph degrades to hybrid           |
-| `RETRIEVAL_GRAPH_ENTITY_LIMIT`    | `24`                                                | Seed entities matched from the query                                     |
-| `RETRIEVAL_GRAPH_NEIGHBOR_LIMIT`  | `48`                                                | One-hop published neighbours                                             |
-| `RETRIEVAL_GRAPH_EVIDENCE_LIMIT`  | `160`                                               | Text-span evidence rows read from Neo4j                                  |
-| `RETRIEVAL_GRAPH_CHUNK_LIMIT`     | `200`                                               | Chunks the exact-quote bridge may inspect                                |
-| `RETRIEVAL_GRAPH_CANDIDATE_LIMIT` | `30`                                                | Graph candidates handed to fusion                                        |
-| `RETRIEVAL_EMBEDDING_MODEL_DIR`   | `./tooling/embedding-lab/models/bge-m3`             | Compose-only host path mounted at `/data`                                |
-| `RETRIEVAL_RERANKER_MODEL_DIR`    | `./tooling/embedding-lab/models/bge-reranker-v2-m3` | Compose-only host path mounted at `/data`                                |
+| Variable                          | Default                                             | Meaning                                                                     |
+| --------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------- |
+| `RETRIEVAL_EMBEDDING_URL`         | required                                            | BGE-M3 endpoint, TEI `/embed` or OpenAI `/v1/embeddings`                    |
+| `RETRIEVAL_EMBEDDING_MODE`        | `tei`                                               | `tei` or `openai`                                                           |
+| `RETRIEVAL_EMBEDDING_MODEL`       | `BAAI/bge-m3`                                       | Stored on every chunk; changing it forces re-embedding                      |
+| `RETRIEVAL_EMBEDDING_DIMENSIONS`  | `1024`                                              | Must stay 1024 to match the `halfvec` column                                |
+| `RETRIEVAL_EMBEDDING_API_KEY`     | unset                                               | Sent as `Authorization: Bearer` when set                                    |
+| `RETRIEVAL_EMBEDDING_TIMEOUT_MS`  | `20000`                                             | Per-request timeout                                                         |
+| `RETRIEVAL_EMBEDDING_BATCH_SIZE`  | `16`                                                | Texts per request, capped at 64                                             |
+| `RETRIEVAL_RERANKER_URL`          | unset                                               | TEI `/rerank`; unset returns fusion order                                   |
+| `RETRIEVAL_RERANKER_MODEL`        | `BAAI/bge-reranker-v2-m3`                           | Model name reported in diagnostics                                          |
+| `RETRIEVAL_RERANKER_API_KEY`      | unset                                               | Sent as `Authorization: Bearer` when set                                    |
+| `RETRIEVAL_RERANKER_TIMEOUT_MS`   | `10000`                                             | Per-request timeout, applied to each batch                                  |
+| `RETRIEVAL_RERANKER_BATCH_SIZE`   | `32`                                                | Documents per request, capped at 64; match TEI's `max_client_batch_size`    |
+| `RETRIEVAL_REQUIRE_RERANK`        | `false`                                             | Fail the request instead of degrading                                       |
+| `RETRIEVAL_GRAPH_ENABLED`         | on when Neo4j is configured                         | `false` disables the published-graph arm; `true` requires Neo4j credentials |
+| `RETRIEVAL_GRAPH_TIMEOUT_MS`      | `3000`                                              | Per-transaction Neo4j timeout; a slow graph degrades to hybrid              |
+| `RETRIEVAL_GRAPH_ENTITY_LIMIT`    | `24`                                                | Seed entities matched from the query                                        |
+| `RETRIEVAL_GRAPH_NEIGHBOR_LIMIT`  | `48`                                                | One-hop published neighbours                                                |
+| `RETRIEVAL_GRAPH_EVIDENCE_LIMIT`  | `160`                                               | Text-span evidence rows read from Neo4j                                     |
+| `RETRIEVAL_GRAPH_CHUNK_LIMIT`     | `200`                                               | Chunks each graph bridge may inspect                                        |
+| `RETRIEVAL_GRAPH_CANDIDATE_LIMIT` | `30`                                                | Graph candidates handed to fusion                                           |
+| `RETRIEVAL_EMBEDDING_MODEL_DIR`   | `./tooling/embedding-lab/models/bge-m3`             | Compose-only host path mounted at `/data`                                   |
+| `RETRIEVAL_RERANKER_MODEL_DIR`    | `./tooling/embedding-lab/models/bge-reranker-v2-m3` | Compose-only host path mounted at `/data`                                   |
 
-Enabling the graph arm without `NEO4J_HTTP_URL`, `NEO4J_USER`, and
+The default enables the arm when `NEO4J_HTTP_URL` is a real URL. An explicit
+`RETRIEVAL_GRAPH_ENABLED=true` without `NEO4J_HTTP_URL`, `NEO4J_USER`, and
 `NEO4J_PASSWORD` fails closed with `RETRIEVAL_NOT_CONFIGURED`; placeholder
 values are rejected. `NEO4J_DATABASE` defaults to `neo4j`.
 
@@ -754,6 +776,6 @@ name and revision come from the artifact manifest.
   next tuning workstream, not a model upgrade.
 - Query reformulation. The agent gets one tool call budget, not a retrieval
   loop; add a second round only when the golden set shows multi-hop misses.
-- Graph retrieval quality has no measured baseline. The arm is inert until a
-  publication stage promotes reviewed records; measure it against the hybrid
-  baseline on the golden set before enabling it for production traffic.
+- Graph retrieval quality has no measured baseline yet. The arm serves the
+  register projection by default; measure it against the hybrid baseline on the
+  golden set before claiming a lift, and see `KG.md` for the coverage limits.

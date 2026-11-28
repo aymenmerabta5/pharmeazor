@@ -7,9 +7,10 @@
  * "quarantined"`) and no publication state at all, so a strict reader is safe
  * and inert until a separate publication stage promotes reviewed records.
  *
- * The vocabulary mirrors `docs/GRAPH_SCHEMA.md` section 2.5. Keep the reader
- * and the eventual publisher on these constants instead of repeating string
- * literals in Cypher and in TypeScript.
+ * The vocabulary mirrors the archived `docs/archive/GRAPH_SCHEMA.md` section
+ * 2.5 and the live contract in `docs/KG.md`. Keep the reader and the eventual
+ * publisher on these constants instead of repeating string literals in Cypher
+ * and in TypeScript.
  */
 
 export const GRAPH_PUBLICATION_STATES = [

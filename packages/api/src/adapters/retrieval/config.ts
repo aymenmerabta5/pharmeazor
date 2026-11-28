@@ -48,8 +48,9 @@ export interface RetrievalRuntimeConfig {
   readonly embedding: EmbeddingRuntimeConfig;
   readonly reranker: RerankerRuntimeConfig | null;
   /**
-   * Null unless `RETRIEVAL_GRAPH_ENABLED=true`. The graph arm is optional and
-   * disabled by default; enabling it without a Neo4j target is a configuration
+   * Null when the graph arm is disabled. The arm is on by default when a real
+   * `NEO4J_HTTP_URL` is configured; `RETRIEVAL_GRAPH_ENABLED=false` turns it
+   * off, and an explicit `true` without a Neo4j target is a configuration
    * error, not a silent no-op.
    */
   readonly graph: GraphRuntimeConfig | null;
@@ -79,7 +80,7 @@ function readGraphRuntimeConfig(env: NodeJS.ProcessEnv): GraphRuntimeConfig {
   if (!url || !user || !password) {
     throw new RetrievalError(
       "RETRIEVAL_NOT_CONFIGURED",
-      "RETRIEVAL_GRAPH_ENABLED is true but NEO4J_HTTP_URL, NEO4J_USER, and NEO4J_PASSWORD are not all set",
+      "Graph retrieval is enabled but NEO4J_HTTP_URL, NEO4J_USER, and NEO4J_PASSWORD are not all set; set RETRIEVAL_GRAPH_ENABLED=false to disable the arm",
     );
   }
   if (!/^https?:\/\//i.test(url)) {
@@ -213,10 +214,24 @@ export function readRetrievalRuntimeConfig(
       ),
     },
     reranker,
-    graph:
-      (trimmed(env.RETRIEVAL_GRAPH_ENABLED) ?? "false").toLowerCase() === "true"
-        ? readGraphRuntimeConfig(env)
-        : null,
+    graph: graphEnabled(env) ? readGraphRuntimeConfig(env) : null,
     requireRerank: (trimmed(env.RETRIEVAL_REQUIRE_RERANK) ?? "false").toLowerCase() === "true",
   };
+}
+
+/**
+ * Graph retrieval is on by default whenever Neo4j is configured.
+ *
+ * `RETRIEVAL_GRAPH_ENABLED=false` is the explicit off switch. An explicit
+ * `true` still validates every Neo4j variable and fails loudly, while the
+ * default only turns on when a real URL is present: a placeholder in a fresh
+ * `.env.local` must not take retrieval down.
+ */
+function graphEnabled(env: NodeJS.ProcessEnv): boolean {
+  const flag = (trimmed(env.RETRIEVAL_GRAPH_ENABLED) ?? "").toLowerCase();
+  if (flag === "false") return false;
+  if (flag === "true") return true;
+  const url = trimmed(env.NEO4J_HTTP_URL);
+  if (!url) return false;
+  return !/REPLACE_WITH|CHANGE_ME/iu.test(url);
 }

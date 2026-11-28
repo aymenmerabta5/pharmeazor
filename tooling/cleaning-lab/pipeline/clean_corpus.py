@@ -757,11 +757,21 @@ def run(
     for group in xlsx_groups:
         path = group["abs_path"]
         collected_at = _latest_date(group["collected_ats"])
-        records = parse_nomenclature(path, medicines)
+        nomenclature_source = settings.source_info("SANTE_MSP")
+        records = parse_nomenclature(
+            path,
+            medicines,
+            authority_level=nomenclature_source["authority_level"],
+        )
         for record in records:
             record["source_file"] = group["rel_path"]
         structured_artifacts.append(
-            write_nomenclature_outputs(records, structured_dir, collected_at=collected_at)
+            write_nomenclature_outputs(
+                records,
+                structured_dir,
+                collected_at=collected_at,
+                authority_level=nomenclature_source["authority_level"],
+            )
         )
         source_document_ids: dict[str, list[str]] = defaultdict(list)
         for row in group["rows"]:

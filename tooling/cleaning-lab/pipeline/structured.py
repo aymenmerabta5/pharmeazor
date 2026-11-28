@@ -206,7 +206,12 @@ def _find_header_row(rows: list[tuple[Any, ...]]) -> int | None:
     return None
 
 
-def parse_nomenclature(path: Path, medicines: list[Medicine]) -> list[dict[str, Any]]:
+def parse_nomenclature(
+    path: Path,
+    medicines: list[Medicine],
+    *,
+    authority_level: int = 1,
+) -> list[dict[str, Any]]:
     workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
     matcher = MedicineMatcher(medicines)
     records: list[dict[str, Any]] = []
@@ -250,7 +255,7 @@ def parse_nomenclature(path: Path, medicines: list[Medicine]) -> list[dict[str, 
             )
             record["in_scope"] = bool(record["medicine_ids"])
             record["is_combination"] = bool(re.search(r"[/+]", str(record.get("dci") or "")))
-            record["authority_level"] = 2
+            record["authority_level"] = authority_level
             record["product_uid"] = stable_id(
                 "SANTE_MSP",
                 sheet.title,
@@ -270,6 +275,7 @@ def write_nomenclature_outputs(
     output_dir: Path,
     *,
     collected_at: str | None,
+    authority_level: int = 1,
 ) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     csv_path = output_dir / "nomenclature_products.csv"
@@ -326,7 +332,7 @@ def write_nomenclature_outputs(
         "jsonl_path": str(jsonl_path),
         "rows": len(records),
         "source_id": "SANTE_MSP",
-        "authority_level": 2,
+        "authority_level": authority_level,
         "medicine_ids": sorted(
             {med for record in records for med in (record.get("medicine_ids") or [])}
         ),

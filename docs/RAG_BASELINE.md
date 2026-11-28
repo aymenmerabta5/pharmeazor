@@ -7,10 +7,11 @@ exist.
 
 The short version: the corpus has 414 verified documents from four sources,
 including two official Algerian sources. The offline lexical baseline is
-committed and reproducible. Contextual retrieval and a reranker are
-implemented; graph retrieval is not. The dense arm is implemented but could not
-be measured because the BGE-M3 artifact is absent from R2 and the local
-checkout. No LLM-as-a-Judge was used anywhere in this measurement.
+committed and reproducible. Contextual retrieval and a reranker are implemented.
+A deterministic Neo4j projection of the register is the third retrieval arm and
+is on by default. The dense arm is implemented and indexed; this report's
+measured numbers remain the lexical baseline, not a hybrid quality claim. No
+LLM-as-a-Judge was used anywhere in this measurement.
 
 ## Sources
 
@@ -22,7 +23,7 @@ authority levels and collection methods come from
 | Source      | Type                                 | Authority | Jurisdiction  | Language | Verified docs | Collection method                  | Collected  | Role                            |
 | ----------- | ------------------------------------ | --------- | ------------- | -------- | ------------: | ---------------------------------- | ---------- | ------------------------------- |
 | `ANPP_RCP`  | Official Algerian agency (ANPP)      | 1         | Algeria       | fr       |            36 | Automated HTTP requests, 3 s delay | 2026-11-20 | Algerian SmPC (RCP)             |
-| `SANTE_MSP` | Official Algerian Ministry of Health | 2         | Algeria       | fr       |            39 | Manual download of the list page   | 2026-11-20 | Algerian nomenclature           |
+| `SANTE_MSP` | Official Algerian Ministry of Health | 1         | Algeria       | fr       |            39 | Manual download of the list page   | 2026-11-20 | Algerian nomenclature           |
 | `BDPM_FR`   | Foreign institutional (French MoH)   | 3         | France        | fr       |           190 | Automated HTTP requests, 3 s delay | 2026-11-20 | French SmPC and nomenclature    |
 | `DAILYMED`  | Foreign institutional (US NLM/FDA)   | 3         | United States | en       |           149 | Automated HTTP requests, 3 s delay | 2026-11-20 | US FDA approved labelling (SPL) |
 | **Total**   |                                      |           |               |          |       **414** |                                    |            |                                 |
@@ -111,22 +112,61 @@ Outputs are committed at
 
 ## Enhancement status
 
-| Enhancement          | Exists? | Evidence                                                                                                             | Measured here?        |
-| -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| Contextual retrieval | Yes     | `packages/api/src/workers/retrieval/contextualize.ts`; notes consumed by `ingest.ts`; `docs/CONTEXTUAL_RETRIEVAL.md` | Yes, lexical arm only |
-| Reranker             | Yes     | `packages/api/src/adapters/retrieval/reranker.ts`, `BAAI/bge-reranker-v2-m3` over TEI `/rerank`                      | No                    |
-| Graph retrieval      | No      | Not implemented; `AGENTS.md` explicitly lists it as a non-goal                                                       | No                    |
-| Dense/hybrid arm     | Yes     | `packages/api/src/adapters/retrieval/precomputed.ts` + pgvector schema                                               | No                    |
+| Enhancement          | Exists? | Evidence                                                                                                                        | Measured here?        |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| Contextual retrieval | Yes     | `packages/api/src/workers/retrieval/contextualize.ts`; notes consumed by `ingest.ts`; `docs/RETRIEVAL.md` §Contextual retrieval | Yes, lexical arm only |
+| Reranker             | Yes     | `packages/api/src/adapters/retrieval/reranker.ts`, `BAAI/bge-reranker-v2-m3` over TEI `/rerank`                                 | Yes, live probe       |
+| Graph retrieval      | Yes     | `docs/KG.md`; `packages/modules/src/retrieval/kg/graph/`; `packages/api/src/adapters/retrieval/graph*.ts`                       | Yes, live probe       |
+| Dense/hybrid arm     | Yes     | `packages/api/src/adapters/retrieval/precomputed.ts` + pgvector schema; 7,245 chunks on `BAAI/bge-m3`                           | Yes, live probe       |
 
-The baseline is therefore a **pre-reranker, pre-dense, pre-generation**
-measurement. It is not evidence about the hybrid pipeline's quality. The
-reranker needs a running TEI endpoint and the dense arm needs the BGE-M3
-artifact; neither was available for this run.
+The lexical numbers above are the only labelled measurement. The live probe
+exercises the full dense + lexical + graph + rerank path, but it is a smoke test
+of behaviour, not a labelled quality score.
 
-## Artifact status
+## Graph arm live check
 
-The dense arm and the end-to-end vector import are blocked by the artifact, not
-by the code:
+Run 2026-11-28 against the local Neo4j projection (3,164 nodes / 14,821 edges)
+and the 7,245-chunk corpus, with TEI embeddings and reranker running. The probe
+compared the composed service with the graph arm on and off.
+
+| Query                            | Graph anchors                                                              | Observed result                                                                                                  |
+| -------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `Doliprane 1000 posologie`       | `doc:MED001__SRC_ANPP_RCP__DOC002`, `product:*` → MED001                   | Resolves the brand to the ANPP RCP dossier; top-5 unchanged                                                      |
+| `Augmentin`                      | 6 `product:*` anchors, every one → MED013 + MED014                         | Alias layer marks the brand ambiguous and does not expand; the graph is the only arm that connects both dossiers |
+| `antibiotique pour une angine`   | 6 `class:J01*` anchors → MED013, MED015–MED017, MED019, MED022             | Class traversal returns the antibiotic dossiers; top-5 unchanged                                                 |
+| `antibiotique`                   | same 6 `class:J01*` anchors                                                | Adds a graph-only MED023 package chunk at rank 5                                                                 |
+| `anti-inflammatoire mal de dent` | 6 `class:M01*` anchors → MED002, MED003, MED004, MED005, MED007, MED008    | Adds a graph-only MED003 pharmacodynamics chunk to the top-5                                                     |
+| `antihypertenseur`               | 6 `class:C02/C03/C07*` anchors → MED035–MED040                             | Class traversal returns the antihypertensive dossiers; top-5 unchanged                                           |
+| `Saidal`                         | holder `org:*` → `product:*` across MED001, MED002, MED003, MED013, MED030 | Holder traversal adds a graph-only MED030 SANTE MSP nomenclature chunk to rank 2                                 |
+| `suppositoire`                   | `doc:*` → MED001/MED008, `product:*` → MED003                              | Dose-form traversal reaches the suppository dossiers; top-5 unchanged                                            |
+| `traitement de l'hypertension`   | none                                                                       | The ontology has no indication edge; the graph correctly abstains                                                |
+| `metformine`, `ventoline`        | none                                                                       | Out-of-corpus controls produce no anchors                                                                        |
+| Arabic queries                   | none                                                                       | No lexical candidates and no anchors; Arabic retrieval is not implemented                                        |
+
+The first run exposed a real precision bug: `de` matched `acide`, `codéine` and
+`hydrochlorothiazide`, and `mal` matched `MALEATE`, so `anti-inflammatoire mal de
+dent` seeded antihypertensive products. Dropping function words and generic
+section words from the graph seed (the lexical arm keeps them) changed those
+anchors to the correct `M01*` NSAID classes. The regression tests are in
+`packages/api/tests/retrieval-graph.test.ts`.
+
+The probe also shows the remaining seed limitation: matching is a substring
+test, so `doliprane` also seeds the `CODOLIPRANE` documents of MED011. That is a
+related combination, not a wrong dossier, but it is a false positive a
+token-boundary matcher would remove. It is documented in `KG.md` rather than
+hidden by widening the stopword list.
+
+This is evidence that the graph resolves entities, classes, dose forms and
+holders. It is not a labelled precision/recall measurement, and it does not show
+a lift on indication-only questions, which the graph contract does not model.
+
+## Artifact status (baseline run)
+
+At the time of the lexical baseline, the dense arm and the end-to-end vector
+import were blocked by the artifact, not by the code. The local database has
+since been embedded and imported (7,245 chunks on `BAAI/bge-m3`), which is what
+the live probe queries. The R2 artifact remains the reproducible delivery path;
+the notes below describe the baseline run, not the current local database.
 
 - R2 contains no object under `embedding-lab/`. Direct probes for
   `embeddings/manifest.json`, `embeddings/chunks.jsonl`, `embeddings/vectors.npy`
@@ -173,8 +213,16 @@ behaviour: a missing marker must never import a partial tree.
 - The in-corpus set has 15 questions. It is enough to detect a large
   contextual-retrieval effect and to catch regressions, not enough for
   fine-grained tuning or per-category conclusions.
-- Only the lexical arm is measured. Dense retrieval, fusion, reranking and
-  generation are unmeasured.
+- Only the lexical arm has a labelled measurement. Dense retrieval, fusion,
+  reranking and the graph arm are exercised by the live probe but not scored
+  against gold labels.
+- The graph probe is a behaviour check on 11 queries plus 4 entity queries. It
+  proves the arm applies and resolves the right dossiers; it is not a
+  precision/recall baseline. No graph gold labels are committed.
+- Arabic retrieval is not implemented. The indexed corpus is French and English
+  only (`retrieval_chunks.language` = `fr`/`en`), so the two Arabic probe
+  queries returned no lexical candidates and no anchors. The tokenizer preserves
+  Arabic, but there are no Arabic chunks to retrieve.
 - The out-of-corpus set has five questions. It checks absence-term leakage and
   gives a score distribution, but it cannot calibrate an abstention threshold.
 - The baseline uses the exported 7,245-chunk corpus. The current chunker

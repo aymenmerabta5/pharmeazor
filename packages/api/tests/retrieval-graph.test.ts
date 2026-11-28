@@ -2,8 +2,16 @@ import { describe, expect, it } from "bun:test";
 
 import type { RetrievalFilter } from "@repo/services/retrieval";
 
-import { bridgeGraphEvidence, type GraphChunkSource } from "../src/adapters/retrieval/graph-bridge";
-import { readPublishedGraphEvidence } from "../src/adapters/retrieval/graph-evidence";
+import {
+  bridgeGraphEvidence,
+  bridgeGraphAnchors,
+  mergeGraphCandidates,
+  type GraphChunkSource,
+} from "../src/adapters/retrieval/graph-bridge";
+import {
+  readPublishedGraph,
+  readPublishedGraphEvidence,
+} from "../src/adapters/retrieval/graph-evidence";
 import { createNeo4jGraphRetrieval } from "../src/adapters/retrieval/graph";
 import type {
   Neo4jClient,
@@ -158,6 +166,52 @@ describe("published graph evidence reader", () => {
     expect(evidence).toHaveLength(1);
     expect(evidence[0]?.evidenceId).toBe("ev1");
     expect(evidence[0]?.score).toBe(1);
+  });
+
+  it("escapes the apostrophe in the accent-folding Cypher", async () => {
+    // The fold table normalises the curly apostrophe to a straight one. An
+    // unescaped `'` closes the Cypher string literal and the whole statement
+    // fails at parse time, so the literal must carry a backslash escape.
+    const client = new FakeNeo4jClient([], []);
+    await readPublishedGraph(client, { terms: ["d'olive"] });
+
+    const statement = client.calls[0]?.statement ?? "";
+    expect(statement).toContain("'\\''");
+    expect(statement).not.toContain("''')");
+  });
+
+  it("does not seed the graph with a bare strength", async () => {
+    const client = new FakeNeo4jClient([], []);
+    await readPublishedGraph(client, { terms: ["1000", "doliprane"] });
+
+    // "1000" appears in dozens of document titles. Matching it would fill the
+    // seed cap with documents that are merely about that dosage, so only the
+    // name reaches the Cypher parameters.
+    expect(client.calls[0]?.parameters.terms).toEqual(["doliprane"]);
+  });
+
+  it("drops function words before seeding the graph", async () => {
+    const client = new FakeNeo4jClient([], []);
+    await readPublishedGraph(client, {
+      terms: ["anti", "inflammatoire", "mal", "de", "dent"],
+    });
+
+    // `de` is a substring of `acide`, `codéine` and `hydrochlorothiazide`;
+    // `mal` is a substring of `MALEATE`. Keeping either turns a substring seed
+    // into a register-wide match, so only the content words survive.
+    expect(client.calls[0]?.parameters.terms).toEqual(["anti", "inflammatoire", "dent"]);
+  });
+
+  it("does not query Neo4j when every term is a function word", async () => {
+    const client = new FakeNeo4jClient([], []);
+    await readPublishedGraph(client, { terms: ["de", "la", "pour", "traitement"] });
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it("does not query Neo4j when every term is a measurement", async () => {
+    const client = new FakeNeo4jClient([], []);
+    await readPublishedGraph(client, { terms: ["1000", "500"] });
+    expect(client.calls).toHaveLength(0);
   });
 
   it("does not query Neo4j when the query has no usable terms", async () => {
@@ -330,5 +384,113 @@ describe("Neo4j graph retrieval composition", () => {
     });
 
     expect(ranked).toEqual([]);
+  });
+});
+
+describe("graph dossier anchors", () => {
+  it("keeps the dossier ids a seed and its neighbour carry", async () => {
+    const client = new FakeNeo4jClient(
+      [
+        entityRow("substance:PARACETAMOL", "PARACETAMOL", true, {
+          medicineIds: ["MED001", "MED031"],
+        }),
+        entityRow("product:dolko", "DOLKO", false, { medicineIds: ["MED031"] }),
+      ],
+      [],
+    );
+
+    const graph = await readPublishedGraph(client, { terms: ["paracetamol"] });
+
+    expect(graph.evidence).toEqual([]);
+    expect(graph.anchors).toEqual([
+      {
+        entityId: "substance:PARACETAMOL",
+        score: 1,
+        medicineIds: ["MED001", "MED031"],
+        sourceIds: [],
+      },
+      { entityId: "product:dolko", score: 0.5, medicineIds: ["MED031"], sourceIds: [] },
+    ]);
+  });
+
+  it("maps dossier chunks to the strongest anchor and keeps SQL order for ties", () => {
+    const chunks = [
+      { chunkId: "c1", artifactId: "art1", content: "first", medicineIds: ["MED001"] },
+      { chunkId: "c2", artifactId: "art1", content: "second", medicineIds: ["MED001"] },
+      { chunkId: "c3", artifactId: "art2", content: "third", medicineIds: ["MED999"] },
+    ];
+    const ranked = bridgeGraphAnchors(
+      [
+        { entityId: "e1", score: 0.5, medicineIds: ["MED001"], sourceIds: [] },
+        { entityId: "e2", score: 0.9, medicineIds: ["MED031"], sourceIds: [] },
+      ],
+      chunks,
+      10,
+    );
+
+    expect(ranked).toEqual([
+      { chunkId: "c1", score: 0.5, rank: 1 },
+      { chunkId: "c2", score: 0.5, rank: 2 },
+    ]);
+  });
+
+  it("merges evidence and anchor candidates without double counting", () => {
+    const merged = mergeGraphCandidates(
+      [
+        [{ chunkId: "c1", score: 0.4, rank: 1 }],
+        [
+          { chunkId: "c1", score: 0.9, rank: 1 },
+          { chunkId: "c2", score: 0.5, rank: 2 },
+        ],
+      ],
+      10,
+    );
+
+    expect(merged).toEqual([
+      { chunkId: "c1", score: 0.9, rank: 1 },
+      { chunkId: "c2", score: 0.5, rank: 2 },
+    ]);
+  });
+
+  it("serves a registry anchor even when the graph has no document evidence", async () => {
+    const client = new FakeNeo4jClient(
+      [
+        entityRow("med:MED031", "paracetamol", true, {
+          medicineIds: ["MED031"],
+        }),
+      ],
+      [],
+    );
+    let seenMedicineIds: readonly string[] = [];
+    let seenTerms: readonly string[] = [];
+    const source: GraphChunkSource = {
+      async loadChunks() {
+        return [];
+      },
+      async loadChunksByMedicineIds(query) {
+        seenMedicineIds = query.medicineIds;
+        seenTerms = query.terms;
+        return [
+          {
+            chunkId: "chunk-31",
+            artifactId: "art31",
+            content: "Paracétamol, voie orale.",
+            medicineIds: ["MED031"],
+          },
+        ];
+      },
+    };
+    const adapter = createNeo4jGraphRetrieval({ client, chunks: source, model: "BAAI/bge-m3" });
+
+    const ranked = await adapter.search({
+      query: "paracetamol",
+      terms: ["paracetamol"],
+      limit: 10,
+      filter: FILTER,
+    });
+
+    expect(seenMedicineIds).toEqual(["MED031"]);
+    expect(seenTerms).toEqual(["paracetamol"]);
+    expect(ranked).toEqual([{ chunkId: "chunk-31", score: 1, rank: 1 }]);
   });
 });

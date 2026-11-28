@@ -57,11 +57,12 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s
     environment:
-      # The image consumes NEO4J_AUTH. NEO4J_USER/NEO4J_PASSWORD are also
-      # exposed to the health check so it never needs hardcoded credentials.
+      # The image consumes NEO4J_AUTH. Do not also export NEO4J_USER or
+      # NEO4J_PASSWORD into this container: Neo4j maps every NEO4J_* variable to
+      # a config setting, and `password` is not one, so the server refuses to
+      # start under strict validation. The health check splits NEO4J_AUTH
+      # instead. NEO4J_PASSWORD must not contain `/`, as `.env.example` says.
       NEO4J_AUTH: "${NEO4J_USER:?NEO4J_USER is required}/${NEO4J_PASSWORD:?NEO4J_PASSWORD is required}"
-      NEO4J_USER: "${NEO4J_USER:?NEO4J_USER is required}"
-      NEO4J_PASSWORD: "${NEO4J_PASSWORD:?NEO4J_PASSWORD is required}"
       NEO4J_server_http_listen__address: "0.0.0.0:7474"
       NEO4J_server_bolt_listen__address: "0.0.0.0:7687"
       NEO4J_server_memory_heap_initial__size: "${NEO4J_HEAP_INITIAL_SIZE:-512m}"
@@ -78,7 +79,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          'cypher-shell -u "$${NEO4J_USER}" -p "$${NEO4J_PASSWORD}" ''RETURN 1'' >/dev/null 2>&1 || exit 1',
+          'cypher-shell -u "$${NEO4J_AUTH%%/*}" -p "$${NEO4J_AUTH#*/}" ''RETURN 1'' >/dev/null 2>&1 || exit 1',
         ]
       interval: 10s
       timeout: 10s
@@ -168,6 +169,13 @@ services:
     profiles: ["retrieval"]
     restart: unless-stopped
     stop_grace_period: 30s
+    # Start after the embedding server is serving. Booting both CUDA backends at
+    # once makes the second one hang in WSL at backend startup; serialized start
+    # is the difference between a ready reranker and a container that never
+    # answers its healthcheck.
+    depends_on:
+      retrieval-embeddings:
+        condition: service_healthy
     environment:
       CUDA_VISIBLE_DEVICES: "0"
     command: ["--model-id", "/data", "--port", "80"]

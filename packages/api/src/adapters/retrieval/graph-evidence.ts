@@ -17,10 +17,10 @@ import type { Neo4jClient } from "./neo4j-http";
  *   `text_span` and whose `artifactId` and `quote` can bridge to a chunk.
  *
  * The Cypher predicates and `isPublishedGraphRecord` both enforce the same
- * gate. The importer currently writes candidate records with no
- * `publicationState`, so this reader returns nothing until a separate
- * publication stage promotes records. That is intentional: an empty graph arm
- * is correct, a candidate leak is not.
+ * gate. The registry build writes already-published records; the candidate
+ * importer writes records without a lifecycle state until a separate
+ * publication stage promotes them, so this reader ignores those. That is
+ * intentional: an empty graph arm is correct, a candidate leak is not.
  */
 
 export interface GraphEvidenceReadInput {
@@ -42,9 +42,31 @@ export interface GraphEvidence {
   readonly score: number;
 }
 
+/**
+ * An entity that resolved to one or more corpus dossiers.
+ *
+ * This is the structural half of the graph arm: a brand, substance or class
+ * node carries the `medicineIds` of the register products connected to it.
+ * The bridge turns those ids into chunks, which is how a query that names a
+ * brand the corpus never spells out still reaches the right documents.
+ */
+export interface GraphAnchor {
+  readonly entityId: string;
+  readonly score: number;
+  readonly medicineIds: readonly string[];
+  readonly sourceIds: readonly string[];
+}
+
+export interface PublishedGraph {
+  readonly evidence: readonly GraphEvidence[];
+  readonly anchors: readonly GraphAnchor[];
+}
+
 interface ScoredEntity {
   readonly score: number;
   readonly isSeed: boolean;
+  readonly medicineIds: readonly string[];
+  readonly sourceIds: readonly string[];
 }
 
 const DEFAULT_LIMITS: GraphEvidenceLimits = {
@@ -120,9 +142,20 @@ const FOLDS: ReadonlyArray<readonly [string, string]> = [
   ["`", "'"],
 ];
 
+/**
+ * Quote a value for a Cypher string literal.
+ *
+ * The fold table contains an apostrophe (`’` normalises to `'`), and an
+ * unescaped `'` closes the literal and breaks the whole statement. Cypher uses
+ * backslash escapes, not SQL's doubled quote.
+ */
+function cypherString(value: string): string {
+  return `'${value.replace(/\\/gu, "\\\\").replace(/'/gu, "\\'")}'`;
+}
+
 function foldedExpression(expression: string): string {
   return FOLDS.reduce(
-    (current, [from, to]) => `replace(${current}, '${from}', '${to}')`,
+    (current, [from, to]) => `replace(${current}, ${cypherString(from)}, ${cypherString(to)})`,
     `toLower(${expression})`,
   );
 }
@@ -131,9 +164,26 @@ const ENTITY_QUERY = `MATCH (seed:GraphEntity)
 WHERE seed.publicationState = $published
   AND seed.reviewState = $approved
   AND seed.observationState = $promoted
-  AND any(alias IN coalesce(seed.aliases, []) + [coalesce(seed.label, '')]
-          WHERE any(term IN $terms WHERE ${foldedExpression("alias")} CONTAINS term))
-WITH seed
+WITH seed,
+     [alias IN coalesce(seed.aliases, []) + [coalesce(seed.label, '')] | ${foldedExpression("alias")}] AS foldedAliases
+WITH seed, foldedAliases,
+     size([term IN $terms WHERE any(alias IN foldedAliases WHERE alias CONTAINS term)]) AS matchedTerms,
+     size([term IN $terms WHERE any(alias IN foldedAliases WHERE alias = term)]) AS exactTerms
+WHERE matchedTerms > 0
+WITH seed, matchedTerms, exactTerms,
+     CASE
+       WHEN seed:MedicinalProduct THEN 0
+       WHEN seed:Substance THEN 1
+       WHEN seed:MedicineGroup THEN 2
+       WHEN seed:TherapeuticClass THEN 3
+       WHEN seed:DoseForm THEN 4
+       WHEN seed:Organization THEN 5
+       WHEN seed:RouteOfAdministration THEN 6
+       WHEN seed:Document THEN 7
+       WHEN seed:Source THEN 8
+       ELSE 9
+     END AS labelRank
+ORDER BY matchedTerms DESC, exactTerms DESC, labelRank ASC, seed.candidateClusterId ASC
 LIMIT $entityLimit
 OPTIONAL MATCH (seed)-[relationship]-(neighbor:GraphEntity)
 WHERE neighbor <> seed
@@ -150,10 +200,13 @@ UNWIND (seeds + neighbors) AS entity
 RETURN entity.candidateClusterId AS entityId,
        entity.label AS label,
        coalesce(entity.aliases, []) AS aliases,
+       coalesce(entity.medicineIds, []) AS medicineIds,
+       coalesce(entity.sourceIds, []) AS sourceIds,
        entity IN seeds AS isSeed,
        entity.publicationState AS publicationState,
        entity.reviewState AS reviewState,
        entity.observationState AS observationState
+ORDER BY isSeed DESC, entity.candidateClusterId ASC
 LIMIT $rowLimit`;
 
 const EVIDENCE_QUERY = `MATCH (entity:GraphEntity)-[:HAS_EVIDENCE]->(evidence:Evidence)
@@ -176,22 +229,204 @@ RETURN entity.candidateClusterId AS entityId,
 LIMIT $evidenceLimit`;
 
 /**
- * Read and score published evidence for a query.
+ * Function words and generic clinical words that must not seed a graph match.
  *
- * Seeds are entities whose label or aliases contain a query term. A seed
- * scores `matchedTerms / terms`; a one-hop neighbour scores half the strongest
- * seed (or its own text score when that is higher). Evidence inherits its
- * entity's score. The bridge later sums the distinct quotes that land in the
- * same chunk.
+ * The graph seed is a substring test, not a scored lexical search: `CONTAINS`
+ * has no IDF, so a two-letter function word matches half the register by
+ * accident (`de` is inside `acide`, `codéine` and `hydrochlorothiazide`; `mal`
+ * is inside `MALEATE`). Those accidental seeds rank beside the real entity and
+ * pull unrelated dossiers into the graph arm. The lexical arm keeps the same
+ * words because BM25 already discounts them; only the graph drops them.
+ *
+ * Terms are folded before this test, so entries are lower-case and
+ * accent-stripped.
  */
-export async function readPublishedGraphEvidence(
+const GRAPH_STOPWORDS: ReadonlySet<string> = new Set([
+  // French function words.
+  "de",
+  "du",
+  "des",
+  "le",
+  "la",
+  "les",
+  "un",
+  "une",
+  "et",
+  "ou",
+  "pour",
+  "par",
+  "avec",
+  "sans",
+  "sur",
+  "sous",
+  "dans",
+  "en",
+  "au",
+  "aux",
+  "ce",
+  "cet",
+  "cette",
+  "ces",
+  "mon",
+  "ma",
+  "mes",
+  "ton",
+  "ta",
+  "tes",
+  "son",
+  "sa",
+  "ses",
+  "notre",
+  "nos",
+  "votre",
+  "vos",
+  "leur",
+  "leurs",
+  "qui",
+  "que",
+  "quoi",
+  "dont",
+  "est",
+  "sont",
+  "etre",
+  "avoir",
+  "ont",
+  "on",
+  "nous",
+  "vous",
+  "ils",
+  "elles",
+  "je",
+  "tu",
+  "il",
+  "elle",
+  "se",
+  "si",
+  "ne",
+  "pas",
+  "plus",
+  "moins",
+  "tres",
+  "bien",
+  "mal",
+  "quand",
+  "comme",
+  "mais",
+  "donc",
+  "car",
+  "ni",
+  // English function words.
+  "the",
+  "an",
+  "of",
+  "for",
+  "with",
+  "and",
+  "or",
+  "to",
+  "in",
+  "on",
+  "at",
+  "is",
+  "are",
+  "what",
+  "which",
+  "how",
+  "does",
+  "do",
+  "this",
+  "that",
+  "these",
+  "those",
+  "from",
+  "by",
+  "as",
+  "be",
+  "been",
+  "was",
+  "were",
+  // Arabic function words (folded: alef/ya/ta-marbuta normalised).
+  "ما",
+  "هي",
+  "هو",
+  "في",
+  "من",
+  "علي",
+  "الي",
+  "عن",
+  "مع",
+  "هذا",
+  "هذه",
+  "ذلك",
+  "التي",
+  "الذي",
+  "هل",
+  "و",
+  "او",
+  "ثم",
+  "ان",
+  "كان",
+  "كانت",
+  "يكون",
+  // Generic clinical words that name a section or a task, never an entity.
+  "traitement",
+  "traitements",
+  "medicament",
+  "medicaments",
+  "patient",
+  "patients",
+  "posologie",
+  "posologies",
+  "dose",
+  "doses",
+  "dosage",
+  "dosages",
+  "indication",
+  "indications",
+  "effet",
+  "effets",
+  "maladie",
+  "maladies",
+  "therapie",
+  "therapeutique",
+]);
+
+/**
+ * Terms the graph is allowed to match on.
+ *
+ * The graph matches names, not measurements. A bare strength (`1000`) appears
+ * in dozens of document titles and would fill the seed set with documents that
+ * are merely about that dosage. A term therefore has to carry at least one
+ * letter and must not be a function word. The lexical arm keeps both; only the
+ * graph drops them.
+ */
+export function graphMatchTerms(terms: readonly string[]): string[] {
+  return uniqueTerms(terms.map((term) => foldKgText(term))).filter(
+    (term) => /\p{L}/u.test(term) && !GRAPH_STOPWORDS.has(term),
+  );
+}
+
+/**
+ * Read and score published graph records for a query.
+ *
+ * Seeds are entities whose label or aliases contain a query term. They are
+ * ordered in Cypher by matched-term count, then exact alias match, then entity
+ * type, because `LIMIT` without an order would keep an arbitrary subset of a
+ * broad match. A seed scores `matchedTerms / terms`; a one-hop neighbour scores
+ * half the strongest seed (or its own text score when that is higher).
+ * Evidence inherits its entity's score, and anchors keep the dossier ids the
+ * entity carries.
+ */
+export async function readPublishedGraph(
   client: Neo4jClient,
   input: GraphEvidenceReadInput,
   limits: Partial<GraphEvidenceLimits> = {},
-): Promise<GraphEvidence[]> {
+): Promise<PublishedGraph> {
   const effective: GraphEvidenceLimits = { ...DEFAULT_LIMITS, ...limits };
-  const terms = uniqueTerms(input.terms.map((term) => foldKgText(term)));
-  if (terms.length === 0 || effective.entityLimit < 1 || effective.evidenceLimit < 1) return [];
+  const terms = graphMatchTerms(input.terms);
+  if (terms.length === 0 || effective.entityLimit < 1 || effective.evidenceLimit < 1) {
+    return { evidence: [], anchors: [] };
+  }
 
   const entityRows = await client.query(ENTITY_QUERY, {
     terms,
@@ -213,9 +448,11 @@ export async function readPublishedGraphEvidence(
     entities.set(entityId, {
       score: existing ? Math.max(existing.score, score) : score,
       isSeed: existing ? existing.isSeed || isSeed : isSeed,
+      medicineIds: unionStrings(existing?.medicineIds, stringArray(row.medicineIds)),
+      sourceIds: unionStrings(existing?.sourceIds, stringArray(row.sourceIds)),
     });
   }
-  if (entities.size === 0) return [];
+  if (entities.size === 0) return { evidence: [], anchors: [] };
 
   const maxSeedScore = Math.max(
     0,
@@ -224,10 +461,21 @@ export async function readPublishedGraphEvidence(
   for (const [entityId, entity] of entities) {
     if (entity.isSeed) continue;
     entities.set(entityId, {
+      ...entity,
       score: Math.max(entity.score, maxSeedScore * 0.5),
       isSeed: false,
     });
   }
+
+  const anchors: GraphAnchor[] = [...entities.entries()]
+    .filter(([, entity]) => entity.medicineIds.length > 0 || entity.sourceIds.length > 0)
+    .map(([entityId, entity]) => ({
+      entityId,
+      score: entity.score,
+      medicineIds: entity.medicineIds,
+      sourceIds: entity.sourceIds,
+    }))
+    .sort((left, right) => right.score - left.score || left.entityId.localeCompare(right.entityId));
 
   const evidenceRows = await client.query(EVIDENCE_QUERY, {
     entityIds: [...entities.keys()],
@@ -267,12 +515,23 @@ export async function readPublishedGraphEvidence(
     }
   }
 
-  return [...byQuote.values()].sort(
+  const evidence = [...byQuote.values()].sort(
     (left, right) =>
       right.score - left.score ||
       left.artifactId.localeCompare(right.artifactId) ||
       left.quote.localeCompare(right.quote),
   );
+
+  return { evidence, anchors };
+}
+
+/** Evidence-only view kept for callers that do not need dossier anchors. */
+export async function readPublishedGraphEvidence(
+  client: Neo4jClient,
+  input: GraphEvidenceReadInput,
+  limits: Partial<GraphEvidenceLimits> = {},
+): Promise<GraphEvidence[]> {
+  return [...(await readPublishedGraph(client, input, limits)).evidence];
 }
 
 function matchScore(terms: readonly string[], label: string, aliases: readonly string[]): number {
@@ -304,4 +563,13 @@ function stringValue(value: unknown): string | null {
 function stringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((entry): entry is string => typeof entry === "string" && entry.length > 0);
+}
+
+function unionStrings(
+  current: readonly string[] | undefined,
+  incoming: readonly string[],
+): string[] {
+  const values = new Set(current ?? []);
+  for (const value of incoming) values.add(value);
+  return [...values].sort();
 }

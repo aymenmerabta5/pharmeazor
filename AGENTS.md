@@ -13,13 +13,13 @@
 - Frontend apps: mobile, web.
 - Web framework: Next.js 16.4.6.
 - Database: PostgreSQL 18.7 through Drizzle in `packages/database`, with pgvector 0.8.7 enabled. The image is built from `docker/postgres/Dockerfile` and pins both the server patch and the extension build.
-- Graph target: Neo4j 5.26.34 Community is an optional, independent service in `docker-compose.yml` with the persistent `neo4j_data` volume. Its importer is approval-gated; the service does not publish candidates or alter PostgreSQL.
+- Graph target: Neo4j 5.26.34 Community is an independent service in `docker-compose.yml` with the persistent `neo4j_data` volume. It holds a derived, rebuildable projection of the Postgres register (see `docs/KG.md`); extracted candidates remain approval-gated. The service never alters PostgreSQL.
 - TypeScript: 7.0.2. React: 19.3.1 on web; mobile stays on React 19.2.3 and React Native 0.86.3 for Expo SDK 57 compatibility.
 - Next development and builds run under Node with Turbopack; the dev supervisor still launches them through Bun. The previous Webpack compatibility profile and the `@react-pdf/renderer` preload were retired with the Next.js 16.4/Turbopack migration.
 - Enabled capabilities: auth, typed-api, billing, email, analytics, i18n, eve, storage, pdf, cache.
 - Billing providers: stripe, chargily, manual.
 - Durable agent: `apps/harness` on eve@1.0.1, Groq `openai/gpt-oss-120b` with a 131,072-token context window, plus a Python sandbox that reads PDF, Word, and spreadsheet documents.
-- Retrieval is not a GhostInit capability in this configuration. Hybrid retrieval and the additive `graph-evidence-v1` chunking profile are owner-approved extensions assembled from the packages already in this repository. See "Retrieval Architecture".
+- Retrieval is not a GhostInit capability in this configuration. Hybrid retrieval, the additive `graph-evidence-v1` chunking profile and the deterministic register graph are owner-approved extensions assembled from the packages already in this repository. See "Retrieval Architecture" and `docs/KG.md`.
 - Generator CLI: the pinned architecture checker and the generated-state gate run `ghostinit@0.1.0` from the public npm registry. The generator owns `packages/database/src/schema/index.ts`, `packages/api/src/contract.ts`, `packages/api/src/router.ts`, and `packages/modules/src/index.ts`; `bunx --bun ghostinit@0.1.0 sync --check --json` must report them in sync.
 - Dependency floors: `better-auth` 1.7.25, `next` 16.4.6, `zod` 4.6.7, `undici` 8.12.3, `node-forge` 1.4.3, `decode-uri-component` 0.5.1. The transitive floors are root `overrides`; the `node-forge@1.4.0` patch is retired because 1.4.3 clears every advisory it worked around.
 
@@ -34,7 +34,7 @@ Keep domain policies and contracts independent of frameworks, application servic
 
 ## Retrieval Architecture
 
-Hybrid retrieval (dense + BM25 + RRF + reranking) is implemented. An optional, disabled-by-default third arm reads fully published Neo4j evidence; it is inert until a separate publication stage promotes records, and no canonical knowledge graph is published in this repository. `docs/RETRIEVAL.md` carries the evidence, model choices, and rollout order; this section is the binding contract. Build from the packages already in this repository. Do not add a vector service, a retrieval framework, or a top-level retrieval package to make this work.
+Hybrid retrieval (dense + BM25 + RRF + reranking) is implemented. A third arm reads a deterministic, published Neo4j projection of the register and runs by default when Neo4j is configured; `RETRIEVAL_GRAPH_ENABLED=false` disables it. `docs/RETRIEVAL.md` carries the evidence, model choices, and rollout order, and `docs/KG.md` is the graph contract; this section is the binding contract. Build from the packages already in this repository. Do not add a vector service, a retrieval framework, or a top-level retrieval package to make this work.
 
 The pipeline is fixed. Each stage exists to make the next one measurable.
 
@@ -61,7 +61,7 @@ extract → chunk → contextualize → embed + index → hybrid retrieve → re
 - Rerank the fused candidates with a cross-encoder before composing the answer: roughly 50 candidates in, the top 5-10 out. Reranking is the largest single quality lift in the pipeline and it costs less than an extra agent loop.
 - Keep composed context small: 3-5 chunks, 2,000-4,000 tokens. Context length is not a substitute for relevance.
 - Match the embedding model to the corpus languages. The product ships EN, FR, and AR; a monolingual embedder silently breaks two of them.
-- An optional third arm may read published Neo4j evidence when `RETRIEVAL_GRAPH_ENABLED=true`. It is disabled by default, contributes a third RRF list capped at 30 candidates, and serves only records whose `publicationState`, `reviewState`, and `observationState` are `published`, `approved`, and `promoted`; both the Cypher predicate and the TypeScript re-check enforce that gate. Graph evidence bridges to hybrid chunks by `artifactId` plus the exact evidence quote in raw `retrieval_chunks.content`, never by `legacyChunkId`, and applies every retrieval filter inside the bridge query. A graph failure degrades to the hybrid result.
+- A third arm reads the published Neo4j projection described in `docs/KG.md`. It runs by default when `NEO4J_HTTP_URL` is a real URL and `RETRIEVAL_GRAPH_ENABLED` is not `false`; it contributes a third RRF list capped at 30 candidates and serves only records whose `publicationState`, `reviewState`, and `observationState` are `published`, `approved`, and `promoted`; both the Cypher predicate and the TypeScript re-check enforce that gate. It bridges to hybrid chunks two ways: by `artifactId` plus the exact evidence quote in raw `retrieval_chunks.content` (never by `legacyChunkId`), and structurally by the dossier ids an anchor carries (`medicineIds` to `retrieval_chunks.medicine_ids`). Both bridges apply every retrieval filter inside the query, and a graph failure degrades to the hybrid result.
 
 ### Generation
 
@@ -88,6 +88,8 @@ Mirror the `storage` capability rather than inventing a shape.
 | Offline raw-source cleaning (maintainer batch tool) | `tooling/cleaning-lab/`                                                      |
 | Chunking, contextualization, retrieval use-cases    | `packages/modules/src/retrieval/`                                            |
 | Additive graph-evidence text model                  | `packages/modules/src/retrieval/graph-chunk.ts`                              |
+| Graph schema, ids, builder                          | `packages/modules/src/retrieval/kg/graph/`                                   |
+| Graph build, apply, verify workers                  | `packages/api/src/workers/retrieval/{build,apply,verify}-registry-graph.ts`  |
 | Retrieval ports, authorization filters, policies    | `packages/services/src/retrieval/`                                           |
 | Retrieval tables, vector and lexical columns        | `packages/database/src/schema/retrieval.ts`                                  |
 | oRPC contract and procedures                        | `packages/api/src/retrieval/`                                                |
@@ -101,74 +103,29 @@ Provider SDKs stay in the adapters. Domain code depends on ports, never on an SD
 
 `tooling/cleaning-lab/` prepares the corpus offline: it turns the raw collection into clean Markdown plus an import manifest, and it stops there. It is a maintainer-side batch tool, not a runtime path, so it never parses a document in a request. The chunk table, the chunk identifiers, and the contextualization notes are owned by `packages/modules/src/retrieval/`. The splitter inside the corpus tool is a preview that proves the documents split cleanly; it is not the production chunker.
 
-### Graph-compatible chunking profile
+### Knowledge graph
 
-`packages/modules/src/retrieval/graph-chunk.ts` owns the additive
-`graph-evidence-v1` profile described in `docs/GRAPH_CHUNKING_PROFILE.md`. It is
-an offline text model, not a graph retrieval system. It keeps the hybrid
-chunker byte-compatible and scopes logical identity as
-`graph-evidence-v1:<configFingerprint>:<snapshotFingerprint>:<legacyChunkId>`.
-The configuration fingerprint includes algorithm, section-taxonomy, and
-text-helper versions. `legacyChunkId` is diagnostic only: it keeps the existing
-grammar but can describe different text in the two profiles, so it is never a
-hybrid lookup key. The profile uses exact UTF-16 source spans over
-front-matter-stripped clean Markdown. Raw `content` is the only evidence
-surface; generated table headers and list markers exist only in
-`displayContent`. `bun run retrieval:graph:export -- --dry-run` writes no graph
-index; the optional non-dry export emits versioned evidence files only.
+`docs/KG.md` is the normative graph contract. Neo4j holds a derived projection of the Postgres register: nine node labels, nine edge types, canonical ids, and a deterministic builder in `packages/modules/src/retrieval/kg/graph/`. The builder reads `retrieval_products`, `retrieval_documents`, the collection lab's medicine map and the source registry; it uses no model and no network. Build, apply and verify with `retrieval:graph:{build,apply,verify}`. `apply` refuses a mismatched checksum, `buildId` or schema version, and it never deletes a node another producer still references.
 
-`packages/modules/src/retrieval/kg/extraction/` owns the temporary
-candidate-only entity-mention taxonomy and deterministic extractors.
-`bun run retrieval:entities:export -- --dry-run` reads the graph artifact and
-writes no output; the non-dry command emits only mention/observation JSONL and a
-manifest. It does not create canonical entities, entity links, relationships,
-database rows, or runtime endpoints. The taxonomy remains unreviewed until
-Person 1 signs it off.
+The graph arm is on by default when `NEO4J_HTTP_URL` is a real URL; `RETRIEVAL_GRAPH_ENABLED=false` disables it, and an explicit `true` fails closed on missing credentials. It runs two bridges over one published read: the exact-quote bridge (`HAS_EVIDENCE` joined to `retrieval_chunks` by `artifactId` and quote) and the structural bridge (anchor `medicineIds` joined to `retrieval_chunks.medicine_ids`, ordered by distinct query-term matches, then authority, then ordinal). Both apply every retrieval filter inside SQL before ranking. `RouteOfAdministration` stays empty until the register carries a route; do not fabricate one.
 
-The same extraction directory owns the temporary
-`relationship-candidate-taxonomy-v0.1` and deterministic relationship rules.
-`bun run retrieval:relationships:export -- --dry-run` reads the graph and entity
-artifacts and writes no output; the non-dry command emits only candidate
-relationship JSONL and a manifest. It does not resolve endpoints, publish
-relationship truth, create canonical entities, write database rows, or populate
-Neo4j. Relationship extraction is documented in
-`docs/GRAPH_RELATIONSHIP_EXTRACTION.md` and remains review-gated.
+`packages/modules/src/retrieval/graph-chunk.ts` owns the additive `graph-evidence-v1` profile. It is an offline text model, not a graph retrieval system. It keeps the hybrid chunker byte-compatible and scopes logical identity as `graph-evidence-v1:<configFingerprint>:<snapshotFingerprint>:<legacyChunkId>`. The configuration fingerprint includes algorithm, section-taxonomy, and text-helper versions. `legacyChunkId` is diagnostic only: it keeps the existing grammar but can describe different text in the two profiles, so it is never a hybrid lookup key. The profile uses exact UTF-16 source spans over front-matter-stripped clean Markdown. Raw `content` is the only evidence surface; generated table headers and list markers exist only in `displayContent`. `bun run retrieval:graph:export -- --dry-run` writes no graph index; the optional non-dry export emits versioned evidence files only.
 
-The same extraction directory owns the temporary
-`entity-link-candidate-taxonomy-v0.1` and deterministic linking rules.
-`bun run retrieval:links:export -- --dry-run` reads the entity artifact and
-writes no output; the non-dry command emits confident, ambiguous, and unresolved
-candidate groups only. It never creates canonical entities, resolves mentions,
-writes database rows, or populates Neo4j. Entity linking is documented in
-`docs/GRAPH_ENTITY_LINKING.md` and remains review-gated.
+`packages/modules/src/retrieval/kg/extraction/` owns the temporary candidate-only entity-mention taxonomy and deterministic extractors. `bun run retrieval:entities:export -- --dry-run` reads the graph artifact and writes no output; the non-dry command emits only mention/observation JSONL and a manifest. It does not create canonical entities, entity links, relationships, database rows, or runtime endpoints. The taxonomy remains unreviewed until Person 1 signs it off.
 
-Neo4j population is implemented as an approval-gated importer in
-`packages/modules/src/retrieval/kg/population` and
-`packages/api/src/workers/retrieval/`. `bun run retrieval:graph:import --
---validate-only` is read-only. `--plan` and `--apply` require a recorded
-`status: "approved"` artifact whose identity, ontology version, taxonomy
-versions, and input checksums match the exact artifacts. Without that approval
-the importer reports `blocked_missing_approval` and publishes nothing. The
-current ontology and all candidate taxonomies remain unapproved; do not
-fabricate an approval, and do not treat the example approval template as
-approval. See `docs/GRAPH_POPULATION.md`.
+The same extraction directory owns the temporary `relationship-candidate-taxonomy-v0.1` and deterministic relationship rules. `bun run retrieval:relationships:export -- --dry-run` reads the graph and entity artifacts and writes no output; the non-dry command emits only candidate relationship JSONL and a manifest. It does not resolve endpoints, publish relationship truth, create canonical entities, write database rows, or populate Neo4j.
 
-Knowledge-graph validation and evaluation is implemented in
-`packages/modules/src/retrieval/kg/evaluation` with artifact readers and report
-writers in `packages/api/src/workers/retrieval/graph-evaluation*.ts`. It verifies
-artifact identities and checksums, validates evidence spans and provenance,
-detects duplicate/invalid/ambiguous candidates, and computes precision, recall,
-and F1 against manually labelled gold data. The committed gold dataset at
-`tooling/retrieval-lab/eval/graph-gold` is an empty annotation scaffold: no
-labels are shipped, so no scored baseline exists. The evaluator is offline and
-independent of Neo4j, PostgreSQL, and the approval gate.
-`bun run retrieval:graph:evaluate -- --dry-run` writes no files. See
-`docs/GRAPH_EVALUATION.md`.
+The same extraction directory owns the temporary `entity-link-candidate-taxonomy-v0.1` and deterministic linking rules. `bun run retrieval:links:export -- --dry-run` reads the entity artifact and writes no output; the non-dry command emits confident, ambiguous, and unresolved candidate groups only. It never creates canonical entities, resolves mentions, writes database rows, or populates Neo4j.
+
+Neo4j population of extracted candidates is implemented as an approval-gated importer in `packages/modules/src/retrieval/kg/population` and `packages/api/src/workers/retrieval/`. `bun run retrieval:graph:import -- --validate-only` is read-only. `--plan` and `--apply` require a recorded `status: "approved"` artifact whose identity, ontology version, taxonomy versions, and input checksums match the exact artifacts. Without that approval the importer reports `blocked_missing_approval` and publishes nothing. The current ontology and all candidate taxonomies remain unapproved; do not fabricate an approval, and do not treat the example template as approval. Registry facts do not take that gate because they are not inferences; extracted mentions do.
+
+Knowledge-graph validation and evaluation is implemented in `packages/modules/src/retrieval/kg/evaluation` with artifact readers and report writers in `packages/api/src/workers/retrieval/graph-evaluation*.ts`. It verifies artifact identities and checksums, validates evidence spans and provenance, detects duplicate/invalid/ambiguous candidates, and computes precision, recall, and F1 against manually labelled gold data. The committed gold dataset at `tooling/retrieval-lab/eval/graph-gold` is an empty annotation scaffold: no labels are shipped, so no scored baseline exists. The evaluator is offline and independent of Neo4j, PostgreSQL, and the approval gate. `bun run retrieval:graph:evaluate -- --dry-run` writes no files. The design history for the candidate taxonomies, the chunking profile, population and evaluation is in `docs/archive/`.
 
 ### Do not
 
 - Do not ship naive single-query vector search. It fails roughly 40% of retrieval attempts before the model ever sees a chunk.
-- Do not add a canonical knowledge graph or a graph-retrieval system without recorded owner and domain approval. Measured against the same corpus, GraphRAG matched a plain hybrid pipeline at roughly 14x the per-query cost. The implemented graph-compatible chunking profile is evidence preparation only; the optional graph arm reads published evidence and is not a GraphRAG projection.
+- Do not add a GraphRAG projection, community detection, LLM-written Cypher, or a second graph store. Measured against the same corpus, GraphRAG matched a plain hybrid pipeline at roughly 14x the per-query cost. The approved graph path is the deterministic register projection in `docs/KG.md`; it exists to resolve terms to dossiers, not to summarize a corpus.
+- Do not publish an extracted candidate without a recorded approval. The registry projection is derived from register facts and does not take that gate; a model-extracted mention is an inference and does.
 - Do not add multi-agent retrieval loops before the golden set exists. They multiply cost and latency and hide which stage is failing.
 - Do not treat the model as the access-control layer, the injection scanner, or the citation validator. Those are code responsibilities.
 - Do not evaluate a retrieval change by reading a handful of answers.
@@ -264,8 +221,8 @@ Do not bypass release age, integrity, reviewed patches, audits, or recovery leas
 - Database scripts are `bun run db:generate`, `bun run db:migrate`, and `bun run db:push`. Run `bun run db:ensure-extensions` on a database that predates the vector extension; it is idempotent.
 - A database that already holds subscriptions carries them over with `bun run db:migrate:billing` before `bun run db:push`. The script is idempotent and a no-op on a fresh database. It seeds the plan catalog, backfills the plan and the period of every legacy subscription, and recreates the `billing_provider` enum without the rails this application does not offer. It reports the subscription rows it drops, because a dropped row can be a live provider subscription that keeps charging the customer.
 - The development database is Postgres 18.7 with pgvector 0.8.7, built from `docker/postgres/Dockerfile`. `docker-compose.yml` is generator-owned and is the main local compose file: Postgres, Neo4j 5.26.34 Community, Redis, and the Upstash-compatible REST proxy all live in it, with third-party images pinned by digest. A `ghostinit sync` may rewrite it; restore it from version control afterwards.
-- The Neo4j service is an external graph target only: its data lives in the `neo4j_data` volume, authentication comes from `NEO4J_USER`/`NEO4J_PASSWORD`, and starting it does not import data. Graph population remains approval-gated and must be run separately with `retrieval:graph:import` after a recorded approval.
-- Retrieval follows `docs/RETRIEVAL.md` and the "Retrieval Architecture" section. It is not a GhostInit capability; it is assembled from the existing packages on owner approval.
+- The Neo4j service is an external graph target only: its data lives in the `neo4j_data` volume, authentication comes from `NEO4J_USER`/`NEO4J_PASSWORD`, and starting it does not import data. The registry projection is written by `retrieval:graph:apply` after `retrieval:graph:build`; extracted candidates still require a recorded approval and `retrieval:graph:import`.
+- Retrieval follows `docs/RETRIEVAL.md`, the graph contract in `docs/KG.md`, and the "Retrieval Architecture" section. It is not a GhostInit capability; it is assembled from the existing packages on owner approval.
 
 ## Frontend Conventions
 

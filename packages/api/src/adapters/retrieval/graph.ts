@@ -5,19 +5,29 @@ import type {
 } from "@repo/services/retrieval";
 import type { Neo4jClient } from "./neo4j-http";
 import {
+  bridgeGraphAnchors,
   bridgeGraphEvidence,
+  mergeGraphCandidates,
   postgresGraphChunkSource,
   type GraphChunkSource,
 } from "./graph-bridge";
-import { readPublishedGraphEvidence, type GraphEvidenceLimits } from "./graph-evidence";
+import { readPublishedGraph, graphMatchTerms, type GraphEvidenceLimits } from "./graph-evidence";
 
 /**
- * Optional Neo4j retrieval arm.
+ * Neo4j retrieval arm.
  *
- * The reader selects published entities and one-hop neighbours; the bridge
- * maps their exact evidence quotes to hybrid chunks. The service owns the
- * fallback: any failure here is caught there and the hybrid result is
- * returned. This adapter does not cache or persist anything.
+ * Two bridges run over the same published-entity read:
+ *
+ * - evidence: exact document quotes attached to an entity, joined back to the
+ *   chunk that contains the quote;
+ * - anchors: the dossier ids a brand, substance or class entity resolved to,
+ *   joined to the chunks of those dossiers.
+ *
+ * The evidence bridge is precise and serves extracted mentions. The anchor
+ * bridge is what makes the registry graph useful: a query for a brand the
+ * corpus never spells out still reaches the right medicine dossier. The
+ * service owns the fallback: any failure here is caught there and the hybrid
+ * result is returned. This adapter does not cache or persist anything.
  */
 
 export interface GraphRetrievalOptions {
@@ -40,23 +50,43 @@ export function createNeo4jGraphRetrieval(options: GraphRetrievalOptions): Graph
 
   return {
     async search(input: GraphRetrievalInput): Promise<RankedCandidate[]> {
-      const evidence = await readPublishedGraphEvidence(
-        options.client,
-        { terms: input.terms },
-        options.limits,
-      );
-      if (evidence.length === 0) return [];
+      const terms = graphMatchTerms(input.terms);
+      const graph = await readPublishedGraph(options.client, { terms }, options.limits);
+      if (graph.evidence.length === 0 && graph.anchors.length === 0) return [];
 
-      const artifactIds = [...new Set(evidence.map((entry) => entry.artifactId))];
-      const quotes = [...new Set(evidence.map((entry) => entry.quote))];
-      const rows = await source.loadChunks({
-        artifactIds,
-        quotes,
-        filter: input.filter,
-        model: options.model,
-        limit: chunkLimit,
-      });
-      return bridgeGraphEvidence(evidence, rows, Math.min(input.limit, candidateLimit));
+      const artifactIds = [...new Set(graph.evidence.map((entry) => entry.artifactId))];
+      const quotes = [...new Set(graph.evidence.map((entry) => entry.quote))];
+      const medicineIds = [...new Set(graph.anchors.flatMap((anchor) => anchor.medicineIds))];
+
+      const [evidenceRows, anchorRows] = await Promise.all([
+        graph.evidence.length > 0
+          ? source.loadChunks({
+              artifactIds,
+              quotes,
+              filter: input.filter,
+              model: options.model,
+              limit: chunkLimit,
+            })
+          : Promise.resolve([]),
+        graph.anchors.length > 0 && source.loadChunksByMedicineIds
+          ? source.loadChunksByMedicineIds({
+              medicineIds,
+              terms,
+              filter: input.filter,
+              model: options.model,
+              limit: chunkLimit,
+            })
+          : Promise.resolve([]),
+      ]);
+
+      const limit = Math.min(input.limit, candidateLimit);
+      return mergeGraphCandidates(
+        [
+          bridgeGraphEvidence(graph.evidence, evidenceRows, limit),
+          bridgeGraphAnchors(graph.anchors, anchorRows, limit),
+        ],
+        limit,
+      );
     },
   };
 }

@@ -5,20 +5,25 @@ import { isRetrievalError } from "@repo/services/retrieval";
 import { readRetrievalRuntimeConfig } from "../src/adapters/retrieval/config";
 
 /**
- * The graph arm is opt-in and must fail closed: enabling it without a real
- * Neo4j target is a configuration error, never a silent no-op that would make
- * an operator believe graph evidence is being served.
+ * The graph arm is on by default when Neo4j is configured, and the explicit
+ * flag still fails closed: `true` without a real target is a configuration
+ * error, never a silent no-op that would make an operator believe graph
+ * evidence is being served.
  */
 
 const BASE_ENV: Record<string, string | undefined> = {
   RETRIEVAL_EMBEDDING_URL: "http://localhost:8081/",
 };
 
-const GRAPH_ENV: Record<string, string | undefined> = {
-  RETRIEVAL_GRAPH_ENABLED: "true",
+const NEO4J_ENV: Record<string, string | undefined> = {
   NEO4J_HTTP_URL: "http://localhost:7475/",
   NEO4J_USER: "neo4j",
   NEO4J_PASSWORD: "strong-password",
+};
+
+const GRAPH_ENV: Record<string, string | undefined> = {
+  ...NEO4J_ENV,
+  RETRIEVAL_GRAPH_ENABLED: "true",
 };
 
 function expectNotConfigured(env: Record<string, string | undefined>): void {
@@ -32,8 +37,31 @@ function expectNotConfigured(env: Record<string, string | undefined>): void {
 }
 
 describe("retrieval runtime config", () => {
-  it("keeps the graph arm disabled by default", () => {
+  it("keeps the graph arm disabled when Neo4j is not configured", () => {
     const config = readRetrievalRuntimeConfig({ ...BASE_ENV });
+    expect(config.graph).toBeNull();
+  });
+
+  it("enables the graph arm by default when Neo4j is configured", () => {
+    const config = readRetrievalRuntimeConfig({ ...BASE_ENV, ...NEO4J_ENV });
+    expect(config.graph).not.toBeNull();
+  });
+
+  it("honours the explicit off switch even when Neo4j is configured", () => {
+    const config = readRetrievalRuntimeConfig({
+      ...BASE_ENV,
+      ...NEO4J_ENV,
+      RETRIEVAL_GRAPH_ENABLED: "false",
+    });
+    expect(config.graph).toBeNull();
+  });
+
+  it("ignores a placeholder URL when the flag is unset", () => {
+    const config = readRetrievalRuntimeConfig({
+      ...BASE_ENV,
+      ...NEO4J_ENV,
+      NEO4J_HTTP_URL: "REPLACE_WITH_NEO4J_HTTP_URL",
+    });
     expect(config.graph).toBeNull();
   });
 
