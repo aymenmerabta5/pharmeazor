@@ -19,6 +19,7 @@ import {
   type AgentAdmissionDecision,
   type AgentSessionActor,
 } from "@repo/services/harness";
+import type { AgentQuotaWindow } from "@repo/contracts";
 
 const PROXY_USERNAME = "ghostinit-web-proxy";
 const FORWARDED_RESPONSE_HEADERS = [
@@ -55,6 +56,17 @@ function privateResponse(status: number, code: string, message: string): Respons
   );
 }
 
+function quotaWindowLabel(window: AgentQuotaWindow): string {
+  switch (window) {
+    case "fiveHours":
+      return "5-hour";
+    case "weekly":
+      return "weekly";
+    case "monthly":
+      return "monthly";
+  }
+}
+
 function admissionDeniedResponse(
   decision: Exclude<AgentAdmissionDecision, { readonly ok: true }>,
 ): Response {
@@ -67,13 +79,21 @@ function admissionDeniedResponse(
         )
       : decision.code === "EVE_ENTITLEMENT_REQUIRED"
         ? privateResponse(402, "eve_entitlement_required", "An active plan is required to use Eve.")
-        : decision.code === "EVE_RATE_LIMITED"
-          ? privateResponse(429, "eve_rate_limited", "Too many Eve operations were requested.")
-          : privateResponse(
+        : decision.code === "EVE_QUOTA_EXCEEDED"
+          ? privateResponse(
               429,
-              "eve_concurrency_limited",
-              "Another Eve operation is still active.",
-            );
+              "eve_quota_exceeded",
+              decision.window
+                ? `The ${quotaWindowLabel(decision.window)} assistant limit for this plan was reached.`
+                : "The assistant usage limit for this plan was reached.",
+            )
+          : decision.code === "EVE_RATE_LIMITED"
+            ? privateResponse(429, "eve_rate_limited", "Too many Eve operations were requested.")
+            : privateResponse(
+                429,
+                "eve_concurrency_limited",
+                "Another Eve operation is still active.",
+              );
   if (decision.retryAfterSeconds !== undefined) {
     response.headers.set("Retry-After", String(decision.retryAfterSeconds));
   }

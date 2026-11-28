@@ -1,4 +1,7 @@
 import "server-only";
+import type { AdminOverview, AdminOverviewInput } from "@repo/contracts";
+
+export type { AdminOverview, AdminOverviewInput };
 
 export const ADMIN_USER_ROLES = ["user", "admin"] as const;
 export type AdminUserRole = (typeof ADMIN_USER_ROLES)[number];

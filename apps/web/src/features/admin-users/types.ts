@@ -11,13 +11,11 @@ export interface AdminUser {
 
 export interface AdminUsersFilters {
   search: string;
-  page: number;
   limit: number;
 }
 
 export const DEFAULT_ADMIN_USERS_FILTERS: AdminUsersFilters = {
   search: "",
-  page: 1,
   limit: 20,
 };
 
@@ -31,9 +29,10 @@ export interface AdminUsersQueryState {
   error: unknown;
   isFetching: boolean;
   isPending: boolean;
+  isFetchingNextPage: boolean;
   hasMore: boolean;
   totalIsExact: boolean;
-  requestPage?: (page: number) => void;
+  loadMore: () => void;
   retry?: () => Promise<void>;
 }
 

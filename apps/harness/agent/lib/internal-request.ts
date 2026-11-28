@@ -51,6 +51,8 @@ export interface SignedRequestOptions {
   readonly label: string;
   readonly principalId: string;
   readonly payload: Record<string, unknown>;
+  /** Per-call budget. Instrumentation paths use a shorter one than request paths. */
+  readonly timeoutMs?: number;
 }
 
 /**
@@ -95,7 +97,7 @@ export async function signedInternalPost(options: SignedRequestOptions): Promise
       body,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
     });
   } catch (cause) {
     const detail = cause instanceof Error ? cause.message : "network failure";

@@ -18,7 +18,7 @@ async function AdminUsersData(): Promise<React.JSX.Element> {
     tenantId: principal.activeOrganizationId,
     teamId: principal.activeTeamId,
   };
-  const data = await application.admin.listUsers(DEFAULT_ADMIN_USERS_FILTERS);
+  const data = await application.admin.listUsers({ ...DEFAULT_ADMIN_USERS_FILTERS, page: 1 });
   const initialData = {
     total: data.total,
     users: data.users.map((user) => ({ ...user, identityId: user.id })),

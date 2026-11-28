@@ -8,6 +8,8 @@ import {
   type QueryAuthScope,
 } from "@/lib/query-client";
 import { orpc } from "@/lib/orpc";
+import type { AgentQuotaSnapshot } from "@repo/contracts";
+import { mobileRouteHeaders, resolveMobileApiBaseUrl } from "@/lib/api-base-url";
 import type { IdentitySessionInitialData, IdentitySessionsInitialState } from "./model";
 
 export function useSettingsIdentityQuery() {
@@ -64,4 +66,28 @@ export function useSettingsSessionsQuery({
   const scope =
     currentQueryAuthScope(queryClient) ?? (session.isPending ? (initialScope ?? null) : null);
   return useQuery(identitySessionsQueryOptions(scope, initialSessions, initialScope));
+}
+
+/**
+ * The account's own assistant quota from the project-owned route.
+ *
+ * The web settings page reads the same facade on the server, so the aggregation
+ * and the limit policy exist once.
+ */
+async function fetchAgentQuota(): Promise<AgentQuotaSnapshot> {
+  const response = await fetch(`${resolveMobileApiBaseUrl()}/api/agent/quota`, {
+    headers: await mobileRouteHeaders(),
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("quota_request_failed");
+  return (await response.json()) as AgentQuotaSnapshot;
+}
+
+export function useAgentQuotaQuery() {
+  return useQuery({
+    queryKey: ["settings", "agent-quota"] as const,
+    queryFn: fetchAgentQuota,
+    staleTime: 30_000,
+  });
 }

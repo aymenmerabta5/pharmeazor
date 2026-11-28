@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { organizations, teams, users } from "./auth";
 
 export const eveAgentSessions = pgTable(
@@ -58,6 +58,44 @@ export const eveAgentRuntimeEvents = pgTable(
   },
   (table) => [
     index("eve_agent_runtime_events_session_idx").on(table.eveSessionId, table.receivedAt),
+  ],
+);
+
+/**
+ * One provider model call, as eve reports it on `model.call.settled`.
+ *
+ * The idempotency key is the provider-call identity, so a replay or a retried
+ * callback cannot count the same tokens twice. The user is resolved from the
+ * durable session by the trusted ingestion route, never supplied by a browser.
+ */
+export const agentAiUsage = pgTable(
+  "agent_ai_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    eveSessionId: text("eve_session_id").notNull(),
+    userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
+    turnId: text("turn_id"),
+    runId: text("run_id").notNull(),
+    attempt: integer("attempt").notNull(),
+    provider: text("provider").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    /** Provider-reported cost in micro-dollars, when the provider reports one. */
+    providerCostUsdMicros: integer("provider_cost_usd_micros"),
+    finishReason: text("finish_reason"),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("agent_ai_usage_idempotency_unique").on(table.idempotencyKey),
+    index("agent_ai_usage_occurred_idx").on(table.occurredAt),
+    index("agent_ai_usage_user_occurred_idx").on(table.userId, table.occurredAt),
+    index("agent_ai_usage_session_idx").on(table.eveSessionId),
+    index("agent_ai_usage_model_idx").on(table.provider, table.model),
   ],
 );
 

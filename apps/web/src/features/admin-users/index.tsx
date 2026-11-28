@@ -22,7 +22,7 @@ export function AdminUsersFeature({ initialData }: AdminUsersFeatureProps): Reac
   const admin = useAdminUsers(initialData);
   const filters = useAdminUserFilters({
     search: admin.filters.search,
-    isFetching: admin.isFetching,
+    isFetching: admin.isFetching && !admin.isFetchingNextPage,
     onApply: admin.applyFilters,
     onClear: admin.clearFilters,
   });

@@ -2,6 +2,8 @@ import "server-only";
 import type {
   AdminActor,
   AdminAuditEvent,
+  AdminOverview,
+  AdminOverviewInput,
   AdminUser,
   AdminUserRole,
   CreateAdminUserInput,
@@ -36,4 +38,9 @@ export interface AdminUserCreationPort {
 
 export interface AdminAuditPort {
   record(event: AdminAuditEvent): Promise<void>;
+}
+
+/** Read-only aggregate surface for the administrator dashboard. */
+export interface AdminOverviewPort {
+  load(input: AdminOverviewInput): Promise<AdminOverview>;
 }

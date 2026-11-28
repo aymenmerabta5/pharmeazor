@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,10 +10,11 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { AdminUsersPagination } from "./filters";
 import { UserTable, UserTableSkeleton } from "./user-table";
 import type { useAdminUsers } from "../use-admin-users";
 import type { AdminUsersTranslate } from "../translations";
+
+const LOAD_MORE_ROOT_MARGIN = "400px 0px";
 
 export interface AdminUsersResultsProps {
   admin: ReturnType<typeof useAdminUsers>;
@@ -20,6 +22,25 @@ export interface AdminUsersResultsProps {
 }
 
 export function AdminUsersResults({ admin, translate }: AdminUsersResultsProps): React.JSX.Element {
+  const sentinelRef = React.useRef<HTMLDivElement | null>(null);
+  const [sentinelVisible, setSentinelVisible] = React.useState(false);
+
+  React.useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => setSentinelVisible(entries.some((entry) => entry.isIntersecting)),
+      { rootMargin: LOAD_MORE_ROOT_MARGIN },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  React.useEffect(() => {
+    if (!sentinelVisible || !admin.hasMore || admin.isFetchingNextPage) return;
+    admin.loadMore();
+  }, [sentinelVisible, admin.hasMore, admin.isFetchingNextPage, admin.loadMore]);
+
   const showEmpty =
     admin.total !== undefined && !admin.isPending && !admin.queryError && admin.users.length === 0;
   return (
@@ -63,23 +84,15 @@ export function AdminUsersResults({ admin, translate }: AdminUsersResultsProps):
             </EmptyTitle>
             <EmptyDescription>
               {admin.filters.search
-                ? admin.hasMore
-                  ? translate("list.emptyLoadedDescription")
-                  : translate("list.emptySearchDescription")
+                ? translate("list.emptySearchDescription")
                 : translate("list.emptyDescription")}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent className="flex justify-center gap-2">
             {admin.filters.search ? (
-              admin.hasMore ? (
-                <Button type="button" variant="outline" onClick={() => admin.nextPage()}>
-                  {translate("list.searchNextBatch")}
-                </Button>
-              ) : (
-                <Button type="button" variant="outline" onClick={admin.clearFilters}>
-                  {translate("list.clearSearch")}
-                </Button>
-              )
+              <Button type="button" variant="outline" onClick={admin.clearFilters}>
+                {translate("list.clearSearch")}
+              </Button>
             ) : (
               <Button render={<a href="/admin/users/create" />} nativeButton={false}>
                 {translate("list.create")}
@@ -99,16 +112,11 @@ export function AdminUsersResults({ admin, translate }: AdminUsersResultsProps):
           onToggleBanned={admin.toggleBanned}
         />
       ) : null}
-      {admin.total !== undefined && !admin.isPending && !admin.queryError && !showEmpty ? (
-        <AdminUsersPagination
-          translate={translate}
-          page={admin.filters.page}
-          totalPages={admin.totalPages}
-          hasMore={admin.hasMore}
-          isFetching={admin.isFetching}
-          onPrevious={admin.previousPage}
-          onNext={admin.nextPage}
-        />
+      <div ref={sentinelRef} aria-hidden="true" className="h-px w-full" />
+      {admin.isFetchingNextPage ? (
+        <p role="status" className="text-center text-sm text-muted-foreground">
+          {translate("table.loading")}
+        </p>
       ) : null}
     </>
   );

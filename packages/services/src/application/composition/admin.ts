@@ -5,6 +5,7 @@ import { auth } from "@repo/auth";
 import { accounts, adminAuditEvents, db, sessions, users } from "@repo/database";
 import { logger } from "@repo/observability";
 import * as admin from "../../admin/index";
+import { createAdminOverviewReader } from "./admin-overview";
 
 type UserRow = typeof users.$inferSelect;
 type AdminDatabase = Pick<typeof db, "insert" | "select" | "update">;
@@ -397,6 +398,7 @@ export function createAdminServiceForRequest(headers: Headers): admin.AdminServi
   const base = admin.createAdminService({
     identity,
     audit: createStandaloneAuditPort(),
+    overview: createAdminOverviewReader(),
     userCreation: {
       async createUserWithAudit(command: admin.CreateAdminUserCommand) {
         const { actor, input, occurredAt } = command;

@@ -3,3 +3,136 @@ export function authUserRole(value: unknown): string {
   const role = Reflect.get(value, "role");
   return typeof role === "string" ? role : "user";
 }
+
+export function isAdminUser(value: unknown): boolean {
+  const role = authUserRole(value);
+  return role === "admin" || role === "superAdmin";
+}
+
+function safeLocale(locale: string): string {
+  return locale === "en" || locale === "fr" || locale === "ar" ? locale : "en";
+}
+
+export function compactNumber(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(safeLocale(locale), {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export function exactNumber(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(safeLocale(locale)).format(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/** Share of a quota window already spent, clamped to a renderable percentage. */
+export function quotaPercent(used: number, limit: number | null): number {
+  if (limit === null) return 0;
+  if (!Number.isFinite(used) || used <= 0) return 0;
+  if (!Number.isFinite(limit) || limit <= 0) return 100;
+  return Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
+}
+
+export function usdAmount(amount: number, locale: string): string {
+  const digits = amount > 0 && amount < 1 ? 4 : 2;
+  try {
+    return new Intl.NumberFormat(safeLocale(locale), {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(amount);
+  } catch {
+    return "$" + amount.toFixed(digits);
+  }
+}
+
+/** The overview's revenue currencies (USD, DZD) both use two minor digits. */
+export function currencyAmountLabel(amountMinor: number, currency: string, locale: string): string {
+  try {
+    return new Intl.NumberFormat(safeLocale(locale), {
+      style: "currency",
+      currency: currency.toUpperCase(),
+      currencyDisplay: "code",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amountMinor / 100);
+  } catch {
+    return currency + " " + (amountMinor / 100).toFixed(2);
+  }
+}
+
+export function dayLabel(date: string, locale: string): string {
+  const parsed = new Date(date + "T00:00:00Z");
+  if (!Number.isFinite(parsed.getTime())) return date;
+  try {
+    return new Intl.DateTimeFormat(safeLocale(locale), {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(parsed);
+  } catch {
+    return date;
+  }
+}
+
+export function timeLabel(iso: string, locale: string): string {
+  const parsed = new Date(iso);
+  if (!Number.isFinite(parsed.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat(safeLocale(locale), {
+      hour: "numeric",
+      minute: "numeric",
+    }).format(parsed);
+  } catch {
+    return "";
+  }
+}
+
+export interface DatedValue {
+  readonly date: string;
+  readonly label: string;
+  readonly value: number;
+}
+
+/**
+ * Collapse a long daily series into a readable number of bars.
+ *
+ * A 90-day period cannot render 90 bars on a phone, so contiguous days are
+ * summed into at most `maxBuckets` groups. Summing (not sampling) keeps the
+ * total honest.
+ */
+export function bucketSeries(points: readonly DatedValue[], maxBuckets = 14): DatedValue[] {
+  if (points.length <= maxBuckets) return [...points];
+  const size = Math.ceil(points.length / maxBuckets);
+  const buckets: DatedValue[] = [];
+  for (let index = 0; index < points.length; index += size) {
+    const slice = points.slice(index, index + size);
+    const first = slice[0];
+    const last = slice[slice.length - 1];
+    if (!first || !last) continue;
+    buckets.push({
+      date: first.date,
+      label: first.date === last.date ? first.label : first.label + " – " + last.label,
+      value: slice.reduce((total, point) => total + point.value, 0),
+    });
+  }
+  return buckets;
+}
+
+/** A bar's height as a percentage of the largest value in its series. */
+export function relativeHeight(value: number, max: number): number {
+  if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return 0;
+  return Math.max(0, Math.min(100, (value / max) * 100));
+}
+
+export function modelLabel(model: { provider: string; model: string }): string {
+  return model.provider + " · " + model.model;
+}

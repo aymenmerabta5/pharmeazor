@@ -1,6 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
 import { orpc } from "@/lib/orpc";
+
+const ADMIN_USERS_PAGE_SIZE = 50;
+
 export function useAdminIdentity() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const application = useQuery(orpc.me.queryOptions({ enabled: Boolean(session?.user) }));
@@ -12,11 +15,25 @@ export function useAdminIdentity() {
     isAdmin: role === "admin" || role === "superAdmin",
   };
 }
+
 export function useAdminUsers(search: string, isAdmin: boolean) {
-  return useQuery(
-    orpc.adminUsers.list.queryOptions({
-      input: { search: search.trim() || undefined, page: 1, limit: 50 },
+  const query = useInfiniteQuery(
+    orpc.adminUsers.list.infiniteOptions({
+      input: (page: number) => ({
+        search: search.trim() || undefined,
+        page,
+        limit: ADMIN_USERS_PAGE_SIZE,
+      }),
+      initialPageParam: 1,
+      getNextPageParam: (lastPage, allPages, lastPageParam) => {
+        if (lastPage.users.length === 0) return undefined;
+        const loaded = allPages.reduce((count, page) => count + page.users.length, 0);
+        return loaded < lastPage.total ? lastPageParam + 1 : undefined;
+      },
       enabled: isAdmin,
     }),
   );
+  const users = query.data?.pages.flatMap((page) => page.users) ?? [];
+  const total = query.data?.pages[query.data.pages.length - 1]?.total;
+  return { ...query, users, total };
 }

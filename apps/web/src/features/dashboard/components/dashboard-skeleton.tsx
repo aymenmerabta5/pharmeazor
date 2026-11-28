@@ -8,12 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function DashboardSkeleton(): React.JSX.Element {
   return (
     <PageSkeleton className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-2">
-          <Skeleton className="h-9 w-56" />
-          <Skeleton className="h-4 w-80 max-w-full" />
-        </div>
-        <Skeleton className="h-4 w-28" />
+      <div className="space-y-2">
+        <Skeleton className="h-9 w-56" />
+        <Skeleton className="h-4 w-80 max-w-full" />
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
@@ -48,13 +45,6 @@ export function DashboardSkeleton(): React.JSX.Element {
             ))}
           </div>
         </section>
-      </div>
-
-      <div className="rounded-lg border bg-card p-6 shadow-surface">
-        <div className="flex items-center justify-between gap-4">
-          <Skeleton className="h-5 w-36" />
-          <Skeleton className="size-4 rounded-full" />
-        </div>
       </div>
     </PageSkeleton>
   );

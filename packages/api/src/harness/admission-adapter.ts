@@ -2,19 +2,44 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq, gt, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@repo/database";
-import { eveAgentAdmissions, eveAgentRuntimeEvents, eveAgentRuntimeSessions } from "@repo/database";
+import {
+  agentAiUsage,
+  eveAgentAdmissions,
+  eveAgentRuntimeEvents,
+  eveAgentRuntimeSessions,
+} from "@repo/database";
 import { subscriptions } from "@repo/billing";
+import { AGENT_QUOTA_WINDOWS, AGENT_QUOTA_WINDOW_MS, type AgentQuotaWindow } from "@repo/contracts";
 import { buildEntitlementPredicate, AGENT_ENTITLED_PLAN_IDS } from "@repo/services/billing";
 import {
   EVE_ADMISSION_LEASE_MS,
   EVE_MAX_CONCURRENT_OPERATIONS,
   EVE_MAX_OPERATIONS_PER_WINDOW,
   EVE_OPERATION_RATE_WINDOW_MS,
+  agentPlanQuotaLimits,
+  evaluateAgentQuota,
   isTerminalEveRuntimeEvent,
   resolveAgentAdmissionPlan,
   type AgentAdmissionPort,
+  type AgentQuotaUsage,
   type AgentRuntimeAdmissionPort,
 } from "@repo/services/harness";
+
+/** A database that predates the metering migration has no usage to enforce. */
+function isMissingUsageTable(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = Reflect.get(error, "code");
+  if (code === "42P01") return true;
+  return isMissingUsageTable(Reflect.get(error, "cause"));
+}
+
+function retryAfterSeconds(window: AgentQuotaWindow, oldest: Date | undefined, now: Date): number {
+  const windowMs = AGENT_QUOTA_WINDOW_MS[window];
+  if (oldest && Number.isFinite(oldest.getTime())) {
+    return Math.max(1, Math.ceil((oldest.getTime() + windowMs - now.getTime()) / 1_000));
+  }
+  return Math.ceil(windowMs / 1_000);
+}
 
 export const agentAdmissionPort = {
   async admit(input) {
@@ -51,6 +76,67 @@ export const agentAdmissionPort = {
       });
       if (plan === null) {
         return { ok: false as const, code: "EVE_ENTITLEMENT_REQUIRED" as const };
+      }
+
+      // Token budgets are checked before the per-minute rate limit: a caller
+      // who has spent the plan's month is refused even if the last minute was
+      // quiet. The metering table is written by the agent runtime callback, so
+      // a database without it degrades to "no usage measured" instead of
+      // refusing every operation.
+      const fiveHoursAgo = new Date(now.getTime() - AGENT_QUOTA_WINDOW_MS.fiveHours);
+      const weeklyAgo = new Date(now.getTime() - AGENT_QUOTA_WINDOW_MS.weekly);
+      const monthlyAgo = new Date(now.getTime() - AGENT_QUOTA_WINDOW_MS.monthly);
+      let quotaUsage: AgentQuotaUsage[] = AGENT_QUOTA_WINDOWS.map((window) => ({
+        window,
+        tokens: 0,
+      }));
+      const oldestByWindow = new Map<AgentQuotaWindow, Date>();
+      try {
+        const [usageRow] = await transaction
+          .select({
+            fiveHoursTokens: sql<string>`coalesce(sum(${agentAiUsage.inputTokens} + ${agentAiUsage.outputTokens}) filter (where ${agentAiUsage.occurredAt} >= ${fiveHoursAgo}), 0)::bigint`,
+            fiveHoursOldest: sql<Date | null>`min(${agentAiUsage.occurredAt}) filter (where ${agentAiUsage.occurredAt} >= ${fiveHoursAgo})`,
+            weeklyTokens: sql<string>`coalesce(sum(${agentAiUsage.inputTokens} + ${agentAiUsage.outputTokens}) filter (where ${agentAiUsage.occurredAt} >= ${weeklyAgo}), 0)::bigint`,
+            weeklyOldest: sql<Date | null>`min(${agentAiUsage.occurredAt}) filter (where ${agentAiUsage.occurredAt} >= ${weeklyAgo})`,
+            monthlyTokens: sql<string>`coalesce(sum(${agentAiUsage.inputTokens} + ${agentAiUsage.outputTokens}) filter (where ${agentAiUsage.occurredAt} >= ${monthlyAgo}), 0)::bigint`,
+            monthlyOldest: sql<Date | null>`min(${agentAiUsage.occurredAt}) filter (where ${agentAiUsage.occurredAt} >= ${monthlyAgo})`,
+          })
+          .from(agentAiUsage)
+          .where(
+            and(
+              eq(agentAiUsage.userId, input.actor.userId),
+              gte(agentAiUsage.occurredAt, monthlyAgo),
+            ),
+          );
+        if (usageRow) {
+          quotaUsage = [
+            { window: "fiveHours", tokens: Number(usageRow.fiveHoursTokens) },
+            { window: "weekly", tokens: Number(usageRow.weeklyTokens) },
+            { window: "monthly", tokens: Number(usageRow.monthlyTokens) },
+          ];
+          for (const [window, oldest] of [
+            ["fiveHours", usageRow.fiveHoursOldest],
+            ["weekly", usageRow.weeklyOldest],
+            ["monthly", usageRow.monthlyOldest],
+          ] as const) {
+            if (oldest instanceof Date) oldestByWindow.set(window, oldest);
+          }
+        }
+      } catch (error) {
+        if (!isMissingUsageTable(error)) throw error;
+      }
+      // Administrators are never metered, even when they also hold a paid plan:
+      // they have to be able to reproduce a customer report without waiting for
+      // a window to reset.
+      const quotaPlan = input.actor.isAdmin ? "sponsored" : plan;
+      const quota = evaluateAgentQuota(agentPlanQuotaLimits(quotaPlan), quotaUsage);
+      if (!quota.ok) {
+        return {
+          ok: false as const,
+          code: "EVE_QUOTA_EXCEEDED" as const,
+          window: quota.window,
+          retryAfterSeconds: retryAfterSeconds(quota.window, oldestByWindow.get(quota.window), now),
+        };
       }
 
       await transaction

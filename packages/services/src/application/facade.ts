@@ -1,7 +1,12 @@
 import "server-only";
-import type { admin as adminCapability, identity as identityCapability } from "@repo/services";
+import type {
+  admin as adminCapability,
+  agent as agentCapability,
+  identity as identityCapability,
+} from "@repo/services";
 type AdminActor = adminCapability.AdminActor;
 type AdminService = adminCapability.AdminService;
+type AgentQuotaService = agentCapability.AgentQuotaService;
 type IdentityActor = identityCapability.IdentityActor;
 type IdentityService = identityCapability.IdentityService;
 type IdentitySession = identityCapability.IdentitySession;
@@ -55,6 +60,7 @@ export interface RequestApplicationDependencies {
   readonly principal: RequestPrincipal | null;
   readonly rateLimit: (key: string, limit: number, windowMs: number) => Promise<void>;
   readonly admin: AdminService;
+  readonly agentQuota: AgentQuotaService;
   readonly identity: IdentityService;
   readonly billing: BillingApplicationPort;
   readonly manualBilling: ManualPaymentService;
@@ -191,6 +197,11 @@ export function createRequestApplication(dependencies: RequestApplicationDepende
       };
     },
     admin: {
+      overview: async (input: Parameters<AdminService["overview"]>[1]) => {
+        const principal = requireAdminPrincipal(requireActivePrincipal(dependencies.principal));
+        await dependencies.rateLimit("admin:overview:" + principal.userId, 30, 60_000);
+        return await dependencies.admin.overview(adminActor(principal), input);
+      },
       listUsers: async (input: Parameters<AdminService["listUsers"]>[1]) => {
         const principal = requireAdminPrincipal(requireActivePrincipal(dependencies.principal));
         await dependencies.rateLimit("admin:list:" + principal.userId, 20, 60_000);
@@ -215,6 +226,16 @@ export function createRequestApplication(dependencies: RequestApplicationDepende
           input.banned,
           input.reason,
         );
+      },
+    },
+    agent: {
+      quota: async () => {
+        const principal = requireActivePrincipal(dependencies.principal);
+        await dependencies.rateLimit("agent:quota:" + principal.userId, 60, 60_000);
+        return await dependencies.agentQuota.snapshot({
+          userId: principal.userId,
+          isAdmin: principal.role === "admin" || principal.role === "superAdmin",
+        });
       },
     },
     identity: {

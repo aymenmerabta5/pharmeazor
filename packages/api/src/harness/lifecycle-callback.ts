@@ -1,7 +1,14 @@
 import "server-only";
-import { Buffer } from "node:buffer";
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { agentAdmissionPort } from "./admission-adapter";
+import {
+  authenticatedEnvelope,
+  asJsonObject,
+  configuredInternalSecret,
+  hasJsonContentType,
+  privateNoContent,
+  privateResponse,
+  readBoundedBody,
+} from "./internal-envelope";
 import {
   isValidEveAdmissionLeaseId,
   isValidEveRuntimeEventId,
@@ -10,111 +17,26 @@ import {
 } from "@repo/services/harness";
 
 const MAX_CALLBACK_BYTES = 4 * 1024;
-const MAX_SIGNATURE_AGE_MS = 5 * 60_000;
-const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-
-type JsonObject = Record<string, unknown>;
-
-function privateResponse(status: number, code: string, message: string): Response {
-  return Response.json(
-    { ok: false, code, error: message },
-    { status, headers: { "Cache-Control": "private, no-store", Pragma: "no-cache" } },
-  );
-}
-
-function configuredSecret(): string | null {
-  const value = process.env.EVE_INTERNAL_AUTH_SECRET?.trim();
-  return value && value.length >= 32 && !value.startsWith("REPLACE_WITH") ? value : null;
-}
-
-async function readBoundedBody(request: Request): Promise<Uint8Array | null> {
-  const declared = request.headers.get("content-length");
-  if (declared !== null) {
-    const length = Number(declared);
-    if (!Number.isSafeInteger(length) || length < 0 || length > MAX_CALLBACK_BYTES) return null;
-  }
-  if (!request.body) return new Uint8Array();
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      length += chunk.value.byteLength;
-      if (length > MAX_CALLBACK_BYTES) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(chunk.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
-
-function authenticated(request: Request, body: Uint8Array, secret: string): boolean {
-  const timestamp = request.headers.get("x-ghostinit-eve-timestamp") ?? "";
-  const signature = request.headers.get("x-ghostinit-eve-signature") ?? "";
-  if (!/^\d{13}$/.test(timestamp) || !SIGNATURE_PATTERN.test(signature)) return false;
-  const timestampMs = Number(timestamp);
-  if (
-    !Number.isSafeInteger(timestampMs) ||
-    Math.abs(Date.now() - timestampMs) > MAX_SIGNATURE_AGE_MS
-  ) {
-    return false;
-  }
-  const expected = createHmac("sha256", secret)
-    .update(timestamp)
-    .update(".")
-    .update(body)
-    .digest("base64url");
-  const expectedBytes = Buffer.from(expected, "ascii");
-  const receivedBytes = Buffer.from(signature, "ascii");
-  return (
-    expectedBytes.length === receivedBytes.length && timingSafeEqual(expectedBytes, receivedBytes)
-  );
-}
-
-function asObject(bytes: Uint8Array): JsonObject | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  } catch {
-    return null;
-  }
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonObject) : null;
-}
 
 export async function handleEveLifecycleCallback(request: Request): Promise<Response> {
   if (request.method !== "POST")
     return privateResponse(405, "method_not_allowed", "Method not allowed.");
-  if (
-    request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !==
-    "application/json"
-  ) {
+  if (!hasJsonContentType(request)) {
     return privateResponse(415, "unsupported_media_type", "Expected application/json.");
   }
-  const secret = configuredSecret();
+  const secret = configuredInternalSecret();
   if (!secret)
     return privateResponse(
       503,
       "eve_not_configured",
       "Eve lifecycle authentication is not configured.",
     );
-  const bytes = await readBoundedBody(request);
+  const bytes = await readBoundedBody(request, MAX_CALLBACK_BYTES);
   if (!bytes) return privateResponse(413, "payload_too_large", "Request body is too large.");
-  if (!authenticated(request, bytes, secret)) {
+  if (!authenticatedEnvelope(request, bytes, secret)) {
     return privateResponse(401, "invalid_lifecycle_signature", "Invalid Eve lifecycle signature.");
   }
-  const value = asObject(bytes);
+  const value = asJsonObject(bytes);
   if (!value)
     return privateResponse(400, "invalid_lifecycle_event", "Invalid Eve lifecycle event.");
   const eventAtValue = value.eventAt;
@@ -163,8 +85,5 @@ export async function handleEveLifecycleCallback(request: Request): Promise<Resp
       "Eve lifecycle storage is unavailable.",
     );
   }
-  return new Response(null, {
-    status: 204,
-    headers: { "Cache-Control": "private, no-store", Pragma: "no-cache" },
-  });
+  return privateNoContent();
 }

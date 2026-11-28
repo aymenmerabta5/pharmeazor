@@ -709,6 +709,72 @@
       "quickActionsTitle": "Quick actions",
       "billingTitle": "Billing",
       "settingsTitle": "Settings"
+    },
+    "overview": {
+      "title": "Workspace overview",
+      "description": "Users, subscriptions, revenue, and assistant usage across the platform.",
+      "badge": "Administrator",
+      "rangeLabel": "Reporting period",
+      "range7": "7 days",
+      "range30": "30 days",
+      "range90": "90 days",
+      "updated": "Updated {time}",
+      "error": "The overview could not be loaded.",
+      "retry": "Retry",
+      "users": {
+        "title": "New users",
+        "description": "Accounts created per day in the selected period.",
+        "series": "New users",
+        "empty": "No accounts were created in this period.",
+        "total": "Total users",
+        "newInRange": "New in period",
+        "activeSessions": "Active sessions",
+        "admins": "Administrators",
+        "bannedHint": "{count} suspended"
+      },
+      "subscriptions": {
+        "total": "Subscriptions",
+        "active": "Active subscriptions",
+        "expiringHint": "{count} expiring in 7 days",
+        "byStatus": "Subscriptions by status",
+        "statusDescription": "Every subscription, grouped by its current status.",
+        "byPlan": "Active subscriptions by plan",
+        "planDescription": "Subscriptions whose paid period has not ended.",
+        "empty": "No subscriptions yet."
+      },
+      "revenue": {
+        "title": "Revenue",
+        "description": "Paid invoices and approved manual payments, kept separate by currency.",
+        "inRange": "Revenue in period",
+        "allTime": "All time",
+        "allTimeHint": "{value} all time",
+        "series": "Revenue",
+        "empty": "No payments were recorded in this period."
+      },
+      "ai": {
+        "title": "Assistant usage",
+        "description": "Model calls metered from the agent runtime. Cost is estimated from published token rates.",
+        "calls": "Model calls",
+        "tokens": "Tokens",
+        "tokensHint": "{input} input · {output} output",
+        "estimatedCost": "Estimated cost",
+        "costHint": "Calculated from token counts and published rates.",
+        "providerReported": "Provider-reported cost",
+        "providerHint": "Groq does not report per-call cost; the estimate is used.",
+        "byModel": "Usage by model",
+        "topUsers": "Top users",
+        "anonymous": "Unattributed",
+        "empty": "No assistant usage was recorded in this period."
+      },
+      "quota": {
+        "title": "Assistant limits by plan",
+        "description": "Token budgets for each plan and what its active subscribers consumed.",
+        "subscribers": "{count} subscribers",
+        "fiveHours": "Last 5 hours",
+        "weekly": "Last 7 days",
+        "monthly": "Last 30 days",
+        "unlimited": "Unlimited"
+      }
     }
   },
   "recovery": {
@@ -1062,6 +1128,23 @@
       "sessionsLoad": "The active sessions could not be loaded.",
       "sessionRevoke": "The session could not be revoked.",
       "deleteAccount": "The account could not be deleted."
+    },
+    "quota": {
+      "title": "Assistant limits",
+      "description": "Tokens you can spend with the assistant. Each limit resets on a rolling window.",
+      "plan": "Plan: {plan}",
+      "noPlan": "No active plan",
+      "noPlanHint": "The assistant needs an active plan before it can be used.",
+      "unlimitedHint": "Administrator accounts are not metered. The windows below are shown for reference.",
+      "fiveHours": "Last 5 hours",
+      "weekly": "Last 7 days",
+      "monthly": "Last 30 days",
+      "usedOf": "{used} of {limit} tokens",
+      "usedUnlimited": "{used} tokens used",
+      "calls": "{count} calls",
+      "exhausted": "Limit reached",
+      "errorTitle": "Limits unavailable",
+      "error": "Your assistant limits could not be loaded."
     }
   },
   "errors": {

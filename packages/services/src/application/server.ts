@@ -17,6 +17,8 @@ import type {
   RequestPrincipal,
 } from "./types";
 import { createAdminServiceForRequest } from "./composition/admin";
+import { createAgentQuotaReader } from "./composition/agent-quota";
+import { createAgentQuotaService } from "../agent";
 import {
   createIdentityServiceForRequest,
   resolveIdentityActorForRequest,
@@ -297,6 +299,7 @@ export async function createRequestApplicationForRequest(headers: Headers) {
     principal,
     rateLimit,
     admin: createAdminServiceForRequest(headers),
+    agentQuota: createAgentQuotaService({ quota: createAgentQuotaReader() }),
     identity: createIdentityServiceForRequest(),
     billing,
     manualBilling: manualBillingService,

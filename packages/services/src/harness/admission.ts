@@ -1,4 +1,4 @@
-import { BILLING_PLAN_IDS, type BillingPlanId } from "@repo/contracts";
+import { BILLING_PLAN_IDS, type AgentQuotaWindow, type BillingPlanId } from "@repo/contracts";
 import type { AgentSessionActor } from "./ownership";
 
 export const EVE_OPERATION_RATE_WINDOW_MS = 60_000;
@@ -46,6 +46,7 @@ export type AgentAdmissionErrorCode =
   | "EVE_ENTITLEMENT_UNSUPPORTED"
   | "EVE_ENTITLEMENT_REQUIRED"
   | "EVE_RATE_LIMITED"
+  | "EVE_QUOTA_EXCEEDED"
   | "EVE_CONCURRENCY_LIMIT";
 
 export type AgentAdmissionDecision =
@@ -54,6 +55,8 @@ export type AgentAdmissionDecision =
       readonly ok: false;
       readonly code: AgentAdmissionErrorCode;
       readonly retryAfterSeconds?: number;
+      /** The exhausted quota window, when `code` is `EVE_QUOTA_EXCEEDED`. */
+      readonly window?: AgentQuotaWindow;
     };
 
 export interface ExpiredBoundAgentAdmission {

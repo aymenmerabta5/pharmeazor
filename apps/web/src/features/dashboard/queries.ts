@@ -1,5 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
 import { identityClient } from "@/lib/auth-client";
 import { useQueryAuthSession } from "@/components/query-auth-boundary";
 
@@ -12,6 +14,37 @@ export interface DashboardIdentityUser {
 const subscribeToHydration = () => () => undefined;
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
+
+/**
+ * The overview is served by a project-owned route rather than oRPC because the
+ * generated contract and router are generator-owned. The mobile app calls the
+ * same route, so the aggregation exists once.
+ */
+export function dashboardOverviewQueryOptions(
+  days: AdminOverviewDays,
+  initialData?: AdminOverview,
+) {
+  return queryOptions({
+    queryKey: ["dashboard", "overview", days] as const,
+    queryFn: async (): Promise<AdminOverview> => {
+      const response = await fetch("/api/admin/overview?days=" + String(days), {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 403 ? "overview_forbidden" : "overview_request_failed");
+      }
+      return (await response.json()) as AdminOverview;
+    },
+    initialData,
+    staleTime: 60_000,
+  });
+}
+
+export function useDashboardOverview(days: AdminOverviewDays, initialData?: AdminOverview) {
+  return useQuery(dashboardOverviewQueryOptions(days, initialData));
+}
 
 export function useDashboardIdentity(initialUser?: DashboardIdentityUser) {
   const session = identityClient.useSession();

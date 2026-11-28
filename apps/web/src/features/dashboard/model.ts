@@ -1,0 +1,245 @@
+import type {
+  AdminOverview,
+  AdminOverviewAiModel,
+  AdminOverviewAiUser,
+  AdminOverviewCurrencyTotal,
+  AdminOverviewDays,
+  AdminOverviewPlanCount,
+  AdminOverviewStatusCount,
+} from "@repo/contracts";
+import { formatBillingPriceAmount } from "@/lib/billing-money";
+
+/**
+ * Pure shaping and formatting for the administrator overview.
+ *
+ * The server returns gap-filled, currency-separated series; this module only
+ * turns them into chart rows and display strings. It owns no React state and
+ * performs no I/O, so both the tiles and the charts read the same numbers.
+ */
+
+export const OVERVIEW_RANGES: readonly AdminOverviewDays[] = [7, 30, 90];
+
+export const CHART_COLORS: readonly string[] = [
+  "#4f7a3a",
+  "#2f6f8f",
+  "#a0603a",
+  "#6b5b95",
+  "#8a8a78",
+];
+
+export interface DashboardCountPoint {
+  readonly date: string;
+  readonly label: string;
+  readonly count: number;
+}
+
+export interface DashboardRevenuePoint {
+  readonly date: string;
+  readonly label: string;
+  readonly amountMinor: number;
+}
+
+/** One currency's daily revenue. Currencies are never summed together. */
+export interface DashboardRevenueSeries {
+  readonly currency: string;
+  readonly points: readonly DashboardRevenuePoint[];
+}
+
+export interface DashboardAiPoint {
+  readonly date: string;
+  readonly label: string;
+  readonly calls: number;
+  readonly tokens: number;
+  readonly cost: number;
+}
+
+export interface DashboardPlanPoint {
+  readonly planId: string;
+  readonly planName: string;
+  readonly count: number;
+}
+
+export interface DashboardStatusPoint {
+  readonly status: string;
+  readonly count: number;
+  readonly share: number;
+}
+
+function safeLocale(locale: string): string {
+  return locale === "en" || locale === "fr" || locale === "ar" ? locale : "en";
+}
+
+export function compactNumber(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(safeLocale(locale), {
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export function exactNumber(value: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(safeLocale(locale)).format(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export function usdAmount(amount: number, locale: string): string {
+  const digits = amount > 0 && amount < 1 ? 4 : 2;
+  try {
+    return new Intl.NumberFormat(safeLocale(locale), {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(amount);
+  } catch {
+    return "$" + amount.toFixed(digits);
+  }
+}
+
+export function currencyTotalLabel(total: AdminOverviewCurrencyTotal, locale: string): string {
+  return formatBillingPriceAmount(total.amountMinor, total.currency, safeLocale(locale));
+}
+
+export function revenueAmountLabel(amountMinor: number, currency: string, locale: string): string {
+  return formatBillingPriceAmount(amountMinor, currency, safeLocale(locale));
+}
+
+export function dayLabel(date: string, locale: string): string {
+  const parsed = new Date(date + "T00:00:00Z");
+  if (!Number.isFinite(parsed.getTime())) return date;
+  try {
+    return new Intl.DateTimeFormat(safeLocale(locale), {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(parsed);
+  } catch {
+    return date;
+  }
+}
+
+export function timeLabel(iso: string, locale: string): string {
+  const parsed = new Date(iso);
+  if (!Number.isFinite(parsed.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat(safeLocale(locale), {
+      hour: "numeric",
+      minute: "numeric",
+    }).format(parsed);
+  } catch {
+    return "";
+  }
+}
+
+export function buildUserSeries(overview: AdminOverview, locale: string): DashboardCountPoint[] {
+  return overview.users.daily.map((point) => ({
+    date: point.date,
+    label: dayLabel(point.date, locale),
+    count: point.count,
+  }));
+}
+
+/**
+ * Keep each currency in its own series.
+ *
+ * USD and DZD are not interchangeable, and stacking them would draw a bar whose
+ * height means nothing. A caller renders one chart per currency instead.
+ */
+export function buildRevenueSeries(
+  overview: AdminOverview,
+  locale: string,
+): DashboardRevenueSeries[] {
+  const byCurrency = new Map<string, Map<string, number>>();
+  for (const row of overview.revenue.daily) {
+    const bucket = byCurrency.get(row.currency) ?? new Map<string, number>();
+    bucket.set(row.date, (bucket.get(row.date) ?? 0) + row.amountMinor);
+    byCurrency.set(row.currency, bucket);
+  }
+  return [...byCurrency.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([currency, buckets]) => ({
+      currency,
+      points: [...buckets.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([date, amountMinor]) => ({
+          date,
+          label: dayLabel(date, locale),
+          amountMinor,
+        })),
+    }));
+}
+
+export function buildAiSeries(overview: AdminOverview, locale: string): DashboardAiPoint[] {
+  return overview.ai.daily.map((point) => ({
+    date: point.date,
+    label: dayLabel(point.date, locale),
+    calls: point.calls,
+    tokens: point.inputTokens + point.outputTokens,
+    cost: point.estimatedCostUsd,
+  }));
+}
+
+export function buildPlanSeries(overview: AdminOverview): DashboardPlanPoint[] {
+  return overview.subscriptions.byPlan.map((plan) => ({
+    planId: plan.planId,
+    planName: plan.planName,
+    count: plan.count,
+  }));
+}
+
+export function buildStatusSeries(
+  overview: AdminOverview,
+  translate: (status: string) => string,
+): DashboardStatusPoint[] {
+  const total = overview.subscriptions.byStatus.reduce((sum, row) => sum + row.count, 0);
+  return overview.subscriptions.byStatus.map((row: AdminOverviewStatusCount) => ({
+    status: translate(row.status),
+    count: row.count,
+    share: total > 0 ? row.count / total : 0,
+  }));
+}
+
+export function shareLabel(share: number, locale: string): string {
+  try {
+    return new Intl.NumberFormat(safeLocale(locale), {
+      style: "percent",
+      maximumFractionDigits: 0,
+    }).format(share);
+  } catch {
+    return Math.round(share * 100) + "%";
+  }
+}
+
+/** Model label for a provider/model pair, e.g. "Groq · gpt-oss-120b". */
+export function modelLabel(model: Pick<AdminOverviewAiModel, "provider" | "model">): string {
+  return model.provider + " · " + model.model;
+}
+
+/** Display name for an AI consumer; anonymous usage has no account. */
+export function aiUserLabel(user: AdminOverviewAiUser, anonymousLabel: string): string {
+  return user.name?.trim() || user.email?.trim() || anonymousLabel;
+}
+
+export function planLabel(plan: AdminOverviewPlanCount): string {
+  return plan.planName || plan.planId;
+}
+
+/** A bar's width as a percentage of the largest value in its series. */
+export function relativeWidth(value: number, max: number): number {
+  if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return 0;
+  return Math.max(0, Math.min(100, (value / max) * 100));
+}
+
+/** Share of a quota window already spent, clamped to a renderable percentage. */
+export function quotaShare(used: number, limit: number | null): number {
+  if (limit === null) return 0;
+  if (!Number.isFinite(used) || used <= 0) return 0;
+  if (!Number.isFinite(limit) || limit <= 0) return 100;
+  return Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
+}

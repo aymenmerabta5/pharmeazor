@@ -29,3 +29,11 @@ export {
   resolveAgentAdmissionPlan,
   toAgentPlan,
 } from "./admission";
+export {
+  agentPlanQuotaLimits,
+  agentPlanQuotaLimitsForId,
+  evaluateAgentQuota,
+  type AgentQuotaDecision,
+  type AgentQuotaLimit,
+  type AgentQuotaUsage,
+} from "./quota";

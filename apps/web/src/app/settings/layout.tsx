@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useSurfaceTranslations } from "@/lib/translations";
-import { useQueryAuthSession } from "@/components/query-auth-boundary";
 const nav = [
   { labelKey: "title", href: "/settings" },
   { labelKey: "billing", href: "/settings/billing" },
@@ -16,9 +15,6 @@ export default function SettingsLayout({
 }): React.JSX.Element {
   const t = useSurfaceTranslations("settings");
   const pathname = usePathname();
-  const auth = useQueryAuthSession();
-  const user =
-    auth?.hasCanonicalApi && !auth.isPending && !auth.error ? auth.currentRequest?.user : null;
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
       <div className="flex min-w-0 flex-col gap-7">
@@ -46,14 +42,6 @@ export default function SettingsLayout({
               {t(item.labelKey)}
             </Link>
           ))}
-          {user?.role === "admin" ? (
-            <Link
-              href="/admin"
-              className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              {t("admin")}
-            </Link>
-          ) : null}
           <Link
             href="/settings/workspace"
             aria-current={pathname.startsWith("/settings/workspace") ? "page" : undefined}

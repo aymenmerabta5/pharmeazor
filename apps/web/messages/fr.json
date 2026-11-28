@@ -709,6 +709,72 @@
       "quickActionsTitle": "Actions rapides",
       "billingTitle": "Facturation",
       "settingsTitle": "Paramètres"
+    },
+    "overview": {
+      "title": "Vue d’ensemble de l’espace de travail",
+      "description": "Utilisateurs, abonnements, revenus et utilisation de l’assistant sur la plateforme.",
+      "badge": "Administrateur",
+      "rangeLabel": "Période",
+      "range7": "7 jours",
+      "range30": "30 jours",
+      "range90": "90 jours",
+      "updated": "Mis à jour à {time}",
+      "error": "Impossible de charger la vue d’ensemble.",
+      "retry": "Réessayer",
+      "users": {
+        "title": "Nouveaux utilisateurs",
+        "description": "Comptes créés par jour sur la période sélectionnée.",
+        "series": "Nouveaux utilisateurs",
+        "empty": "Aucun compte n’a été créé sur cette période.",
+        "total": "Utilisateurs",
+        "newInRange": "Nouveaux sur la période",
+        "activeSessions": "Sessions actives",
+        "admins": "Administrateurs",
+        "bannedHint": "{count} suspendus"
+      },
+      "subscriptions": {
+        "total": "Abonnements",
+        "active": "Abonnements actifs",
+        "expiringHint": "{count} expirent sous 7 jours",
+        "byStatus": "Abonnements par statut",
+        "statusDescription": "Tous les abonnements, regroupés par statut actuel.",
+        "byPlan": "Abonnements actifs par offre",
+        "planDescription": "Abonnements dont la période payée n’est pas terminée.",
+        "empty": "Aucun abonnement pour le moment."
+      },
+      "revenue": {
+        "title": "Revenus",
+        "description": "Factures payées et paiements manuels approuvés, séparés par devise.",
+        "inRange": "Revenus sur la période",
+        "allTime": "Depuis le début",
+        "allTimeHint": "{value} depuis le début",
+        "series": "Revenus",
+        "empty": "Aucun paiement enregistré sur cette période."
+      },
+      "ai": {
+        "title": "Utilisation de l’assistant",
+        "description": "Appels de modèle mesurés depuis l’exécution de l’agent. Le coût est estimé à partir des tarifs publiés.",
+        "calls": "Appels de modèle",
+        "tokens": "Jetons",
+        "tokensHint": "{input} entrée · {output} sortie",
+        "estimatedCost": "Coût estimé",
+        "costHint": "Calculé à partir des jetons et des tarifs publiés.",
+        "providerReported": "Coût déclaré par le fournisseur",
+        "providerHint": "Groq ne déclare pas le coût par appel ; l’estimation est utilisée.",
+        "byModel": "Utilisation par modèle",
+        "topUsers": "Principaux utilisateurs",
+        "anonymous": "Non attribué",
+        "empty": "Aucune utilisation de l’assistant sur cette période."
+      },
+      "quota": {
+        "title": "Limites de l'assistant par forfait",
+        "description": "Budgets de jetons par forfait et consommation de ses abonnés actifs.",
+        "subscribers": "{count} abonnés",
+        "fiveHours": "5 dernières heures",
+        "weekly": "7 derniers jours",
+        "monthly": "30 derniers jours",
+        "unlimited": "Illimité"
+      }
     }
   },
   "recovery": {
@@ -1066,6 +1132,23 @@
       "sessionsLoad": "Impossible de charger les sessions actives.",
       "sessionRevoke": "Impossible de révoquer la session.",
       "deleteAccount": "Impossible de supprimer le compte."
+    },
+    "quota": {
+      "title": "Limites de l'assistant",
+      "description": "Jetons disponibles pour l'assistant. Chaque limite se réinitialise sur une fenêtre glissante.",
+      "plan": "Forfait : {plan}",
+      "noPlan": "Aucun forfait actif",
+      "noPlanHint": "L'assistant nécessite un forfait actif pour être utilisé.",
+      "unlimitedHint": "Les comptes administrateurs ne sont pas limités. Les fenêtres ci-dessous sont affichées à titre indicatif.",
+      "fiveHours": "5 dernières heures",
+      "weekly": "7 derniers jours",
+      "monthly": "30 derniers jours",
+      "usedOf": "{used} sur {limit} jetons",
+      "usedUnlimited": "{used} jetons utilisés",
+      "calls": "{count} appels",
+      "exhausted": "Limite atteinte",
+      "errorTitle": "Limites indisponibles",
+      "error": "Vos limites de l'assistant n'ont pas pu être chargées."
     }
   },
   "errors": {

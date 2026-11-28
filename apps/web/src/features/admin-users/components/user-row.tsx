@@ -1,8 +1,18 @@
 "use client";
 
 import type * as React from "react";
+import { MoreHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { UserRowConfirmationDialog } from "./user-row-confirmation";
 import type { AdminUsersTranslate } from "../translations";
@@ -48,34 +58,47 @@ export function UserRow({
           </Badge>
         </TableCell>
         <TableCell>
-          <div
-            className="flex flex-col items-stretch gap-2 sm:flex-row sm:justify-end"
-            onFocusCapture={(event) =>
-              event.target.scrollIntoView({ block: "nearest", inline: "nearest" })
-            }
-          >
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!canManage || rolePending || banPending}
-              onClick={chooseRole}
-            >
-              {rolePending
-                ? translate("actions.updating")
-                : translate(user.role === "admin" ? "actions.demote" : "actions.promote")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!canManage || rolePending || banPending}
-              onClick={chooseBan}
-            >
-              {banPending
-                ? translate("actions.updating")
-                : translate(user.banned ? "actions.restore" : "actions.suspend")}
-            </Button>
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label={translate("table.actions")}
+                    disabled={!canManage}
+                  />
+                }
+              >
+                <MoreHorizontal aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="flex flex-col gap-1">
+                    <span className="truncate font-medium">{user.name ?? user.email}</span>
+                    <span className="truncate text-xs font-normal text-muted-foreground">
+                      {user.email}
+                    </span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={rolePending} onClick={chooseRole}>
+                    {rolePending
+                      ? translate("actions.updating")
+                      : translate(user.role === "admin" ? "actions.demote" : "actions.promote")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant={user.banned ? "default" : "destructive"}
+                    disabled={banPending}
+                    onClick={chooseBan}
+                  >
+                    {banPending
+                      ? translate("actions.updating")
+                      : translate(user.banned ? "actions.restore" : "actions.suspend")}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </TableCell>
       </TableRow>

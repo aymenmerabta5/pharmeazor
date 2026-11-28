@@ -1,8 +1,7 @@
 import * as React from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,17 +11,21 @@ import { useTranslations } from "@/lib/i18n";
 import type { AdminScreenState } from "../screen";
 import { AdminSkeleton } from "./admin-skeleton";
 import { AdminCreateCard } from "./create-card";
+import { AdminUserCard } from "./user-card";
 
 export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Element {
   const t = useTranslations("adminUsers");
-  function roleLabel(value: string): string {
-    if (value === "admin" || value === "superAdmin") return t("roles.admin");
-    if (value === "user") return t("roles.user");
-    return value;
-  }
   const { identity, users, search, operations } = state;
   const { sessionPending, hasSession, applicationPending, isAdmin } = identity;
   const { pending, error } = operations;
+  const loadMore = React.useCallback(() => {
+    if (!users.hasNextPage || users.isFetchingNextPage) return;
+    void users.fetchNextPage();
+  }, [users.fetchNextPage, users.hasNextPage, users.isFetchingNextPage]);
+  function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>): void {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 320) loadMore();
+  }
   if (sessionPending || (hasSession && applicationPending)) return <AdminSkeleton />;
   if (!isAdmin)
     return (
@@ -35,7 +38,12 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
     );
 
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic">
+    <ScrollView
+      className="flex-1 bg-background"
+      contentInsetAdjustmentBehavior="automatic"
+      onScroll={handleScroll}
+      scrollEventThrottle={16}
+    >
       <View className="w-full max-w-[960px] self-center gap-5 p-5">
         <View className="gap-1">
           <Text className="text-xs font-semibold uppercase tracking-widest text-primary">
@@ -54,9 +62,9 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
           <CardHeader>
             <View className="flex-row items-center justify-between">
               <CardTitle>{t("native.users")}</CardTitle>
-              {users.data ? (
+              {users.total !== undefined ? (
                 <Badge>
-                  <Text>{users.data.total}</Text>
+                  <Text>{users.total}</Text>
                 </Badge>
               ) : null}
             </View>
@@ -90,49 +98,23 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
                       <Skeleton className="h-6 w-16 rounded-full" />
                     </View>
                     <View className="flex-row gap-2">
-                      <Skeleton className="h-8 w-24 rounded-lg" />
-                      <Skeleton className="h-8 w-24 rounded-lg" />
+                      <Skeleton className="size-9 rounded-full" />
                     </View>
                   </View>
                 ))}
               </View>
             ) : null}
-            {users.data && !users.isPending && !users.error && users.data.users.length === 0 ? (
+            {users.users.length === 0 && !users.isPending && !users.error ? (
               <Text className="text-sm text-muted-foreground">{t("list.emptyTitle")}</Text>
             ) : null}
-            {(users.data?.users ?? []).map((user) => (
-              <View key={user.id} className="gap-2 rounded-xl border p-3">
-                <View className="flex-row items-start justify-between gap-3">
-                  <View className="flex-1">
-                    <Text className="font-semibold">{user.name ?? t("native.unnamedUser")}</Text>
-                    <Text className="text-sm text-muted-foreground">{user.email}</Text>
-                  </View>
-                  <Badge variant={user.banned ? "destructive" : "secondary"}>
-                    <Text>{user.banned ? t("status.suspended") : roleLabel(user.role)}</Text>
-                  </Badge>
-                </View>
-                <View className="flex-row flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={pending}
-                    onPress={() => void operations.changeRole(user)}
-                  >
-                    <Text>
-                      {user.role === "admin" ? t("native.makeUser") : t("actions.promote")}
-                    </Text>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={user.banned ? "outline" : "destructive"}
-                    disabled={pending}
-                    onPress={() => void operations.toggleBan(user)}
-                  >
-                    <Text>{user.banned ? t("actions.restore") : t("actions.suspend")}</Text>
-                  </Button>
-                </View>
-              </View>
+            {users.users.map((user) => (
+              <AdminUserCard key={user.id} user={user} pending={pending} operations={operations} />
             ))}
+            {users.isFetchingNextPage ? (
+              <Text className="py-2 text-center text-sm text-muted-foreground">
+                {t("table.loading")}
+              </Text>
+            ) : null}
           </CardContent>
         </Card>
       </View>

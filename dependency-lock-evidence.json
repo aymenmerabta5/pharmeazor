@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-11-28T13:14:24.671Z",
-  "lockSha256": "08734fd5884d7a2a86bce8f79f187a1093cd806f140fa6cda163ecacf4e4ae52",
+  "auditedAt": "2026-11-28T15:40:08.555Z",
+  "lockSha256": "3daa18d5ab9010a87dbd305ed989ae4c74a2c4782097eb3313c859e1d99a5d26",
   "releases": [
     {
       "package": "@ai-sdk/gateway",

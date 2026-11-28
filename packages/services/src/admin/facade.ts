@@ -1,9 +1,15 @@
 import "server-only";
 import { AdminServiceError } from "./errors";
 import { assertAdminActor, assertCanChangeBan, assertCanChangeRole } from "./policy";
-import type { AdminAuditPort, AdminIdentityPort, AdminUserCreationPort } from "./ports";
+import type {
+  AdminAuditPort,
+  AdminIdentityPort,
+  AdminOverviewPort,
+  AdminUserCreationPort,
+} from "./ports";
 import type {
   AdminActor,
+  AdminOverviewInput,
   AdminUserRole,
   CreateAdminUserInput,
   ListAdminUsersInput,
@@ -12,6 +18,7 @@ import type {
 export interface AdminServiceDependencies {
   identity: AdminIdentityPort;
   audit: AdminAuditPort;
+  overview: AdminOverviewPort;
   userCreation?: AdminUserCreationPort;
   now?: () => Date;
 }
@@ -19,6 +26,7 @@ export interface AdminServiceDependencies {
 export function createAdminService({
   identity,
   audit,
+  overview,
   userCreation,
   now = () => new Date(),
 }: AdminServiceDependencies) {
@@ -26,6 +34,10 @@ export function createAdminService({
     async listUsers(actor: AdminActor, input: ListAdminUsersInput) {
       assertAdminActor(actor);
       return await identity.listUsers(input);
+    },
+    async overview(actor: AdminActor, input: AdminOverviewInput) {
+      assertAdminActor(actor);
+      return await overview.load(input);
     },
     async createUser(actor: AdminActor, input: CreateAdminUserInput) {
       assertAdminActor(actor);

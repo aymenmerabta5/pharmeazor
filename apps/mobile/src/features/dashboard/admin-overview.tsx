@@ -1,0 +1,86 @@
+import * as React from "react";
+import { ActivityIndicator, View } from "react-native";
+import type { AdminOverviewDays } from "@repo/contracts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
+import { usePlatformI18n, useTranslations } from "@/lib/i18n";
+import { useAdminOverview } from "./use-admin-overview";
+import { timeLabel } from "./model";
+import { AiUsagePanel } from "./components/ai-usage-panel";
+import { OverviewCharts } from "./components/overview-charts";
+import { OverviewQuotaPanel } from "./components/overview-quota-panel";
+import { OverviewStats } from "./components/overview-stats";
+
+const RANGES: readonly AdminOverviewDays[] = [7, 30, 90];
+
+/** Feature container: composes the overview workflow into panels. */
+export function AdminOverview(): React.JSX.Element {
+  const t = useTranslations("dashboard");
+  const common = useTranslations("common");
+  const { locale } = usePlatformI18n();
+  const { overview, days, statusLabel, pending, failed, onDaysChange, onRetry } =
+    useAdminOverview();
+  const rangeLabels: Record<AdminOverviewDays, string> = {
+    7: t("overview.range7"),
+    30: t("overview.range30"),
+    90: t("overview.range90"),
+  };
+
+  return (
+    <View className="gap-4">
+      <View className="gap-2">
+        <View className="flex-row items-center gap-2">
+          <Text className="text-xl font-bold tracking-tight">{t("overview.title")}</Text>
+          <Badge>
+            <Text>{t("overview.badge")}</Text>
+          </Badge>
+        </View>
+        <Text className="text-sm text-muted-foreground">{t("overview.description")}</Text>
+        {overview ? (
+          <Text className="text-xs text-muted-foreground">
+            {t("overview.updated", { time: timeLabel(overview.generatedAt, locale) })}
+          </Text>
+        ) : null}
+        <View className="mt-1 flex-row flex-wrap gap-2">
+          {RANGES.map((candidate) => (
+            <Button
+              key={candidate}
+              size="sm"
+              variant={candidate === days ? "default" : "outline"}
+              accessibilityState={{ selected: candidate === days }}
+              onPress={() => onDaysChange(candidate)}
+            >
+              <Text>{rangeLabels[candidate]}</Text>
+            </Button>
+          ))}
+        </View>
+      </View>
+
+      {pending ? (
+        <View className="items-center gap-2 py-8">
+          <ActivityIndicator />
+          <Text className="text-sm text-muted-foreground">{common("loading")}</Text>
+        </View>
+      ) : null}
+
+      {failed ? (
+        <View className="gap-3 rounded-[14px] border border-destructive/30 bg-destructive/5 p-4">
+          <Text className="text-sm text-destructive">{t("overview.error")}</Text>
+          <Button variant="outline" size="sm" onPress={onRetry}>
+            <Text>{t("overview.retry")}</Text>
+          </Button>
+        </View>
+      ) : null}
+
+      {overview ? (
+        <View className="gap-4">
+          <OverviewStats overview={overview} days={days} rangeLabels={rangeLabels} />
+          <OverviewCharts overview={overview} statusLabel={statusLabel} />
+          <OverviewQuotaPanel quotas={overview.subscriptions.quota} />
+          <AiUsagePanel overview={overview} />
+        </View>
+      ) : null}
+    </View>
+  );
+}

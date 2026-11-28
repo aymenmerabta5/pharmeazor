@@ -17,6 +17,7 @@ import { TwoFactorView } from "./components/two-factor-view";
 import { useIdentitySessions } from "./use-identity-sessions";
 import { SessionsView } from "./components/sessions-view";
 import { DangerZoneCard } from "@/features/account-deletion/account-deletion";
+import { QuotaCard } from "./quota-card";
 
 export function SettingsScreen(): React.JSX.Element {
   const identity = useSettingsIdentityQuery();
@@ -65,15 +66,9 @@ function SettingsPanels({ user }: { user: SettingsUser }): React.JSX.Element {
               <Text>{t("native.organizations")}</Text>
             </Button>
           </Link>
-          {user.role === "admin" || user.role === "superAdmin" ? (
-            <Link href="/admin" asChild>
-              <Button variant="outline">
-                <Text>{t("admin")}</Text>
-              </Button>
-            </Link>
-          ) : null}
         </View>
         <ProfileSection key={user.id} user={user} />
+        <QuotaCard />
         <PasswordSection />
         <TwoFactorSection />
         <View className="flex-row gap-2">

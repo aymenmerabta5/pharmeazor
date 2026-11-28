@@ -2,7 +2,7 @@ import * as React from "react";
 import { View, ScrollView } from "react-native";
 import { Link } from "expo-router";
 import { useDashboardIdentity } from "./queries";
-import { authUserRole } from "./model";
+import { authUserRole, isAdminUser } from "./model";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useTranslations } from "@/lib/i18n";
 import { DashboardSkeleton } from "./components/dashboard-skeleton";
+import { AdminOverview } from "./admin-overview";
 
 export function DashboardScreen(): React.JSX.Element {
   const t = useTranslations("dashboard");
@@ -108,6 +109,7 @@ export function DashboardScreen(): React.JSX.Element {
             </CardContent>
           </Card>
         </View>
+        {isAdminUser(user) ? <AdminOverview /> : null}
       </View>
     </ScrollView>
   );

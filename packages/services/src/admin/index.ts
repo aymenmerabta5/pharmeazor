@@ -1,4 +1,10 @@
 export { createAdminService, type AdminService, type AdminServiceDependencies } from "./facade";
+export {
+  aiModelPrice,
+  estimateAiCostUsd,
+  type AiModelPrice,
+  type AiTokenUsage,
+} from "./ai-pricing";
 export { AdminServiceError } from "./errors";
 export {
   assertAdminActor,
@@ -11,6 +17,8 @@ export type {
   AdminActor,
   AdminAuditAction,
   AdminAuditEvent,
+  AdminOverview,
+  AdminOverviewInput,
   AdminUser,
   AdminUserRole,
   CreateAdminUserInput,
@@ -20,6 +28,7 @@ export type {
 export type {
   AdminAuditPort,
   AdminIdentityPort,
+  AdminOverviewPort,
   AdminUserCreationPort,
   CreateAdminUserCommand,
 } from "./ports";
