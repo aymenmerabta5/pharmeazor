@@ -4,7 +4,7 @@ import { Copy, Plus, RefreshCw, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
-import { answerDisplayText, answerSections, extractSources } from "../model";
+import { answerDisplayText, extractSources } from "../model";
 import { AgentFollowUps } from "./agent-follow-ups";
 import { AgentMarkdown } from "./agent-markdown";
 import { AgentSources } from "./agent-sources";
@@ -23,9 +23,8 @@ export function AgentAnswer({
   onRetry(): void;
 }): React.JSX.Element | null {
   const t = useSurfaceTranslations("agent");
-  const display = answerSections(text);
   const sources = extractSources(text);
-  if (!display.headline && !display.body) return null;
+  if (!text.trim()) return null;
 
   const copyAnswer = async (): Promise<void> => {
     try {
@@ -45,21 +44,7 @@ export function AgentAnswer({
         <Plus className="size-4" strokeWidth={2.4} />
       </span>
       <div className="min-w-0 flex-1">
-        {display.headline ? (
-          <h2
-            dir="auto"
-            className="text-[1.7rem] font-bold leading-[1.15] tracking-[-0.03em] text-foreground sm:text-[1.9rem]"
-          >
-            {display.headline}
-          </h2>
-        ) : null}
-        {display.body ? (
-          <AgentMarkdown
-            text={display.body}
-            streaming={busy && isLast}
-            className={display.headline ? "mt-4" : undefined}
-          />
-        ) : null}
+        <AgentMarkdown text={text} streaming={busy && isLast} />
         <AgentSources sources={sources} />
         <p className="mt-4 text-xs leading-5 text-muted-foreground">{t("patientContextNote")}</p>
         <div className="mt-4 flex items-center gap-1 text-muted-foreground">

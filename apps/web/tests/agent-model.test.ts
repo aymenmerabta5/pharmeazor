@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   answerDisplayText,
-  answerSections,
   extractSources,
   fallbackConversationTitle,
   groupAgentConversations,
@@ -65,42 +64,7 @@ describe("agent conversation history", () => {
   });
 });
 
-describe("agent answer markdown", () => {
-  it("keeps a Markdown table in the body instead of the headline", () => {
-    const { headline, body } = answerSections(
-      "Here is a quick overview.\n\n| Tool | Use |\n| --- | --- |\n| `bash` | Shell |",
-    );
-    expect(headline).toBe("Here is a quick overview.");
-    expect(body).toBe("| Tool | Use |\n| --- | --- |\n| `bash` | Shell |");
-  });
-
-  it("turns a leading heading into the headline and leaves the rest as Markdown", () => {
-    const { headline, body } = answerSections("## Dosage\n\nTake one tablet.");
-    expect(headline).toBe("Dosage");
-    expect(body).toBe("Take one tablet.");
-  });
-
-  it("does not invent a headline for a table-first answer", () => {
-    const { headline, body } = answerSections("| A | B |\n| --- | --- |\n| 1 | 2 |");
-    expect(headline).toBe("");
-    expect(body).toContain("| A | B |");
-  });
-
-  it("keeps a blank line inside a fenced code block", () => {
-    const source = "```ts\nconst a = 1;\n\nconsole.log(a);\n```";
-    const { headline, body } = answerSections(source);
-    expect(headline).toBe("");
-    expect(body).toBe(source);
-  });
-
-  it("strips inline emphasis from the headline but keeps the Markdown body", () => {
-    const { headline, body } = answerSections(
-      "**Paracetamol** is used for pain. It is also an antipyretic.",
-    );
-    expect(headline).toBe("Paracetamol is used for pain.");
-    expect(body).toBe("It is also an antipyretic.");
-  });
-
+describe("agent answer text", () => {
   it("ignores URLs that only appear inside code", () => {
     const sources = extractSources(
       "See [the leaflet](https://example.com/leaflet).\n\n```text\nhttps://example.com/code\n```",

@@ -194,45 +194,6 @@ export function extractSources(text: string): AgentSource[] {
   return [...sources.values()].slice(0, 8);
 }
 
-function stripInlineMarkdown(value: string): string {
-  return value
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/`+([^`]+)`+/g, "$1")
-    .replace(/(\*\*|__)(.+?)\1/g, "$2")
-    .replace(/(\*|_)(.+?)\1/g, "$2")
-    .replace(/~~(.+?)~~/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * Split Markdown into blank-line-delimited blocks without cutting a fenced
- * code block that happens to contain a blank line.
- */
-function markdownBlocks(text: string): string[] {
-  const blocks: string[] = [];
-  let current: string[] = [];
-  let fence: string | null = null;
-  for (const line of text.split("\n")) {
-    const marker = line.match(/^\s*(`{3,}|~{3,})/)?.[1] ?? null;
-    if (marker) {
-      if (fence === null) fence = marker;
-      else if (line.trimStart().startsWith(fence)) fence = null;
-    }
-    if (line.trim() === "" && fence === null) {
-      if (current.length > 0) {
-        blocks.push(current.join("\n"));
-        current = [];
-      }
-      continue;
-    }
-    current.push(line);
-  }
-  if (current.length > 0) blocks.push(current.join("\n"));
-  return blocks;
-}
-
 /** Hide raw Markdown links and bare URLs; the source list carries those links. */
 export function answerDisplayText(text: string): string {
   return text
@@ -246,42 +207,6 @@ export function answerDisplayText(text: string): string {
     .replace(/~~(.+?)~~/g, "$1")
     .replace(/[ \t]+\n/g, "\n")
     .trim();
-}
-
-/**
- * Split an answer into a plain-text lead and the Markdown that follows it.
- *
- * The lead keeps the large editorial headline the answer card is designed
- * around. Everything after it is rendered as Markdown, so tables, lists,
- * fenced code and links survive intact.
- */
-export function answerSections(text: string): { headline: string; body: string } {
-  const raw = text.trim();
-  if (!raw) return { headline: "", body: "" };
-  const blocks = markdownBlocks(raw);
-  const first = blocks[0] ?? raw;
-
-  const heading = first.match(/^(#{1,6})[ \t]+([^\n]+)/);
-  if (heading) {
-    const restOfFirst = first.slice(heading[0].length).trim();
-    return {
-      headline: stripInlineMarkdown(heading[2] ?? ""),
-      body: [restOfFirst, ...blocks.slice(1)].filter(Boolean).join("\n\n").trim(),
-    };
-  }
-
-  if (/^(?:`{3,}|~{3,}|\||>|<|[-*+][ \t]|\d+[.)][ \t])/.test(first)) {
-    return { headline: "", body: raw };
-  }
-
-  const sentence = first.match(/^([\s\S]{1,120}?[.!?])(?:\s|$)/);
-  const lead = sentence?.[1] ?? first.replace(/\s+/g, " ").trim();
-  const headlineSource = lead.length > 120 ? `${lead.slice(0, 117).trimEnd()}…` : lead;
-  const restOfFirst = sentence ? first.slice(sentence[0].length).trim() : "";
-  return {
-    headline: stripInlineMarkdown(headlineSource),
-    body: [restOfFirst, ...blocks.slice(1)].filter(Boolean).join("\n\n").trim(),
-  };
 }
 
 export function userMessages(messages: readonly AgentMessageLike[]): AgentMessageLike[] {
