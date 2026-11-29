@@ -3,7 +3,8 @@ import * as React from "react";
 import type { ClientSessionState } from "eve/client";
 import { useAppForm, useStore } from "@/components/ui/form";
 import { useAgentSession } from "./queries";
-import { requestAgentConversationTitle, sendAgentPrompt } from "./mutations";
+import { cancelAgentTurn, requestAgentConversationTitle, sendAgentPrompt } from "./mutations";
+import { useAgentAttachments } from "./use-agent-attachments";
 import {
   conversationTitle,
   fallbackConversationTitle,
@@ -72,22 +73,44 @@ export function useAgentConversation(initialQuestion?: string, initial?: AgentCo
   // assistant message Eve is still streaming.
   const busy = agent.status !== "idle";
   const streaming = agent.messages.some((message) => message.metadata?.status === "streaming");
+  const attachments = useAgentAttachments();
+  const [cancelling, setCancelling] = React.useState(false);
+  // A second submit can arrive before Eve reports the first as busy.
+  const sendingRef = React.useRef(false);
   const send = async (text: string): Promise<void> => {
     const trimmed = text.trim();
-    if (!trimmed || busy) return;
-    // A resumed session already has a title; handleSessionChange ignores this
-    // value for it. A new session uses the first prompt it sees.
-    firstPromptRef.current ??= trimmed;
+    if (busy || sendingRef.current) return;
+    sendingRef.current = true;
     try {
-      await sendAgentPrompt(agent, trimmed);
+      const files = await attachments.takeParts();
+      if (!trimmed && files.length === 0) return;
+      // The first prompt labels the conversation, so an attachment-only message
+      // borrows its file names.
+      const prompt = trimmed || files.map((file) => file.filename).join(", ");
+      firstPromptRef.current ??= prompt;
+      await sendAgentPrompt(agent, trimmed ? [{ type: "text", text: trimmed }, ...files] : files);
     } catch {
       /* Eve owns the stream error shown by the feature. */
+    } finally {
+      sendingRef.current = false;
+    }
+  };
+  const stop = async (): Promise<void> => {
+    if (!busy || cancelling) return;
+    setCancelling(true);
+    try {
+      await cancelAgentTurn(agent);
+    } catch {
+      /* Eve reports the failure through the transcript. */
+    } finally {
+      setCancelling(false);
     }
   };
   const form = useAppForm({
     defaultValues: { input: "" },
     onSubmit: async ({ value }): Promise<void> => {
-      if (!value.input.trim() || busy) return;
+      if (busy) return;
+      if (!value.input.trim() && attachments.readyCount === 0) return;
       const sending = send(value.input);
       form.reset();
       await sending;
@@ -130,10 +153,19 @@ export function useAgentConversation(initialQuestion?: string, initial?: AgentCo
     newChat: () => {
       agent.newSession();
       firstPromptRef.current = null;
+      attachments.clear();
       setActiveId(null);
       form.reset();
       window.history.replaceState(null, "", "/agent");
     },
+    stop: () => {
+      void stop();
+    },
+    cancelling,
+    files: attachments.attachments,
+    addFiles: attachments.addFiles,
+    removeFile: attachments.remove,
+    canSend: input.trim().length > 0 || attachments.readyCount > 0,
     busy,
     messages: agent.messages,
     streaming,

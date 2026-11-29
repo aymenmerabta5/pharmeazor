@@ -1,3 +1,4 @@
+import type { MessageContent } from "eve/client";
 import type { AgentConversationSummary } from "./model";
 import type { useAgentSession } from "./queries";
 
@@ -5,9 +6,17 @@ import type { useAgentSession } from "./queries";
 // conversation view, so the mutation deliberately exposes no vendor type.
 export function sendAgentPrompt(
   agent: ReturnType<typeof useAgentSession>,
-  input: string,
+  content: MessageContent,
 ): Promise<unknown> {
-  return agent.send(input);
+  return agent.send(content);
+}
+
+/**
+ * Asks Eve to stop the turn it is running. Cancellation is cooperative: the
+ * stream stays attached so the transcript still receives the stopped turn.
+ */
+export function cancelAgentTurn(agent: ReturnType<typeof useAgentSession>): Promise<unknown> {
+  return agent.cancel();
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

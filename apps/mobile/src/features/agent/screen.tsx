@@ -99,7 +99,13 @@ function AgentSession({
       suggestions={suggestions}
       scrollRef={scrollRef}
       onSuggestion={(question) => void conversation.send(question)}
-      composer={<AgentPrompt send={conversation.send} pending={conversation.pending} />}
+      composer={
+        <AgentPrompt
+          send={conversation.send}
+          pending={conversation.pending}
+          onStop={conversation.stop}
+        />
+      }
       t={t}
     />
   );

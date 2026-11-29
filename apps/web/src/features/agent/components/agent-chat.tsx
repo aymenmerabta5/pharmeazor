@@ -4,8 +4,6 @@ import { Plus } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
-  Bubble,
-  BubbleContent,
   Marker,
   MarkerContent,
   MessageScroller,
@@ -19,7 +17,9 @@ import type { useAgentConversation } from "../use-agent-conversation";
 import { messageText, messageTrace } from "../model";
 import { AgentBrandMark } from "./agent-brand-mark";
 import { AgentComposer } from "./agent-composer";
+import { AgentDropZone } from "./agent-drop-zone";
 import { AgentTurn } from "./agent-turn";
+import { AgentUserMessage } from "./agent-user-message";
 
 export function AgentChat({
   conversation,
@@ -39,7 +39,10 @@ export function AgentChat({
   }
   return (
     <section className="flex min-h-0 flex-1 flex-col px-4 sm:px-6">
-      <div className="flex min-h-0 w-full flex-1 flex-col">
+      <AgentDropZone
+        onFiles={conversation.addFiles}
+        className="flex min-h-0 w-full flex-1 flex-col"
+      >
         <header className="flex h-16 shrink-0 items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <AgentBrandMark className="size-8 rounded-lg lg:hidden" />
@@ -70,27 +73,7 @@ export function AgentChat({
                 {conversation.messages.map((message) => {
                   const text = messageText(message);
                   if (message.role === "user") {
-                    if (!text) return null;
-                    return (
-                      <MessageScrollerItem
-                        key={message.id}
-                        id={message.id}
-                        messageId={message.id}
-                        scrollAnchor
-                      >
-                        <div className="flex w-full justify-end">
-                          <Bubble
-                            variant="muted"
-                            align="end"
-                            className="max-w-[540px] rounded-xl bg-muted px-5 py-3.5 text-[0.9375rem] leading-6 text-foreground shadow-none"
-                          >
-                            <BubbleContent>
-                              <span dir="auto">{text}</span>
-                            </BubbleContent>
-                          </Bubble>
-                        </div>
-                      </MessageScrollerItem>
-                    );
+                    return <AgentUserMessage key={message.id} message={message} />;
                   }
                   const trace = messageTrace(message);
                   if (!text && trace.length === 0) return null;
@@ -132,13 +115,19 @@ export function AgentChat({
             input={conversation.input}
             onInputChange={conversation.setInput}
             onSend={conversation.submit}
+            onStop={conversation.stop}
             busy={conversation.busy}
+            cancelling={conversation.cancelling}
+            canSend={conversation.canSend}
+            files={conversation.files}
+            onAddFiles={conversation.addFiles}
+            onRemoveFile={conversation.removeFile}
           />
         </div>
         <p className="shrink-0 pb-4 pt-2 text-center text-[0.6875rem] leading-4 text-muted-foreground">
           {t("homeDisclaimer")}
         </p>
-      </div>
+      </AgentDropZone>
     </section>
   );
 }

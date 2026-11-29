@@ -5,6 +5,7 @@ import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
 import { AgentBrandMark } from "./agent-brand-mark";
 import { AgentComposer } from "./agent-composer";
+import { AgentDropZone } from "./agent-drop-zone";
 import { AgentSuggestionGrid } from "./agent-suggestion-grid";
 
 export function AgentHero({
@@ -14,7 +15,7 @@ export function AgentHero({
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <AgentDropZone onFiles={conversation.addFiles} className="flex min-h-0 flex-1 flex-col">
       <section className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 py-8 sm:px-6">
         <div className="agent-column my-auto flex w-full max-w-[760px] flex-col items-center">
           <AgentBrandMark className="size-14 rounded-2xl" />
@@ -29,7 +30,13 @@ export function AgentHero({
               input={conversation.input}
               onInputChange={conversation.setInput}
               onSend={conversation.submit}
+              onStop={conversation.stop}
               busy={conversation.busy}
+              cancelling={conversation.cancelling}
+              canSend={conversation.canSend}
+              files={conversation.files}
+              onAddFiles={conversation.addFiles}
+              onRemoveFile={conversation.removeFile}
             />
           </div>
           {conversation.error ? (
@@ -48,6 +55,6 @@ export function AgentHero({
       <footer className="shrink-0 px-5 pb-10 pt-4 text-center text-xs leading-5 text-muted-foreground">
         {t("homeDisclaimer")}
       </footer>
-    </div>
+    </AgentDropZone>
   );
 }

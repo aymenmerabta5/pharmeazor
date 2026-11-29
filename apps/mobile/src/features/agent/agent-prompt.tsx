@@ -7,9 +7,11 @@ import type { AgentSend } from "./use-agent-conversation";
 export function AgentPrompt({
   send,
   pending,
+  onStop,
 }: {
   send: AgentSend;
   pending: boolean;
+  onStop: () => void;
 }): React.JSX.Element {
   const t = useTranslations("agent");
   const { direction } = usePlatformI18n();
@@ -22,6 +24,8 @@ export function AgentPrompt({
       placeholder={t("messagePlaceholder")}
       working={t("working")}
       submitLabel={t("send")}
+      stopLabel={t("stop")}
+      onStop={onStop}
       rtl={direction === "rtl"}
     />
   );

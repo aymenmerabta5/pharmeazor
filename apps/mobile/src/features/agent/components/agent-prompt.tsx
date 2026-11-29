@@ -20,6 +20,8 @@ export function AgentPromptView({
   placeholder,
   working,
   submitLabel,
+  stopLabel,
+  onStop,
   rtl,
 }: {
   form: AgentPromptForm;
@@ -28,6 +30,8 @@ export function AgentPromptView({
   placeholder: string;
   working: string;
   submitLabel: string;
+  stopLabel: string;
+  onStop(): void;
   rtl: boolean;
 }): React.JSX.Element {
   return (
@@ -48,27 +52,35 @@ export function AgentPromptView({
                 maxLength={65536}
                 className="min-h-10 flex-1 border-0 bg-transparent px-0 py-2.5 text-[15px]"
               />
-              <form.Subscribe selector={(state) => Boolean(state.values.message.trim())}>
-                {(hasMessage) => (
-                  <Button
-                    size="icon"
-                    accessibilityLabel={submitLabel}
-                    isLoading={pending}
-                    disabled={pending || !hasMessage}
-                    onPress={() => void form.handleSubmit()}
-                    className="size-10"
-                  >
-                    {pending ? null : (
+              {pending ? (
+                <Button
+                  size="icon"
+                  accessibilityLabel={stopLabel}
+                  onPress={onStop}
+                  className="size-10"
+                >
+                  <View className="size-3 rounded-[2px] bg-primary-foreground" />
+                </Button>
+              ) : (
+                <form.Subscribe selector={(state) => Boolean(state.values.message.trim())}>
+                  {(hasMessage) => (
+                    <Button
+                      size="icon"
+                      accessibilityLabel={submitLabel}
+                      disabled={!hasMessage}
+                      onPress={() => void form.handleSubmit()}
+                      className="size-10"
+                    >
                       <Text
                         className="text-lg font-semibold text-primary-foreground"
                         style={{ transform: [{ rotate: rtl ? "-45deg" : "45deg" }] }}
                       >
                         ↑
                       </Text>
-                    )}
-                  </Button>
-                )}
-              </form.Subscribe>
+                    </Button>
+                  )}
+                </form.Subscribe>
+              )}
             </View>
             {error ? (
               <Text accessibilityRole="alert" className="px-2 text-sm text-destructive">

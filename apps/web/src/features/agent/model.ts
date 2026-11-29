@@ -15,6 +15,10 @@ export interface AgentMessagePartLike {
   readonly input?: unknown;
   readonly output?: unknown;
   readonly error?: { readonly message?: string; readonly hint?: string } | string;
+  readonly filename?: string;
+  readonly mediaType?: string;
+  readonly size?: number;
+  readonly url?: string;
 }
 
 export interface AgentMessageLike {
@@ -173,6 +177,29 @@ export function messageText(message: AgentMessageLike): string {
     .flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
     .join("\n")
     .trim();
+}
+
+/** A file a person attached to their message, as Eve's projection reports it. */
+export interface AgentMessageAttachment {
+  readonly id: string;
+  readonly name: string;
+  readonly mediaType: string;
+  readonly size: number | null;
+}
+
+export function messageAttachments(message: AgentMessageLike): AgentMessageAttachment[] {
+  return message.parts.flatMap((part, index) =>
+    part.type === "file"
+      ? [
+          {
+            id: part.id ?? `file:${index}`,
+            name: part.filename?.trim() ?? "",
+            mediaType: part.mediaType ?? "application/octet-stream",
+            size: typeof part.size === "number" ? part.size : null,
+          },
+        ]
+      : [],
+  );
 }
 
 /** What a call invokes. Eve's own task controls are filtered out of the trace. */

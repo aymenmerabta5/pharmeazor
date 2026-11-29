@@ -5,6 +5,7 @@ import {
   fallbackConversationTitle,
   groupAgentConversations,
   isAdminAccount,
+  messageAttachments,
   messageTrace,
   planDisplayName,
   type AgentMessageLike,
@@ -173,5 +174,37 @@ describe("agent turn trace", () => {
       text: "Thinking",
       streaming: true,
     });
+  });
+});
+
+describe("agent attachments", () => {
+  const message = (parts: AgentMessageLike["parts"]): AgentMessageLike => ({
+    id: "m1",
+    role: "user",
+    parts,
+  });
+
+  it("reads the files a person attached, in order", () => {
+    const files = messageAttachments(
+      message([
+        { type: "text", text: "Summarise this leaflet" },
+        {
+          type: "file",
+          id: "f0",
+          filename: "notice.pdf",
+          mediaType: "application/pdf",
+          size: 2048,
+        },
+        { type: "file", mediaType: "text/csv" },
+      ]),
+    );
+    expect(files).toEqual([
+      { id: "f0", name: "notice.pdf", mediaType: "application/pdf", size: 2048 },
+      { id: "file:2", name: "", mediaType: "text/csv", size: null },
+    ]);
+  });
+
+  it("ignores messages without a file part", () => {
+    expect(messageAttachments(message([{ type: "text", text: "Hello" }]))).toEqual([]);
   });
 });
