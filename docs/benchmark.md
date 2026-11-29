@@ -140,13 +140,15 @@ Candidate recall@20 is 73.67%. These are the committed V1 fixture's numbers,
 recorded before the dense arm's `hnsw.ef_search` fix; the current pipeline is
 measured in §V2.
 
-The graph arm is not in this table. The `kg-v1` projection is built (3,164
-nodes and 14,821 edges over 383 documents), and the production retrieval path
-runs it as the third RRF list when Neo4j is configured. The benchmark has no
-`retrieval-trace-graph.jsonl`, so there is no graph retrieval number to publish.
-Do not read the graph projection's existence as a measured gain. The next
-benchmark step is to generate that trace and run `rag-graph`; until then the
-graph is smoke-tested, not scored.
+The graph arm is not in this V1 table. It is scored in §V2 below: the `kg-v1`
+projection (3,164 nodes and 14,821 edges over 383 documents) is the third RRF
+list, and its graph-on traces are committed beside the hybrid cells. On the
+50-question set it adds +4.00 pp evidence R@10 over control and +2.00 pp over
+dedupe, with paired intervals that reach zero, no rank-1 change, and one
+genuinely graph-supplied evidence cluster — a register row on a metadata
+question. There is no measured clinical-evidence gain. The generation arm
+`rag-graph` is still unmeasured; there is no reviewed generation run over graph
+passages.
 
 ## Metric definitions
 
@@ -253,6 +255,16 @@ The full table, the per-language split, and the paired fusion-versus-rerank
 analysis are in [`RAG_BASELINE.md`](./RAG_BASELINE.md) §Hybrid measurement; the
 decision rule for the two flags is in [`RETRIEVAL.md`](./RETRIEVAL.md)
 §Evaluation.
+
+The graph arm was then scored as a second 2x2 over dedupe, variants off. With
+dedupe on, graph-on raises evidence R@10 from 62.67% to 64.67% and exact R@10
+from 54.67% to 58.67%; with dedupe off, evidence R@10 rises from 60.67% to
+64.67%. Paired per-question intervals include zero on the dedupe cell, rank 1
+never moves, and the attribution is one graph-supplied Arabic register row on a
+metadata question, two RRF reshuffles, and one English cluster lost to a
+different dedupe twin. The graph list shares the 50 fused slots, so it cannot
+widen the rerank pool. Table, intervals and commands:
+[`RETRIEVAL.md`](./RETRIEVAL.md) §Graph arm 2x2.
 
 The exact-ID drop against the control cell (59.67% to 54.67% at R@10) is real,
 not a labelling artifact. On four questions dedupe keeps the twin whose context
@@ -373,7 +385,9 @@ bun run --cwd packages/benchmark benchmark arms report
 `rag-graph run` exits with an error until
 `packages/benchmark/data/v1/retrieval-trace-graph.jsonl` exists. That is
 intentional: the arm must never fall back to the hybrid trace and report a graph
-number measured without a graph.
+number measured without a graph. The v2 graph traces
+(`packages/benchmark/data/v2/experiments/graph-*.jsonl`) score the retrieval arm;
+they are not a generation fixture.
 
 ## Limitations
 
@@ -382,8 +396,10 @@ number measured without a graph.
   review of the answers.
 - The reviewed RAG run predates the five-arm split. Its ordering is the current
   `rag-rerank` arm; the fusion-order `rag` arm has no reviewed generation run.
-- The graph arm has no benchmark trace. The graph projection is built and
-  default-on in production, but its retrieval gain is unmeasured.
+- The graph arm's retrieval gain is measured and small: +2.00 to +4.00 pp
+  evidence R@10, intervals reaching zero, and one graph-supplied evidence
+  cluster in 50. The `rag-graph` generation arm is still unmeasured; there is no
+  reviewed generation run over graph passages.
 - The corpus has no Arabic chunks (`fr` 4,605, `en` 2,640, `ar` 0). Arabic
   questions are answered by cross-lingual dense retrieval only; the lexical arm
   cannot contribute Arabic terms. This is a known failure mode, analyzed in

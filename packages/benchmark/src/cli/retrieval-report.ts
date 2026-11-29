@@ -3,6 +3,9 @@
  *
  *   bun run retrieval:report:v2 -- --trace packages/benchmark/data/v2/retrieval-trace.jsonl --label candidate
  *
+ * Add `--baseline <trace>` to pair the candidate's rerank order against another
+ * trace's rerank order over the same gold set.
+ *
  * Reports exact-id and exact-evidence metrics, per language, diversity and
  * latency, and a paired comparison of fusion order against rerank order over
  * the same returned passages. The paired interval is a deterministic bootstrap
@@ -131,12 +134,47 @@ function fixed(value: number, digits = 4): string {
   return value.toFixed(digits);
 }
 
+interface BaselineMetrics {
+  readonly path: string;
+  readonly traceHash: string;
+  readonly configHash: string;
+  readonly rerank: ReturnType<typeof computeEvidenceMetrics>;
+}
+
+/**
+ * Load a comparison trace and score it in rerank order with the same gold and
+ * language map as the candidate trace. The paired deltas then answer "what did
+ * this change move, question by question", not "are these two runs different
+ * on average".
+ */
+async function loadBaseline(
+  path: string,
+  gold: ReturnType<typeof indexEvidenceGold>,
+  languageByQuestion: ReadonlyMap<string, string>,
+): Promise<BaselineMetrics> {
+  const trace = await loadRetrievalTrace(path);
+  const rows = [...trace.rows.values()].map((row) => withChunks(row, orderByRerank(row)));
+  return {
+    path,
+    traceHash: trace.traceHash,
+    configHash: trace.configHash,
+    rerank: computeEvidenceMetrics({
+      rows,
+      gold,
+      languageByQuestion,
+      configHash: trace.configHash,
+      traceHash: trace.traceHash,
+    }),
+  };
+}
+
 async function main(): Promise<void> {
   const tracePath = resolve(argument("trace", DEFAULT_TRACE));
   const goldPath = resolve(argument("gold", DEFAULT_GOLD));
   const questionsPath = resolve(argument("questions", DEFAULT_QUESTIONS));
   const outPath = resolve(argument("out", DEFAULT_OUT));
   const label = argument("label", "candidate");
+  const baselineArg = argument("baseline", "");
 
   const trace = await loadRetrievalTrace(tracePath);
   const goldText = await readFile(goldPath, "utf8");
@@ -193,6 +231,26 @@ async function main(): Promise<void> {
     ),
   );
 
+  const baseline = baselineArg
+    ? await loadBaseline(resolve(baselineArg), gold, languageByQuestion)
+    : undefined;
+  const baselinePaired = baseline
+    ? pairedMetrics.map(([name, field]) =>
+        pairedDeltas(
+          baseline.rerank.per_question.map((row) => ({
+            question_id: row.question_id,
+            metrics: row.metrics as unknown as Record<string, number>,
+          })),
+          rerankMetrics.per_question.map((row) => ({
+            question_id: row.question_id,
+            metrics: row.metrics as unknown as Record<string, number>,
+          })),
+          name,
+          field,
+        ),
+      )
+    : undefined;
+
   const report = {
     schema_version: "retrieval-report-v2",
     label,
@@ -207,6 +265,17 @@ async function main(): Promise<void> {
     rerank: rerankMetrics,
     fusion: fusionMetrics,
     paired_fusion_to_rerank: paired,
+    ...(baseline && baselinePaired
+      ? {
+          baseline: {
+            path: baseline.path,
+            hash: baseline.traceHash,
+            configHash: baseline.configHash,
+            rerank: baseline.rerank.averages,
+          },
+          paired_candidate_minus_baseline: baselinePaired,
+        }
+      : {}),
   };
 
   await mkdir(dirname(outPath), { recursive: true });
@@ -306,6 +375,20 @@ async function main(): Promise<void> {
       lines.push(
         `| ${row.metric} | ${row.n} | ${row.mean_delta >= 0 ? "+" : ""}${fixed(row.mean_delta)} | [${fixed(row.ci95_low)}, ${fixed(row.ci95_high)}] | ${row.wins}/${row.losses}/${row.ties} |`,
       );
+    }
+    if (baseline && baselinePaired) {
+      lines.push(
+        "",
+        `## Paired baseline -> candidate (rerank order, \`${baseline.path}\`)`,
+        "",
+        "| metric | n | mean delta | 95% CI | W/L/T |",
+        "| --- | ---: | ---: | --- | --- |",
+      );
+      for (const row of baselinePaired) {
+        lines.push(
+          `| ${row.metric} | ${row.n} | ${row.mean_delta >= 0 ? "+" : ""}${fixed(row.mean_delta)} | [${fixed(row.ci95_low)}, ${fixed(row.ci95_high)}] | ${row.wins}/${row.losses}/${row.ties} |`,
+        );
+      }
     }
     console.log(lines.join("\n"));
   }

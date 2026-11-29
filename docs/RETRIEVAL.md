@@ -371,6 +371,71 @@ ar 10), graph arm off so each cell is attributable. Rerank order:
 
 Neither flag changes the generation pipeline.
 
+### Graph arm 2x2
+
+The published graph arm was scored on the same 50 questions with the hybrid flags
+held fixed, so every graph-on cell is paired with its graph-off twin. Graph on/off
+was recorded as a second 2x2 over dedupe, query variants off, rerank order:
+
+| cell                 | exact R@10 | evidence R@10 | evidence MRR | evidence nDCG@10 | candidate evidence R@50 | mean latency |
+| -------------------- | ---------: | ------------: | -----------: | ---------------: | ----------------------: | -----------: |
+| control (graph off)  |     59.67% |        60.67% |       0.4465 |           0.4628 |                  89.33% |     2,382 ms |
+| control, graph on    |     63.67% |        64.67% |       0.4525 |           0.4762 |                  90.00% |     2,479 ms |
+| dedupe on, graph off |     54.67% |        62.67% |       0.4477 |           0.4683 |                  89.33% |     2,236 ms |
+| dedupe on, graph on  |     58.67% |        64.67% |       0.4512 |           0.4754 |                  90.00% |     2,293 ms |
+
+Paired per-question deltas, graph-on minus graph-off (deterministic bootstrap
+over the 50 questions, rerank order):
+
+| comparison      | exact R@10              | evidence R@10          | evidence MRR              | evidence nDCG@10          | W/L/T (evidence R@10) |
+| --------------- | ----------------------- | ---------------------- | ------------------------- | ------------------------- | --------------------- |
+| control → graph | +4.00 pp [0.00, 10.00]  | +4.00 pp [0.00, 10.00] | +0.0060 [−0.0035, 0.0186] | +0.0134 [−0.0033, 0.0372] | 2/0/48                |
+| dedupe → graph  | +4.00 pp [−4.00, 12.00] | +2.00 pp [−4.00, 8.00] | +0.0035 [−0.0078, 0.0170] | +0.0071 [−0.0156, 0.0326] | 2/1/47                |
+
+At n=50 one question is 2.00 pp, so these are one-to-three-question effects. The
+graph changes no rank-1 result in any cell, and only the control evidence R@10
+interval excludes zero, at its boundary. The per-question attribution is exact:
+
+- **One genuinely graph-supplied cluster, on a metadata question.**
+  `Q-TOS-009` (ar) has a gold chunk that is absent from the hybrid
+  candidate@50; the graph's structural bridge (anchor medicine ids to
+  `retrieval_chunks.medicine_ids`) returns it, and it reranks at 4. That single
+  question is the whole Arabic movement: candidate@50 80% → 90%, evidence R@10
+  50% → 60%. But `docs/retrieval-failures.md` §4 already classifies this as a
+  register question where the gold is one arbitrary instance of a class-level
+  answer; any `nomenclature_*` row shows the same thing. The graph satisfied an
+  exact-id label, not a clinical evidence need.
+- **Two rank reshuffles.** `Q-TOS-005` (fr) and `Q-DRI-003` (fr) were already
+  hybrid candidates. Adding the graph list changed their RRF rank, and the
+  cross-encoder moved them to 7 and 1 respectively. `Q-DRI-003` gains exact id
+  only; its evidence cluster was already hit through a twin.
+- **One English loss under dedupe.** `Q-MID-007` (en) keeps its gold chunk in the
+  candidate list, but graph membership changes the fused order, dedupe keeps the
+  other twin, and that twin reranks outside the top 10. English evidence R@10
+  falls 75% → 65% on 10 questions. The graph-on dedupe cell is therefore not
+  strictly better than dedupe alone; it trades an English cluster for the Arabic
+  one.
+
+The structural reason the upside is bounded: the graph list joins the same fused
+pool that is truncated to `fusionCandidates: 50`, so its 30 candidates can only
+displace hybrid candidates, never widen the rerank pool. French candidate@50
+falls 93.89% → 91.67% on the dedupe cell for that reason. A reserved-slot variant
+(hybrid top-50 plus graph top-k) is the obvious next experiment and is **not**
+measured here.
+
+Verdict: the graph arm is not a general retrieval lift, and this benchmark shows
+**no measured clinical-evidence gain**. Its one graph-supplied cluster is a
+register row on a metadata question where any row is equivalent; the other two
+gains are RRF reshuffles of candidates the hybrid arms already had, and dedupe
+loses one English cluster because the graph changes which twin survives. The
+measured value is entity resolution over published register facts at +56 to
++97 ms per question, which is what `docs/KG.md` says the graph is for. Eight of
+50 questions receive no graph candidates at all; the graph list averages 25.2.
+Keep it default-on per the contract, but do not describe it as a recall
+multiplier, and do not use this result to justify graph-based generation. The
+reserved-slot design and a graph gold set over clinical questions are the
+experiments that would settle whether the arm earns its latency.
+
 ### Reproducibility
 
 The trace is the fixture: the gate replays a committed trace and never calls a

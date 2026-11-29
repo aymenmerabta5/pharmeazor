@@ -232,11 +232,38 @@ bun run retrieval:report:v2 -- --trace packages/benchmark/data/v2/experiments/de
   --out packages/benchmark/data/v2/experiments/report-dedupe.json --label dedupe
 ```
 
+The graph-on twin, paired against that trace:
+
+```bash
+RETRIEVAL_GRAPH_ENABLED=true RETRIEVAL_DEDUPE=true RETRIEVAL_QUERY_VARIANTS=false \
+  bun run retrieval:trace:benchmark -- --out packages/benchmark/data/v2/experiments/graph-dedupe.jsonl
+bun run retrieval:report:v2 -- --trace packages/benchmark/data/v2/experiments/graph-dedupe.jsonl \
+  --baseline packages/benchmark/data/v2/experiments/dedupe.jsonl \
+  --out packages/benchmark/data/v2/experiments/report-graph-dedupe.json --label graph-dedupe
+```
+
+### Graph arm scored 2x2
+
+The graph arm is now scored on the same 50 questions, not only probed. With
+dedupe held fixed, graph-on evidence R@10 is 64.67% against 62.67% (dedupe) and
+64.67% against 60.67% (control); evidence MRR is 0.4512 and 0.4525. The paired
+per-question intervals include zero on the dedupe cell, and no cell moves rank 1.
+Only one evidence cluster in 50 is genuinely graph-supplied (`Q-TOS-009`, ar),
+and it is a register row on a metadata question where any row is equivalent; two
+more are RRF reshuffles, and one English cluster is lost under dedupe because
+the graph changes which duplicate twin survives. So the graph shows no measured
+clinical-evidence gain on this set. The full table, the intervals and the
+per-question attribution are in `docs/RETRIEVAL.md` §Graph arm 2x2. The graph
+list competes for the same 50 fused slots, so it cannot widen the rerank pool; a
+reserved-slot design is unmeasured.
+
 ## Graph arm live check
 
-Run 2026-11-28 against the local Neo4j projection (3,164 nodes / 14,821 edges)
-and the 7,245-chunk corpus, with TEI embeddings and reranker running. The probe
-compared the composed service with the graph arm on and off.
+This is the behavioural probe behind the scored 2x2 above: it shows which
+entities the graph resolves, not what the metrics are. Run 2026-11-28 against the
+local Neo4j projection (3,164 nodes / 14,821 edges) and the 7,245-chunk corpus,
+with TEI embeddings and reranker running. The probe compared the composed service
+with the graph arm on and off.
 
 | Query                            | Graph anchors                                                              | Observed result                                                                                                  |
 | -------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |

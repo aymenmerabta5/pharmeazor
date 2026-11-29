@@ -138,6 +138,12 @@ strengths, not dosing. The gold is one arbitrary instance of a class-level
 answer. This is a **metadata question**, not a passage-retrieval question; it
 should be answered from the structured register, not from a specific chunk.
 
+With the graph arm on, the structural bridge does return the labelled
+`MED014` row and it reranks at 4, which is why graph-on shows +10 pp Arabic
+evidence R@10. The metric moves; the failure class does not. Any
+`nomenclature_*` row answers the question equally well, so this is a label win,
+not a clinical retrieval win.
+
 ### 5. `Q-CAW-006` - English ibuprofen contraindications
 
 Question: "What are the absolute contraindications of ibuprofen?"
