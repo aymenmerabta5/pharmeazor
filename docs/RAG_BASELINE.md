@@ -247,7 +247,7 @@ bun run retrieval:report:v2 -- --trace packages/benchmark/data/v2/experiments/gr
 The graph arm is now scored on the same 50 questions, not only probed. With
 dedupe held fixed, graph-on evidence R@10 is 64.67% against 62.67% (dedupe) and
 64.67% against 60.67% (control); evidence MRR is 0.4512 and 0.4525. The paired
-per-question intervals include zero on the dedupe cell, and no cell moves rank 1.
+per-question intervals reach zero in both cells, and no cell moves rank 1.
 Only one evidence cluster in 50 is genuinely graph-supplied (`Q-TOS-009`, ar),
 and it is a register row on a metadata question where any row is equivalent; two
 more are RRF reshuffles, and one English cluster is lost under dedupe because

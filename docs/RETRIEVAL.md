@@ -393,8 +393,9 @@ over the 50 questions, rerank order):
 | dedupe → graph  | +4.00 pp [−4.00, 12.00] | +2.00 pp [−4.00, 8.00] | +0.0035 [−0.0078, 0.0170] | +0.0071 [−0.0156, 0.0326] | 2/1/47                |
 
 At n=50 one question is 2.00 pp, so these are one-to-three-question effects. The
-graph changes no rank-1 result in any cell, and only the control evidence R@10
-interval excludes zero, at its boundary. The per-question attribution is exact:
+graph changes no rank-1 result in any cell, and the control evidence R@10
+interval's lower bound is exactly zero, so no interval is clearly above zero. The
+per-question attribution is exact:
 
 - **One genuinely graph-supplied cluster, on a metadata question.**
   `Q-TOS-009` (ar) has a gold chunk that is absent from the hybrid
