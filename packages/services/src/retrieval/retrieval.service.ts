@@ -1,6 +1,7 @@
 import type {
   GraphRetrievalStatus,
   RankedCandidate,
+  RetrievalCandidate,
   RetrievalPrincipal,
   RetrievalRequest,
   RetrievalResult,
@@ -10,6 +11,7 @@ import { RetrievalError, isRetrievalError } from "./errors";
 import { AUTHORITY_PRECEDENCE, authorityDescriptor, findAuthorityOverlaps } from "./authority";
 import { fuseRankedLists, type FusedCandidate } from "./fusion";
 import { aliasCandidateKeys, expandQueryTerms, type QueryExpansion } from "./expand";
+import { planQueryVariants } from "./multilingual";
 import { normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
 import type {
   AliasPort,
@@ -41,6 +43,10 @@ export interface RetrievalServiceDependencies {
    * quality is a stated guarantee.
    */
   readonly requireRerank?: boolean;
+  /** Collapse identical same-medicine passages before reranking. Default true. */
+  readonly dedupe?: boolean;
+  /** Run the deterministic Arabic query expansion. Default true. */
+  readonly queryVariants?: boolean;
   readonly now?: () => number;
   readonly warn?: (message: string) => void;
 }
@@ -60,6 +66,8 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
   const now = dependencies.now ?? (() => performance.now());
   const reranker = dependencies.reranker ?? null;
   const aliases = dependencies.aliases ?? null;
+  const dedupeEnabled = dependencies.dedupe ?? true;
+  const variantsEnabled = dependencies.queryVariants ?? true;
   const graph = dependencies.graph ?? null;
 
   return {
@@ -121,6 +129,15 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
             })
         : Promise.resolve([]);
 
+      const queryPlan = variantsEnabled
+        ? planQueryVariants(query)
+        : {
+            variants: [{ id: "original" as const, query }],
+            applied: false,
+            terms: [],
+            rerankQuery: query,
+          };
+
       let queryEmbedding: number[];
       try {
         queryEmbedding = await dependencies.embedding.embedQuery(query, options.signal);
@@ -129,25 +146,48 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         throw new RetrievalError("RETRIEVAL_EMBEDDING_FAILED", "Query embedding failed", { cause });
       }
 
-      let dense: Awaited<ReturnType<RetrievalIndexPort["denseSearch"]>>;
-      let lexical: Awaited<ReturnType<RetrievalIndexPort["lexicalSearch"]>>;
+      let armResults: Array<{
+        dense: Awaited<ReturnType<RetrievalIndexPort["denseSearch"]>>;
+        lexical: Awaited<ReturnType<RetrievalIndexPort["lexicalSearch"]>>;
+      }>;
       let graphCandidates: RankedCandidate[];
       try {
-        [dense, lexical, graphCandidates] = await Promise.all([
-          dependencies.index.denseSearch({
-            embedding: queryEmbedding,
-            model: dependencies.embedding.model,
-            limit: RETRIEVAL_LIMITS.denseCandidates,
-            filter,
-          }),
-          dependencies.index.lexicalSearch({
-            terms: expansion.terms,
-            model: dependencies.embedding.model,
-            limit: RETRIEVAL_LIMITS.lexicalCandidates,
-            filter,
-          }),
+        const [variantResults, graph] = await Promise.all([
+          Promise.all(
+            queryPlan.variants.map(async (variant, index) => {
+              // The first variant reuses the query embedding computed above;
+              // an Arabic expansion needs its own cross-lingual vector.
+              const vector =
+                index === 0
+                  ? queryEmbedding
+                  : await dependencies.embedding.embedQuery(variant.query, options.signal);
+              const variantTerms = [
+                ...new Set([
+                  ...queryTerms(variant.query, RETRIEVAL_LIMITS.maxQueryTerms),
+                  ...expansion.expandedTerms,
+                ]),
+              ];
+              const [dense, lexical] = await Promise.all([
+                dependencies.index.denseSearch({
+                  embedding: vector,
+                  model: dependencies.embedding.model,
+                  limit: RETRIEVAL_LIMITS.denseCandidates,
+                  filter,
+                }),
+                dependencies.index.lexicalSearch({
+                  terms: variantTerms,
+                  model: dependencies.embedding.model,
+                  limit: RETRIEVAL_LIMITS.lexicalCandidates,
+                  filter,
+                }),
+              ]);
+              return { dense, lexical };
+            }),
+          ),
           graphCandidatesPromise,
         ]);
+        armResults = variantResults;
+        graphCandidates = graph;
       } catch (cause) {
         if (isRetrievalError(cause)) throw cause;
         throw new RetrievalError("RETRIEVAL_INDEX_FAILED", "Retrieval index query failed", {
@@ -157,8 +197,10 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
 
       const fused = fuseRankedLists(
         [
-          { arm: "dense", candidates: dense },
-          { arm: "lexical", candidates: lexical },
+          ...armResults.flatMap((result) => [
+            { arm: "dense" as const, candidates: result.dense },
+            { arm: "lexical" as const, candidates: result.lexical },
+          ]),
           ...(graphCandidates.length > 0
             ? [{ arm: "graph" as const, candidates: graphCandidates }]
             : []),
@@ -174,16 +216,19 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           diagnostics: {
             embeddingModel: dependencies.embedding.model,
             rerankerModel: reranker?.model ?? null,
-            denseCandidates: dense.length,
-            lexicalCandidates: lexical.length,
+            denseCandidates: uniqueCandidateCount(armResults.map((result) => result.dense)),
+            lexicalCandidates: uniqueCandidateCount(armResults.map((result) => result.lexical)),
             graphCandidates: graphCandidates.length,
             fusedCandidates: 0,
             rerankedCandidates: 0,
             returnedChunks: 0,
             droppedForInjection: 0,
+            deduplicatedCandidates: 0,
+            diversityDropped: 0,
             rerank: reranker ? "applied" : "disabled",
             graph: graphStatus,
             elapsedMs: Math.round(now() - startedAt),
+            queryVariants: queryPlan.variants.length,
             expandedTerms: expansion.expandedTerms,
             ambiguousAliases: expansion.ambiguousAliases,
           },
@@ -196,9 +241,16 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         .map((candidate) => candidate.chunkId);
       const loaded = await dependencies.index.loadCandidates(candidateIds);
       const byId = new Map(loaded.map((candidate) => [candidate.chunkId, candidate]));
-      const ordered = fused
+      const loadedOrdered = fused
         .map((candidate) => byId.get(candidate.chunkId))
         .filter((candidate): candidate is NonNullable<typeof candidate> => Boolean(candidate));
+      // Near-duplicate sources are common (the same SmPC mirrored under several
+      // document parts). Collapsing them before the cross-encoder spends its
+      // window on distinct evidence instead of siblings.
+      const deduped = dedupeEnabled
+        ? dedupeCandidates(loadedOrdered)
+        : { kept: loadedOrdered, dropped: 0 };
+      const ordered = deduped.kept;
 
       let rerankStatus: RetrievalResult["diagnostics"]["rerank"] = reranker
         ? "applied"
@@ -212,8 +264,11 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           // A cross-encoder has never seen the Algerian brand either, so an
           // expanded query is reranked with the substance terms included. The
           // brand stays in the string; the substance is what anchors the score.
-          const rerankQuery =
-            expansion.expandedTerms.length > 0 ? expansion.terms.join(" ") : query;
+          const rerankQuery = queryPlan.applied
+            ? queryPlan.rerankQuery
+            : expansion.expandedTerms.length > 0
+              ? expansion.terms.join(" ")
+              : query;
           const ranked = await reranker.rerank({
             query: rerankQuery,
             documents: ordered.map((candidate) => candidate.contextualizedContent),
@@ -252,13 +307,17 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
       const perArtifact = new Map<string, number>();
       const selected: RetrievedChunk[] = [];
       let droppedForInjection = 0;
+      let diversityDropped = 0;
       for (const { candidate, score } of reranked) {
         if (candidate.injectionRisk) {
           droppedForInjection += 1;
           continue;
         }
         const count = perArtifact.get(candidate.artifactId) ?? 0;
-        if (count >= RETRIEVAL_LIMITS.maxChunksPerArtifact) continue;
+        if (count >= RETRIEVAL_LIMITS.maxChunksPerArtifact) {
+          diversityDropped += 1;
+          continue;
+        }
         perArtifact.set(candidate.artifactId, count + 1);
         const descriptor = authorityDescriptor(candidate.authorityLevel);
         selected.push({
@@ -286,16 +345,19 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         diagnostics: {
           embeddingModel: dependencies.embedding.model,
           rerankerModel: reranker?.model ?? null,
-          denseCandidates: dense.length,
-          lexicalCandidates: lexical.length,
+          denseCandidates: uniqueCandidateCount(armResults.map((result) => result.dense)),
+          lexicalCandidates: uniqueCandidateCount(armResults.map((result) => result.lexical)),
           graphCandidates: graphCandidates.length,
           fusedCandidates: fused.length,
           rerankedCandidates: reranked.length,
           returnedChunks: selected.length,
           droppedForInjection,
+          deduplicatedCandidates: deduped.dropped,
+          diversityDropped,
           rerank: rerankStatus,
           graph: graphStatus,
           elapsedMs: Math.round(now() - startedAt),
+          queryVariants: queryPlan.variants.length,
           expandedTerms: expansion.expandedTerms,
           ambiguousAliases: expansion.ambiguousAliases,
         },
@@ -333,6 +395,14 @@ function scoresFor(
  * into fusion. RRF consumes the rank, so this is a correctness boundary, not
  * a cosmetic sort.
  */
+function uniqueCandidateCount(lists: readonly (readonly RankedCandidate[])[]): number {
+  const seen = new Set<string>();
+  for (const list of lists) {
+    for (const candidate of list) seen.add(candidate.chunkId);
+  }
+  return seen.size;
+}
+
 function normalizeGraphCandidates(
   candidates: readonly RankedCandidate[],
   limit: number,
@@ -352,6 +422,58 @@ function normalizeGraphCandidates(
     .sort((left, right) => right.score - left.score || left.chunkId.localeCompare(right.chunkId))
     .slice(0, limit)
     .map((candidate, index) => ({ ...candidate, rank: index + 1 }));
+}
+
+/**
+ * Collapse identical passages before the reranker.
+ *
+ * Only exact normalized text is collapsed, and only when the two chunks belong
+ * to the same artifact or share a medicine id. Two products can carry the same
+ * sentence and still answer different questions, and a passage that differs by
+ * one dose or one negation is different evidence. Near-duplicate merging is
+ * therefore not done here: it would trade a measured recall loss for an
+ * unmeasured clinical risk.
+ */
+function dedupeCandidates(candidates: readonly RetrievalCandidate[]): {
+  readonly kept: RetrievalCandidate[];
+  readonly dropped: number;
+} {
+  const kept: RetrievalCandidate[] = [];
+  const byText = new Map<string, RetrievalCandidate[]>();
+  let dropped = 0;
+
+  for (const candidate of candidates) {
+    const normalized = normalizeContent(candidate.content);
+    if (!normalized) {
+      kept.push(candidate);
+      continue;
+    }
+    const sameText = byText.get(normalized) ?? [];
+    const duplicate = sameText.some(
+      (existing) =>
+        existing.artifactId === candidate.artifactId ||
+        existing.medicineIds.some((medicine) => candidate.medicineIds.includes(medicine)),
+    );
+    if (duplicate) {
+      dropped += 1;
+      continue;
+    }
+    sameText.push(candidate);
+    byText.set(normalized, sameText);
+    kept.push(candidate);
+  }
+
+  return { kept, dropped };
+}
+
+/**
+ * The dedupe key is deliberately the same normalization the V2 evidence gold
+ * uses: Unicode composition and whitespace runs only. Accents, digits, and
+ * punctuation survive, so `3,5 g` and `35 g` are never the same passage and a
+ * negation is never normalized away.
+ */
+function normalizeContent(content: string): string {
+  return content.normalize("NFKC").replace(/\s+/gu, " ").trim();
 }
 
 function citationLabel(candidate: {

@@ -135,4 +135,29 @@ describe("retrieval runtime config", () => {
     });
     expectNotConfigured({ ...BASE_ENV, ...GRAPH_ENV, RETRIEVAL_GRAPH_ENTITY_LIMIT: "0" });
   });
+
+  /**
+   * These two defaults are a measured decision, not an arbitrary one:
+   * `docs/RETRIEVAL.md` §Evaluation records the 2x2 that set them. A silent
+   * flip would change every recorded trace, so the defaults are pinned here.
+   */
+  it("keeps dedupe on and query variants off by default", () => {
+    const config = readRetrievalRuntimeConfig({ ...BASE_ENV });
+    expect(config.dedupe).toBe(true);
+    expect(config.queryVariants).toBe(false);
+  });
+
+  it("honours the explicit switches for both retrieval flags", () => {
+    const off = readRetrievalRuntimeConfig({ ...BASE_ENV, RETRIEVAL_DEDUPE: "false" });
+    expect(off.dedupe).toBe(false);
+
+    const on = readRetrievalRuntimeConfig({ ...BASE_ENV, RETRIEVAL_QUERY_VARIANTS: "true" });
+    expect(on.queryVariants).toBe(true);
+
+    // Any value other than "false" keeps dedupe on: the flag is a kill switch.
+    expect(readRetrievalRuntimeConfig({ ...BASE_ENV, RETRIEVAL_DEDUPE: "0" }).dedupe).toBe(true);
+    expect(
+      readRetrievalRuntimeConfig({ ...BASE_ENV, RETRIEVAL_QUERY_VARIANTS: "1" }).queryVariants,
+    ).toBe(false);
+  });
 });

@@ -1,5 +1,15 @@
 # Retrieval failures
 
+> **Scope.** This analysis is pinned to the committed V1 trace
+> (`packages/benchmark/data/v1/retrieval-trace.jsonl`), which is the CI gate
+> fixture and is preserved unchanged. It was recorded before the dense arm's
+> `hnsw.ef_search` fix, so its missing set is not the current pipeline's missing
+> set. Under the current defaults the V2 measurement leaves 13 of 61 references
+> outside candidate@50, across 12 questions; those numbers are in
+> [`benchmark.md`](./benchmark.md) §V2. The per-question causes below still
+> describe the same structural problems (section taxonomy, Arabic coverage,
+> class queries, mirrored sources).
+
 The benchmark's fused candidate list reaches **78.33% Candidate@50 macro** and
 **77.05% micro** (`47/61` references). That leaves **14 of 61 gold references
 missing before the reranker**, across **13 of 50 questions**: 9 questions lose

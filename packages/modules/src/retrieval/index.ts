@@ -1,9 +1,12 @@
 export {
+  CHUNK_IDENTITY_VERSION,
   RETRIEVAL_TEXT_HELPER_VERSION,
   SECTION_TAXONOMY_VERSION,
   chunkMarkdownDocument,
+  chunkUidFor,
   contextKeyFor,
   detectRetrievalInjection,
+  documentUidFor,
   sanitizeRetrievalText,
   sectionCodeForHeading,
   stripFrontMatter,

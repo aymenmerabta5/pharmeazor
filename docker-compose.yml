@@ -144,9 +144,14 @@ services:
     # the GPU reserved above, whatever its host index is.
     environment:
       CUDA_VISIBLE_DEVICES: "0"
+    # The gate is what makes a daemon/WSL restart safe: compose orders the
+    # first start, the entrypoint orders every later one. See
+    # docker/retrieval/tei-entrypoint.sh.
+    entrypoint: ["/bin/sh", "/usr/local/bin/tei-entrypoint.sh"]
     command: ["--model-id", "/data", "--port", "80"]
     volumes:
       - "${RETRIEVAL_EMBEDDING_MODEL_DIR:-./tooling/embedding-lab/models/bge-m3}:/data:ro"
+      - "./docker/retrieval/tei-entrypoint.sh:/usr/local/bin/tei-entrypoint.sh:ro"
     ports:
       - "127.0.0.1:${RETRIEVAL_EMBEDDING_PORT:-8081}:80"
     deploy:
@@ -162,7 +167,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 20
-      start_period: 180s
+      start_period: 420s
 
   retrieval-reranker:
     image: ghcr.io/huggingface/text-embeddings-inference@sha256:bee0bdb887096229add91b6fdfcf95258c12eb9180e90dc86f3b4b25b86fc613
@@ -178,9 +183,15 @@ services:
         condition: service_healthy
     environment:
       CUDA_VISIBLE_DEVICES: "0"
+      # Do not initialize a second CUDA backend until the embedding server is
+      # serving. `depends_on` covers `compose up`; this covers the restart
+      # policy, which is how both backends previously booted at once and hung.
+      TEI_WAIT_FOR_HEALTH: "retrieval-embeddings:80"
+    entrypoint: ["/bin/sh", "/usr/local/bin/tei-entrypoint.sh"]
     command: ["--model-id", "/data", "--port", "80"]
     volumes:
       - "${RETRIEVAL_RERANKER_MODEL_DIR:-./tooling/embedding-lab/models/bge-reranker-v2-m3}:/data:ro"
+      - "./docker/retrieval/tei-entrypoint.sh:/usr/local/bin/tei-entrypoint.sh:ro"
     ports:
       - "127.0.0.1:${RETRIEVAL_RERANKER_PORT:-8082}:80"
     deploy:
@@ -191,11 +202,12 @@ services:
               count: 1
               capabilities: [gpu]
     healthcheck:
+      # Covers the startup gate (embedding load) plus this model's own load.
       test: ["CMD-SHELL", "curl -fsS http://localhost:80/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 20
-      start_period: 180s
+      start_period: 900s
 
 volumes:
   postgres_data:

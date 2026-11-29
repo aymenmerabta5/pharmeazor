@@ -51,6 +51,10 @@ class AiSdkGroqClient implements GroqClient {
       system,
       prompt: user,
       maxOutputTokens: generation.max_output_tokens,
+      // The runner owns retries so every attempt is counted, audited and
+      // backed off with the provider's `retry-after`. SDK-level retries would
+      // spend quota invisibly and could not stop cleanly on a daily limit.
+      maxRetries: 0,
       providerOptions: {
         groq: {
           reasoningEffort: generation.reasoning_effort,

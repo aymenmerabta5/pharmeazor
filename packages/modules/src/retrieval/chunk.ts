@@ -8,21 +8,37 @@ import { createHash } from "node:crypto";
  * section into chunks of 512-1024 tokens, and only falls back to a character
  * window when a single section is oversized.
  *
- * Two identities are kept apart on purpose:
+ * Four identities are kept apart on purpose:
  *
+ * - `chunkId` is the legacy, human-readable position
+ *   (`artifact#primarySection-occurrence#ordinal`). It is preserved verbatim
+ *   because the committed benchmark and every stored citation use it. It is
+ *   positional: changing the chunker configuration can reuse the same id for
+ *   different text, so it is not a content identity.
+ * - `chunkUid` is the stable identity: a hash of the document identity, the
+ *   section anchor and the raw chunk text. It changes when the text or the
+ *   section changes, and stays the same when the chunk only moves.
  * - `contextKey` hashes the artifact plus the raw chunk text. It is the key a
  *   model-written context note is stored under, so a note survives as long as
  *   the chunk text does.
  * - `contentHash` hashes the final contextualized text (note + content). It is
  *   what decides re-embedding, because the embedding covers the note too.
- *
- * The chunk id is `artifact + primary section code + occurrence + ordinal`, so
- * an edit near the top of a document does not renumber every later chunk.
  */
 
 export interface ChunkSourceDocument {
   readonly artifactId: string;
   readonly documentId: string;
+  /**
+   * The document part (`smpc`, `rcp`, `label`, `notice`, …) when the source
+   * splits a dossier into parts. Part of the document identity.
+   */
+  readonly partId?: string;
+  /**
+   * Hash of the cleaned source document. Part of the document identity: two
+   * versions of the same artifact are different documents even when their
+   * chunk text happens to match.
+   */
+  readonly contentSha256?: string;
   readonly title: string;
   readonly sourceId: string;
   readonly sourceName: string;
@@ -39,7 +55,13 @@ export interface ChunkSourceDocument {
 }
 
 export interface ChunkDraft {
+  /** Legacy positional id. Preserved for benchmark and citation compatibility. */
   readonly chunkId: string;
+  /** Stable content-addressed identity. The identity new code should use. */
+  readonly chunkUid: string;
+  readonly documentUid: string;
+  readonly legacyChunkId: string;
+  readonly identityVersion: string;
   readonly artifactId: string;
   /** Primary section code: the first mapped code in the packed chunk. */
   readonly sectionCode: string;
@@ -47,6 +69,12 @@ export interface ChunkDraft {
   readonly sectionCodes: readonly string[];
   readonly sectionHeading: string;
   readonly sectionPath: string;
+  /** `heading` when the code came from a real heading, `fallback` otherwise. */
+  readonly sectionSource: "heading" | "fallback";
+  /** Fraction of packed segments that carried a mapped heading (0..1). */
+  readonly sectionConfidence: number;
+  /** True when the packed chunk spans more than one mapped section code. */
+  readonly sectionMixed: boolean;
   readonly ordinal: number;
   readonly content: string;
   /** The note actually prepended: model-written when available, else the fallback. */
@@ -72,10 +100,21 @@ export interface ChunkingOptions {
   readonly contextNotes?: ReadonlyMap<string, string>;
   /** Sections smaller than this are packed into a neighbour. Defaults to 800. */
   readonly minGroupChars?: number;
+  /**
+   * Legacy packing merges a small section into its predecessor even when the
+   * canonical section code changes, which is why a chunk labelled
+   * `indications` can contain contraindications. Set this to `false` to pack
+   * only within one canonical code. Defaults to `true` so the committed
+   * corpus stays byte-compatible until it is re-embedded.
+   */
+  readonly packAcrossSections?: boolean;
 }
 
 const DEFAULT_MAX_CHARS = 4_096;
 const DEFAULT_MIN_GROUP_CHARS = 800;
+
+/** Bump when the document/chunk identity recipe changes. */
+export const CHUNK_IDENTITY_VERSION = "chunk-identity-v1" as const;
 
 /**
  * Version markers for helpers shared with the graph profile. Bump the relevant
@@ -146,6 +185,32 @@ export function contextKeyFor(artifactId: string, content: string): string {
   return sha256(`${artifactId}\u0000${content}`);
 }
 
+/**
+ * Document identity. It includes the source, the document, the part and the
+ * cleaned-document hash, so a revised document is a different document even
+ * when a chunk's text is unchanged.
+ */
+export function documentUidFor(document: ChunkSourceDocument): string {
+  return sha256(
+    [
+      "document-uid-v1",
+      document.sourceId,
+      document.documentId,
+      document.partId ?? "",
+      document.contentSha256 ?? "",
+    ].join("\u0000"),
+  );
+}
+
+/**
+ * Chunk identity. The section anchor is the structural path, and the content
+ * hash is the raw chunk text (not the contextualized text: a rewritten note
+ * must not create a new chunk identity).
+ */
+export function chunkUidFor(documentUid: string, sectionAnchor: string, content: string): string {
+  return sha256(["chunk-uid-v1", documentUid, sectionAnchor, sha256(content)].join("\u0000"));
+}
+
 export function chunkMarkdownDocument(
   document: ChunkSourceDocument,
   markdown: string,
@@ -167,8 +232,11 @@ export function chunkMarkdownDocument(
     groupSegments(segments, document.title),
     maxChars,
     Math.min(minGroupChars, maxChars),
+    options.packAcrossSections ?? true,
   );
+  const documentUid = documentUidFor(document);
   const occurrences = new Map<string, number>();
+  const duplicateCounts = new Map<string, number>();
   const chunks: ChunkDraft[] = [];
 
   for (const group of groups) {
@@ -178,6 +246,14 @@ export function chunkMarkdownDocument(
     occurrences.set(primary, occurrence + 1);
     const sectionPath = group.headingPaths.join(" | ") || document.title;
     const sectionHeading = groupSectionHeading(group, document.title);
+    const mappedSegments = group.segments.filter(
+      (segment) => deepestMappedCode(segment.frames) !== "other",
+    ).length;
+    const mappedRatio = group.segments.length === 0 ? 0 : mappedSegments / group.segments.length;
+    const sectionSource: "heading" | "fallback" =
+      group.headingPaths.length > 0 && primary !== "other" ? "heading" : "fallback";
+    const sectionConfidence = primary === "other" ? Math.min(mappedRatio, 0.3) : mappedRatio;
+    const sectionMixed = codes.filter((code) => code !== "other").length > 1;
     const parts = splitBody(groupText(group), maxChars, overlapChars);
 
     for (let ordinal = 0; ordinal < parts.length; ordinal += 1) {
@@ -187,13 +263,24 @@ export function chunkMarkdownDocument(
         options.contextNotes?.get(contextKey) ??
         buildDefaultContextNote(document, sectionPath, content);
       const contextualizedContent = `${contextNote}\n\n${content}`;
+      const duplicateKey = `${sectionPath}\u0000${sha256(content)}`;
+      const duplicateIndex = duplicateCounts.get(duplicateKey) ?? 0;
+      duplicateCounts.set(duplicateKey, duplicateIndex + 1);
+      const baseUid = chunkUidFor(documentUid, sectionPath, content);
       chunks.push({
         chunkId: `${document.artifactId}#${primary}-${occurrence}#${ordinal}`,
+        chunkUid: duplicateIndex === 0 ? baseUid : `${baseUid}-${duplicateIndex}`,
+        documentUid,
+        legacyChunkId: `${document.artifactId}#${primary}-${occurrence}#${ordinal}`,
+        identityVersion: CHUNK_IDENTITY_VERSION,
         artifactId: document.artifactId,
         sectionCode: primary,
         sectionCodes: codes,
         sectionHeading,
         sectionPath,
+        sectionSource,
+        sectionConfidence,
+        sectionMixed,
         ordinal,
         content,
         contextNote,
@@ -344,11 +431,22 @@ function groupText(group: Group): string {
 }
 
 /** Merge undersized groups into their predecessor while the budget allows. */
-function packGroups(groups: readonly Group[], maxChars: number, minGroupChars: number): Group[] {
+function packGroups(
+  groups: readonly Group[],
+  maxChars: number,
+  minGroupChars: number,
+  packAcrossSections = true,
+): Group[] {
   const packed: Group[] = [];
   for (const group of groups) {
     const last = packed.at(-1);
-    if (last && group.chars < minGroupChars && last.chars + group.chars <= maxChars) {
+    const sameSection = !last || primaryCodeOf(last.segments) === primaryCodeOf(group.segments);
+    if (
+      last &&
+      group.chars < minGroupChars &&
+      last.chars + group.chars <= maxChars &&
+      (packAcrossSections || sameSection)
+    ) {
       packed[packed.length - 1] = {
         segments: [...last.segments, ...group.segments],
         headingPaths: [...last.headingPaths, ...group.headingPaths],
@@ -359,6 +457,10 @@ function packGroups(groups: readonly Group[], maxChars: number, minGroupChars: n
     packed.push(group);
   }
   return packed;
+}
+
+function primaryCodeOf(segments: readonly Segment[]): string {
+  return uniqueCodes(segments).find((code) => code !== "other") ?? "other";
 }
 
 function uniqueCodes(segments: readonly Segment[]): string[] {

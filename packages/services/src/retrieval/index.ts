@@ -52,6 +52,12 @@ export {
 } from "./expand";
 export type { AliasMatch, AliasPort, RegistryPort } from "./ports";
 export {
+  hasArabicScript,
+  planQueryVariants,
+  type QueryPlan,
+  type QueryVariant,
+} from "./multilingual";
+export {
   REGISTRY_DISCLAIMER,
   REGISTRY_LIMITS,
   RegistryError,
@@ -65,7 +71,7 @@ export {
   type RegistryService,
   type RegistryServiceDependencies,
 } from "./registry";
-export { normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
+export { hnswEfSearch, normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
 export {
   LEXICAL_TOKENIZER_VERSION,
   lexicalDocumentLength,

@@ -9,7 +9,10 @@
  * index the whole artifact.
  */
 import {
+  CHUNK_IDENTITY_VERSION,
+  chunkUidFor,
   detectRetrievalInjection,
+  documentUidFor,
   type ChunkDraft,
   type ChunkSourceDocument,
 } from "@repo/modules/retrieval";
@@ -96,9 +99,13 @@ export function artifactDocumentsFromSnapshot(
       stringValue(manifestRow?.source_id) ?? /^(MED\d{3})/.exec(artifactId)?.[1] ?? "artifact";
     const authorityLevel = Number(manifestRow?.authority_level ?? 1);
     const language = stringValue(manifestRow?.language) ?? artifactRows[0]!.language ?? "unknown";
+    const partId = stringValue(manifestRow?.part_id);
+    const contentSha256 = stringValue(manifestRow?.content_sha256) ?? artifactRows[0]!.textSha256;
     const source: ChunkSourceDocument = {
       artifactId,
       documentId: stringValue(manifestRow?.document_id) ?? artifactId,
+      partId: partId ?? undefined,
+      contentSha256,
       title: stringValue(manifestRow?.title) ?? artifactId,
       sourceId,
       sourceName: stringValue(manifestRow?.source_name) ?? sourceId,
@@ -117,22 +124,40 @@ export function artifactDocumentsFromSnapshot(
       sourceUrls: stringArray(manifestRow?.source_urls),
     };
 
-    const chunks: ChunkDraft[] = artifactRows.map((row) => ({
-      chunkId: row.chunkId,
-      artifactId: row.artifactId,
-      sectionCode: row.sectionCode,
-      sectionCodes: [row.sectionCode],
-      sectionHeading: row.sectionCode,
-      sectionPath: "",
-      ordinal: ordinalFromChunkId(row.chunkId),
-      content: row.text,
-      contextNote: "",
-      contextualizedContent: row.text,
-      contentHash: row.textSha256,
-      contextKey: row.contextKey,
-      tokenEstimate: Math.ceil(row.text.length / 4),
-      injectionRisk: detectRetrievalInjection(row.text),
-    }));
+    // The snapshot carries the canonical section code but not the heading
+    // path, so the artifact path anchors identity on the code. A Markdown
+    // re-ingest can assign a different chunk_uid; the legacy id map records
+    // the move rather than rewriting citations.
+    const documentUid = documentUidFor(source);
+    const duplicateSuffix = new Map<string, number>();
+    const chunks: ChunkDraft[] = artifactRows.map((row) => {
+      const baseUid = chunkUidFor(documentUid, row.sectionCode, row.text);
+      const index = duplicateSuffix.get(baseUid) ?? 0;
+      duplicateSuffix.set(baseUid, index + 1);
+      return {
+        chunkId: row.chunkId,
+        chunkUid: index === 0 ? baseUid : `${baseUid}-${index}`,
+        documentUid,
+        legacyChunkId: row.chunkId,
+        identityVersion: CHUNK_IDENTITY_VERSION,
+        artifactId: row.artifactId,
+        sectionCode: row.sectionCode,
+        sectionCodes: [row.sectionCode],
+        sectionHeading: row.sectionCode,
+        sectionPath: row.sectionCode,
+        sectionSource: "heading" as const,
+        sectionConfidence: 1,
+        sectionMixed: false,
+        ordinal: ordinalFromChunkId(row.chunkId),
+        content: row.text,
+        contextNote: "",
+        contextualizedContent: row.text,
+        contentHash: row.textSha256,
+        contextKey: row.contextKey,
+        tokenEstimate: Math.ceil(row.text.length / 4),
+        injectionRisk: detectRetrievalInjection(row.text),
+      };
+    });
 
     documents.push({
       row: {
@@ -147,7 +172,7 @@ export function artifactDocumentsFromSnapshot(
       publicationDate: dateValue(manifestRow?.publication_date),
       collectedAt: dateValue(manifestRow?.collected_at),
       revisionDate: dateValue(manifestRow?.revision_date),
-      contentSha256: stringValue(manifestRow?.content_sha256) ?? artifactRows[0]!.textSha256,
+      contentSha256,
       markdown: "",
       chunks,
     });

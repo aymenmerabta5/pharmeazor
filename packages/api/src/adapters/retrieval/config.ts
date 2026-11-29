@@ -55,6 +55,15 @@ export interface RetrievalRuntimeConfig {
    */
   readonly graph: GraphRuntimeConfig | null;
   readonly requireRerank: boolean;
+  /** Collapse identical same-medicine passages before reranking. Default true. */
+  readonly dedupe: boolean;
+  /**
+   * Run the deterministic Arabic query expansion. Default false: the 2x2
+   * experiment showed +2 pp candidate recall but -2 pp evidence R@1/R@5 and a
+   * halved Arabic MRR, because the Latin expansion pulls French chunks over
+   * the Arabic result. Enable only to reproduce that experiment.
+   */
+  readonly queryVariants: boolean;
 }
 
 const BGE_M3_DIMENSIONS = 1024;
@@ -216,6 +225,8 @@ export function readRetrievalRuntimeConfig(
     reranker,
     graph: graphEnabled(env) ? readGraphRuntimeConfig(env) : null,
     requireRerank: (trimmed(env.RETRIEVAL_REQUIRE_RERANK) ?? "false").toLowerCase() === "true",
+    dedupe: (trimmed(env.RETRIEVAL_DEDUPE) ?? "true").toLowerCase() !== "false",
+    queryVariants: (trimmed(env.RETRIEVAL_QUERY_VARIANTS) ?? "false").toLowerCase() === "true",
   };
 }
 

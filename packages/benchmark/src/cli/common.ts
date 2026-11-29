@@ -167,11 +167,31 @@ export function selectStoredQuestions(
 }
 
 export function logProgress(event: ChatRunProgress): void {
-  if (event.phase === "api_call" || event.phase === "cache_hit" || event.phase === "error") {
-    logger.info(
-      `[${event.answered + event.failed}/${event.total}] ${event.phase} ${event.current_question_id}`,
-    );
+  if (event.phase === "started") {
+    if (event.answered > 0) {
+      logger.info(
+        `resume: ${event.answered}/${event.total} already answered, ${event.pending} pending`,
+      );
+    } else {
+      logger.info(`start: ${event.pending} questions queued (${event.total} total)`);
+    }
+    return;
   }
+  if (event.phase === "rate_limited") {
+    const reset = event.quota_reset_at
+      ? ` until ${new Date(event.quota_reset_at).toLocaleString()}`
+      : "";
+    logger.warn(
+      `daily quota reached; stopped at ${event.answered}/${event.total}${reset}. ` +
+        `Resume with the same run id after the reset.`,
+    );
+    return;
+  }
+  const attempt = event.attempt && event.attempt > 1 ? ` attempt=${event.attempt}` : "";
+  logger.info(
+    `[${event.position}/${event.total}] ${event.current_question_id} ${event.phase}${attempt} ` +
+      `(answered=${event.answered} failed=${event.failed})`,
+  );
 }
 
 export function exitCodeForRun(result: { failed: number; stopped: string | null }): number {

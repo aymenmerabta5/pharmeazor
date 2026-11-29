@@ -136,7 +136,9 @@ passages both ways and prints the table above.
 The candidate list is shared by both arms. **Candidate recall@50 is 78.33%**
 (macro; 77.05% micro over 61 references), the ceiling for any ordering of that
 candidate list: a reference missing at 50 cannot be recovered by a reranker.
-Candidate recall@20 is 73.67%.
+Candidate recall@20 is 73.67%. These are the committed V1 fixture's numbers,
+recorded before the dense arm's `hnsw.ef_search` fix; the current pipeline is
+measured in §V2.
 
 The graph arm is not in this table. The `kg-v1` projection is built (3,164
 nodes and 14,821 edges over 383 documents), and the production retrieval path
@@ -223,6 +225,68 @@ scored nDCG by hit index, which inflated both arms and inflated fusion more
 (`0.6584` vs `0.6262`). That is the source of the reported nDCG drop. After the
 fix the equal-depth nDCG@10 is `0.3758` fusion vs `0.4380` reranked: the
 reranker **improves** nDCG@10. Only the Recall@10 regression is real.
+
+## V2: evidence gold and the current defaults
+
+V1 labels one legacy chunk id per reference, so a mirrored or re-chunked copy of
+the same passage scores as a miss. V2 keeps the exact ids and adds a second,
+narrower ground truth: clusters of chunks whose normalized raw text is
+byte-identical to the labelled passage and whose artifact or medicine ids
+overlap it. Normalization is NFKC plus whitespace collapse; digits and
+punctuation are preserved, and there is no similarity threshold. The clusters
+are generated from the index (`bun run retrieval:gold:v2`) and committed with a
+manifest; scoring never infers an equivalence.
+
+The V1 trace and the V1 numbers above remain valid for the committed V1 fixture.
+A fresh recording under the current defaults differs, because two retrieval
+changes are now on by default:
+
+| Change                     | Default | Effect on the 50-question set                              |
+| -------------------------- | ------- | ---------------------------------------------------------- |
+| `RETRIEVAL_DEDUPE`         | `true`  | +2.0 pp evidence R@10, removes the duplicate evidence slot |
+| `RETRIEVAL_QUERY_VARIANTS` | `false` | Arabic candidate recall +10 pp, Arabic evidence MRR −46%   |
+
+Under those defaults, on 50 questions (fr 30, en 10, ar 10), rerank order:
+candidate exact recall@50 80.33%, candidate evidence recall@50 89.33%, exact
+R@10 54.67%, evidence R@10 62.67%, evidence MRR 0.4477, evidence nDCG@10 0.4683.
+The full table, the per-language split, and the paired fusion-versus-rerank
+analysis are in [`RAG_BASELINE.md`](./RAG_BASELINE.md) §Hybrid measurement; the
+decision rule for the two flags is in [`RETRIEVAL.md`](./RETRIEVAL.md)
+§Evaluation.
+
+The exact-ID drop against the control cell (59.67% to 54.67% at R@10) is real,
+not a labelling artifact. On four questions dedupe keeps the twin whose context
+note the cross-encoder scores lower, and the exact id falls out of the top 10.
+Collapsing after reranking was measured and is worse (exact R@10 51.67%), and
+keying on the contextualized text collapses nothing, so the shipped order is the
+best of the three. Evidence recall rises because the freed slot admits distinct
+evidence; the exact metric still counts the mirrored id it did not return.
+
+The dense arm also changed: pgvector's HNSW scan returns at most
+`hnsw.ef_search` tuples, so a `LIMIT 50` arm was silently returning 40 rows on
+47 of 50 questions. The arm now requests `max(2 × limit, 100)` candidates with
+`iterative_scan = strict_order`, which moved the default cell from evidence R@10
+60.67% to 62.67% and MRR 0.4264 to 0.4477. A wider budget (150 candidates) was
+measured and rejected: lower recall and 3.2× the latency.
+
+The remaining ceiling is candidate generation, not fusion. Under the current
+defaults, 48 of 61 references (78.69% micro) reach candidate@50, across 12
+questions; the same 13 references miss under both ground truths. Their ranks in
+the two arms, measured at depth 1000, split into three bands: four at dense rank
+49–99, five at 158–208, and four at 964 or absent from both arms. A dense rank of
+49 contributes `1/109` to RRF, so it cannot reach the fused top 50 while dozens
+of lexical hits outrank it — which is why the depth-150 run bought no candidates
+despite tripling latency. The macro average (89.33%) and the micro average
+(78.69%) are two summaries of the same 13 references; a question with one
+reference scores 1.0 or 0.0, so macro weights single-reference questions more.
+
+```bash
+bun run retrieval:gold:v2
+RETRIEVAL_GRAPH_ENABLED=false RETRIEVAL_DEDUPE=true RETRIEVAL_QUERY_VARIANTS=false \
+  bun run retrieval:trace:benchmark -- --out packages/benchmark/data/v2/experiments/dedupe.jsonl
+bun run retrieval:report:v2 -- --trace packages/benchmark/data/v2/experiments/dedupe.jsonl \
+  --out packages/benchmark/data/v2/experiments/report-dedupe.json --label dedupe
+```
 
 ## nDCG correction
 

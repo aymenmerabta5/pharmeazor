@@ -47,6 +47,8 @@ export function createRetrievalServiceFromEnv(): RetrievalService {
     aliases: postgresRetrievalIndex,
     graph,
     requireRerank: config.requireRerank,
+    dedupe: config.dedupe,
+    queryVariants: config.queryVariants,
     warn: (message) => console.warn(`[retrieval] ${message}`),
   });
 }

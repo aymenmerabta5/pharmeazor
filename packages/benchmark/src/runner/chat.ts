@@ -3,7 +3,7 @@ import { filterApprovedForScoredRun } from "../dataset/loader";
 import { buildCacheKey, readCache, writeCache, CacheCorruptionError } from "./cache";
 import { createRateLimiter, RateLimitExceededError, type RateLimiter } from "./rate-limit";
 import type { ChatRequest, GroqClient, ChatResult } from "../providers/groq/client";
-import { classifyGroqError } from "../providers/groq/errors";
+import { classifyGroqError, isDailyQuota, type ClassifiedError } from "../providers/groq/errors";
 import {
   appendErrorLine,
   appendResponseLine,
@@ -41,6 +41,8 @@ export interface ChatBenchmarkInput {
    * always falls back to `createRateLimiter(RATE_LIMITS_FREE_TIER)`.
    */
   rateLimiter?: RateLimiter;
+  /** Base retry delay for transient errors. Tests set 1 ms; production uses 2 s. */
+  backoffBaseMs?: number;
   annotationsHash?: string | null;
   /** Evidence arm: passages keyed by question id (oracle or a retrieval arm). */
   evidenceByQuestionId?: ReadonlyMap<string, readonly EvidencePassage[]>;
@@ -58,8 +60,16 @@ export interface ChatRunProgress {
   failed: number;
   skipped: number;
   total: number;
+  /** 1-based position in the selected order; 0 on the opening event. */
+  position: number;
+  /** Questions still waiting when the run started or resumed. */
+  pending: number;
+  /** HTTP attempt for the current question, starting at 1. */
+  attempt?: number;
+  /** ISO instant the provider said the quota resets, on `rate_limited`. */
+  quota_reset_at?: string;
   current_question_id: string;
-  phase: "started" | "cache_hit" | "api_call" | "success" | "error" | "skipped";
+  phase: "started" | "cache_hit" | "api_call" | "success" | "error" | "rate_limited";
 }
 
 export interface ChatRunResult {
@@ -78,8 +88,10 @@ export interface ChatRunResult {
   stopped: null | "requests_per_day" | "tokens_per_day";
 }
 
-const MAX_ATTEMPTS = 3;
-const BASE_BACKOFF_MS = 500;
+const MAX_ATTEMPTS = 4;
+const BASE_BACKOFF_MS = 2_000;
+const MAX_BACKOFF_MS = 60_000;
+const BACKOFF_JITTER_MS = 250;
 const ESTIMATE_CEILING_TOKENS = 4000;
 
 /** The stored selection and the requested selection describe different runs. */
@@ -183,6 +195,41 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
 
   const alreadyAnswered = await readAnsweredQuestionIds(input.runsDir, input.runId);
   const pending = selected.filter((q) => !alreadyAnswered.has(q.question_id));
+  const positionById = new Map(selected.map((q, index) => [q.question_id, index + 1]));
+
+  // A resume before the provider's reset instant cannot succeed; return
+  // without spending a request to rediscover the same 429.
+  const storedResetAt = existingMeta?.quota_reset_at
+    ? Date.parse(existingMeta.quota_reset_at)
+    : Number.NaN;
+  if (Number.isFinite(storedResetAt) && storedResetAt > Date.now()) {
+    const stoppedQuota = existingMeta?.quota_stopped ?? "tokens_per_day";
+    input.onProgress?.({
+      answered: alreadyAnswered.size,
+      failed: 0,
+      skipped: skipped.length,
+      total: scope.length,
+      position: 0,
+      pending: pending.length,
+      current_question_id: "",
+      phase: "rate_limited",
+      quota_reset_at: existingMeta?.quota_reset_at ?? undefined,
+    });
+    return {
+      run_id: input.runId,
+      mode: input.mode,
+      answered: alreadyAnswered.size,
+      failed: 0,
+      skipped: skipped.length,
+      total: scope.length,
+      cache_hits: 0,
+      api_calls: 0,
+      total_tokens: 0,
+      live_total_tokens: 0,
+      replay_total_tokens: 0,
+      stopped: stoppedQuota,
+    };
+  }
 
   const nowIso = new Date().toISOString();
   const provenance = buildProvenance({
@@ -217,6 +264,8 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
     evidence_hash: input.evidenceHash ?? null,
     retrieval_config_hash: isRetrievalArm(input.mode) ? (input.retrievalConfigHash ?? null) : null,
     cumulative_usage: cumulative,
+    quota_reset_at: null,
+    quota_stopped: null,
   };
 
   await writeRunMetadata(input.runsDir, input.runId, initialMeta);
@@ -227,25 +276,26 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
   let failed = 0;
   let stopped: ChatRunResult["stopped"] = null;
   let modelRevision: string | null = null;
+  let quotaResetAt: string | null = null;
+  let dailyQuotaError: ClassifiedError | null = null;
 
-  input.onProgress?.({
-    answered,
-    failed,
-    skipped: skipped.length,
-    total: scope.length,
-    current_question_id: "",
-    phase: "started",
-  });
-
-  for (const question of pending) {
+  const emit = (
+    event: Omit<ChatRunProgress, "answered" | "failed" | "skipped" | "total" | "pending">,
+  ): void => {
     input.onProgress?.({
       answered,
       failed,
       skipped: skipped.length,
       total: scope.length,
-      current_question_id: question.question_id,
-      phase: "started",
+      pending: pending.length,
+      ...event,
     });
+  };
+
+  emit({ position: 0, current_question_id: "", phase: "started" });
+
+  for (const question of pending) {
+    const position = positionById.get(question.question_id) ?? 0;
 
     const userMessage = input.buildUserMessage(question);
     const cacheKey = buildCacheKey({
@@ -273,14 +323,7 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
         recorded_at: new Date().toISOString(),
       });
       failed += 1;
-      input.onProgress?.({
-        answered,
-        failed,
-        skipped: skipped.length,
-        total: scope.length,
-        current_question_id: question.question_id,
-        phase: "error",
-      });
+      emit({ position, current_question_id: question.question_id, phase: "error" });
       continue;
     }
 
@@ -310,14 +353,7 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
       cumulative.prompt_tokens += cached.usage.prompt_tokens ?? 0;
       cumulative.completion_tokens += cached.usage.completion_tokens ?? 0;
       cumulative.total_tokens += cached.usage.total_tokens ?? 0;
-      input.onProgress?.({
-        answered,
-        failed,
-        skipped: skipped.length,
-        total: scope.length,
-        current_question_id: question.question_id,
-        phase: "cache_hit",
-      });
+      emit({ position, current_question_id: question.question_id, phase: "cache_hit" });
       continue;
     }
 
@@ -332,13 +368,11 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
     let attempts = 0;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-      input.onProgress?.({
-        answered,
-        failed,
-        skipped: skipped.length,
-        total: scope.length,
+      emit({
+        position,
         current_question_id: question.question_id,
         phase: "api_call",
+        attempt,
       });
       try {
         const estimated = estimatePromptTokens(
@@ -378,13 +412,46 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
         lastError = err;
         cumulative.failed_attempts = (cumulative.failed_attempts ?? 0) + 1;
         const classified = classifyGroqError(err);
+        // A daily quota cannot recover by waiting seconds. Stop before burning
+        // the remaining attempts and leave the question pending for a resume.
+        if (isDailyQuota(classified)) {
+          stopped = classified.limit_kind === "requests" ? "requests_per_day" : "tokens_per_day";
+          dailyQuotaError = classified;
+          quotaResetAt = new Date(
+            Date.now() + Math.max(classified.retry_after_ms ?? 60_000, 60_000),
+          ).toISOString();
+          break;
+        }
         if (classified.class === "permanent" || attempt === MAX_ATTEMPTS) break;
-        const backoff = BASE_BACKOFF_MS * Math.pow(3, attempt - 1);
-        await sleep(backoff);
+        const backoff =
+          classified.retry_after_ms ??
+          Math.min(MAX_BACKOFF_MS, (input.backoffBaseMs ?? BASE_BACKOFF_MS) * 2 ** (attempt - 1));
+        const jitter = Math.floor(Math.random() * BACKOFF_JITTER_MS);
+        await sleep(Math.min(backoff, MAX_BACKOFF_MS) + jitter);
       }
     }
 
-    if (stopped) break;
+    if (stopped) {
+      if (dailyQuotaError) {
+        await appendErrorLine(input.runsDir, input.runId, {
+          question_id: question.question_id,
+          cache_key: cacheKey,
+          class: "transient",
+          code: "DAILY_QUOTA",
+          status_code: dailyQuotaError.status_code,
+          message: dailyQuotaError.message,
+          attempts,
+          recorded_at: new Date().toISOString(),
+        });
+        emit({
+          position,
+          current_question_id: question.question_id,
+          phase: "rate_limited",
+          quota_reset_at: quotaResetAt ?? undefined,
+        });
+      }
+      break;
+    }
 
     if (!result) {
       const classified = classifyGroqError(lastError);
@@ -398,14 +465,7 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
         recorded_at: new Date().toISOString(),
       });
       failed += 1;
-      input.onProgress?.({
-        answered,
-        failed,
-        skipped: skipped.length,
-        total: scope.length,
-        current_question_id: question.question_id,
-        phase: "error",
-      });
+      emit({ position, current_question_id: question.question_id, phase: "error" });
       continue;
     }
 
@@ -422,14 +482,7 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
       answered_at: new Date().toISOString(),
     });
     answered += 1;
-    input.onProgress?.({
-      answered,
-      failed,
-      skipped: skipped.length,
-      total: scope.length,
-      current_question_id: question.question_id,
-      phase: "success",
-    });
+    emit({ position, current_question_id: question.question_id, phase: "success" });
   }
 
   const finalMeta = await readRunMetadata(input.runsDir, input.runId);
@@ -446,6 +499,8 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
         modelRevision,
       }),
       cumulative_usage: cumulative,
+      quota_reset_at: quotaResetAt,
+      quota_stopped: stopped,
     });
   }
 

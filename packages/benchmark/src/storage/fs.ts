@@ -49,6 +49,14 @@ export interface RunMetadata {
   /** Hash of the retrieval configuration used by a RAG run. */
   retrieval_config_hash?: string | null;
   cumulative_usage?: CumulativeUsage;
+  /**
+   * When the provider said the daily quota resets. A resume before this
+   * instant returns immediately instead of spending a request to rediscover
+   * the same 429.
+   */
+  quota_reset_at?: string | null;
+  /** Which daily quota stopped the run, carried across resumes. */
+  quota_stopped?: "requests_per_day" | "tokens_per_day" | null;
 }
 
 export interface ResponseLine {

@@ -20,6 +20,8 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@repo/database";
 import {
+  retrievalChunkIdMap,
+  retrievalChunkIdentityHistory,
   retrievalChunkTerms,
   retrievalChunks,
   retrievalDocuments,
@@ -203,6 +205,7 @@ async function main(): Promise<void> {
     const existing = await db
       .select({
         chunkId: retrievalChunks.chunkId,
+        chunkUid: retrievalChunks.chunkUid,
         contentHash: retrievalChunks.contentHash,
         embeddingModel: retrievalChunks.embeddingModel,
         embeddingRevision: retrievalChunks.embeddingRevision,
@@ -210,6 +213,22 @@ async function main(): Promise<void> {
       .from(retrievalChunks)
       .where(eq(retrievalChunks.artifactId, document.source.artifactId));
     const existingById = new Map(existing.map((chunk) => [chunk.chunkId, chunk]));
+
+    // A legacy id that now points at a different chunk identity is recorded
+    // before the overwrite. The row is still replaced, because `chunk_id` is
+    // the storage key; the history is what makes that replacement auditable.
+    const identityChanges = document.chunks.flatMap((chunk) => {
+      const current = existingById.get(chunk.chunkId);
+      if (!current?.chunkUid || current.chunkUid === chunk.chunkUid) return [];
+      return [
+        {
+          chunkId: chunk.chunkId,
+          previousChunkUid: current.chunkUid,
+          nextChunkUid: chunk.chunkUid,
+          artifactId: chunk.artifactId,
+        },
+      ];
+    });
 
     const changed = document.chunks.filter((chunk) => {
       const current = existingById.get(chunk.chunkId);
@@ -288,6 +307,10 @@ async function main(): Promise<void> {
           AND NOT (chunk_id = ANY(${textArray(keepIds)}))
       `);
 
+      if (identityChanges.length > 0) {
+        await transaction.insert(retrievalChunkIdentityHistory).values(identityChanges);
+      }
+
       for (const batch of batchOf(changed, 40)) {
         await transaction
           .insert(retrievalChunks)
@@ -302,6 +325,29 @@ async function main(): Promise<void> {
             set: buildChunkUpdateSet(),
           });
       }
+
+      await transaction
+        .insert(retrievalChunkIdMap)
+        .values(
+          document.chunks.map((chunk) => ({
+            legacyChunkId: chunk.chunkId,
+            chunkUid: chunk.chunkUid,
+            documentUid: chunk.documentUid,
+            artifactId: chunk.artifactId,
+            status: "current",
+            mappedAt: new Date(),
+          })),
+        )
+        .onConflictDoUpdate({
+          target: retrievalChunkIdMap.legacyChunkId,
+          set: {
+            chunkUid: sql`excluded.chunk_uid`,
+            documentUid: sql`excluded.document_uid`,
+            artifactId: sql`excluded.artifact_id`,
+            status: sql`excluded.status`,
+            mappedAt: sql`excluded.mapped_at`,
+          },
+        });
 
       const retokenizedIds = needsRetokenizing.map((chunk) => chunk.chunkId);
       if (retokenizedIds.length > 0) {
@@ -591,9 +637,13 @@ async function loadDocument(
   }
   const filePath = resolveCorpusPath(options.root, outputPath);
   const markdown = await readFile(filePath, "utf8");
+  const partId = stringValue(row.part_id);
+  const contentSha256 = stringValue(row.content_sha256) ?? sha256(stripFrontMatter(markdown));
   const source: ChunkSourceDocument = {
     artifactId,
     documentId: stringValue(row.document_id) ?? artifactId,
+    partId: partId ?? undefined,
+    contentSha256,
     title,
     sourceId,
     sourceName: stringValue(row.source_name) ?? sourceId,
@@ -611,12 +661,12 @@ async function loadDocument(
   return {
     row,
     source,
-    partId: stringValue(row.part_id),
+    partId,
     authorityTier: stringValue(row.authority_tier),
     publicationDate: dateValue(row.publication_date),
     collectedAt: dateValue(row.collected_at),
     revisionDate: dateValue(row.revision_date),
-    contentSha256: stringValue(row.content_sha256) ?? sha256(stripFrontMatter(markdown)),
+    contentSha256,
     markdown: stripFrontMatter(markdown),
     chunks: chunkMarkdownDocument(source, markdown, {
       maxChars: options.maxChars,
@@ -642,11 +692,19 @@ function chunkRow(
 ) {
   return {
     chunkId: chunk.chunkId,
+    chunkUid: chunk.chunkUid,
+    documentUid: chunk.documentUid,
+    legacyChunkId: chunk.legacyChunkId,
+    identityVersion: chunk.identityVersion,
     artifactId: chunk.artifactId,
     sectionCode: chunk.sectionCode,
     sectionCodes: [...chunk.sectionCodes],
     sectionHeading: chunk.sectionHeading,
     sectionPath: chunk.sectionPath,
+    sectionSource: chunk.sectionSource,
+    sectionConfidence: chunk.sectionConfidence,
+    sectionMixed: chunk.sectionMixed,
+    contextKey: chunk.contextKey,
     ordinal: chunk.ordinal,
     content: chunk.content,
     contextualizedContent: chunk.contextualizedContent,
@@ -670,10 +728,18 @@ function chunkRow(
 
 function buildChunkUpdateSet() {
   return {
+    chunkUid: sql`excluded.chunk_uid`,
+    documentUid: sql`excluded.document_uid`,
+    legacyChunkId: sql`excluded.legacy_chunk_id`,
+    identityVersion: sql`excluded.identity_version`,
     sectionCode: sql`excluded.section_code`,
     sectionCodes: sql`excluded.section_codes`,
     sectionHeading: sql`excluded.section_heading`,
     sectionPath: sql`excluded.section_path`,
+    sectionSource: sql`excluded.section_source`,
+    sectionConfidence: sql`excluded.section_confidence`,
+    sectionMixed: sql`excluded.section_mixed`,
+    contextKey: sql`excluded.context_key`,
     ordinal: sql`excluded.ordinal`,
     content: sql`excluded.content`,
     contextualizedContent: sql`excluded.contextualized_content`,

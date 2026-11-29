@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigserial,
   boolean,
   doublePrecision,
   halfvec,
@@ -11,6 +12,7 @@ import {
   smallint,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -68,6 +70,15 @@ export const retrievalChunks = pgTable(
   "retrieval_chunks",
   {
     chunkId: text("chunk_id").primaryKey(),
+    /**
+     * Stable content-addressed identity. `chunk_id` stays the legacy
+     * positional key so stored citations and the committed benchmark keep
+     * working; new code resolves through `chunk_uid`.
+     */
+    chunkUid: text("chunk_uid").notNull().default(""),
+    documentUid: text("document_uid").notNull().default(""),
+    legacyChunkId: text("legacy_chunk_id"),
+    identityVersion: text("identity_version").notNull().default("legacy"),
     artifactId: text("artifact_id")
       .notNull()
       .references(() => retrievalDocuments.artifactId, { onDelete: "cascade" }),
@@ -78,6 +89,11 @@ export const retrievalChunks = pgTable(
       .default(sql`'{}'::text[]`),
     sectionHeading: text("section_heading").notNull(),
     sectionPath: text("section_path").notNull(),
+    sectionSource: text("section_source").notNull().default("heading"),
+    sectionConfidence: doublePrecision("section_confidence").notNull().default(1),
+    sectionMixed: boolean("section_mixed").notNull().default(false),
+    /** The note key actually used to build `contextualized_content`. */
+    contextKey: text("context_key").notNull().default(""),
     ordinal: integer("ordinal").notNull(),
     content: text("content").notNull(),
     contextualizedContent: text("contextualized_content").notNull(),
@@ -113,6 +129,50 @@ export const retrievalChunks = pgTable(
     index("retrieval_chunks_source_idx").on(table.sourceId),
     index("retrieval_chunks_section_idx").on(table.sectionCode),
     index("retrieval_chunks_language_idx").on(table.language),
+    uniqueIndex("retrieval_chunks_chunk_uid_idx").on(table.chunkUid),
+    index("retrieval_chunks_document_uid_idx").on(table.documentUid),
+  ],
+);
+
+/**
+ * Every time a legacy `chunk_id` is reused for a different chunk identity, the
+ * previous identity is recorded here before the row is overwritten. This is
+ * what makes the positional legacy id auditable instead of silently lossy.
+ */
+export const retrievalChunkIdentityHistory = pgTable(
+  "retrieval_chunk_identity_history",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    chunkId: text("chunk_id").notNull(),
+    previousChunkUid: text("previous_chunk_uid").notNull(),
+    nextChunkUid: text("next_chunk_uid").notNull(),
+    artifactId: text("artifact_id").notNull(),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("retrieval_chunk_identity_history_chunk_idx").on(table.chunkId),
+    index("retrieval_chunk_identity_history_artifact_idx").on(table.artifactId),
+  ],
+);
+
+/**
+ * Legacy-to-current identity map. The benchmark and stored citations resolve
+ * a legacy id through this table; an ambiguous legacy id is never guessed.
+ */
+export const retrievalChunkIdMap = pgTable(
+  "retrieval_chunk_id_map",
+  {
+    legacyChunkId: text("legacy_chunk_id").primaryKey(),
+    chunkUid: text("chunk_uid").notNull(),
+    documentUid: text("document_uid").notNull(),
+    artifactId: text("artifact_id").notNull(),
+    /** `current`, `superseded`, or `ambiguous`. */
+    status: text("status").notNull().default("current"),
+    mappedAt: timestamp("mapped_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("retrieval_chunk_id_map_uid_idx").on(table.chunkUid),
+    index("retrieval_chunk_id_map_status_idx").on(table.status),
   ],
 );
 

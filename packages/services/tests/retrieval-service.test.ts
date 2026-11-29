@@ -189,6 +189,130 @@ describe("retrieval service", () => {
     );
   });
 
+  it("keeps one medicine's chunks even when they span many parts", async () => {
+    const candidates = Array.from({ length: 6 }, (_, position) =>
+      candidate(`chunk_${position}`, {
+        artifactId: `artifact_${position}`,
+        medicineIds: ["MED031"],
+        content: `Distinct passage number ${position} about paracetamol posology.`,
+      }),
+    );
+    const service = createRetrievalService({ index: index(candidates), embedding: embedding() });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol", limit: 12 });
+    // A single-medicine question must not be diluted with other dossiers; the
+    // per-artifact cap already prevents one document part from dominating.
+    expect(result.chunks).toHaveLength(6);
+    expect(result.diagnostics.diversityDropped).toBe(0);
+  });
+
+  it("drops an exact duplicate before spending reranker slots on it", async () => {
+    const shared =
+      "Traitement symptomatique des douleurs d'intensité légère à modérée chez l'adulte.";
+    const candidates = [
+      candidate("original", { artifactId: "artifact_a", content: shared }),
+      candidate("mirror", { artifactId: "artifact_b", content: shared }),
+      candidate("other", {
+        artifactId: "artifact_c",
+        content: "Insuffisance hépatocellulaire sévère. Ne pas dépasser 3 g par jour.",
+      }),
+    ];
+    const seen: number[] = [];
+    const service = createRetrievalService({
+      index: index(candidates),
+      embedding: embedding(),
+      reranker: {
+        model: "BAAI/bge-reranker-v2-m3",
+        async rerank(input) {
+          seen.push(input.documents.length);
+          return input.documents.map((_, index) => ({ index, score: 1 - index / 10 }));
+        },
+      },
+    });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol", limit: 12 });
+    expect(seen).toEqual([2]);
+    expect(result.diagnostics.deduplicatedCandidates).toBe(1);
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["original", "other"]);
+  });
+
+  it("does not collapse identical boilerplate across different medicines", async () => {
+    const shared = "Ne pas dépasser la dose prescrite sans avis médical.";
+    const candidates = [
+      candidate("med_a", {
+        artifactId: "artifact_a",
+        medicineIds: ["MED031"],
+        content: shared,
+      }),
+      candidate("med_b", {
+        artifactId: "artifact_b",
+        medicineIds: ["MED032"],
+        content: shared,
+      }),
+    ];
+    const service = createRetrievalService({ index: index(candidates), embedding: embedding() });
+    const result = await service.search(PRINCIPAL, { query: "dose", limit: 12 });
+    expect(result.diagnostics.deduplicatedCandidates).toBe(0);
+    expect(result.chunks).toHaveLength(2);
+  });
+
+  it("keeps two near-duplicate passages that differ clinically", async () => {
+    const candidates = [
+      candidate("adult", {
+        artifactId: "artifact_a",
+        content: "Chez l'adulte, la dose maximale est de 3 g par jour en trois prises réparties.",
+      }),
+      candidate("child", {
+        artifactId: "artifact_b",
+        content:
+          "Chez l'enfant, la dose maximale est de 60 mg par kilogramme par jour en quatre prises.",
+      }),
+    ];
+    const service = createRetrievalService({ index: index(candidates), embedding: embedding() });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol", limit: 12 });
+    expect(result.diagnostics.deduplicatedCandidates).toBe(0);
+    expect(result.chunks).toHaveLength(2);
+  });
+
+  it("runs an Arabic question through a second, translated query variant", async () => {
+    const embedded: string[] = [];
+    const lexicalTerms: string[][] = [];
+    const candidates = [
+      candidate("dose", {
+        artifactId: "artifact_dose",
+        content: "La dose maximale quotidienne du paracétamol est de 3 g chez l'adulte.",
+      }),
+    ];
+    const service = createRetrievalService({
+      index: index(candidates, {
+        lexicalSearch: async (input) => {
+          lexicalTerms.push([...input.terms]);
+          return ranked("dose");
+        },
+      }),
+      embedding: embedding({
+        async embedQuery(text) {
+          embedded.push(text);
+          return [0.1, 0.2];
+        },
+      }),
+    });
+    const result = await service.search(PRINCIPAL, {
+      query: "ما هي الجرعة اليومية القصوى للباراسيتامول؟",
+    });
+    expect(embedded).toHaveLength(2);
+    expect(result.diagnostics.queryVariants).toBe(2);
+    expect(lexicalTerms[1]).toContain("paracetamol");
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["dose"]);
+  });
+
+  it("does not run a second variant for a Latin question", async () => {
+    const service = createRetrievalService({
+      index: index([candidate("a")]),
+      embedding: embedding(),
+    });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol" });
+    expect(result.diagnostics.queryVariants).toBe(1);
+  });
+
   it("falls back to fusion order when the reranker fails", async () => {
     const warnings: string[] = [];
     const service = createRetrievalService({

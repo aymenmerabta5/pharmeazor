@@ -41,7 +41,7 @@ describe("artifactDocumentsFromSnapshot", () => {
     expect(document!.chunks[1]!.ordinal).toBe(1);
   });
 
-  it("drops section path and multi-section membership when rebuilding from an artifact", () => {
+  it("anchors artifact chunk identity on the section code and drops heading detail", () => {
     const artifact = row({
       chunkId: "MED001__SRC_ANPP_RCP__DOC001__smpc#dosage-1#7",
       sectionCode: "dosage",
@@ -54,11 +54,28 @@ describe("artifactDocumentsFromSnapshot", () => {
     expect(chunk.sectionCode).toBe("dosage");
     expect(chunk.sectionCodes).toEqual(["dosage"]);
     expect(chunk.sectionHeading).toBe("dosage");
-    expect(chunk.sectionPath).toBe("");
+    // The snapshot carries the canonical code but not the heading path, so the
+    // path falls back to the code. Identity needs a structural anchor, and the
+    // legacy id stays the citation key, so a re-ingest that assigns a different
+    // chunk_uid records the move instead of rewriting citations.
+    expect(chunk.sectionPath).toBe("dosage");
     expect(chunk.ordinal).toBe(7);
     expect(chunk.contextNote).toBe("");
     expect(chunk.content).toBe(artifact.text);
     expect(chunk.contextualizedContent).toBe(artifact.text);
+  });
+
+  it("emits a content-addressed identity for every artifact chunk", () => {
+    const artifact = row({ chunkId: "MED001__SRC_ANPP_RCP__DOC001__smpc#dosage-1#7" });
+    const [document] = artifactDocumentsFromSnapshot([artifact], []);
+    const chunk = document!.chunks[0]!;
+
+    expect(chunk.identityVersion).toBe("chunk-identity-v1");
+    expect(chunk.chunkUid).toMatch(/^[0-9a-f]{64}$/);
+    expect(chunk.documentUid).toMatch(/^[0-9a-f]{64}$/);
+    expect(chunk.legacyChunkId).toBe(artifact.chunkId);
+    // The legacy key is unchanged: citations and the V1 gold still resolve.
+    expect(chunk.chunkId).toBe(artifact.chunkId);
   });
 
   it("joins manifest metadata when the artifact id is still present", () => {

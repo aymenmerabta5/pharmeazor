@@ -1,17 +1,18 @@
 # RAG baseline and corpus report
 
-Measured 2026-11-24/25. This report answers three questions with evidence from
-this repository: what the corpus contains, how the current retrieval stack
-performs before the planned enhancements, and which enhancements actually
-exist.
+Measured 2026-11-24/25, with a hybrid measurement added 2026-11-29. This report
+answers three questions with evidence from this repository: what the corpus
+contains, how the current retrieval stack performs, and which enhancements
+actually exist.
 
 The short version: the corpus has 414 verified documents from four sources,
 including two official Algerian sources. The offline lexical baseline is
 committed and reproducible. Contextual retrieval and a reranker are implemented.
 A deterministic Neo4j projection of the register is the third retrieval arm and
-is on by default. The dense arm is implemented and indexed; this report's
-measured numbers remain the lexical baseline, not a hybrid quality claim. No
-LLM-as-a-Judge was used anywhere in this measurement.
+is on by default. The dense arm is indexed and measured: the hybrid path now has
+a labelled 50-question measurement on both exact ids and byte-identical evidence
+clusters (§Hybrid measurement). No LLM-as-a-Judge was used anywhere in this
+measurement.
 
 ## Sources
 
@@ -123,6 +124,114 @@ The lexical numbers above are the only labelled measurement. The live probe
 exercises the full dense + lexical + graph + rerank path, but it is a smoke test
 of behaviour, not a labelled quality score.
 
+## Hybrid measurement (2026-11-29)
+
+Measured on the live index: 7,245 chunks, `BAAI/bge-m3` embeddings,
+`BAAI/bge-reranker-v2-m3` over TEI, graph arm disabled so the hybrid and
+rerank contributions stay attributable. Default runtime configuration
+(`RETRIEVAL_DEDUPE=true`, `RETRIEVAL_QUERY_VARIANTS=false`), 50 questions
+(fr 30, en 10, ar 10), 61 labelled references, 39 unique gold chunk ids.
+
+Two ground truths are reported. `exact` scores the labelled legacy chunk ids.
+`evidence` scores the V2 clusters: chunks whose normalized raw text is
+byte-identical to the labelled passage and whose artifact or medicine ids
+overlap it. `candidate@50` is measured on the fused candidate list before the
+12-chunk result limit, so it separates "the arm never found it" from "the
+ordering lost it".
+
+| Metric (rerank order) | Exact ids | Evidence clusters |
+| --------------------- | --------: | ----------------: |
+| candidate recall@50   |    80.33% |            89.33% |
+| recall@1              |    22.67% |            30.67% |
+| recall@5              |    42.67% |            50.67% |
+| recall@10             |    54.67% |            62.67% |
+| MRR                   |    0.3677 |            0.4477 |
+| nDCG@10               |    0.3883 |            0.4683 |
+| precision@10          |     6.40% |             7.20% |
+
+Per language, rerank order, evidence ground truth:
+
+| Language |   n | evidence R@10 | evidence MRR | candidate evidence R@50 |
+| -------- | --: | ------------: | -----------: | ----------------------: |
+| fr       |  30 |        62.78% |       0.4826 |                  93.89% |
+| en       |  10 |        75.00% |       0.4658 |                  85.00% |
+| ar       |  10 |        50.00% |       0.3250 |                  80.00% |
+
+Latency over the 50 questions: mean 2,236 ms, p50 2,257 ms, p95 2,859 ms, max
+2,975 ms, dominated by the reranker over 50 candidates.
+
+### Reranking is a trade, not a free lift
+
+The same 50 candidates are scored twice: in fusion order and in rerank order.
+Reranking raises early precision and MRR and _lowers_ recall at 10, because it
+demotes some relevant passages below the window:
+
+| Metric             | Fusion | Rerank | Delta (95% bootstrap CI)   | W/L/T    |
+| ------------------ | -----: | -----: | -------------------------- | -------- |
+| evidence recall@1  | 16.00% | 30.67% | +14.67 pp [+2.33, +27.67]  | 11/3/36  |
+| evidence recall@5  | 48.00% | 50.67% | +2.67 pp [−11.00, +16.00]  | 8/6/36   |
+| evidence recall@10 | 66.67% | 62.67% | −4.00 pp [−11.00, +1.00]   | 1/3/46   |
+| evidence MRR       | 0.3305 | 0.4477 | +0.1172 [+0.0127, +0.2210] | 16/12/22 |
+| evidence nDCG@10   | 0.3945 | 0.4683 | +0.0738 [−0.0057, +0.1509] | 16/12/22 |
+
+The reranker wins the top of the list and loses the tail of the window. With 12
+passages handed to the generator, that tail is still in context, so the net
+effect is positive; it would not be if only the top 5 were used. Recall@1 and
+MRR now exclude zero, but the nDCG interval still includes it at n=50, so the
+direction is measured and the magnitude is not a significance claim.
+
+Duplicate-artifact crowding falls with the default dedupe: distinct artifacts in
+the top 12 average 8.34 of 12, no two slots carry the same evidence cluster, and
+the largest single-artifact share is 21.00%. Before dedupe the same figures were
+8.38 and 0.10 duplicate evidence slots per question.
+
+### Two retrieval flags
+
+`RETRIEVAL_DEDUPE` and `RETRIEVAL_QUERY_VARIANTS` were measured as a 2x2. The
+table and the decision rule are in `docs/RETRIEVAL.md` §Evaluation. In short:
+dedupe is on (it removes the duplicate slot and adds 2.0 pp evidence recall at
+10), and Arabic query variants are off (they add candidate recall but halve
+Arabic MRR). Dedupe's 5.0 pp exact-ID cost is real: on four questions the
+surviving twin carries a different context note, the cross-encoder scores that
+note lower, and the exact id leaves the top 10. Collapsing after reranking was
+measured and is worse (exact R@10 51.67%), so the shipped order stands with a
+known cost.
+
+### Remaining ceiling
+
+48 of 61 references (78.69% micro) reach candidate@50 under the current
+defaults, across 12 questions. The same 13 references miss under both ground
+truths, so V2 clusters do not widen candidate reach here — they raise the top-10
+result, not the candidate set. Measured at depth 1000, four sit at dense rank
+49–99, five at 158–208, and four at 964 or absent from both arms. Arm depth does
+not fix the middle band: a dense rank of 49 scores `1/109` in RRF and stays
+below dozens of lexical hits, which is why the 150-candidate run tripled latency
+without adding a candidate. The lever is per-arm match quality.
+
+### Reproducibility of the trace
+
+The retrieval trace is the fixture the gate replays, and recording one is stable
+at the metric level. Two measured caveats, both in `docs/RETRIEVAL.md`
+§Reproducibility:
+
+- The lexical arm had no `ORDER BY` tiebreak and returned the same set in four
+  different orders across four runs. Both arms now tie-break on `chunk_id`; the
+  dense arm still uses the HNSW index.
+- TEI's reranker is non-deterministic at up to `1.6e-4` for byte-identical
+  input. Re-recording the default cell reordered 7 of 50 questions and moved
+  every reported metric by 0.00 pp, because only equally irrelevant neighbours
+  swapped.
+
+Reproduce:
+
+```bash
+bun run stack:verify
+RETRIEVAL_GRAPH_ENABLED=false RETRIEVAL_DEDUPE=true RETRIEVAL_QUERY_VARIANTS=false \
+  bun run retrieval:trace:benchmark -- --out packages/benchmark/data/v2/experiments/dedupe.jsonl
+bun run retrieval:report:v2 -- --trace packages/benchmark/data/v2/experiments/dedupe.jsonl \
+  --out packages/benchmark/data/v2/experiments/report-dedupe.json --label dedupe
+```
+
 ## Graph arm live check
 
 Run 2026-11-28 against the local Neo4j projection (3,164 nodes / 14,821 edges)
@@ -173,12 +282,14 @@ the notes below describe the baseline run, not the current local database.
   and `embeddings/run-report.json` all return HTTP 404. A full bucket scan found
   1,692 objects, none of them a `.npy`.
 - No `vectors.npy` exists locally (`tooling/embedding-lab/output/` is absent).
-- The exported `embed-input.jsonl` is stale relative to the production chunker:
-  7,245 chunks / 528 artifacts in the export versus **6,955 chunks / 488
-  documents** from the current chunker. A sample chunk
-  (`MED001__SRC_ANPP_RCP__DOC002__smpc#dosage-0#0`) has artifact text hash
-  `9d1bc860…` but production content hash `f44ccba0…`, so the importer rejects
-  it as changed text. Uploading the old export would not fix this.
+- The export and the production chunker agree. A fresh
+  `bun run retrieval:ingest:dry` on 2026-11-29 reports **528 documents and
+  7,245 chunks**, 7,245 of them contextualized, zero fallback chunks, and the
+  same 528 artifacts the export holds. An earlier revision of this report
+  claimed 6,955 chunks / 488 documents from the current chunker and concluded
+  the export was stale; that figure does not reproduce and the conclusion is
+  withdrawn. The artifact was in fact imported (7,245 chunks on
+  `BAAI/bge-m3`), which is why the hybrid measurements below are possible.
 
 The import path itself is implemented and tested against a synthetic
 production-aligned artifact (random unit vectors, not BGE-M3 output): 488

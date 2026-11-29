@@ -4,6 +4,7 @@ import { retrievalChunks, retrievalIndexMeta } from "@repo/database/retrieval";
 import {
   RetrievalError,
   RETRIEVAL_LIMITS,
+  hnswEfSearch,
   type AliasMatch,
   type AliasPort,
   type DenseSearchInput,
@@ -69,13 +70,23 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
       sql`c.injection_risk = false`,
       ...filterConditions(input.filter),
     ];
-    const result = await db.execute<{ chunk_id: string; score: number }>(sql`
-      SELECT c.chunk_id, (1 - (c.embedding <=> ${vector}::halfvec))::float8 AS score
-      FROM retrieval_chunks c
-      WHERE ${whereClause(conditions)}
-      ORDER BY c.embedding <=> ${vector}::halfvec
-      LIMIT ${input.limit}
-    `);
+    const result = await db.transaction(async (tx) => {
+      // `SET LOCAL` takes no bind parameters, so `set_config(..., true)` is the
+      // transaction-scoped equivalent. Both settings are per transaction and
+      // therefore cannot leak onto another pooled connection.
+      await tx.execute(sql`
+        SELECT
+          set_config('hnsw.ef_search', ${String(hnswEfSearch(input.limit))}, true),
+          set_config('hnsw.iterative_scan', 'strict_order', true)
+      `);
+      return tx.execute<{ chunk_id: string; score: number }>(sql`
+        SELECT c.chunk_id, (1 - (c.embedding <=> ${vector}::halfvec))::float8 AS score
+        FROM retrieval_chunks c
+        WHERE ${whereClause(conditions)}
+        ORDER BY c.embedding <=> ${vector}::halfvec, c.chunk_id
+        LIMIT ${input.limit}
+      `);
+    });
     return result.rows.map((row, index) => ({
       chunkId: row.chunk_id,
       score: Number(row.score),
@@ -136,7 +147,7 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
         JOIN retrieval_chunks c ON c.chunk_id = t.chunk_id
         WHERE ${whereClause(conditions)}
         GROUP BY t.chunk_id
-        ORDER BY score DESC
+        ORDER BY score DESC, t.chunk_id
         LIMIT ${input.limit}
       )
       SELECT chunk_id, score FROM scored
@@ -152,6 +163,9 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
     if (chunkIds.length === 0) return [];
     const result = await db.execute<{
       chunk_id: string;
+      chunk_uid: string;
+      document_uid: string;
+      content_hash: string;
       artifact_id: string;
       document_id: string;
       title: string;
@@ -159,6 +173,9 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
       section_codes: string[];
       section_heading: string;
       section_path: string;
+      section_source: string;
+      section_confidence: number;
+      section_mixed: boolean;
       content: string;
       contextualized_content: string;
       source_id: string;
@@ -180,6 +197,9 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
     }>(sql`
       SELECT
         c.chunk_id,
+        c.chunk_uid,
+        c.document_uid,
+        c.content_hash,
         c.artifact_id,
         d.document_id,
         d.title,
@@ -187,6 +207,9 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
         c.section_codes,
         c.section_heading,
         c.section_path,
+        c.section_source,
+        c.section_confidence,
+        c.section_mixed,
         c.content,
         c.contextualized_content,
         c.source_id,
@@ -214,6 +237,9 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
     `);
     return result.rows.map((row) => ({
       chunkId: row.chunk_id,
+      chunkUid: row.chunk_uid || row.chunk_id,
+      documentUid: row.document_uid || "",
+      contentHash: row.content_hash,
       artifactId: row.artifact_id,
       documentId: row.document_id,
       title: row.title,
@@ -221,6 +247,9 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
       sectionCodes: row.section_codes ?? [],
       sectionHeading: row.section_heading,
       sectionPath: row.section_path,
+      sectionSource: row.section_source === "fallback" ? "fallback" : "heading",
+      sectionConfidence: Number(row.section_confidence ?? 1),
+      sectionMixed: row.section_mixed === true,
       content: row.content,
       contextualizedContent: row.contextualized_content,
       sourceId: row.source_id,

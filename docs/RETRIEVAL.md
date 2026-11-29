@@ -329,6 +329,98 @@ the gate is on the delta. Run the unchanged pipeline three times to learn the
 run-to-run spread before setting a tolerance. Absolute targets picked in
 advance either always pass or always fail.
 
+### Evidence gold V2 and the measured 2x2
+
+V1 gold labels one legacy chunk id per reference. When the same passage is
+indexed twice (a mirrored source, a re-chunk that moved a section), V1 scores
+the retriever as wrong even though it returned the same evidence. V2 adds a
+second, narrower ground truth beside the exact ids: a cluster is the set of
+chunks whose _normalized raw text is byte-identical_ to the labelled passage,
+and whose artifact or medicine ids overlap the labelled chunk. Normalization is
+NFKC plus whitespace collapse only; digits and punctuation are preserved so
+`3,5 g` never collapses into `35 g`. There is no similarity threshold, so a
+dose, a contraindication, or a negation keeps two passages in different
+clusters. The cluster file is generated from the index by
+`bun run retrieval:gold:v2` and committed with a manifest; the report reads it
+and never infers an equivalence at scoring time.
+
+Two retrieval flags were measured as a 2x2 on the 50-question set (fr 30, en 10,
+ar 10), graph arm off so each cell is attributable. Rerank order:
+
+| cell                          | exact R@10 | evidence R@10 | evidence MRR | candidate evidence R@50 | ar evidence MRR | duplicate slots top-12 |
+| ----------------------------- | ---------: | ------------: | -----------: | ----------------------: | --------------: | ---------------------: |
+| control (dedupe off, var off) |     59.67% |        60.67% |       0.4465 |                  89.33% |          0.3250 |                   0.10 |
+| dedupe on                     |     54.67% |        62.67% |       0.4477 |                  89.33% |          0.3250 |                   0.00 |
+| query variants on             |     59.67% |        60.67% |       0.4167 |                  91.33% |          0.1758 |                   0.10 |
+| both on                       |     56.67% |        62.67% |       0.4210 |                  91.33% |          0.1917 |                   0.00 |
+
+- Dedupe keeps one representative of byte-identical same-medicine raw text. It
+  removes the duplicate evidence slot and adds 2.0 pp of evidence recall at 10
+  for +0.12 pp of evidence MRR. Its 5.0 pp exact-ID loss is real, not a
+  labelling artifact: on four questions the surviving twin carries a different
+  context note, the cross-encoder scores that note lower, and the exact id
+  falls out of the top 10. Collapsing after reranking instead (keeping the
+  better-scored twin) was measured and is worse — exact R@10 51.67%, evidence
+  R@10 60.67% — and keying on the contextualized text collapses nothing at all
+  (every metric identical to control). The shipped order is the best of the
+  three, with a known exact-ID cost. Default `true`.
+- Arabic query variants buy 2.0 pp candidate recall and move Arabic candidate
+  recall from 80% to 90%, but cut Arabic evidence MRR by 46% (0.3250 to 0.1758)
+  because the Latin glossary expansion pulls French chunks above the Arabic
+  result. Default `false`; enable it only to reproduce the experiment.
+
+Neither flag changes the generation pipeline.
+
+### Reproducibility
+
+The trace is the fixture: the gate replays a committed trace and never calls a
+model, so it is deterministic. Recording one is stable at the metric level but
+not at the byte level, and both limits are measured:
+
+- The lexical arm originally had no `ORDER BY` tiebreak. On a fixed term list it
+  returned the same 50 chunks in four different orders across four runs; because
+  RRF is rank-based, that drift reached the top 12. Both arms now end their
+  `ORDER BY` with `chunk_id`. The dense arm still uses the HNSW index
+  (`Incremental Sort` over the presorted distance, 1.7 ms against 2.0 ms).
+- pgvector's HNSW scan returns at most `hnsw.ef_search` tuples, whatever the SQL
+  `LIMIT` says. With the default of 40, a `LIMIT 50` dense arm returned 40 rows
+  on 47 of the 50 benchmark questions, and at 40 the approximate graph missed a
+  chunk whose exact rank was 6. The dense arm now sets
+  `hnsw.ef_search = max(2 × limit, 100)` and `hnsw.iterative_scan = strict_order`
+  in the same transaction as the query, so a filtered scan keeps going instead of
+  returning a short list. Measured on the default cell: candidate evidence R@50
+  87.33% to 89.33%, evidence R@10 60.67% to 62.67%, evidence MRR 0.4264 to
+  0.4477. The trace descriptor records the resolved `ef_search`.
+- A wider budget was measured and rejected. Raising the dense, lexical, fusion
+  and rerank budgets from 50 to 150 lowered evidence R@10 from 62.67% to 61.67%,
+  evidence MRR from 0.4477 to 0.4423, and raised mean latency from 2.23 s to
+  7.17 s. Arm depth was never the constraint on the fused list: of the 13
+  references still outside candidate@50, four sit at dense rank 49–99, five at
+  158–208, and four at 964 or beyond both arms at depth 1000. A dense rank of 49
+  contributes `1/109` to RRF, so dozens of lexical hits outrank it and it never
+  reaches the fused top 50; returning it costs time and buys no candidate. The
+  lever for those references is per-arm match quality, not budget.
+- TEI's reranker is non-deterministic at up to `1.6e-4` for byte-identical
+  input, so re-recording a cell reorders 7 of 50 questions. Every reported
+  metric moved by 0.00 pp and no question's evidence MRR changed, because the
+  swaps only exchange equally irrelevant neighbours. A re-record is therefore a
+  new fixture to review, not a new baseline to fear.
+
+The trace descriptor records the _resolved_ flags rather than the raw
+environment, so a cell stays attributable after a default changes.
+
+```bash
+bun run retrieval:gold:v2                     # regenerate the V2 gold clusters
+RETRIEVAL_GRAPH_ENABLED=false RETRIEVAL_DEDUPE=true RETRIEVAL_QUERY_VARIANTS=false \
+  bun run retrieval:trace:benchmark -- --out packages/benchmark/data/v2/experiments/dedupe.jsonl
+bun run retrieval:report:v2 -- --trace packages/benchmark/data/v2/experiments/dedupe.jsonl \
+  --out packages/benchmark/data/v2/experiments/report-dedupe.json --label dedupe
+```
+
+The report prints exact and evidence metrics, per-language buckets, candidate
+diversity, latency, and a paired bootstrap of fusion order against rerank order
+over the same returned passages.
+
 ### Production signals
 
 No labels required, and they catch drift that a static golden set cannot:
@@ -456,6 +548,37 @@ therefore reaches retrieval through a signed server-to-server route. The harness
 resolves the principal from its own session, signs the envelope with
 `EVE_INTERNAL_AUTH_SECRET`, and the route trusts only that signature. The
 principal is never read from model output or a public request body.
+
+### Chunk identity
+
+Every chunk carries two keys with different jobs. `chunk_id` is the legacy
+positional key (`artifact#section-occurrence#ordinal`). It is the citation key,
+it is what the V1 gold labels, and it is never rewritten. `chunk_uid` is the
+content-addressed identity: a hash of the document identity, the structural
+section path, and the raw chunk text. `document_uid` hashes the source, document,
+part and cleaned-document hash, so a revised document is a different document
+even when a chunk's text is unchanged.
+
+The identity decides the row; the content hash decides re-embedding. A chunk
+whose note is rewritten keeps its `chunk_uid` and gets a new `content_hash`,
+which is what forces the re-embed. A chunk that only changes position inside its
+section keeps both, so it is not re-embedded; a chunk that moves to a different
+section gets a new `chunk_uid`, because the structural path is part of the
+identity. An edit near the top of a document does not renumber later chunks,
+because the ordinal is not part of the identity.
+
+`retrieval_chunk_identity_history` records every identity change with the
+previous and next uid, and `retrieval_chunk_id_map` maps a legacy id to the
+identity that currently owns it. A legacy id reused by two different chunk
+identities is reported, not guessed.
+
+One limitation is deliberate. The precomputed artifact carries the canonical
+section code but not the heading path, so `retrieval:ingest:artifact` anchors
+identity on the section code. The Markdown chunker and
+`retrieval:identity:backfill` anchor on the structural path. Re-ingesting the
+same corpus through the other path therefore produces different `chunk_uid`
+values for the same text, which the history table records as a move rather than
+a silent rewrite. Citations are unaffected: they use `chunk_id`.
 
 ### Commands
 
@@ -713,6 +836,38 @@ start serializes the two CUDA backends. Starting both at once can leave the
 second one stuck in backend startup on WSL, where the container never answers
 its healthcheck even though the GPU has free memory.
 
+`depends_on` only orders `compose up`. A Docker daemon or WSL restart applies
+the restart policy independently and can start both containers at once, which
+is the path that produced a restart loop. Both services therefore run through
+`docker/retrieval/tei-entrypoint.sh`; the reranker sets
+`TEI_WAIT_FOR_HEALTH=retrieval-embeddings:80` and does not initialize its CUDA
+backend until the embedding server answers `/health`. The gate is inside the
+container, so it covers every restart path, and it logs a `startup gate:` line
+that names how long it waited.
+
+Verify the serving contract with:
+
+```bash
+bun run stack:verify
+```
+
+WSL2 keeps the memory its Docker workload touched and does not return cached
+model files on its own. Without a policy the VM grows to 50% of host RAM and
+stays there. The workstation's `%USERPROFILE%\.wslconfig` bounds it:
+
+```ini
+[wsl2]
+memory=12GB
+swap=4GB
+autoMemoryReclaim=gradual
+sparseVhd=true
+```
+
+Measured with both models resident: 6.7 GiB of weights, 0.9 GiB Neo4j, ~1.5 GiB
+cache, ~10.5 GiB total in a 11.68 GiB VM. That is the workload, not a leak; the
+policy stops the unbounded growth and hands cache back to Windows. Changing the
+file requires `wsl --shutdown` and a Docker Desktop restart to take effect.
+
 Measured on an RTX 3060: TEI's vectors match the ones already indexed at cosine
 0.9996 minimum / 0.9998 mean (TEI approximates GeLU with tanh), and the
 reranker separates a matching indication from an unrelated one at 0.99 vs 0.09.
@@ -749,6 +904,8 @@ Server-only variables, read by `packages/api/src/adapters/retrieval/config.ts`:
 | `RETRIEVAL_RERANKER_TIMEOUT_MS`   | `10000`                                             | Per-request timeout, applied to each batch                                  |
 | `RETRIEVAL_RERANKER_BATCH_SIZE`   | `32`                                                | Documents per request, capped at 64; match TEI's `max_client_batch_size`    |
 | `RETRIEVAL_REQUIRE_RERANK`        | `false`                                             | Fail the request instead of degrading                                       |
+| `RETRIEVAL_DEDUPE`                | `true`                                              | Collapse byte-identical normalized text within one artifact or medicine     |
+| `RETRIEVAL_QUERY_VARIANTS`        | `false`                                             | Deterministic Arabic glossary expansion fused with RRF; off by default      |
 | `RETRIEVAL_GRAPH_ENABLED`         | on when Neo4j is configured                         | `false` disables the published-graph arm; `true` requires Neo4j credentials |
 | `RETRIEVAL_GRAPH_TIMEOUT_MS`      | `3000`                                              | Per-transaction Neo4j timeout; a slow graph degrades to hybrid              |
 | `RETRIEVAL_GRAPH_ENTITY_LIMIT`    | `24`                                                | Seed entities matched from the query                                        |

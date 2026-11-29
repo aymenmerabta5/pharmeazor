@@ -37,6 +37,22 @@ export const RETRIEVAL_LIMITS = {
   maxChunksPerArtifact: 3,
 } as const;
 
+/**
+ * pgvector's HNSW scan returns at most `hnsw.ef_search` tuples, regardless of
+ * the SQL `LIMIT`. The default of 40 silently truncated a 50-candidate arm to
+ * 40 rows on 47 of the 50 benchmark questions, and at 40 the approximate graph
+ * missed a chunk whose exact rank was 6. A scan with a filter also underfills
+ * when neighbours are rejected, which is exactly the authorization case.
+ *
+ * Keep the candidate list at least twice the requested limit, and let the
+ * iterative scan continue past rejected neighbours until the limit is met.
+ * pgvector rejects a value above 1000, so a deeper request must not become a
+ * failed query.
+ */
+export function hnswEfSearch(limit: number): number {
+  return Math.min(Math.max(limit * 2, 100), 1000);
+}
+
 const MEDICINE_ID = /^MED\d{3}$/;
 const SECTION_CODE = /^[a-z][a-z0-9_]{1,47}$/;
 const LANGUAGE = /^(en|fr|ar)$/;

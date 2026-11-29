@@ -7,6 +7,7 @@ import { readResponses, readErrors } from "../../src/storage/fs";
 import { RAW_GENERATION_V1 } from "../../src/config/generation";
 import type { ChatRequest, ChatResult, GroqClient } from "../../src/providers/groq/client";
 import type { Question } from "../../src/dataset/schema";
+import type { RateLimiter } from "../../src/runner/rate-limit";
 
 const approvedQuestion: Question = {
   question_id: "Q-TEST-001",
@@ -52,6 +53,16 @@ async function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
   }
 }
 
+const noopLimiter: RateLimiter = {
+  async waitForSlot() {},
+  recordUsage() {},
+  tokensInWindow: () => 0,
+  totalTokens: () => 0,
+  requestsToday: () => 0,
+  tokensToday: () => 0,
+  assertDailyCapacity() {},
+};
+
 function baseInput(runId: string, dir: string, client: GroqClient, questions: Question[]) {
   return {
     runId,
@@ -66,6 +77,8 @@ function baseInput(runId: string, dir: string, client: GroqClient, questions: Qu
     gitSha: null,
     generation: RAW_GENERATION_V1,
     allowDraft: false,
+    backoffBaseMs: 1,
+    rateLimiter: noopLimiter,
   } as const;
 }
 
@@ -140,7 +153,7 @@ describe("runRawBenchmark", () => {
       });
       const result = await runRawBenchmark(baseInput("run-1", dir, client, [approvedQuestion]));
       expect(result.failed).toBe(1);
-      expect(n).toBe(3);
+      expect(n).toBe(4);
       const errors = await readErrors(join(dir, "runs"), "run-1");
       expect(errors).toHaveLength(1);
       expect(errors[0]?.class).toBe("transient");
@@ -162,7 +175,7 @@ describe("runRawBenchmark", () => {
       // Here we assert the simple fake does not loop forever.
       const result = await runRawBenchmark(baseInput("run-1", dir, client, [approvedQuestion]));
       expect(result.failed).toBe(1);
-      expect(n).toBe(3);
+      expect(n).toBe(4);
     });
   });
 });

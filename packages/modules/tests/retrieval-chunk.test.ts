@@ -175,6 +175,103 @@ describe("markdown chunking", () => {
   });
 });
 
+describe("chunk identity", () => {
+  it("keeps the legacy id byte-identical while adding the content identity", () => {
+    const [chunk] = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
+    expect(chunk?.chunkId).toBe("ART_MED031_RCP#denomination-0#0");
+    expect(chunk?.legacyChunkId).toBe(chunk?.chunkId);
+    expect(chunk?.chunkUid).toMatch(/^[0-9a-f]{64}$/);
+    expect(chunk?.documentUid).toMatch(/^[0-9a-f]{64}$/);
+    expect(chunk?.identityVersion).toBe("chunk-identity-v1");
+  });
+
+  it("is stable when a chunk only moves inside the document", () => {
+    const before = chunkMarkdownDocument(DOCUMENT, MARKDOWN, { minGroupChars: 0 });
+    const after = chunkMarkdownDocument(
+      DOCUMENT,
+      MARKDOWN.replace(
+        "## 1. Dénomination du médicament",
+        "## Posologie\n\nUne posologie introductive distincte.\n\n## 1. Dénomination du médicament",
+      ),
+      { minGroupChars: 0 },
+    );
+    const dosageBefore = before.find(
+      (chunk) => chunk.sectionCode === "dosage" && chunk.content.includes("500 mg à 1 g"),
+    );
+    const dosageAfter = after.find(
+      (chunk) => chunk.sectionCode === "dosage" && chunk.content.includes("500 mg à 1 g"),
+    );
+    // The new earlier `Posologie` section bumps the legacy occurrence, so the
+    // positional id moves while the content identity does not.
+    expect(dosageAfter?.chunkId).not.toBe(dosageBefore?.chunkId);
+    expect(dosageAfter?.chunkUid).toBe(dosageBefore?.chunkUid);
+  });
+
+  it("changes when the text of the chunk changes", () => {
+    const before = chunkMarkdownDocument(DOCUMENT, MARKDOWN, { minGroupChars: 0 });
+    const after = chunkMarkdownDocument(
+      DOCUMENT,
+      MARKDOWN.replace("jusqu'à 3 g par jour", "jusqu'à 4 g par jour"),
+      { minGroupChars: 0 },
+    );
+    const dosageBefore = before.find((chunk) => chunk.sectionCode === "dosage");
+    const dosageAfter = after.find((chunk) => chunk.sectionCode === "dosage");
+    expect(dosageAfter?.chunkUid).not.toBe(dosageBefore?.chunkUid);
+  });
+
+  it("separates documents that share a document id but differ by part or revision", () => {
+    const base = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
+    const otherPart = chunkMarkdownDocument({ ...DOCUMENT, partId: "notice" }, MARKDOWN);
+    const otherRevision = chunkMarkdownDocument(
+      { ...DOCUMENT, contentSha256: "f".repeat(64) },
+      MARKDOWN,
+    );
+    expect(otherPart[0]?.documentUid).not.toBe(base[0]?.documentUid);
+    expect(otherRevision[0]?.documentUid).not.toBe(base[0]?.documentUid);
+    expect(otherPart[0]?.chunkUid).not.toBe(base[0]?.chunkUid);
+  });
+
+  it("gives two identical passages in one section distinct identities", () => {
+    const passage = "La dose maximale est de 3 g par jour chez l'adulte. ".repeat(12);
+    const chunks = chunkMarkdownDocument(
+      DOCUMENT,
+      `## Posologie\n\n${passage}\n\n## Posologie\n\n${passage}`,
+      { minGroupChars: 0, maxChars: 600, overlapChars: 0 },
+    );
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(new Set(chunks.map((chunk) => chunk.chunkUid)).size).toBe(chunks.length);
+  });
+
+  it("records whether a packed chunk mixes distinct sections", () => {
+    const [packed] = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
+    expect(packed?.sectionMixed).toBe(true);
+    expect(packed?.sectionSource).toBe("heading");
+    expect(packed?.sectionConfidence).toBeGreaterThan(0);
+    expect(packed?.sectionConfidence).toBeLessThanOrEqual(1);
+
+    const strict = chunkMarkdownDocument(DOCUMENT, MARKDOWN, {
+      minGroupChars: 0,
+      packAcrossSections: false,
+    });
+    expect(strict.every((chunk) => chunk.sectionMixed === false)).toBe(true);
+    expect(strict.map((chunk) => chunk.sectionCode)).toEqual([
+      "denomination",
+      "indications",
+      "dosage",
+      "contraindications",
+    ]);
+  });
+
+  it("does not pack a small section into a different section when packing is strict", () => {
+    const chunks = chunkMarkdownDocument(DOCUMENT, MARKDOWN, {
+      packAcrossSections: false,
+    });
+    const indications = chunks.find((chunk) => chunk.sectionCode === "indications");
+    expect(indications?.sectionCodes).toEqual(["indications"]);
+    expect(indications?.sectionMixed).toBe(false);
+  });
+});
+
 describe("retrieval text hygiene", () => {
   it("removes zero-width and control characters", () => {
     expect(sanitizeRetrievalText("dose\u200b\u0000 max\u00a0imale")).toBe("dose max imale");

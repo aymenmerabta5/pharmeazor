@@ -45,11 +45,19 @@ CREATE TABLE IF NOT EXISTS retrieval_documents (
 
 CREATE TABLE IF NOT EXISTS retrieval_chunks (
   chunk_id               text PRIMARY KEY,
+  chunk_uid              text NOT NULL DEFAULT '',
+  document_uid           text NOT NULL DEFAULT '',
+  legacy_chunk_id        text,
+  identity_version       text NOT NULL DEFAULT 'legacy',
   artifact_id            text NOT NULL REFERENCES retrieval_documents(artifact_id) ON DELETE CASCADE,
   section_code           text NOT NULL,
   section_codes          text[] NOT NULL DEFAULT '{}',
   section_heading        text NOT NULL,
   section_path           text NOT NULL,
+  section_source         text NOT NULL DEFAULT 'heading',
+  section_confidence     double precision NOT NULL DEFAULT 1,
+  section_mixed          boolean NOT NULL DEFAULT false,
+  context_key            text NOT NULL DEFAULT '',
   ordinal                integer NOT NULL,
   content                text NOT NULL,
   contextualized_content text NOT NULL,
@@ -104,6 +112,57 @@ ALTER TABLE retrieval_index_meta
 ALTER TABLE retrieval_chunks
   ADD COLUMN IF NOT EXISTS section_codes text[] NOT NULL DEFAULT '{}';
 UPDATE retrieval_chunks SET section_codes = ARRAY[section_code] WHERE section_codes = '{}';
+
+-- Content-addressed identity, added beside the legacy positional id so the
+-- committed benchmark and stored citations keep resolving during migration.
+ALTER TABLE retrieval_chunks
+  ADD COLUMN IF NOT EXISTS chunk_uid text NOT NULL DEFAULT '';
+ALTER TABLE retrieval_chunks
+  ADD COLUMN IF NOT EXISTS document_uid text NOT NULL DEFAULT '';
+ALTER TABLE retrieval_chunks
+  ADD COLUMN IF NOT EXISTS legacy_chunk_id text;
+ALTER TABLE retrieval_chunks
+  ADD COLUMN IF NOT EXISTS identity_version text NOT NULL DEFAULT 'legacy';
+ALTER TABLE retrieval_chunks
+  ADD COLUMN IF NOT EXISTS section_source text NOT NULL DEFAULT 'heading';
+ALTER TABLE retrieval_chunks
+  ADD COLUMN IF NOT EXISTS section_confidence double precision NOT NULL DEFAULT 1;
+ALTER TABLE retrieval_chunks
+  ADD COLUMN IF NOT EXISTS section_mixed boolean NOT NULL DEFAULT false;
+ALTER TABLE retrieval_chunks
+  ADD COLUMN IF NOT EXISTS context_key text NOT NULL DEFAULT '';
+
+CREATE UNIQUE INDEX IF NOT EXISTS retrieval_chunks_chunk_uid_idx
+  ON retrieval_chunks (chunk_uid)
+  WHERE chunk_uid <> '';
+CREATE INDEX IF NOT EXISTS retrieval_chunks_document_uid_idx
+  ON retrieval_chunks (document_uid);
+
+CREATE TABLE IF NOT EXISTS retrieval_chunk_identity_history (
+  id                 bigserial PRIMARY KEY,
+  chunk_id           text NOT NULL,
+  previous_chunk_uid text NOT NULL,
+  next_chunk_uid     text NOT NULL,
+  artifact_id        text NOT NULL,
+  observed_at        timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS retrieval_chunk_identity_history_chunk_idx
+  ON retrieval_chunk_identity_history (chunk_id);
+CREATE INDEX IF NOT EXISTS retrieval_chunk_identity_history_artifact_idx
+  ON retrieval_chunk_identity_history (artifact_id);
+
+CREATE TABLE IF NOT EXISTS retrieval_chunk_id_map (
+  legacy_chunk_id text PRIMARY KEY,
+  chunk_uid       text NOT NULL,
+  document_uid    text NOT NULL,
+  artifact_id     text NOT NULL,
+  status          text NOT NULL DEFAULT 'current',
+  mapped_at       timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS retrieval_chunk_id_map_uid_idx
+  ON retrieval_chunk_id_map (chunk_uid);
+CREATE INDEX IF NOT EXISTS retrieval_chunk_id_map_status_idx
+  ON retrieval_chunk_id_map (status);
 
 CREATE INDEX IF NOT EXISTS retrieval_chunks_medicine_ids_idx
   ON retrieval_chunks USING gin (medicine_ids);

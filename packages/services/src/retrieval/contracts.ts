@@ -45,6 +45,14 @@ export interface RankedCandidate {
 
 export interface RetrievalCandidate {
   readonly chunkId: string;
+  /**
+   * Stable content-addressed identity. Optional so adapters and fixtures that
+   * predate it still type-check; the Postgres adapter always supplies it.
+   */
+  readonly chunkUid?: string;
+  readonly documentUid?: string;
+  /** Hash of the contextualized text; decides re-embedding. */
+  readonly contentHash?: string;
   readonly artifactId: string;
   readonly documentId: string;
   readonly title: string;
@@ -53,6 +61,10 @@ export interface RetrievalCandidate {
   readonly sectionCodes: readonly string[];
   readonly sectionHeading: string;
   readonly sectionPath: string;
+  /** `heading` when the code came from a real heading, `fallback` otherwise. */
+  readonly sectionSource?: "heading" | "fallback";
+  readonly sectionConfidence?: number;
+  readonly sectionMixed?: boolean;
   readonly content: string;
   readonly contextualizedContent: string;
   readonly sourceId: string;
@@ -143,9 +155,15 @@ export interface RetrievalDiagnostics {
   readonly rerankedCandidates: number;
   readonly returnedChunks: number;
   readonly droppedForInjection: number;
+  /** Candidates removed as exact duplicates before reranking. */
+  readonly deduplicatedCandidates: number;
+  /** Candidates removed by the per-artifact cap. */
+  readonly diversityDropped: number;
   readonly rerank: RerankStatus;
   readonly graph: GraphRetrievalStatus;
   readonly elapsedMs: number;
+  /** Number of query variants that ran through both hybrid arms. */
+  readonly queryVariants: number;
   /** Terms the alias layer appended to the lexical query, if any. */
   readonly expandedTerms: readonly string[];
   /** Brands that matched more than one substance and were therefore not expanded. */
