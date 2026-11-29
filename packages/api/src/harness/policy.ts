@@ -62,10 +62,10 @@ export function classifyEveFacadeRequest(request: Request): EveRouteDecision {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(FACADE_PREFIX + "/")) return { ok: false, status: 404 };
   // The Eve client always appends its framework prefix (`/eve/v1`) to the
-  // configured base URL. The browser points that base at the canonical
-  // `/api/agent/harness/v1` facade, so accept the resulting
-  // `/api/agent/harness/v1/eve/v1/*` request and normalize it back to the
-  // facade's public shape before classifying it.
+  // configured base URL. The browser rewrites that suffix before sending, so
+  // the canonical `/api/agent/harness/v1/*` path is the primary contract;
+  // normalize the framework-suffixed form as well so a stale client bundle
+  // keeps working across a deploy.
   const facadePath = url.pathname
     .slice(FACADE_PREFIX.length)
     .replace(/^\/harness\/v1\/eve\/v1(?=\/|$)/, "/harness/v1");
