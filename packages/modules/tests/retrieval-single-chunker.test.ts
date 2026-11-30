@@ -69,4 +69,14 @@ describe("single chunker", () => {
       .filter((line) => line.trimStart().startsWith("chunking:"));
     expect(chunkingKey).toEqual([]);
   });
+
+  it("has no cleaning-lab script that asks the pipeline to chunk", async () => {
+    const manifest = JSON.parse(await readFile(join(CLEANING_LAB, "package.json"), "utf8")) as {
+      scripts?: Record<string, string>;
+    };
+    const offenders = Object.entries(manifest.scripts ?? {}).filter(([, command]) =>
+      /--no-chunks|--chunks/.test(command),
+    );
+    expect(offenders).toEqual([]);
+  });
 });

@@ -5,7 +5,6 @@
   "description": "Offline pipeline that turns the raw PHARMEAZOR collection into a clean corpus.",
   "scripts": {
     "clean": "python run.py",
-    "clean:no-chunks": "python run.py --no-chunks",
     "clean:one": "python run.py --only-med",
     "r2:dry-run": "python ../bucket_operations.py --dry-run --group cleaning push",
     "r2:upload": "python ../bucket_operations.py push --group cleaning",
