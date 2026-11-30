@@ -160,4 +160,53 @@ describe("retrieval runtime config", () => {
       readRetrievalRuntimeConfig({ ...BASE_ENV, RETRIEVAL_QUERY_VARIANTS: "1" }).queryVariants,
     ).toBe(false);
   });
+
+  /**
+   * The fusion policy is an experiment surface, so its defaults must reproduce
+   * the published baseline exactly: plain RRF, k=60, equal weights, 50 fused
+   * candidates, no reserved graph slots, 50 reranked.
+   */
+  it("defaults the fusion policy to the measured baseline", () => {
+    const { fusion } = readRetrievalRuntimeConfig({ ...BASE_ENV });
+    expect(fusion).toEqual({
+      strategy: "rrf",
+      rrfK: 60,
+      weights: { dense: 1, lexical: 1, graph: 1 },
+      fusionCandidates: 50,
+      graphReserved: 0,
+      rerankCandidates: 50,
+      variantWeight: 1,
+    });
+  });
+
+  it("parses a reserved-graph experiment policy", () => {
+    const { fusion } = readRetrievalRuntimeConfig({
+      ...BASE_ENV,
+      RETRIEVAL_FUSION_STRATEGY: "reserved-graph",
+      RETRIEVAL_GRAPH_RESERVED: "20",
+      RETRIEVAL_RERANK_CANDIDATES: "70",
+      RETRIEVAL_FUSION_RRF_K: "20",
+      RETRIEVAL_FUSION_CANDIDATES: "40",
+      RETRIEVAL_FUSION_WEIGHT_DENSE: "1.5",
+      RETRIEVAL_FUSION_WEIGHT_LEXICAL: "2",
+      RETRIEVAL_FUSION_WEIGHT_GRAPH: "0.5",
+      RETRIEVAL_FUSION_VARIANT_WEIGHT: "0.25",
+    });
+    expect(fusion).toMatchObject({
+      strategy: "reserved-graph",
+      rrfK: 20,
+      weights: { dense: 1.5, lexical: 2, graph: 0.5 },
+      fusionCandidates: 40,
+      graphReserved: 20,
+      rerankCandidates: 70,
+      variantWeight: 0.25,
+    });
+  });
+
+  it("rejects an invalid fusion policy instead of silently defaulting", () => {
+    expectNotConfigured({ ...BASE_ENV, RETRIEVAL_FUSION_STRATEGY: "borda" });
+    expectNotConfigured({ ...BASE_ENV, RETRIEVAL_FUSION_WEIGHT_DENSE: "-1" });
+    expectNotConfigured({ ...BASE_ENV, RETRIEVAL_GRAPH_RESERVED: "1.5" });
+    expectNotConfigured({ ...BASE_ENV, RETRIEVAL_RERANK_CANDIDATES: "0" });
+  });
 });

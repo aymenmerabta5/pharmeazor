@@ -11,6 +11,23 @@ export interface TraceChunk {
   readonly scores: Record<string, unknown>;
 }
 
+/** One arm's list exactly as it entered fusion. */
+export interface TraceArmList {
+  readonly arm: "dense" | "lexical" | "graph";
+  readonly variant: string;
+  readonly candidates: readonly {
+    readonly chunk_id: string;
+    readonly score: number;
+    readonly rank: number;
+  }[];
+}
+
+/** The fused pool in the order the reranker returned it. */
+export interface TraceOrderEntry {
+  readonly chunkId: string;
+  readonly rerank?: number;
+}
+
 export interface RetrievalTraceRow {
   readonly question_id: string;
   readonly query: string;
@@ -20,6 +37,12 @@ export interface RetrievalTraceRow {
   readonly diagnostics: Record<string, unknown>;
   /** Fused candidates before the result limit, for candidate-recall diagnosis. */
   readonly candidate_chunk_ids: readonly string[];
+  /**
+   * Arm lists and fused order. Optional because traces recorded before the
+   * fusion-policy work carry only the fused ids.
+   */
+  readonly candidate_arms?: readonly TraceArmList[];
+  readonly candidate_order?: readonly TraceOrderEntry[];
   readonly chunks: readonly TraceChunk[];
 }
 

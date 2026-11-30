@@ -49,6 +49,7 @@ export function createRetrievalServiceFromEnv(): RetrievalService {
     requireRerank: config.requireRerank,
     dedupe: config.dedupe,
     queryVariants: config.queryVariants,
+    fusion: config.fusion,
     warn: (message) => console.warn(`[retrieval] ${message}`),
   });
 }

@@ -336,6 +336,11 @@ async function main(): Promise<void> {
         fusionMetrics.averages["candidate_evidence_recall@50"],
         rerankMetrics.averages["candidate_evidence_recall@50"],
       ],
+      [
+        "candidate_evidence_recall@pool",
+        fusionMetrics.averages["candidate_evidence_recall@pool"],
+        rerankMetrics.averages["candidate_evidence_recall@pool"],
+      ],
     ];
     for (const [name, fusion, rerank] of metrics) {
       const delta = rerank - fusion;
@@ -347,12 +352,12 @@ async function main(): Promise<void> {
       "",
       "## Per language (rerank order)",
       "",
-      "| language | n | exact R@10 | evidence R@10 | evidence MRR | cand. evidence R@50 |",
-      "| --- | ---: | ---: | ---: | ---: | ---: |",
+      "| language | n | exact R@10 | evidence R@10 | evidence MRR | cand. evidence R@50 | cand. evidence R@pool |",
+      "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     );
     for (const [language, block] of Object.entries(rerankMetrics.per_language)) {
       lines.push(
-        `| ${language} | ${block.questions} | ${percent(block["exact_recall@10"])} | ${percent(block["evidence_recall@10"])} | ${fixed(block.evidence_mrr)} | ${percent(block["candidate_evidence_recall@50"])} |`,
+        `| ${language} | ${block.questions} | ${percent(block["exact_recall@10"])} | ${percent(block["evidence_recall@10"])} | ${fixed(block.evidence_mrr)} | ${percent(block["candidate_evidence_recall@50"])} | ${percent(block["candidate_evidence_recall@pool"])} |`,
       );
     }
     lines.push(
@@ -364,6 +369,7 @@ async function main(): Promise<void> {
       `- largest artifact share of top-12: ${percent(rerankMetrics.diversity.max_artifact_share_top12)}`,
       `- distinct medicines in top-12: ${fixed(rerankMetrics.diversity.distinct_medicines_top12, 2)}`,
       `- duplicate share of candidate@50: ${percent(rerankMetrics.diversity.duplicate_share_candidates50)}`,
+      `- candidate pool (mean): ${fixed(rerankMetrics.averages.candidate_pool_size, 1)} · candidate evidence R@pool: ${percent(rerankMetrics.averages["candidate_evidence_recall@pool"])}`,
       `- latency mean/p50/p95: ${fixed(rerankMetrics.latency.mean_ms, 1)} / ${fixed(rerankMetrics.latency.p50_ms, 1)} / ${fixed(rerankMetrics.latency.p95_ms, 1)} ms`,
       "",
       "## Paired fusion -> rerank",

@@ -168,6 +168,41 @@ export interface RetrievalDiagnostics {
   readonly expandedTerms: readonly string[];
   /** Brands that matched more than one substance and were therefore not expanded. */
   readonly ambiguousAliases: readonly string[];
+  /** Fusion strategy that produced the candidate list. */
+  readonly fusionStrategy?: "rrf" | "union" | "reserved-graph";
+  /** Distinct candidates handed to the reranker. */
+  readonly rerankPool?: number;
+  /** Per-stage wall-clock timings, in milliseconds. */
+  readonly timings?: RetrievalTimings;
+}
+
+/**
+ * Stage timings. `embeddingMs` is the wall time of the query-embedding call;
+ * the arm timings are summed over query variants and run in parallel with each
+ * other and with the graph, so they do not add up to `elapsedMs`.
+ */
+export interface RetrievalTimings {
+  readonly embeddingMs: number;
+  readonly denseMs: number;
+  readonly lexicalMs: number;
+  readonly graphMs: number;
+  readonly loadMs: number;
+  readonly fusionMs: number;
+  readonly rerankMs: number;
+}
+
+/** One arm list as it entered fusion. Evaluation-only diagnostic. */
+export interface RetrievalArmTrace {
+  readonly arm: "dense" | "lexical" | "graph";
+  /** Query variant that produced the list (`original`, `expanded`, ...). */
+  readonly variant: string;
+  readonly candidates: readonly RankedCandidate[];
+}
+
+/** A reranked candidate and its cross-encoder score. Evaluation-only diagnostic. */
+export interface RetrievalCandidateTrace {
+  readonly chunkId: string;
+  readonly rerank?: number;
 }
 
 /** How a registry query should be matched. */
@@ -233,4 +268,12 @@ export interface RetrievalResult {
   readonly diagnostics: RetrievalDiagnostics;
   /** Present only when `includeCandidateIds` was requested, for offline evaluation. */
   readonly candidateChunkIds?: readonly string[];
+  /**
+   * Evaluation-only: the arm lists exactly as they entered fusion. Recorded by
+   * the benchmark worker so a fusion policy can be replayed offline without
+   * re-running the index. Never returned to a model.
+   */
+  readonly candidateArms?: readonly RetrievalArmTrace[];
+  /** Evaluation-only: every reranked candidate in rerank order, with its score. */
+  readonly candidateOrder?: readonly RetrievalCandidateTrace[];
 }

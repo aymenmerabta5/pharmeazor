@@ -157,6 +157,46 @@ describe("computeEvidenceMetrics", () => {
     expect(metrics.averages["candidate_evidence_recall@50"]).toBe(1);
   });
 
+  it("counts a mirrored cluster once when both chunks are candidates", () => {
+    // A and B are two indexed copies of one passage. Returning both is one
+    // piece of evidence, not two: recall is a share of relevant clusters and
+    // can never exceed 1.
+    const mirrored = computeEvidenceMetrics({
+      rows: [traceRow("Q-1", [chunk(A, "ART", 1), chunk(B, "MIRROR", 2)], [A, B])],
+      gold,
+      languageByQuestion: new Map([["Q-1", "fr"]]),
+      configHash: "cfg",
+      traceHash: "trace",
+    });
+    expect(mirrored.per_question[0]?.metrics.candidateEvidence).toBe(1);
+    expect(mirrored.averages["candidate_evidence_recall@50"]).toBe(1);
+    expect(mirrored.averages["candidate_evidence_recall@pool"]).toBe(1);
+    for (const row of mirrored.per_question) {
+      for (const [name, value] of Object.entries(row.metrics)) {
+        if (name === "candidatePool") continue;
+        expect({ name, value: value <= 1 }).toEqual({ name, value: true });
+      }
+    }
+  });
+
+  it("uses the recorded rerank pool for pool-aware candidate recall", () => {
+    const wide = computeEvidenceMetrics({
+      rows: [
+        {
+          ...traceRow("Q-1", [chunk(B, "MIRROR", 1)], [B, C]),
+          diagnostics: { elapsedMs: 100, rerankPool: 60 },
+        },
+      ],
+      gold,
+      languageByQuestion: new Map(),
+      configHash: "cfg",
+      traceHash: "trace",
+    });
+    expect(wide.averages.candidate_pool_size).toBe(60);
+    expect(wide.averages["candidate_evidence_recall@pool"]).toBe(1);
+    expect(wide.averages["candidate_exact_recall@pool"]).toBe(0);
+  });
+
   it("groups per language", () => {
     expect(metrics.per_language.fr?.questions).toBe(1);
     expect(metrics.per_language.fr?.["exact_recall@1"]).toBe(0);

@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { RETRIEVAL_LIMITS, hnswEfSearch } from "@repo/services/retrieval";
+import { describeFusionPolicy, RETRIEVAL_LIMITS, hnswEfSearch } from "@repo/services/retrieval";
 import { readRetrievalRuntimeConfig } from "../../adapters/retrieval/config";
 import { createRetrievalServiceFromEnv } from "../../composition/retrieval";
 
@@ -56,7 +56,7 @@ async function main(): Promise<void> {
     `reranker=${runtime.reranker?.model ?? "none"}`,
     `requireRerank=${runtime.requireRerank}`,
     `limit=${limit}`,
-    `fusion=k${RETRIEVAL_LIMITS.rrfK}`,
+    describeFusionPolicy(runtime.fusion),
     // pgvector caps a scan at ef_search, so this value decides how deep the
     // dense arm can actually reach. A trace that omits it cannot be attributed
     // after the setting changes.
@@ -124,6 +124,19 @@ async function main(): Promise<void> {
       authority_policy: result.authorityPolicy,
       diagnostics: result.diagnostics,
       candidate_chunk_ids: result.candidateChunkIds ?? [],
+      // Arm-level diagnostics: which list produced each candidate, at what
+      // rank. Evaluation-only; the report does not need it, but an audit of a
+      // regression does, and re-running the index to recover it is expensive.
+      candidate_arms: (result.candidateArms ?? []).map((list) => ({
+        arm: list.arm,
+        variant: list.variant,
+        candidates: list.candidates.map((candidate) => ({
+          chunk_id: candidate.chunkId,
+          score: candidate.score,
+          rank: candidate.rank,
+        })),
+      })),
+      candidate_order: result.candidateOrder ?? [],
       chunks: result.chunks.map((chunk, chunkIndex) => ({
         rank: chunkIndex + 1,
         chunk_id: chunk.chunkId,

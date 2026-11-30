@@ -120,6 +120,11 @@ export interface LanguageMetricBlock {
   readonly evidence_ndcg: number;
   readonly "candidate_exact_recall@50": number;
   readonly "candidate_evidence_recall@50": number;
+  /** Mean size of the rerank pool the trace recorded (50 for older traces). */
+  readonly candidate_pool_size: number;
+  /** Candidate recall at the rerank pool, not the fixed 50-slot cut. */
+  readonly "candidate_exact_recall@pool": number;
+  readonly "candidate_evidence_recall@pool": number;
 }
 
 export interface DiversityBlock {
@@ -162,6 +167,9 @@ export interface EvidenceMetrics {
     readonly "evidence_precision@10": number;
     readonly "candidate_exact_recall@50": number;
     readonly "candidate_evidence_recall@50": number;
+    readonly candidate_pool_size: number;
+    readonly "candidate_exact_recall@pool": number;
+    readonly "candidate_evidence_recall@pool": number;
   };
   readonly per_language: Readonly<Record<string, LanguageMetricBlock>>;
   readonly diversity: DiversityBlock;
@@ -232,7 +240,10 @@ function chunkKey(chunk: TraceChunk, gold: EvidenceGoldFile): string {
 }
 
 function candidateKeys(candidateIds: readonly string[], gold: EvidenceGoldFile): string[] {
-  return unique(candidateIds).map((chunkId) => gold.keyByChunkId.get(chunkId) ?? `id:${chunkId}`);
+  // Deduplicate *after* mapping to the evidence key. Two mirrored chunks of the
+  // same passage are one piece of evidence; deduplicating ids first lets both
+  // count, which pushes candidate recall above 100% for that cluster.
+  return unique(candidateIds.map((chunkId) => gold.keyByChunkId.get(chunkId) ?? `id:${chunkId}`));
 }
 
 function blockFor(rows: readonly QuestionRowMetrics[]): LanguageMetricBlock {
@@ -250,6 +261,9 @@ function blockFor(rows: readonly QuestionRowMetrics[]): LanguageMetricBlock {
     evidence_ndcg: average(rows.map((row) => row.evidenceNdcg)),
     "candidate_exact_recall@50": average(rows.map((row) => row.candidateExact)),
     "candidate_evidence_recall@50": average(rows.map((row) => row.candidateEvidence)),
+    candidate_pool_size: average(rows.map((row) => row.candidatePool)),
+    "candidate_exact_recall@pool": average(rows.map((row) => row.candidateExactPool)),
+    "candidate_evidence_recall@pool": average(rows.map((row) => row.candidateEvidencePool)),
   };
 }
 
@@ -275,6 +289,23 @@ interface QuestionRowMetrics {
   evidenceNdcg: number;
   candidateExact: number;
   candidateEvidence: number;
+  candidatePool: number;
+  candidateExactPool: number;
+  candidateEvidencePool: number;
+}
+
+/**
+ * The depth the reranker actually saw. Traces recorded before the fusion
+ * policy existed carry no `rerankPool`, and their pool was the fixed 50-slot
+ * cut, so 50 is the correct fallback rather than a guess.
+ */
+function candidatePoolSize(row: RetrievalTraceRow): number {
+  const reported = Number((row.diagnostics as { rerankPool?: number }).rerankPool);
+  // A recorded pool is the depth the reranker actually saw, even when a cell
+  // deliberately ran a narrower one. Only a trace without the field falls back
+  // to the historical fixed 50-slot cut.
+  if (Number.isInteger(reported) && reported >= 1) return reported;
+  return 50;
 }
 
 export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetrics {
@@ -292,6 +323,9 @@ export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetr
   const evidencePrecision10: number[] = [];
   const candidateExact: number[] = [];
   const candidateEvidence: number[] = [];
+  const candidatePools: number[] = [];
+  const candidateExactPool: number[] = [];
+  const candidateEvidencePool: number[] = [];
   const perQuestion: EvidenceMetrics["per_question"][number][] = [];
   const byLanguage = new Map<string, QuestionRowMetrics[]>();
 
@@ -309,6 +343,7 @@ export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetr
     const exactRetrieved = unique(row.chunks.map((chunk) => chunk.chunk_id));
     const evidenceRelevant = new Set(gold.evidence.map((cluster) => cluster.evidence_key));
     const evidenceRetrieved = unique(row.chunks.map((chunk) => chunkKey(chunk, input.gold)));
+    const pool = candidatePoolSize(row);
 
     const rowExact = {
       exact1: recallAt(exactRetrieved, exactRelevant, 1),
@@ -327,6 +362,13 @@ export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetr
         evidenceRelevant,
         50,
       ),
+      candidatePool: pool,
+      candidateExactPool: recallAt(unique(row.candidate_chunk_ids ?? []), exactRelevant, pool),
+      candidateEvidencePool: recallAt(
+        candidateKeys(row.candidate_chunk_ids ?? [], input.gold),
+        evidenceRelevant,
+        pool,
+      ),
     };
 
     exact1.push(rowExact.exact1);
@@ -343,6 +385,9 @@ export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetr
     evidencePrecision10.push(precisionAt(evidenceRetrieved, evidenceRelevant, 10));
     candidateExact.push(rowExact.candidateExact);
     candidateEvidence.push(rowExact.candidateEvidence);
+    candidatePools.push(rowExact.candidatePool);
+    candidateExactPool.push(rowExact.candidateExactPool);
+    candidateEvidencePool.push(rowExact.candidateEvidencePool);
 
     const language = input.languageByQuestion.get(row.question_id) ?? "unknown";
     const languageRows = byLanguage.get(language) ?? [];
@@ -424,6 +469,9 @@ export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetr
       "evidence_precision@10": average(evidencePrecision10),
       "candidate_exact_recall@50": average(candidateExact),
       "candidate_evidence_recall@50": average(candidateEvidence),
+      candidate_pool_size: average(candidatePools),
+      "candidate_exact_recall@pool": average(candidateExactPool),
+      "candidate_evidence_recall@pool": average(candidateEvidencePool),
     },
     per_language: perLanguage,
     diversity: {

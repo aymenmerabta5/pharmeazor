@@ -151,6 +151,7 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
         LIMIT ${input.limit}
       )
       SELECT chunk_id, score FROM scored
+      ORDER BY score DESC, chunk_id
     `);
     return result.rows.map((row, index) => ({
       chunkId: row.chunk_id,

@@ -8,7 +8,9 @@ export type {
   RegistryProduct,
   RegistryQueryKind,
   RerankStatus,
+  RetrievalArmTrace,
   RetrievalCandidate,
+  RetrievalCandidateTrace,
   RetrievalCitation,
   RetrievalDiagnostics,
   RetrievalFilter,
@@ -16,6 +18,7 @@ export type {
   RetrievalRequest,
   RetrievalResult,
   RetrievalScores,
+  RetrievalTimings,
   RetrievedAuthority,
   RetrievedChunk,
 } from "./contracts";
@@ -42,6 +45,17 @@ export {
   type RankedList,
   type RetrievalArm,
 } from "./fusion";
+export {
+  BASELINE_FUSION_POLICY,
+  FUSION_STRATEGIES,
+  describeFusionPolicy,
+  fuseWithPolicy,
+  resolveFusionPolicy,
+  type FusionPolicy,
+  type FusionStrategy,
+  type FusionWeights,
+  type PolicyInputList,
+} from "./fusion-policy";
 export {
   MAX_ALIAS_TOKENS,
   MAX_AMBIGUOUS_ALIASES,

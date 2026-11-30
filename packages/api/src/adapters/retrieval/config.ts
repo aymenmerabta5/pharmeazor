@@ -1,4 +1,4 @@
-import { RetrievalError } from "@repo/services/retrieval";
+import { RetrievalError, resolveFusionPolicy, type FusionPolicy } from "@repo/services/retrieval";
 
 /**
  * Retrieval runtime configuration.
@@ -64,6 +64,13 @@ export interface RetrievalRuntimeConfig {
    * the Arabic result. Enable only to reproduce that experiment.
    */
   readonly queryVariants: boolean;
+  /**
+   * Fusion and rerank-pool policy. Defaults to the measured baseline: plain
+   * RRF over dense, lexical and graph, truncated to 50 candidates. The knobs
+   * exist so a policy can be measured as a cell of an experiment matrix; they
+   * are not per-request options.
+   */
+  readonly fusion: FusionPolicy;
 }
 
 const BGE_M3_DIMENSIONS = 1024;
@@ -75,11 +82,91 @@ function trimmed(value: string | undefined): string | undefined {
 
 function positiveInteger(value: string | undefined, fallback: number, name: string): number {
   if (!value) return fallback;
-  const parsed = Number.parseInt(value, 10);
+  // Number() rather than parseInt(): parseInt("1.5") is 1, so a typo would
+  // silently change a limit instead of failing the configuration.
+  const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed < 1) {
     throw new RetrievalError("RETRIEVAL_NOT_CONFIGURED", `${name} must be a positive integer`);
   }
   return parsed;
+}
+
+function nonNegativeInteger(value: string | undefined, fallback: number, name: string): number {
+  if (!value) return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new RetrievalError("RETRIEVAL_NOT_CONFIGURED", `${name} must be a non-negative integer`);
+  }
+  return parsed;
+}
+
+function nonNegativeNumber(value: string | undefined, fallback: number, name: string): number {
+  if (!value) return fallback;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new RetrievalError("RETRIEVAL_NOT_CONFIGURED", `${name} must be a non-negative number`);
+  }
+  return parsed;
+}
+
+/**
+ * Fusion policy from the environment.
+ *
+ * The defaults reproduce the measured baseline exactly, so an environment that
+ * sets none of these keys keeps the published behaviour. A policy is resolved
+ * once per service construction; a request can never change it.
+ */
+function readFusionRuntimeConfig(env: NodeJS.ProcessEnv): FusionPolicy {
+  const strategy = (trimmed(env.RETRIEVAL_FUSION_STRATEGY) ?? "rrf").toLowerCase();
+  try {
+    return resolveFusionPolicy({
+      strategy: strategy as FusionPolicy["strategy"],
+      rrfK: nonNegativeInteger(env.RETRIEVAL_FUSION_RRF_K, 60, "RETRIEVAL_FUSION_RRF_K"),
+      weights: {
+        dense: nonNegativeNumber(
+          env.RETRIEVAL_FUSION_WEIGHT_DENSE,
+          1,
+          "RETRIEVAL_FUSION_WEIGHT_DENSE",
+        ),
+        lexical: nonNegativeNumber(
+          env.RETRIEVAL_FUSION_WEIGHT_LEXICAL,
+          1,
+          "RETRIEVAL_FUSION_WEIGHT_LEXICAL",
+        ),
+        graph: nonNegativeNumber(
+          env.RETRIEVAL_FUSION_WEIGHT_GRAPH,
+          1,
+          "RETRIEVAL_FUSION_WEIGHT_GRAPH",
+        ),
+      },
+      fusionCandidates: positiveInteger(
+        env.RETRIEVAL_FUSION_CANDIDATES,
+        50,
+        "RETRIEVAL_FUSION_CANDIDATES",
+      ),
+      graphReserved: nonNegativeInteger(
+        env.RETRIEVAL_GRAPH_RESERVED,
+        0,
+        "RETRIEVAL_GRAPH_RESERVED",
+      ),
+      rerankCandidates: positiveInteger(
+        env.RETRIEVAL_RERANK_CANDIDATES,
+        50,
+        "RETRIEVAL_RERANK_CANDIDATES",
+      ),
+      variantWeight: nonNegativeNumber(
+        env.RETRIEVAL_FUSION_VARIANT_WEIGHT,
+        1,
+        "RETRIEVAL_FUSION_VARIANT_WEIGHT",
+      ),
+    });
+  } catch (cause) {
+    throw new RetrievalError(
+      "RETRIEVAL_NOT_CONFIGURED",
+      cause instanceof Error ? cause.message : "Invalid retrieval fusion policy",
+      { cause },
+    );
+  }
 }
 
 function readGraphRuntimeConfig(env: NodeJS.ProcessEnv): GraphRuntimeConfig {
@@ -227,6 +314,7 @@ export function readRetrievalRuntimeConfig(
     requireRerank: (trimmed(env.RETRIEVAL_REQUIRE_RERANK) ?? "false").toLowerCase() === "true",
     dedupe: (trimmed(env.RETRIEVAL_DEDUPE) ?? "true").toLowerCase() !== "false",
     queryVariants: (trimmed(env.RETRIEVAL_QUERY_VARIANTS) ?? "false").toLowerCase() === "true",
+    fusion: readFusionRuntimeConfig(env),
   };
 }
 

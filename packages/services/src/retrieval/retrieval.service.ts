@@ -1,15 +1,19 @@
 import type {
   GraphRetrievalStatus,
   RankedCandidate,
+  RetrievalArmTrace,
   RetrievalCandidate,
+  RetrievalCandidateTrace,
   RetrievalPrincipal,
   RetrievalRequest,
   RetrievalResult,
   RetrievedChunk,
+  RetrievalTimings,
 } from "./contracts";
 import { RetrievalError, isRetrievalError } from "./errors";
 import { AUTHORITY_PRECEDENCE, authorityDescriptor, findAuthorityOverlaps } from "./authority";
-import { fuseRankedLists, type FusedCandidate } from "./fusion";
+import { fuseWithPolicy, resolveFusionPolicy, type FusionPolicy } from "./fusion-policy";
+import type { FusedCandidate } from "./fusion";
 import { aliasCandidateKeys, expandQueryTerms, type QueryExpansion } from "./expand";
 import { planQueryVariants } from "./multilingual";
 import { normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
@@ -47,6 +51,8 @@ export interface RetrievalServiceDependencies {
   readonly dedupe?: boolean;
   /** Run the deterministic Arabic query expansion. Default true. */
   readonly queryVariants?: boolean;
+  /** Fusion policy. Defaults to the measured baseline (plain RRF, 50 slots). */
+  readonly fusion?: FusionPolicy;
   readonly now?: () => number;
   readonly warn?: (message: string) => void;
 }
@@ -55,12 +61,34 @@ export interface SearchOptions {
   readonly signal?: AbortSignal;
 }
 
+interface Timings {
+  embeddingMs: number;
+  denseMs: number;
+  lexicalMs: number;
+  graphMs: number;
+  loadMs: number;
+  fusionMs: number;
+  rerankMs: number;
+}
+
+function roundedTimings(timings: Timings): RetrievalTimings {
+  return {
+    embeddingMs: Math.round(timings.embeddingMs),
+    denseMs: Math.round(timings.denseMs),
+    lexicalMs: Math.round(timings.lexicalMs),
+    graphMs: Math.round(timings.graphMs),
+    loadMs: Math.round(timings.loadMs),
+    fusionMs: Math.round(timings.fusionMs),
+    rerankMs: Math.round(timings.rerankMs),
+  };
+}
+
 /**
  * The retrieval use case.
  *
  * One call executes the whole fixed pipeline: query embedding, dense and BM25
- * arms in parallel, Reciprocal Rank Fusion, and cross-encoder reranking. The
- * model never chooses an arm or sees an intermediate ranking.
+ * arms in parallel, fusion under a declared policy, and cross-encoder
+ * reranking. The model never chooses an arm or sees an intermediate ranking.
  */
 export function createRetrievalService(dependencies: RetrievalServiceDependencies) {
   const now = dependencies.now ?? (() => performance.now());
@@ -69,6 +97,7 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
   const dedupeEnabled = dependencies.dedupe ?? true;
   const variantsEnabled = dependencies.queryVariants ?? true;
   const graph = dependencies.graph ?? null;
+  const fusionPolicy = resolveFusionPolicy(dependencies.fusion ?? {});
 
   return {
     async search(
@@ -81,6 +110,15 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
       }
       const { query, limit, filter, includeCandidateIds } = normalizeRetrievalRequest(request);
       const startedAt = now();
+      const timings: Timings = {
+        embeddingMs: 0,
+        denseMs: 0,
+        lexicalMs: 0,
+        graphMs: 0,
+        loadMs: 0,
+        fusionMs: 0,
+        rerankMs: 0,
+      };
       const terms = queryTerms(query, RETRIEVAL_LIMITS.maxQueryTerms);
 
       // Brand aliases are resolved before the lexical arm so a brand the corpus
@@ -106,19 +144,17 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
       // contained here: retrieval continues with dense + lexical + rerank.
       let graphStatus: GraphRetrievalStatus = graph ? "applied" : "disabled";
       const graphCandidatesPromise: Promise<RankedCandidate[]> = graph
-        ? Promise.resolve()
-            .then(() =>
-              graph.search({
+        ? (async () => {
+            const startedAt = now();
+            try {
+              const candidates = await graph.search({
                 query,
                 terms: expansion.terms,
                 limit: RETRIEVAL_LIMITS.graphCandidates,
                 filter,
-              }),
-            )
-            .then((candidates) =>
-              normalizeGraphCandidates(candidates, RETRIEVAL_LIMITS.graphCandidates),
-            )
-            .catch((cause) => {
+              });
+              return normalizeGraphCandidates(candidates, RETRIEVAL_LIMITS.graphCandidates);
+            } catch (cause) {
               graphStatus = "failed";
               dependencies.warn?.(
                 `Graph retrieval failed; returning hybrid results: ${
@@ -126,7 +162,10 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
                 }`,
               );
               return [];
-            })
+            } finally {
+              timings.graphMs = now() - startedAt;
+            }
+          })()
         : Promise.resolve([]);
 
       const queryPlan = variantsEnabled
@@ -139,11 +178,14 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           };
 
       let queryEmbedding: number[];
+      const embeddingStartedAt = now();
       try {
         queryEmbedding = await dependencies.embedding.embedQuery(query, options.signal);
       } catch (cause) {
         if (isRetrievalError(cause)) throw cause;
         throw new RetrievalError("RETRIEVAL_EMBEDDING_FAILED", "Query embedding failed", { cause });
+      } finally {
+        timings.embeddingMs += now() - embeddingStartedAt;
       }
 
       let armResults: Array<{
@@ -160,7 +202,17 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
               const vector =
                 index === 0
                   ? queryEmbedding
-                  : await dependencies.embedding.embedQuery(variant.query, options.signal);
+                  : await (async () => {
+                      const variantStartedAt = now();
+                      try {
+                        return await dependencies.embedding.embedQuery(
+                          variant.query,
+                          options.signal,
+                        );
+                      } finally {
+                        timings.embeddingMs += now() - variantStartedAt;
+                      }
+                    })();
               const variantTerms = [
                 ...new Set([
                   ...queryTerms(variant.query, RETRIEVAL_LIMITS.maxQueryTerms),
@@ -168,18 +220,32 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
                 ]),
               ];
               const [dense, lexical] = await Promise.all([
-                dependencies.index.denseSearch({
-                  embedding: vector,
-                  model: dependencies.embedding.model,
-                  limit: RETRIEVAL_LIMITS.denseCandidates,
-                  filter,
-                }),
-                dependencies.index.lexicalSearch({
-                  terms: variantTerms,
-                  model: dependencies.embedding.model,
-                  limit: RETRIEVAL_LIMITS.lexicalCandidates,
-                  filter,
-                }),
+                (async () => {
+                  const startedAt = now();
+                  try {
+                    return await dependencies.index.denseSearch({
+                      embedding: vector,
+                      model: dependencies.embedding.model,
+                      limit: RETRIEVAL_LIMITS.denseCandidates,
+                      filter,
+                    });
+                  } finally {
+                    timings.denseMs += now() - startedAt;
+                  }
+                })(),
+                (async () => {
+                  const startedAt = now();
+                  try {
+                    return await dependencies.index.lexicalSearch({
+                      terms: variantTerms,
+                      model: dependencies.embedding.model,
+                      limit: RETRIEVAL_LIMITS.lexicalCandidates,
+                      filter,
+                    });
+                  } finally {
+                    timings.lexicalMs += now() - startedAt;
+                  }
+                })(),
               ]);
               return { dense, lexical };
             }),
@@ -195,18 +261,29 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         });
       }
 
-      const fused = fuseRankedLists(
-        [
-          ...armResults.flatMap((result) => [
-            { arm: "dense" as const, candidates: result.dense },
-            { arm: "lexical" as const, candidates: result.lexical },
-          ]),
-          ...(graphCandidates.length > 0
-            ? [{ arm: "graph" as const, candidates: graphCandidates }]
-            : []),
-        ],
-        RETRIEVAL_LIMITS.rrfK,
-      ).slice(0, RETRIEVAL_LIMITS.fusionCandidates);
+      const candidateArms: RetrievalArmTrace[] = armResults.flatMap((result, index) => {
+        const variant = queryPlan.variants[index]?.id ?? "original";
+        return [
+          { arm: "dense" as const, variant, candidates: result.dense },
+          { arm: "lexical" as const, variant, candidates: result.lexical },
+        ];
+      });
+      if (graphCandidates.length > 0) {
+        candidateArms.push({ arm: "graph", variant: "original", candidates: graphCandidates });
+      }
+
+      // The variant index is what gives a translated query list its own fusion
+      // weight. Arm lists are produced in variant order, so the index of the
+      // variant that produced a list is the list's position divided by two;
+      // the graph list belongs to the original query.
+      const policyInputs = candidateArms.map((list, index) => ({
+        ...list,
+        variantIndex: list.arm === "graph" ? 0 : Math.floor(index / 2),
+      }));
+
+      const fusionStartedAt = now();
+      const fused = fuseWithPolicy(policyInputs, fusionPolicy);
+      timings.fusionMs = now() - fusionStartedAt;
 
       if (fused.length === 0) {
         return {
@@ -231,15 +308,24 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
             queryVariants: queryPlan.variants.length,
             expandedTerms: expansion.expandedTerms,
             ambiguousAliases: expansion.ambiguousAliases,
+            fusionStrategy: fusionPolicy.strategy,
+            rerankPool: 0,
+            timings: roundedTimings(timings),
           },
-          ...(includeCandidateIds ? { candidateChunkIds: [] as string[] } : {}),
+          ...(includeCandidateIds
+            ? {
+                candidateChunkIds: [] as string[],
+                candidateArms: [],
+                candidateOrder: [] as RetrievalCandidateTrace[],
+              }
+            : {}),
         };
       }
 
-      const candidateIds = fused
-        .slice(0, RETRIEVAL_LIMITS.rerankCandidates)
-        .map((candidate) => candidate.chunkId);
+      const candidateIds = fused.slice(0, fusionPolicy.rerankCandidates).map((c) => c.chunkId);
+      const loadStartedAt = now();
       const loaded = await dependencies.index.loadCandidates(candidateIds);
+      timings.loadMs = now() - loadStartedAt;
       const byId = new Map(loaded.map((candidate) => [candidate.chunkId, candidate]));
       const loadedOrdered = fused
         .map((candidate) => byId.get(candidate.chunkId))
@@ -260,6 +346,7 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
       );
 
       if (reranker && ordered.length > 1) {
+        const rerankStartedAt = now();
         try {
           // A cross-encoder has never seen the Algerian brand either, so an
           // expanded query is reranked with the substance terms included. The
@@ -272,7 +359,7 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           const ranked = await reranker.rerank({
             query: rerankQuery,
             documents: ordered.map((candidate) => candidate.contextualizedContent),
-            topN: Math.min(ordered.length, RETRIEVAL_LIMITS.rerankCandidates),
+            topN: Math.min(ordered.length, fusionPolicy.rerankCandidates),
             ...(options.signal ? { signal: options.signal } : {}),
           });
           const seen = new Set<number>();
@@ -301,6 +388,8 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           }
           rerankStatus = "failed";
           dependencies.warn?.("Retrieval reranker failed; returning fusion order");
+        } finally {
+          timings.rerankMs = now() - rerankStartedAt;
         }
       }
 
@@ -360,9 +449,19 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           queryVariants: queryPlan.variants.length,
           expandedTerms: expansion.expandedTerms,
           ambiguousAliases: expansion.ambiguousAliases,
+          fusionStrategy: fusionPolicy.strategy,
+          rerankPool: ordered.length,
+          timings: roundedTimings(timings),
         },
         ...(includeCandidateIds
-          ? { candidateChunkIds: fused.map((candidate) => candidate.chunkId) }
+          ? {
+              candidateChunkIds: fused.map((candidate) => candidate.chunkId),
+              candidateArms,
+              candidateOrder: reranked.map(({ candidate, score }) => ({
+                chunkId: candidate.chunkId,
+                ...(score !== undefined ? { rerank: score } : {}),
+              })),
+            }
           : {}),
       };
     },
