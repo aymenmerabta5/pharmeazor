@@ -1,8 +1,11 @@
 # Retrieval accuracy plan — one chunker, contextual retrieval, multilingual
 
-Status: proposed. Nothing in this document is enabled by default, and no
-number here is a result until it appears in `docs/benchmark.md` with its
-trace.
+Status: proposed, with one exception. Phase 1a — deleting the second chunker —
+is implemented in the commit that introduced this document. The v2 algorithm
+in Section 3.2 is not implemented: `chunk.ts` still packs 4,096-character
+windows and `CHUNK_IDENTITY_VERSION` is still `chunk-identity-v1`. Nothing
+else in this document is enabled by default, and no number here is a result
+until it appears in `docs/benchmark.md` with its trace.
 
 This plan exists because the current corpus was built by a chunker whose
 grouping step merges documents across section boundaries. Everything else —
@@ -80,14 +83,16 @@ sync.
 
 ### 3.1 Deletions (the "one chunker" rule)
 
-| Path                                                                  | Action         |
-| --------------------------------------------------------------------- | -------------- |
-| `tooling/cleaning-lab/pipeline/chunking.py`                           | Delete         |
-| `tooling/cleaning-lab/pipeline/clean_corpus.py` `chunk_preview` call  | Delete         |
-| `tooling/cleaning-lab/run.py` `--no-chunks`                           | Delete         |
-| `tooling/cleaning-lab/config.yaml` `chunking:` block                  | Delete         |
-| `tooling/cleaning-lab/output/chunks_sample.jsonl`, `chunk_stats.json` | Stop producing |
-| `tooling/cleaning-lab/settings.py` `ChunkingSettings`                 | Delete         |
+| Path                                                                   | Action         |
+| ---------------------------------------------------------------------- | -------------- |
+| `tooling/cleaning-lab/pipeline/chunking.py`                            | Delete         |
+| `tooling/cleaning-lab/pipeline/clean_corpus.py` preview call + arg     | Delete         |
+| `tooling/cleaning-lab/pipeline/validate.py` `chunk_stats` checks       | Delete         |
+| `tooling/cleaning-lab/run.py` `--no-chunks`                            | Delete         |
+| `tooling/cleaning-lab/config.yaml` `chunking:` block                   | Delete         |
+| `tooling/cleaning-lab/output/preview/` sample and stats files          | Stop producing |
+| `tooling/cleaning-lab/settings.py` `ChunkingSettings`                  | Delete         |
+| `tooling/cleaning-lab` README, DB_IMPORT, R2_UPLOAD preview references | Update         |
 
 The cleaning lab ends at clean Markdown, the import manifest and the
 provenance tables. It never splits and never embeds. Its README says so

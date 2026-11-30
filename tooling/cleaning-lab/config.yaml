@@ -49,15 +49,6 @@ sources:
   PHARMNET_CATALOG:
     tier: nomenclature_register
 
-# Chunking preview only. Final chunking belongs to the retrieval pipeline;
-# this proves the clean files split cleanly with the intended settings.
-chunking:
-  tokenizer: "cl100k_base"
-  chunk_size_tokens: 900
-  chunk_overlap_tokens: 135
-  merge_min_tokens: 80
-  preview_chunks_per_document: 2
-
 # Near-duplicate detection. DailyMed publishes many labels for the same INN
 # from different manufacturers; keeping all of them poisons retrieval.
 dedupe:

@@ -28,9 +28,9 @@ datasets:
 | `cleaning-output`      | `tooling/cleaning-lab/output/`           | `cleaning-lab/`             |
 | `embedding-output`     | `tooling/embedding-lab/output/`          | `embedding-lab/`            |
 
-`cleaning-output` covers the cleaned Markdown, structured tables, reports,
-chunk previews (`preview/`) and the chunk context data (`context/notes.jsonl`,
-`context/packets/`, `context/embed-input.jsonl`). It is considered complete
+`cleaning-output` covers the cleaned Markdown, structured tables, reports and
+the chunk context data (`context/notes.jsonl`, `context/packets/`,
+`context/embed-input.jsonl`). It is considered complete
 only when `manifest.jsonl` is present.
 
 `embedding-output` covers the BGE-M3 artifact (`embeddings/vectors.npy`,

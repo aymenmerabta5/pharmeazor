@@ -22,7 +22,6 @@ def main() -> int:
     parser.add_argument("--data-root", help="Override data_root from config.yaml")
     parser.add_argument("--output-root", help="Override output_root (defaults to ./output)")
     parser.add_argument("--only-med", help="Only process one medicine id, e.g. MED031")
-    parser.add_argument("--no-chunks", action="store_true", help="Skip the splitter preview")
     parser.add_argument("--no-dedupe", action="store_true", help="Disable near-duplicate removal")
     parser.add_argument("--skip-validate", action="store_true")
     args = parser.parse_args()
@@ -32,7 +31,6 @@ def main() -> int:
         data_root_override=args.data_root,
         output_root_override=args.output_root,
         only_med=args.only_med,
-        no_chunks=args.no_chunks,
         no_dedupe=args.no_dedupe,
     )
     result = {"summary": summary}

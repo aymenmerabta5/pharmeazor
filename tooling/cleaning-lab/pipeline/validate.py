@@ -215,20 +215,6 @@ def validate(
         if 0 < len(medicine_sources[row["medicine_id"]]) < 3
     ]
 
-    # Chunk preview checks.
-    chunk_stats: dict[str, Any] | None = None
-    stats_path = root / "preview" / "chunk_stats.json"
-    if stats_path.exists():
-        chunk_stats = json.loads(stats_path.read_text(encoding="utf-8"))
-        if chunk_stats.get("chunks", 0) == 0:
-            errors.append("chunk preview produced zero chunks")
-        if chunk_stats.get("too_large", 0) > 0:
-            errors.append(f"{chunk_stats['too_large']} preview chunk(s) exceed the token limit")
-        if chunk_stats.get("documents", 0) != len(
-            [row for row in documents if row.get("status") == "clean"]
-        ):
-            warnings.append("chunk preview document count differs from clean document count")
-
     result = {
         "ok": not errors,
         "errors": errors,
@@ -247,11 +233,6 @@ def validate(
         "missing_key_sections": missing_sections,
         "thin_medicines": thin_medicines,
         "body_checks": body_checks,
-        "chunk_preview": (
-            {key: value for key, value in chunk_stats.items() if key != "per_document"}
-            if chunk_stats
-            else None
-        ),
     }
     (reports_dir / "validation.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"

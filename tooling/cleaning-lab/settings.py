@@ -65,15 +65,6 @@ class Source:
 
 
 @dataclass(frozen=True)
-class ChunkingSettings:
-    tokenizer: str
-    chunk_size_tokens: int
-    chunk_overlap_tokens: int
-    merge_min_tokens: int
-    preview_chunks_per_document: int
-
-
-@dataclass(frozen=True)
 class DedupeSettings:
     enabled: bool
     shingle_words: int
@@ -89,7 +80,6 @@ class Settings:
     output_root: Path
     paths: DataPaths
     sources: dict[str, Source]
-    chunking: ChunkingSettings
     dedupe: DedupeSettings
     drop_line_patterns: tuple[re.Pattern[str], ...]
     drop_section_codes: frozenset[str]
@@ -330,35 +320,6 @@ def load_settings(
         raise ConfigError("'sources' must be a mapping of source_id to tier overrides")
     sources = load_sources(paths.sources_csv, sources_override)
 
-    chunking_raw = _mapping(_required(data, "chunking", str(path)), "chunking")
-    chunking = ChunkingSettings(
-        tokenizer=_string(
-            _required(chunking_raw, "tokenizer", "chunking"), "chunking.tokenizer"
-        ),
-        chunk_size_tokens=_integer(
-            _required(chunking_raw, "chunk_size_tokens", "chunking"),
-            "chunking.chunk_size_tokens",
-            minimum=1,
-        ),
-        chunk_overlap_tokens=_integer(
-            _required(chunking_raw, "chunk_overlap_tokens", "chunking"),
-            "chunking.chunk_overlap_tokens",
-            minimum=0,
-        ),
-        merge_min_tokens=_integer(
-            _required(chunking_raw, "merge_min_tokens", "chunking"),
-            "chunking.merge_min_tokens",
-            minimum=0,
-        ),
-        preview_chunks_per_document=_integer(
-            _required(chunking_raw, "preview_chunks_per_document", "chunking"),
-            "chunking.preview_chunks_per_document",
-            minimum=1,
-        ),
-    )
-    if chunking.chunk_overlap_tokens >= chunking.chunk_size_tokens:
-        raise ConfigError("'chunking.chunk_overlap_tokens' must be smaller than 'chunk_size_tokens'")
-
     dedupe_raw = _mapping(_required(data, "dedupe", str(path)), "dedupe")
     dedupe = DedupeSettings(
         enabled=_boolean(_required(dedupe_raw, "enabled", "dedupe"), "dedupe.enabled"),
@@ -396,7 +357,6 @@ def load_settings(
         output_root=output_root,
         paths=paths,
         sources=sources,
-        chunking=chunking,
         dedupe=dedupe,
         drop_line_patterns=drop_line_patterns,
         drop_section_codes=drop_section_codes,

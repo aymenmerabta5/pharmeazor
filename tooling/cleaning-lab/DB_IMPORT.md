@@ -147,8 +147,8 @@ name resolution, equivalent-product lookup and cross-source reconciliation.
 
 ## 3. Chunks (built later)
 
-`output/preview/chunks_sample.jsonl` is a review sample only. The final chunk
-table should be built by the retrieval pipeline, not imported from here:
+This pipeline does not produce chunks. The chunk table is built by the
+retrieval pipeline from the clean Markdown, not imported from here:
 
 ```sql
 CREATE TABLE retrieval_chunks (

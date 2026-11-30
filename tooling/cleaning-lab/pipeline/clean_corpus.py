@@ -2,8 +2,7 @@
 
 Usage (from ``tooling/cleaning-lab/``):
 
-    python run.py                 # clean + preview chunks + validate
-    python run.py --no-chunks     # clean + validate only
+    python run.py                 # clean + validate
     python run.py --only-med MED031
 """
 
@@ -25,7 +24,6 @@ import yaml
 
 from settings import DEFAULT_CONFIG, Settings, load_settings
 
-from .chunking import preview as chunk_preview
 from .dedupe import deduplicate
 from .discovery import build_discovery
 from .extractors import ExtractedPart, extract_bdpm_html, extract_pdf, render_markdown
@@ -418,7 +416,7 @@ def build_derived_artifact(
 
 
 def reset_output(output_root: Path) -> None:
-    for name in ("documents", "structured", "preview", "reports"):
+    for name in ("documents", "structured", "reports"):
         target = output_root / name
         if target.exists():
             shutil.rmtree(target)
@@ -611,7 +609,6 @@ def run(
     data_root_override: str | None = None,
     output_root_override: str | None = None,
     only_med: str | None = None,
-    no_chunks: bool = False,
     no_dedupe: bool = False,
 ) -> dict[str, Any]:
     settings = load_settings(
@@ -624,7 +621,6 @@ def run(
     documents_dir = output_root / "documents"
     structured_dir = output_root / "structured"
     reports_dir = output_root / "reports"
-    preview_dir = output_root / "preview"
 
     medicines = load_medicines(settings.paths.medicines_csv)
     medicines_by_id = _medicine_lookup(medicines)
@@ -1099,17 +1095,6 @@ def run(
         output_root=output_root,
     )
 
-    if not no_chunks:
-        summary["chunk_preview"] = chunk_preview(
-            [(artifact["artifact_id"], artifact["body"], _chunk_metadata(artifact)) for artifact in clean_artifacts],
-            preview_dir,
-            tokenizer_name=settings.chunking.tokenizer,
-            chunk_size=settings.chunking.chunk_size_tokens,
-            chunk_overlap=settings.chunking.chunk_overlap_tokens,
-            sample_per_document=settings.chunking.preview_chunks_per_document,
-            merge_min_tokens=settings.chunking.merge_min_tokens,
-        )
-
     (reports_dir / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
     )
@@ -1121,16 +1106,3 @@ def run(
         print(f"  structured: {artifact['artifact_id']} ({artifact.get('rows', '?')} rows) -> {artifact['path']}")
     print(f"output: {output_root}")
     return summary
-
-
-def _chunk_metadata(artifact: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "document_id": artifact["document_id"],
-        "source_id": artifact["source_id"],
-        "authority_level": artifact["authority_level"],
-        "document_type": artifact["document_type"],
-        "language": artifact["language"],
-        "medicine_ids": artifact["medicine_ids"],
-        "publication_date": artifact["publication_date"],
-        "collected_at": artifact["collected_at"],
-    }

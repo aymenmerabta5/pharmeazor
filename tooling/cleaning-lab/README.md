@@ -1,7 +1,8 @@
 # PHARMEAZOR — clean corpus
 
 This folder turns the raw PHARMEAZOR collection into a normalized corpus that is
-ready to insert into PostgreSQL and later chunk + embed with **BGE-M3**.
+ready to insert into PostgreSQL. It stops at clean Markdown: chunking and
+embedding belong to the retrieval pipeline, which uses **BGE-M3**.
 
 It is an **offline** tool. It runs on a maintainer's machine, reads the raw
 collection, and writes clean Markdown plus an import manifest. It is not part of
@@ -92,14 +93,15 @@ repaired from `MED028__SRC_BDPM_FR__DOC007`; the raw CSV was left untouched.
 have a real heading hierarchy; the cleaning job is to preserve it, not flatten
 it.
 
-- A plain `.txt` file throws away heading boundaries. The later splitter would
-  have to guess where “4.2 Posologie” ends and “4.3 Contre-indications” begins.
+- A plain `.txt` file throws away heading boundaries. The retrieval chunker
+  would have to guess where “4.2 Posologie” ends and “4.3 Contre-indications”
+  begins.
 - A pure JSON file makes the text hard to review and diff. YAML front matter +
   Markdown gives both machine-readable metadata and a human-readable body.
-- `MarkdownHeaderTextSplitter` can split on `##`/`###`/`####` first, then
-  `RecursiveCharacterTextSplitter` handles oversized sections. The resulting
-  chunks keep a section code (`indications`, `dosage`, …) instead of being blind
-  900-token windows.
+- `##`/`###`/`####` headings survive into the body, so
+  `packages/modules/src/retrieval/chunk.ts` can split on the real section
+  boundaries and label each chunk with a section code (`indications`, `dosage`,
+  …) instead of a blind window.
 - Markdown renders correctly on GitHub and in the OpenCode review pane, so the
   data can be spot-checked by a pharmacist without a special tool.
 
@@ -131,18 +133,18 @@ strengths: [20MG]
 ...
 ```
 
-The YAML front matter is **not embedded**. `chunking.py` strips it before
-splitting; metadata is passed as chunk metadata / database columns instead.
+The YAML front matter is **not** part of the retrieved text. The retrieval
+chunker strips it before splitting; metadata is passed as chunk metadata and
+database columns instead.
 
-### Where LangChain is used
+### Where the splitter lives
 
-LangChain is used where it adds value: `langchain_core.documents.Document`,
-`MarkdownHeaderTextSplitter`, `RecursiveCharacterTextSplitter` and
-tokenizer-aware splitting. Format-aware extraction stays in PyMuPDF and
-BeautifulSoup because the generic LangChain loaders flatten BDPM’s separate RCP
-and notice panels and lose the `AmmAnnexeTitre*` heading classes that carry the
-SmPC hierarchy. The pipeline therefore uses LangChain for the document/splitter
-layer and purpose-built extractors for the source layer.
+`packages/modules/src/retrieval/chunk.ts` is the only chunker. This folder used
+to ship a LangChain preview splitter next to it; two splitter settings drifted
+apart and every retrieval measurement described the production packer rather
+than the preview. The preview is deleted and the LangChain/tiktoken
+dependencies went with it (`docs/RETRIEVAL-PLAN.md`). Format-aware extraction
+stays in PyMuPDF and BeautifulSoup.
 
 ```text
 documents.csv
@@ -152,7 +154,7 @@ documents.csv
    → section taxonomy + Markdown renderer
    → strength-aware dedupe
    → output/documents/<medicine>/*.md + manifest.jsonl
-   → LangChain splitter preview + validation
+   → validation
 ```
 
 ---
@@ -282,7 +284,7 @@ they are different jurisdictions.
 
 ```text
 tooling/cleaning-lab/
-  config.yaml                 # data path, source tiers, splitter settings
+  config.yaml                 # data path, source tiers, dedupe settings
   settings.py                 # typed, validated loader for config.yaml
   run.py                      # one-command entry point
   requirements.txt
@@ -291,7 +293,6 @@ tooling/cleaning-lab/
     sections.py               # heading taxonomy + notice/OTC aliases
     structured.py             # XLSX + BDPM registers
     dedupe.py                 # strength-aware near-duplicate detection
-    chunking.py               # LangChain splitter preview
     clean_corpus.py           # orchestration + reports
     validate.py               # traceability and quality gate
   output/
@@ -306,9 +307,6 @@ tooling/cleaning-lab/
       nomenclature_products.csv|jsonl
       bdpm_cis.csv
       bdpm_composition.csv
-    preview/
-      chunks_sample.jsonl     # first 2 chunks per document
-      chunk_stats.json        # splitter statistics for every document
     reports/
       cleaning_report.csv
       duplicates.csv
@@ -367,14 +365,11 @@ python -m venv .venv
 .\.venv\Scripts\activate
 pip install -r requirements.txt
 
-# full clean + splitter preview + validation
+# full clean + validation
 python run.py
 
-# no chunk preview (faster)
-python run.py --no-chunks
-
 # one medicine only, for debugging
-python run.py --only-med MED031 --no-chunks
+python run.py --only-med MED031
 ```
 
 The `data_root` is resolved from `--data-root`, then `PHARMEAZOR_DATA_ROOT`,
@@ -382,11 +377,10 @@ then `config.yaml`. `output_root` defaults to `./output` and can be overridden
 with `--output-root`.
 
 `settings.py` validates the configuration and the collection registry before a
-single file is read. A missing `sources.csv`, an unknown authority level, an
-invalid regex or a chunk overlap larger than the chunk size fails immediately
-with the path and the expected value, rather than surfacing halfway through a
-run. The pipeline receives one typed `Settings` object; it never reads YAML
-directly.
+single file is read. A missing `sources.csv`, an unknown authority level or an
+invalid regex fails immediately with the path and the expected value, rather
+than surfacing halfway through a run. The pipeline receives one typed `Settings`
+object; it never reads YAML directly.
 
 The validator is run automatically after every clean. It checks:
 
@@ -395,9 +389,7 @@ The validator is run automatically after every clean. It checks:
 - every collected + verified raw document is covered, explicitly excluded, or
   recorded with a skip/failure reason;
 - no forbidden price/SMR boilerplate remains;
-- every medicine has at least one clean document;
-- the splitter produces at least one chunk per document and no chunk exceeds the
-  900-token limit.
+- every medicine has at least one clean document.
 
 A successful run ends with `"ok": true` and `0` uncovered raw documents.
 
@@ -428,48 +420,33 @@ settings, and the `bun run r2:*` scripts.
 
 ## 8. Chunking and BGE-M3
 
-The preview uses LangChain:
+This folder does not chunk. It used to ship a LangChain preview splitter
+(`chunking.py`, 900 tokens / 135 overlap, `cl100k_base`) that produced
+`output/preview/chunks_sample.jsonl` and `chunk_stats.json`; that splitter is
+deleted. Its last measurement, kept here only as history, was 13,975 chunks over
+528 documents with a 275-token median — a compatibility check that never became
+the retrieval index, and that drifted from the real chunker.
 
-```python
-MarkdownHeaderTextSplitter(headers_to_split_on=[("#", "h1"), ("##", "h2"), ...])
-RecursiveCharacterTextSplitter.from_tiktoken_encoder(
-    encoding_name="cl100k_base",
-    chunk_size=900,
-    chunk_overlap=135,
-)
-```
+The only chunker is `packages/modules/src/retrieval/chunk.ts`. Constraints it
+must satisfy:
 
-Tiny heading-only fragments are merged into a neighbour before statistics are
-computed. Final measured preview:
-
-| Metric              |      Value |
-| ------------------- | ---------: |
-| Documents           |        528 |
-| Chunks              | **13,975** |
-| Median chunk        | 275 tokens |
-| Min chunk           |  59 tokens |
-| Max chunk           | 900 tokens |
-| Chunks > 900 tokens |      **0** |
-| Chunks < 40 tokens  |      **0** |
-
-These numbers are a compatibility check, not the final retrieval chunk table.
-When the real ingestion job is built:
-
-1. Keep the Markdown heading split; do not replace it with a blind character
-   splitter.
-2. Re-measure with the **BGE-M3 tokenizer**, not `cl100k_base`; the two
-   tokenizers do not count French medical text identically.
+1. Split on the Markdown headings this folder emits; do not replace them with a
+   blind character window.
+2. Price tokens with the **BGE-M3 tokenizer**, not `cl100k_base`; the two do not
+   count French or Arabic medical text identically.
 3. Add a 50–100 token context note to every chunk (document title, brand, INN,
    section, source, date) before embedding, as required by `AGENTS.md`.
-4. Keep a stable chunk identity: `artifact_id` + section path + ordinal +
+4. Keep a stable chunk identity: document identity + structural section path +
    raw-content hash. Do not renumber chunks when text earlier in the document
    changes.
 5. Store the embedding model name/version on every chunk. Changing from BGE-M3
    invalidates all vectors; rebuild into a new table and swap.
 6. Keep the source rank and collection date on every chunk so a retrieval answer
    can say which authority it used.
-7. `chunks_sample.jsonl` is a review aid; do not import it as the final chunk
-   table.
+
+`docs/RETRIEVAL-PLAN.md` carries the v2 algorithm and its acceptance checks.
+A guard test, `packages/modules/tests/retrieval-single-chunker.test.ts`, fails if
+a splitter or its settings grow back in this folder.
 
 BGE-M3 is a good fit because the corpus is French + English and the product may
 later add Arabic. Keep the model multilingual; do not switch to a monolingual
@@ -523,5 +500,5 @@ Move the **manifest + Markdown body** into the database in one transaction per
 artifact, then build a separate chunk table. The clean corpus is deliberately
 not chunked into the final table yet: chunk sizes, contextualization and BGE-M3
 embedding belong to the retrieval pipeline and must be measured against the
-golden set. `output/preview/` proves the documents split cleanly; it is not the
-retrieval index.
+golden set. This pipeline produces no chunks at all; every chunk is built by
+`packages/modules/src/retrieval/chunk.ts` (`docs/RETRIEVAL-PLAN.md`).

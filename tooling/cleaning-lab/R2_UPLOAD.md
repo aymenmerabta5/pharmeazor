@@ -9,7 +9,7 @@ The whole `output/` tree is covered by the `cleaning-output` dataset:
 
 - `documents/` — cleaned Markdown;
 - `structured/` — CSV and JSONL tables;
-- `reports/` and `preview/` — chunk previews and statistics;
+- `reports/` — cleaning, coverage and validation reports;
 - `context/` — chunk context notes, packets and `embed-input.jsonl`;
 - `manifest.jsonl`, `inventory.jsonl`, `excluded.jsonl`.
 
