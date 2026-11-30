@@ -76,3 +76,32 @@ Thumbs.db
 /.ghostinit-staging/
 /.ghostinit.lock
 dependency-lock-evidence.json
+
+# Local editor metadata
+.vscode/
+
+# Retrieval benchmark artifacts (2026-11-29/30).
+# Committed evidence: the four-method set (dense-only, sparse-only, RAG,
+# RAG-graph) and the corrected candidate-recall reports. The exploratory
+# fusion/depth/expansion cells and the duplicate reproduction runs stay on disk
+# for local analysis but are not published; their numbers and commands are in
+# docs/benchmark.md.
+/packages/benchmark/data/v2/experiments/repro-control.jsonl
+/packages/benchmark/data/v2/experiments/repro-control-2.jsonl
+/packages/benchmark/data/v2/experiments/report-repro-control.json
+/packages/benchmark/data/v2/experiments/report-repro-control-2.json
+/packages/benchmark/data/v2/experiments/union-100-20261129.jsonl
+/packages/benchmark/data/v2/experiments/report-union-100-20261129.json
+/packages/benchmark/data/v2/experiments/fate-union-100-20261129.json
+/packages/benchmark/data/v2/experiments/reserved-graph-30-20261129.jsonl
+/packages/benchmark/data/v2/experiments/report-reserved-graph-30-20261129.json
+/packages/benchmark/data/v2/experiments/fate-reserved-graph-30-20261129.json
+/packages/benchmark/data/v2/experiments/reserved-graph-40-10-20261129.jsonl
+/packages/benchmark/data/v2/experiments/report-reserved-graph-40-10-20261129.json
+/packages/benchmark/data/v2/experiments/fate-reserved-graph-40-10-20261129.json
+/packages/benchmark/data/v2/experiments/variants-w1-graph-20261129.jsonl
+/packages/benchmark/data/v2/experiments/report-variants-w1-graph-20261129.json
+/packages/benchmark/data/v2/experiments/fate-variants-w1-graph-20261129.json
+/packages/benchmark/data/v2/experiments/variants-w03-graph-20261129.jsonl
+/packages/benchmark/data/v2/experiments/report-variants-w03-graph-20261129.json
+/packages/benchmark/data/v2/experiments/fate-variants-w03-graph-20261129.json

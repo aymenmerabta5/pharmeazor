@@ -1,0 +1,532 @@
+{
+  "trace": "D:\\MyWork\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\graph-baseline-20261129.jsonl",
+  "gold": "D:\\MyWork\\pharmeazor\\packages\\benchmark\\data\\v2\\gold_evidence.jsonl",
+  "questions": 50,
+  "generated_at": "2026-11-29T16:26:39.169Z",
+  "policies": [
+    {
+      "name": "baseline-rrf",
+      "policy": {
+        "strategy": "rrf",
+        "rrfK": 60,
+        "weights": {
+          "dense": 1,
+          "lexical": 1,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 0,
+        "rerankCandidates": 50,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 50,
+      "candidate_exact_recall@pool": 0.81,
+      "candidate_evidence_recall@pool": 0.81,
+      "delta_evidence_pp": 0,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.7,
+          "candidate_exact_recall@pool": 0.7
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.8666666666666667,
+          "candidate_exact_recall@pool": 0.8666666666666667
+        }
+      },
+      "gained": [],
+      "lost": []
+    },
+    {
+      "name": "rrf-k20",
+      "policy": {
+        "strategy": "rrf",
+        "rrfK": 20,
+        "weights": {
+          "dense": 1,
+          "lexical": 1,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 0,
+        "rerankCandidates": 50,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 50,
+      "candidate_exact_recall@pool": 0.81,
+      "candidate_evidence_recall@pool": 0.81,
+      "delta_evidence_pp": 0,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.7,
+          "candidate_exact_recall@pool": 0.7
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.8666666666666667,
+          "candidate_exact_recall@pool": 0.8666666666666667
+        }
+      },
+      "gained": [],
+      "lost": []
+    },
+    {
+      "name": "rrf-k10",
+      "policy": {
+        "strategy": "rrf",
+        "rrfK": 10,
+        "weights": {
+          "dense": 1,
+          "lexical": 1,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 0,
+        "rerankCandidates": 50,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 50,
+      "candidate_exact_recall@pool": 0.81,
+      "candidate_evidence_recall@pool": 0.81,
+      "delta_evidence_pp": 0,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.7,
+          "candidate_exact_recall@pool": 0.7
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.8666666666666667,
+          "candidate_exact_recall@pool": 0.8666666666666667
+        }
+      },
+      "gained": [],
+      "lost": []
+    },
+    {
+      "name": "lexical-2x",
+      "policy": {
+        "strategy": "rrf",
+        "rrfK": 60,
+        "weights": {
+          "dense": 1,
+          "lexical": 2,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 0,
+        "rerankCandidates": 50,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 50,
+      "candidate_exact_recall@pool": 0.6866666666666665,
+      "candidate_evidence_recall@pool": 0.6866666666666665,
+      "delta_evidence_pp": -12.333333333333352,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.6,
+          "candidate_exact_recall@pool": 0.6
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.6,
+          "candidate_exact_recall@pool": 0.6
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.7444444444444444,
+          "candidate_exact_recall@pool": 0.7444444444444444
+        }
+      },
+      "gained": [],
+      "lost": [
+        {
+          "question_id": "Q-MID-001",
+          "evidence_key": "3e5d0afb1659ebee5a3eed29bcd8a64a3ac96b52264d3dec59f604bd381c1681"
+        },
+        {
+          "question_id": "Q-MID-005",
+          "evidence_key": "16bdefeb2e1223676f02e3b70bea98cd5b64ab6b7f44fc7e38f0328242216942"
+        },
+        {
+          "question_id": "Q-CAW-004",
+          "evidence_key": "1248b20d35edf2601ddc211e992cf48e079a2e59066dc2b20b521f969def50e2"
+        },
+        {
+          "question_id": "Q-CAW-005",
+          "evidence_key": "4a336ed6a7941743893700de8b1228278f9cd20fb323a6fee270562fe3530dde"
+        },
+        {
+          "question_id": "Q-TOS-001",
+          "evidence_key": "861f71417f22a6e74ed2fd8b949e7d3592576b5a1f4451065c9a2c336a8e407b"
+        },
+        {
+          "question_id": "Q-TOS-001",
+          "evidence_key": "c867e2ea5fafe68546c16e305f11cc4368f9e8a1638164e85a22f56f788e662c"
+        },
+        {
+          "question_id": "Q-TOS-006",
+          "evidence_key": "f06e0e5881ebeade49ea62aaeae7111960dcfd29a40c18eecef025fb6495d2c3"
+        },
+        {
+          "question_id": "Q-MID-006",
+          "evidence_key": "f1b62465ddeb6c901055f4b374b6d0f142e7588a8c44014a6be49906154ac6d4"
+        },
+        {
+          "question_id": "Q-TOS-009",
+          "evidence_key": "b854998ef78d6c78d65f4673bbf1b0bdb887f9d23a70933a18f5798e203ea8a6"
+        }
+      ]
+    },
+    {
+      "name": "dense-2x",
+      "policy": {
+        "strategy": "rrf",
+        "rrfK": 60,
+        "weights": {
+          "dense": 2,
+          "lexical": 1,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 0,
+        "rerankCandidates": 50,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 50,
+      "candidate_exact_recall@pool": 0.8233333333333335,
+      "candidate_evidence_recall@pool": 0.8233333333333335,
+      "delta_evidence_pp": 1.333333333333342,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.6,
+          "candidate_exact_recall@pool": 0.6
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.9222222222222223,
+          "candidate_exact_recall@pool": 0.9222222222222223
+        }
+      },
+      "gained": [
+        {
+          "question_id": "Q-GMK-004",
+          "evidence_key": "8da4061257cf0366024c5eb4a79e9a3e4a62aff93d4fa8bb9a080529512b17d2"
+        },
+        {
+          "question_id": "Q-MID-005",
+          "evidence_key": "36887e25398cba5303dabad75e05a8763a3b458c2416910b3c680f79bb6bc733"
+        },
+        {
+          "question_id": "Q-CAW-002",
+          "evidence_key": "e1bc73771b9006a8fbc2fa190fedca5dcf0264ff7fbc9e126f26f90a13af5977"
+        }
+      ],
+      "lost": [
+        {
+          "question_id": "Q-MID-001",
+          "evidence_key": "3e5d0afb1659ebee5a3eed29bcd8a64a3ac96b52264d3dec59f604bd381c1681"
+        },
+        {
+          "question_id": "Q-TOS-001",
+          "evidence_key": "861f71417f22a6e74ed2fd8b949e7d3592576b5a1f4451065c9a2c336a8e407b"
+        },
+        {
+          "question_id": "Q-TOS-009",
+          "evidence_key": "b854998ef78d6c78d65f4673bbf1b0bdb887f9d23a70933a18f5798e203ea8a6"
+        }
+      ]
+    },
+    {
+      "name": "graph-0.5x",
+      "policy": {
+        "strategy": "rrf",
+        "rrfK": 60,
+        "weights": {
+          "dense": 1,
+          "lexical": 1,
+          "graph": 0.5
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 0,
+        "rerankCandidates": 50,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 50,
+      "candidate_exact_recall@pool": 0.8033333333333335,
+      "candidate_evidence_recall@pool": 0.8033333333333335,
+      "delta_evidence_pp": -0.6666666666666599,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.6,
+          "candidate_exact_recall@pool": 0.6
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.888888888888889,
+          "candidate_exact_recall@pool": 0.888888888888889
+        }
+      },
+      "gained": [
+        {
+          "question_id": "Q-GMK-004",
+          "evidence_key": "8da4061257cf0366024c5eb4a79e9a3e4a62aff93d4fa8bb9a080529512b17d2"
+        },
+        {
+          "question_id": "Q-MID-005",
+          "evidence_key": "36887e25398cba5303dabad75e05a8763a3b458c2416910b3c680f79bb6bc733"
+        }
+      ],
+      "lost": [
+        {
+          "question_id": "Q-MID-001",
+          "evidence_key": "3e5d0afb1659ebee5a3eed29bcd8a64a3ac96b52264d3dec59f604bd381c1681"
+        },
+        {
+          "question_id": "Q-TOS-001",
+          "evidence_key": "861f71417f22a6e74ed2fd8b949e7d3592576b5a1f4451065c9a2c336a8e407b"
+        },
+        {
+          "question_id": "Q-TOS-009",
+          "evidence_key": "b854998ef78d6c78d65f4673bbf1b0bdb887f9d23a70933a18f5798e203ea8a6"
+        }
+      ]
+    },
+    {
+      "name": "reserved-graph-10",
+      "policy": {
+        "strategy": "reserved-graph",
+        "rrfK": 60,
+        "weights": {
+          "dense": 1,
+          "lexical": 1,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 10,
+        "rerankCandidates": 60,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 57.28,
+      "candidate_exact_recall@pool": 0.82,
+      "candidate_evidence_recall@pool": 0.82,
+      "delta_evidence_pp": 0.9999999999999898,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.6,
+          "candidate_exact_recall@pool": 0.6
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.9166666666666666,
+          "candidate_exact_recall@pool": 0.9166666666666666
+        }
+      },
+      "gained": [
+        {
+          "question_id": "Q-GMK-004",
+          "evidence_key": "8da4061257cf0366024c5eb4a79e9a3e4a62aff93d4fa8bb9a080529512b17d2"
+        },
+        {
+          "question_id": "Q-MID-005",
+          "evidence_key": "36887e25398cba5303dabad75e05a8763a3b458c2416910b3c680f79bb6bc733"
+        }
+      ],
+      "lost": [
+        {
+          "question_id": "Q-TOS-009",
+          "evidence_key": "b854998ef78d6c78d65f4673bbf1b0bdb887f9d23a70933a18f5798e203ea8a6"
+        }
+      ]
+    },
+    {
+      "name": "reserved-graph-30",
+      "policy": {
+        "strategy": "reserved-graph",
+        "rrfK": 60,
+        "weights": {
+          "dense": 1,
+          "lexical": 1,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 30,
+        "rerankCandidates": 80,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 61.92,
+      "candidate_exact_recall@pool": 0.84,
+      "candidate_evidence_recall@pool": 0.84,
+      "delta_evidence_pp": 2.9999999999999916,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.7,
+          "candidate_exact_recall@pool": 0.7
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.9166666666666666,
+          "candidate_exact_recall@pool": 0.9166666666666666
+        }
+      },
+      "gained": [
+        {
+          "question_id": "Q-GMK-004",
+          "evidence_key": "8da4061257cf0366024c5eb4a79e9a3e4a62aff93d4fa8bb9a080529512b17d2"
+        },
+        {
+          "question_id": "Q-MID-005",
+          "evidence_key": "36887e25398cba5303dabad75e05a8763a3b458c2416910b3c680f79bb6bc733"
+        }
+      ],
+      "lost": []
+    },
+    {
+      "name": "union-100",
+      "policy": {
+        "strategy": "union",
+        "rrfK": 60,
+        "weights": {
+          "dense": 1,
+          "lexical": 1,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 0,
+        "rerankCandidates": 100,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 85.48,
+      "candidate_exact_recall@pool": 0.86,
+      "candidate_evidence_recall@pool": 0.86,
+      "delta_evidence_pp": 4.999999999999993,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.7,
+          "candidate_exact_recall@pool": 0.7
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.95,
+          "candidate_exact_recall@pool": 0.95
+        }
+      },
+      "gained": [
+        {
+          "question_id": "Q-GMK-004",
+          "evidence_key": "8da4061257cf0366024c5eb4a79e9a3e4a62aff93d4fa8bb9a080529512b17d2"
+        },
+        {
+          "question_id": "Q-MID-005",
+          "evidence_key": "36887e25398cba5303dabad75e05a8763a3b458c2416910b3c680f79bb6bc733"
+        },
+        {
+          "question_id": "Q-CAW-002",
+          "evidence_key": "e1bc73771b9006a8fbc2fa190fedca5dcf0264ff7fbc9e126f26f90a13af5977"
+        }
+      ],
+      "lost": []
+    },
+    {
+      "name": "union-130",
+      "policy": {
+        "strategy": "union",
+        "rrfK": 60,
+        "weights": {
+          "dense": 1,
+          "lexical": 1,
+          "graph": 1
+        },
+        "fusionCandidates": 50,
+        "graphReserved": 0,
+        "rerankCandidates": 130,
+        "variantWeight": 1
+      },
+      "candidate_pool_mean": 87.82,
+      "candidate_exact_recall@pool": 0.86,
+      "candidate_evidence_recall@pool": 0.86,
+      "delta_evidence_pp": 4.999999999999993,
+      "per_language": {
+        "ar": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.7,
+          "candidate_exact_recall@pool": 0.7
+        },
+        "en": {
+          "questions": 10,
+          "candidate_evidence_recall@pool": 0.75,
+          "candidate_exact_recall@pool": 0.75
+        },
+        "fr": {
+          "questions": 30,
+          "candidate_evidence_recall@pool": 0.95,
+          "candidate_exact_recall@pool": 0.95
+        }
+      },
+      "gained": [
+        {
+          "question_id": "Q-GMK-004",
+          "evidence_key": "8da4061257cf0366024c5eb4a79e9a3e4a62aff93d4fa8bb9a080529512b17d2"
+        },
+        {
+          "question_id": "Q-MID-005",
+          "evidence_key": "36887e25398cba5303dabad75e05a8763a3b458c2416910b3c680f79bb6bc733"
+        },
+        {
+          "question_id": "Q-CAW-002",
+          "evidence_key": "e1bc73771b9006a8fbc2fa190fedca5dcf0264ff7fbc9e126f26f90a13af5977"
+        }
+      ],
+      "lost": []
+    }
+  ]
+}

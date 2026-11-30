@@ -96,8 +96,14 @@ Reciprocal Rank Fusion combines rank positions rather than raw scores, so the
 two arms do not need comparable score scales:
 
 ```text
-RRF(d) = Σ 1 / (k + rank_i(d))        k = 60
+RRF(d) = Σ_l  w_l · v_l / (k + rank_l(d))        k = 60
 ```
+
+`w_l` is the arm weight (dense, lexical, graph) and `v_l` is `1` for the
+original query and `variantWeight` for an expanded-query list. The sum runs over
+every list that contains `d`. The default weights are all `1`, so the formula
+reduces to the published baseline; the fusion-policy section below exposes the
+weights as environment variables.
 
 ### The generator's reasoning was the biggest lever overall
 
@@ -955,32 +961,41 @@ reranker.
 
 Server-only variables, read by `packages/api/src/adapters/retrieval/config.ts`:
 
-| Variable                          | Default                                             | Meaning                                                                     |
-| --------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------- |
-| `RETRIEVAL_EMBEDDING_URL`         | required                                            | BGE-M3 endpoint, TEI `/embed` or OpenAI `/v1/embeddings`                    |
-| `RETRIEVAL_EMBEDDING_MODE`        | `tei`                                               | `tei` or `openai`                                                           |
-| `RETRIEVAL_EMBEDDING_MODEL`       | `BAAI/bge-m3`                                       | Stored on every chunk; changing it forces re-embedding                      |
-| `RETRIEVAL_EMBEDDING_DIMENSIONS`  | `1024`                                              | Must stay 1024 to match the `halfvec` column                                |
-| `RETRIEVAL_EMBEDDING_API_KEY`     | unset                                               | Sent as `Authorization: Bearer` when set                                    |
-| `RETRIEVAL_EMBEDDING_TIMEOUT_MS`  | `20000`                                             | Per-request timeout                                                         |
-| `RETRIEVAL_EMBEDDING_BATCH_SIZE`  | `16`                                                | Texts per request, capped at 64                                             |
-| `RETRIEVAL_RERANKER_URL`          | unset                                               | TEI `/rerank`; unset returns fusion order                                   |
-| `RETRIEVAL_RERANKER_MODEL`        | `BAAI/bge-reranker-v2-m3`                           | Model name reported in diagnostics                                          |
-| `RETRIEVAL_RERANKER_API_KEY`      | unset                                               | Sent as `Authorization: Bearer` when set                                    |
-| `RETRIEVAL_RERANKER_TIMEOUT_MS`   | `10000`                                             | Per-request timeout, applied to each batch                                  |
-| `RETRIEVAL_RERANKER_BATCH_SIZE`   | `32`                                                | Documents per request, capped at 64; match TEI's `max_client_batch_size`    |
-| `RETRIEVAL_REQUIRE_RERANK`        | `false`                                             | Fail the request instead of degrading                                       |
-| `RETRIEVAL_DEDUPE`                | `true`                                              | Collapse byte-identical normalized text within one artifact or medicine     |
-| `RETRIEVAL_QUERY_VARIANTS`        | `false`                                             | Deterministic Arabic glossary expansion fused with RRF; off by default      |
-| `RETRIEVAL_GRAPH_ENABLED`         | on when Neo4j is configured                         | `false` disables the published-graph arm; `true` requires Neo4j credentials |
-| `RETRIEVAL_GRAPH_TIMEOUT_MS`      | `3000`                                              | Per-transaction Neo4j timeout; a slow graph degrades to hybrid              |
-| `RETRIEVAL_GRAPH_ENTITY_LIMIT`    | `24`                                                | Seed entities matched from the query                                        |
-| `RETRIEVAL_GRAPH_NEIGHBOR_LIMIT`  | `48`                                                | One-hop published neighbours                                                |
-| `RETRIEVAL_GRAPH_EVIDENCE_LIMIT`  | `160`                                               | Text-span evidence rows read from Neo4j                                     |
-| `RETRIEVAL_GRAPH_CHUNK_LIMIT`     | `200`                                               | Chunks each graph bridge may inspect                                        |
-| `RETRIEVAL_GRAPH_CANDIDATE_LIMIT` | `30`                                                | Graph candidates handed to fusion                                           |
-| `RETRIEVAL_EMBEDDING_MODEL_DIR`   | `./tooling/embedding-lab/models/bge-m3`             | Compose-only host path mounted at `/data`                                   |
-| `RETRIEVAL_RERANKER_MODEL_DIR`    | `./tooling/embedding-lab/models/bge-reranker-v2-m3` | Compose-only host path mounted at `/data`                                   |
+| Variable                          | Default                                             | Meaning                                                                      |
+| --------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `RETRIEVAL_EMBEDDING_URL`         | required                                            | BGE-M3 endpoint, TEI `/embed` or OpenAI `/v1/embeddings`                     |
+| `RETRIEVAL_EMBEDDING_MODE`        | `tei`                                               | `tei` or `openai`                                                            |
+| `RETRIEVAL_EMBEDDING_MODEL`       | `BAAI/bge-m3`                                       | Stored on every chunk; changing it forces re-embedding                       |
+| `RETRIEVAL_EMBEDDING_DIMENSIONS`  | `1024`                                              | Must stay 1024 to match the `halfvec` column                                 |
+| `RETRIEVAL_EMBEDDING_API_KEY`     | unset                                               | Sent as `Authorization: Bearer` when set                                     |
+| `RETRIEVAL_EMBEDDING_TIMEOUT_MS`  | `20000`                                             | Per-request timeout                                                          |
+| `RETRIEVAL_EMBEDDING_BATCH_SIZE`  | `16`                                                | Texts per request, capped at 64                                              |
+| `RETRIEVAL_RERANKER_URL`          | unset                                               | TEI `/rerank`; unset returns fusion order                                    |
+| `RETRIEVAL_RERANKER_MODEL`        | `BAAI/bge-reranker-v2-m3`                           | Model name reported in diagnostics                                           |
+| `RETRIEVAL_RERANKER_API_KEY`      | unset                                               | Sent as `Authorization: Bearer` when set                                     |
+| `RETRIEVAL_RERANKER_TIMEOUT_MS`   | `10000`                                             | Per-request timeout, applied to each batch                                   |
+| `RETRIEVAL_RERANKER_BATCH_SIZE`   | `32`                                                | Documents per request, capped at 64; match TEI's `max_client_batch_size`     |
+| `RETRIEVAL_REQUIRE_RERANK`        | `false`                                             | Fail the request instead of degrading                                        |
+| `RETRIEVAL_DEDUPE`                | `true`                                              | Collapse byte-identical normalized text within one artifact or medicine      |
+| `RETRIEVAL_QUERY_VARIANTS`        | `false`                                             | Deterministic Arabic glossary expansion fused with RRF; off by default       |
+| `RETRIEVAL_FUSION_STRATEGY`       | `rrf`                                               | `rrf`, `union`, or `reserved-graph`; defaults reproduce the baseline         |
+| `RETRIEVAL_FUSION_RRF_K`          | `60`                                                | RRF rank constant; lower values sharpen the rank advantage                   |
+| `RETRIEVAL_FUSION_WEIGHT_DENSE`   | `1`                                                 | Rank weight of the dense arm in RRF                                          |
+| `RETRIEVAL_FUSION_WEIGHT_LEXICAL` | `1`                                                 | Rank weight of the lexical arm in RRF                                        |
+| `RETRIEVAL_FUSION_WEIGHT_GRAPH`   | `1`                                                 | Rank weight of the graph arm in RRF                                          |
+| `RETRIEVAL_FUSION_VARIANT_WEIGHT` | `1`                                                 | Rank weight of an expanded-query list in RRF                                 |
+| `RETRIEVAL_FUSION_CANDIDATES`     | `50`                                                | Hybrid candidates kept after fusion, before the rerank pool                  |
+| `RETRIEVAL_GRAPH_RESERVED`        | `0`                                                 | Graph-only candidates appended to the pool under `reserved-graph`            |
+| `RETRIEVAL_RERANK_CANDIDATES`     | `50`                                                | Candidates sent to the reranker; `reserved-graph` requires fusion + reserved |
+| `RETRIEVAL_GRAPH_ENABLED`         | on when Neo4j is configured                         | `false` disables the published-graph arm; `true` requires Neo4j credentials  |
+| `RETRIEVAL_GRAPH_TIMEOUT_MS`      | `3000`                                              | Per-transaction Neo4j timeout; a slow graph degrades to hybrid               |
+| `RETRIEVAL_GRAPH_ENTITY_LIMIT`    | `24`                                                | Seed entities matched from the query                                         |
+| `RETRIEVAL_GRAPH_NEIGHBOR_LIMIT`  | `48`                                                | One-hop published neighbours                                                 |
+| `RETRIEVAL_GRAPH_EVIDENCE_LIMIT`  | `160`                                               | Text-span evidence rows read from Neo4j                                      |
+| `RETRIEVAL_GRAPH_CHUNK_LIMIT`     | `200`                                               | Chunks each graph bridge may inspect                                         |
+| `RETRIEVAL_GRAPH_CANDIDATE_LIMIT` | `30`                                                | Graph candidates handed to fusion                                            |
+| `RETRIEVAL_EMBEDDING_MODEL_DIR`   | `./tooling/embedding-lab/models/bge-m3`             | Compose-only host path mounted at `/data`                                    |
+| `RETRIEVAL_RERANKER_MODEL_DIR`    | `./tooling/embedding-lab/models/bge-reranker-v2-m3` | Compose-only host path mounted at `/data`                                    |
 
 The default enables the arm when `NEO4J_HTTP_URL` is a real URL. An explicit
 `RETRIEVAL_GRAPH_ENABLED=true` without `NEO4J_HTTP_URL`, `NEO4J_USER`, and
@@ -991,6 +1006,57 @@ values are rejected. `NEO4J_DATABASE` defaults to `neo4j`.
 the HTTP ingest path. `retrieval:ingest:vectors` does not read it: the model
 name and revision come from the artifact manifest.
 
+#### Fusion policy
+
+`RETRIEVAL_FUSION_STRATEGY` selects how the arm lists are combined. `rrf` is
+weighted reciprocal-rank fusion truncated to `RETRIEVAL_FUSION_CANDIDATES`;
+`union` is the same scoring without the hybrid truncation, so it is exactly
+`rrf` whenever `RETRIEVAL_FUSION_CANDIDATES >= RETRIEVAL_RERANK_CANDIDATES`.
+It is a depth control, not a second algorithm. `reserved-graph` fuses the
+hybrid lists to `RETRIEVAL_FUSION_CANDIDATES` and then appends up to
+`RETRIEVAL_GRAPH_RESERVED` graph-only candidates, widening the pool rather than
+displacing hybrid slots; it requires
+`RETRIEVAL_RERANK_CANDIDATES >= RETRIEVAL_FUSION_CANDIDATES + RETRIEVAL_GRAPH_RESERVED`
+and fails closed otherwise.
+
+The policy is resolved once when the service is constructed. No request field
+can change a weight, a depth, or a strategy. Measured on the 50-question golden
+set, a 100-candidate pool raises candidate evidence recall from 81.0% to 86.0%
+and lowers evidence R@10 from 64.67% to 59.67% (paired MRR delta −0.0112,
+95% CI [−0.0242, −0.0016]); reserved graph slots are a wash at the top. The
+numbers, per-language split, and intervals are in `docs/benchmark.md`.
+
+The same knobs make the arm ablation explicit. Setting
+`RETRIEVAL_FUSION_WEIGHT_LEXICAL=0` leaves the dense list; setting
+`RETRIEVAL_FUSION_WEIGHT_DENSE=0` leaves the lexical list. On the same 50
+questions, with the same reranker and graph off: dense-only 64.67% evidence
+R@10 / 0.4498 MRR, sparse-only 41.00% / 0.2832, hybrid RAG 62.67% / 0.4477,
+RAG-graph 64.67% / 0.4512. Dense-only is not worse than hybrid within the
+paired interval, and sparse-only returns zero candidates for 5 of 10 Arabic
+questions. This does **not** justify removing the lexical arm: the set contains
+no SKU, lot, code, or exact dosage-string query, which is the case BM25 exists
+for. The table and intervals are in `docs/benchmark.md` §Dense, sparse, RAG and
+RAG-graph.
+
+#### Trace diagnostics
+
+The service records evaluation-only diagnostics on the result; the benchmark
+worker writes them to the trace. They are never returned to the model.
+
+| Field                                | Meaning                                                                                                                                                                                                                           |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fusionStrategy`                     | Policy that produced the list: `rrf`, `union`, or `reserved-graph`.                                                                                                                                                               |
+| `rerankPool`                         | Number of distinct candidates handed to the reranker. It can be below the configured cap when lists overlap.                                                                                                                      |
+| `candidateArms` / `candidate_arms`   | Every arm list as it entered fusion: arm, query variant, chunk id, score, rank.                                                                                                                                                   |
+| `candidateOrder` / `candidate_order` | The reranked pool in order, with the cross-encoder score.                                                                                                                                                                         |
+| `candidateChunkIds`                  | The fused ids before the 12-passage result limit.                                                                                                                                                                                 |
+| `timings`                            | `embeddingMs`, `denseMs`, `lexicalMs`, `graphMs`, `loadMs`, `fusionMs`, `rerankMs`. The arm timings run in parallel and are summed over query variants, so they do not add up to `elapsedMs`; `rerankMs` is on the critical path. |
+
+These fields exist so a fusion policy can be replayed and a regression audited
+without re-running the index. `bun run retrieval:diagnose` reads them to
+classify every gold cluster as `found`, `rerank-loss`, `fusion-loss`, or
+`arm-miss`.
+
 ### What is deliberately deferred
 
 - The golden set and the recall/precision/MRR/nDCG@10 gate are implemented in
@@ -999,6 +1065,7 @@ name and revision come from the artifact manifest.
   next tuning workstream, not a model upgrade.
 - Query reformulation. The agent gets one tool call budget, not a retrieval
   loop; add a second round only when the golden set shows multi-hop misses.
-- Graph retrieval quality has no measured baseline yet. The arm serves the
-  register projection by default; measure it against the hybrid baseline on the
-  golden set before claiming a lift, and see `KG.md` for the coverage limits.
+- Graph retrieval quality now has a measured baseline on the 50-question set:
+  the published arm adds one graph-exclusive gold cluster and is a wash at
+  top-10 under the default policy. See `docs/benchmark.md`; `KG.md` carries the
+  coverage limits.

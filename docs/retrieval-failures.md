@@ -4,11 +4,27 @@
 > (`packages/benchmark/data/v1/retrieval-trace.jsonl`), which is the CI gate
 > fixture and is preserved unchanged. It was recorded before the dense arm's
 > `hnsw.ef_search` fix, so its missing set is not the current pipeline's missing
-> set. Under the current defaults the V2 measurement leaves 13 of 61 references
-> outside candidate@50, across 12 questions; those numbers are in
-> [`benchmark.md`](./benchmark.md) §V2. The per-question causes below still
-> describe the same structural problems (section taxonomy, Arabic coverage,
-> class queries, mirrored sources).
+> set. Under the current defaults (graph on, dedupe on) the V2 measurement
+> leaves 12 of 61 exact references and 12 of 61 evidence clusters outside
+> candidate@50, across 11 questions: 9 clusters are arm misses and 3 were
+> returned by an arm but dropped by fusion. Those numbers are in
+> [`benchmark.md`](./benchmark.md) §V2 and §"Where the gold is lost". The
+> per-question causes below still describe the same structural problems
+> (section taxonomy, Arabic coverage, class queries, mirrored sources).
+
+**Fate terms used above.** An _arm miss_ means no dense, lexical, or graph list
+returned any chunk of the cluster. A _fusion loss_ means at least one arm
+returned it, but it fell outside the fused pool. A _rerank loss_ means it
+reached the pool but the cross-encoder placed it below the top 10. _Found_
+means it reached the reranked top 10. A cluster counts once even when it has
+several mirrored chunks; its best-ranked chunk decides the fate.
+
+The V1 count and the V2 count are not the same measurement. V1 has **14 missing
+exact references** (`14/61`) because it matches one labelled id per reference
+and counts a mirrored copy as a miss. V2 collapses mirrored chunks into
+evidence clusters and re-measures the current pipeline, so it reports **12
+missing clusters across 11 questions**. V2 is not an improvement over V1; it is
+a different denominator on a different trace.
 
 The benchmark's fused candidate list reaches **78.33% Candidate@50 macro** and
 **77.05% micro** (`47/61` references). That leaves **14 of 61 gold references
@@ -344,17 +360,27 @@ compare` now scores both orderings over the same 12 chunks.
 
 The evidence says: fix the index before adding features.
 
+The 2026-11-29/30 cells do not overturn that order, but they add one
+constraint: widening the pool to 100 removes the fusion losses and then loses
+two more clusters to the reranker, and reserved graph slots are a wash at the
+top. Ranking is the binding constraint at the current depth; section boundaries
+and Arabic coverage remain the structural fixes. The Arabic expansion must not
+be fused as a competing full list — it reaches two new clusters and then loses
+Arabic MRR (0.342 → 0.193).
+
 1. **Section taxonomy and chunk overlap (P0).** The chunker packs 4.1-4.9 into
-   chunks labelled `indications`; the same 4.3 text appears in `#0` and `#1`,
-   and the 4.9 overdose text is split across `#2` (start) and `#3`
+   chunks labelled `indications`; **1,196 of 7,245 chunks (16.5%) contain two or
+   more numbered headings**, and the same 4.3 text appears in `#0` and `#1`,
+   while the 4.9 overdose text is split across `#2` (start) and `#3`
    (management). This directly causes `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`,
    `Q-TOS-001`, and `Q-GMK-007`. One section per chunk, or a stored section
    span, is the highest-leverage fix. Do not build section routing on the
    current `section_code`.
 2. **Arabic (P0).** The corpus has `fr` 4,605, `en` 2,640, `ar` 0 chunks. Four
-   of the 13 failures are Arabic. Add Arabic source documents or an Arabic
-   lexical/translation path; do not tune the reranker on Arabic before the
-   corpus has Arabic.
+   of the 13 V1 failures are Arabic, and a sparse-only ablation returns **zero
+   candidates for 5 of 10 Arabic questions**. Add Arabic source documents or an
+   Arabic lexical/translation path; do not tune the reranker on Arabic before
+   the corpus has Arabic.
 3. **Class/abbreviation expansion (P1).** AINS and IEC queries have no product
    name, and the corpus has no class-level document. Expand the class to its
    dossiers by traversing `CLASSIFIED_AS` from `TherapeuticClass` to
