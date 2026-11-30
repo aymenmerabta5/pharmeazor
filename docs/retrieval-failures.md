@@ -297,14 +297,14 @@ understates the safety answer.
 
 ## Cause summary
 
-| Cause                              | Questions                                                                                 | Genuine evidence gap? | Fix                                                                                                |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------- |
-| Arabic corpus gap                  | `Q-CAW-008`, `Q-GMK-007`, `Q-TOS-008` (`Q-TOS-009` is Arabic but metadata-caused)         | 3 of 4                | Add Arabic sources or an Arabic lexical/translation path; do not tune the reranker on Arabic first |
-| Section taxonomy / packed chunks   | `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`, `Q-TOS-001`, `Q-GMK-007`                           | 2 of 5                | One section per chunk; store section spans; deduplicate overlapping chunks                         |
-| Class / abbreviation queries       | `Q-GMK-003`, `Q-GMK-004`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-007`                           | 1 of 5                | Expand AINS/IEC to the class's dossiers through the graph; add class-level evidence                |
-| Near-duplicate / source redundancy | `Q-GMK-001`, `Q-MID-001`, `Q-GMK-004`, `Q-CAW-006`, `Q-CAW-007`                           | 0 of 5                | Collapse near-duplicate chunks; diversify by dossier/source; label equivalent sources              |
-| Metadata / register questions      | `Q-TOS-007`, `Q-TOS-009`                                                                  | 0 of 2                | Answer from structured register rows, not passage recall; use a metadata metric                    |
-| Label / overlap artifact           | `Q-CAW-006`, `Q-TOS-001`, `Q-MID-001`, `Q-GMK-004`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-001` | 0 of 7                | Audit gold labels; include all equivalent chunks; deduplicate before scoring                       |
+| Cause                              | Questions                                                                                 | Genuine evidence gap? | Fix                                                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| Arabic corpus gap                  | `Q-CAW-008`, `Q-GMK-007`, `Q-TOS-008` (`Q-TOS-009` is Arabic but metadata-caused)         | 3 of 4                | Add Arabic sources or an Arabic lexical/translation path; do not tune the reranker on Arabic first    |
+| Section taxonomy / packed chunks   | `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`, `Q-TOS-001`, `Q-GMK-007`                           | 2 of 5                | One section per chunk (`docs/RETRIEVAL-PLAN.md`); store section spans; deduplicate overlapping chunks |
+| Class / abbreviation queries       | `Q-GMK-003`, `Q-GMK-004`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-007`                           | 1 of 5                | Expand AINS/IEC to the class's dossiers through the graph; add class-level evidence                   |
+| Near-duplicate / source redundancy | `Q-GMK-001`, `Q-MID-001`, `Q-GMK-004`, `Q-CAW-006`, `Q-CAW-007`                           | 0 of 5                | Collapse near-duplicate chunks; diversify by dossier/source; label equivalent sources                 |
+| Metadata / register questions      | `Q-TOS-007`, `Q-TOS-009`                                                                  | 0 of 2                | Answer from structured register rows, not passage recall; use a metadata metric                       |
+| Label / overlap artifact           | `Q-CAW-006`, `Q-TOS-001`, `Q-MID-001`, `Q-GMK-004`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-001` | 0 of 7                | Audit gold labels; include all equivalent chunks; deduplicate before scoring                          |
 
 The counts overlap because one question can have several causes. The important
 split is: **4 genuine questions / 5 references** (`Q-CAW-008`, `Q-GMK-007`,
@@ -369,13 +369,19 @@ be fused as a competing full list — it reaches two new clusters and then loses
 Arabic MRR (0.342 → 0.193).
 
 1. **Section taxonomy and chunk overlap (P0).** The chunker packs 4.1-4.9 into
-   chunks labelled `indications`; **1,196 of 7,245 chunks (16.5%) contain two or
-   more numbered headings**, and the same 4.3 text appears in `#0` and `#1`,
-   while the 4.9 overdose text is split across `#2` (start) and `#3`
-   (management). This directly causes `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`,
-   `Q-TOS-001`, and `Q-GMK-007`. One section per chunk, or a stored section
-   span, is the highest-leverage fix. Do not build section routing on the
-   current `section_code`.
+   chunks labelled `indications`. Measured on the committed `embed-input.jsonl`
+   (7,245 chunks): **1,490 (20.6%) contain two or more distinct numbered
+   Markdown headings**, and **537 (7.4%) span two different top-level section
+   numbers**. 245 chunks carry the SmPC 4.8 ADR-reporting block and **223 of
+   them (91%) are labelled `indications`** instead of `adverse_effects`. The
+   same 4.3 text appears in `#0` and `#1`, while the 4.9 overdose text is split
+   across `#2` (start) and `#3` (management). This directly causes
+   `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`, `Q-TOS-001`, and `Q-GMK-007`. One
+   section per chunk is the highest-leverage fix; the full plan is
+   [`docs/RETRIEVAL-PLAN.md`](./RETRIEVAL-PLAN.md). Do not build section
+   routing on the current `section_code`. No committed question asks how to
+   report a suspected adverse reaction, which is why 223 mislabelled chunks
+   stayed invisible to the gate; the plan adds that question set.
 2. **Arabic (P0).** The corpus has `fr` 4,605, `en` 2,640, `ar` 0 chunks. Four
    of the 13 V1 failures are Arabic, and a sparse-only ablation returns **zero
    candidates for 5 of 10 Arabic questions**. Add Arabic source documents or an

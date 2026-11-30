@@ -508,6 +508,17 @@ No labels required, and they catch drift that a static golden set cannot:
 
 Each step is measurable on its own. Do not combine steps.
 
+The chunker is the exception, and it is first. `chunk.ts` packs heading
+groups into 4,096-character windows and then labels each window with its
+dominant section, so 1,490 of 7,245 chunks carry more than one numbered
+heading and 223 of the 245 chunks holding the SmPC 4.8 ADR-reporting block
+are labelled `indications`. Every later stage sits on that index.
+[`docs/RETRIEVAL-PLAN.md`](./RETRIEVAL-PLAN.md) is the single-chunker plan:
+deletions, the v2 algorithm, contextual-retrieval changes, the Arabic
+layers, and the per-phase gates. Steps 1–4 below describe the target
+pipeline; the plan describes how the current one gets there without
+measuring the defect as if it were the change.
+
 1. **Index.** `pgvector` + BM25 postings schema, structure-aware chunking, stable
    chunk IDs and content hashes, incremental re-embedding.
 2. **Baseline retrieval.** Dense + lexical + RRF, no reranker. Build the golden
