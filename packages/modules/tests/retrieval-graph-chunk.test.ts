@@ -571,11 +571,13 @@ describe("graph-evidence-v1 compatibility", () => {
   it("does not mistake the graph diagnostic id for a hybrid lookup key", () => {
     const hybrid = chunkMarkdownDocument(DOCUMENT, PACKED_MARKDOWN);
     const graph = chunk(PACKED_MARKDOWN);
+    const graphUnit = graph.textUnits[0]!;
 
-    expect(hybrid).toHaveLength(1);
-    expect(hybrid[0]?.chunkId).toBe(graph.textUnits[0]?.legacyChunkId);
-    expect(hybrid[0]?.content).not.toBe(graph.textUnits[0]?.content);
-    expect(graph.textUnits[0]?.textUnitId).not.toBe(hybrid[0]?.chunkId);
+    expect(hybrid).toHaveLength(4);
+    const hybridMatch = hybrid.find((chunk) => chunk.chunkId === graphUnit.legacyChunkId);
+    expect(hybridMatch).toBeDefined();
+    expect(hybridMatch?.content).not.toBe(graphUnit.content);
+    expect(graphUnit.textUnitId).not.toBe(graphUnit.legacyChunkId);
   });
 
   it("changes identity when chunking configuration changes", () => {

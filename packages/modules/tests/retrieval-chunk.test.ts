@@ -73,29 +73,29 @@ describe("markdown chunking", () => {
     expect(sectionCodeForHeading("Something unmapped")).toBe("other");
   });
 
-  it("packs small sections into one chunk and keeps every section code", () => {
+  it("keeps one chunk per canonical section", () => {
     const chunks = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
-    expect(chunks).toHaveLength(1);
-    expect(chunks[0]).toMatchObject({
-      chunkId: "ART_MED031_RCP#denomination-0#0",
-      sectionCode: "denomination",
-      sectionCodes: ["denomination", "indications", "dosage", "contraindications"],
-    });
-    expect(chunks[0]?.content).toContain("### Adultes");
-    expect(chunks[0]?.content).toContain("500 mg à 1 g par prise");
-  });
-
-  it("keeps one chunk per section when packing is disabled", () => {
-    const chunks = chunkMarkdownDocument(DOCUMENT, MARKDOWN, { minGroupChars: 0 });
     expect(chunks.map((chunk) => chunk.sectionCode)).toEqual([
       "denomination",
       "indications",
       "dosage",
       "contraindications",
     ]);
+    for (const chunk of chunks) {
+      expect(chunk.sectionMixed).toBe(false);
+      expect(chunk.sectionCodes).toEqual([chunk.sectionCode]);
+      expect(chunk.sectionSource).toBe("heading");
+      expect(chunk.sectionConfidence).toBe(1);
+    }
+  });
+
+  it("keeps an unmapped subheading inside its parent section", () => {
+    const chunks = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
     const dosage = chunks.find((chunk) => chunk.sectionCode === "dosage");
     expect(dosage?.sectionHeading).toBe("4.2 Posologie et mode d'administration");
-    expect(dosage?.sectionPath).toBe("4.2 Posologie et mode d'administration");
+    expect(dosage?.sectionPath).toBe(
+      "Résumé des caractéristiques du produit > 4.2 Posologie et mode d'administration > Adultes",
+    );
     expect(dosage?.content).toContain("### Adultes");
     expect(dosage?.content).toContain("500 mg à 1 g par prise");
   });
@@ -119,23 +119,24 @@ describe("markdown chunking", () => {
       "## Posologie",
       "Deuxième posologie.",
     ].join("\n\n");
-    const chunks = chunkMarkdownDocument(DOCUMENT, markdown, { minGroupChars: 0 });
+    const chunks = chunkMarkdownDocument(DOCUMENT, markdown);
     expect(chunks.map((chunk) => chunk.chunkId)).toEqual([
       "ART_MED031_RCP#dosage-0#0",
       "ART_MED031_RCP#dosage-1#0",
     ]);
   });
 
-  it("splits an oversized section and stays under the ceiling", () => {
+  it("splits an oversized section under the token ceiling", () => {
     const paragraph = "La dose maximale est de 3 g par jour chez l'adulte. ".repeat(40);
     const chunks = chunkMarkdownDocument(DOCUMENT, `## Posologie\n\n${paragraph}`, {
-      maxChars: 600,
-      overlapChars: 60,
+      targetTokens: 120,
+      maxTokens: 160,
+      overlapTokens: 20,
     });
     expect(chunks.length).toBeGreaterThan(1);
-    expect(chunks.every((chunk) => chunk.content.length <= 600)).toBe(true);
+    expect(chunks.every((chunk) => chunk.tokenEstimate <= 160)).toBe(true);
+    expect(chunks.every((chunk) => chunk.content.startsWith("## Posologie"))).toBe(true);
     expect(chunks.map((chunk) => chunk.ordinal)).toEqual(chunks.map((_, index) => index));
-    expect(chunks.every((chunk) => chunk.tokenEstimate > 0)).toBe(true);
   });
 
   it("prefixes each chunk with a document-aware fallback note", () => {
@@ -165,13 +166,20 @@ describe("markdown chunking", () => {
     expect(contextKeyFor("ART", "texte")).not.toBe(contextKeyFor("AUTRE", "texte"));
   });
 
-  it("rejects an invalid chunk window", () => {
-    expect(() => chunkMarkdownDocument(DOCUMENT, MARKDOWN, { maxChars: 100 })).toThrow(
-      "maxChars must be an integer of at least 400",
+  it("rejects an invalid chunk budget", () => {
+    expect(() => chunkMarkdownDocument(DOCUMENT, MARKDOWN, { targetTokens: 50 })).toThrow(
+      "at least 100",
     );
     expect(() =>
-      chunkMarkdownDocument(DOCUMENT, MARKDOWN, { maxChars: 400, overlapChars: 400 }),
-    ).toThrow("below maxChars");
+      chunkMarkdownDocument(DOCUMENT, MARKDOWN, { targetTokens: 300, maxTokens: 200 }),
+    ).toThrow("at least targetTokens");
+    expect(() =>
+      chunkMarkdownDocument(DOCUMENT, MARKDOWN, {
+        targetTokens: 300,
+        maxTokens: 300,
+        overlapTokens: 300,
+      }),
+    ).toThrow("below targetTokens");
   });
 });
 
@@ -182,18 +190,17 @@ describe("chunk identity", () => {
     expect(chunk?.legacyChunkId).toBe(chunk?.chunkId);
     expect(chunk?.chunkUid).toMatch(/^[0-9a-f]{64}$/);
     expect(chunk?.documentUid).toMatch(/^[0-9a-f]{64}$/);
-    expect(chunk?.identityVersion).toBe("chunk-identity-v1");
+    expect(chunk?.identityVersion).toBe("chunk-identity-v2");
   });
 
   it("is stable when a chunk only moves inside the document", () => {
-    const before = chunkMarkdownDocument(DOCUMENT, MARKDOWN, { minGroupChars: 0 });
+    const before = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
     const after = chunkMarkdownDocument(
       DOCUMENT,
       MARKDOWN.replace(
         "## 1. Dénomination du médicament",
         "## Posologie\n\nUne posologie introductive distincte.\n\n## 1. Dénomination du médicament",
       ),
-      { minGroupChars: 0 },
     );
     const dosageBefore = before.find(
       (chunk) => chunk.sectionCode === "dosage" && chunk.content.includes("500 mg à 1 g"),
@@ -208,11 +215,10 @@ describe("chunk identity", () => {
   });
 
   it("changes when the text of the chunk changes", () => {
-    const before = chunkMarkdownDocument(DOCUMENT, MARKDOWN, { minGroupChars: 0 });
+    const before = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
     const after = chunkMarkdownDocument(
       DOCUMENT,
       MARKDOWN.replace("jusqu'à 3 g par jour", "jusqu'à 4 g par jour"),
-      { minGroupChars: 0 },
     );
     const dosageBefore = before.find((chunk) => chunk.sectionCode === "dosage");
     const dosageAfter = after.find((chunk) => chunk.sectionCode === "dosage");
@@ -236,39 +242,163 @@ describe("chunk identity", () => {
     const chunks = chunkMarkdownDocument(
       DOCUMENT,
       `## Posologie\n\n${passage}\n\n## Posologie\n\n${passage}`,
-      { minGroupChars: 0, maxChars: 600, overlapChars: 0 },
+      { targetTokens: 120, maxTokens: 160, overlapTokens: 0 },
     );
     expect(chunks.length).toBeGreaterThan(1);
     expect(new Set(chunks.map((chunk) => chunk.chunkUid)).size).toBe(chunks.length);
   });
+});
 
-  it("records whether a packed chunk mixes distinct sections", () => {
-    const [packed] = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
-    expect(packed?.sectionMixed).toBe(true);
-    expect(packed?.sectionSource).toBe("heading");
-    expect(packed?.sectionConfidence).toBeGreaterThan(0);
-    expect(packed?.sectionConfidence).toBeLessThanOrEqual(1);
-
-    const strict = chunkMarkdownDocument(DOCUMENT, MARKDOWN, {
-      minGroupChars: 0,
-      packAcrossSections: false,
-    });
-    expect(strict.every((chunk) => chunk.sectionMixed === false)).toBe(true);
-    expect(strict.map((chunk) => chunk.sectionCode)).toEqual([
-      "denomination",
-      "indications",
-      "dosage",
-      "contraindications",
+describe("section boundaries", () => {
+  it("gives the adverse reaction reporting block its own chunk", () => {
+    const markdown = [
+      "## 4.8 Effets indésirables",
+      "Les effets indésirables les plus fréquents sont les nausées.",
+      "### Déclaration des effets indésirables",
+      "Les professionnels de santé déclarent toute suspicion au centre régional de pharmacovigilance.",
+      "## 4.9 Surdosage",
+      "Un surdosage massif expose à une hépatotoxicité.",
+    ].join("\n\n");
+    const chunks = chunkMarkdownDocument(DOCUMENT, markdown);
+    expect(chunks.map((chunk) => chunk.sectionCode)).toEqual([
+      "adverse_effects",
+      "adverse_effects",
+      "overdose",
     ]);
+    const reporting = chunks[1]!;
+    expect(reporting.sectionHeading).toBe("Déclaration des effets indésirables");
+    expect(reporting.content).toContain("pharmacovigilance");
+    expect(reporting.content).not.toContain("Surdosage");
+    expect(chunks[2]?.content).not.toContain("pharmacovigilance");
   });
 
-  it("does not pack a small section into a different section when packing is strict", () => {
-    const chunks = chunkMarkdownDocument(DOCUMENT, MARKDOWN, {
-      packAcrossSections: false,
+  it("never merges a small section into its neighbour", () => {
+    const markdown = [
+      "## 1. Dénomination du médicament",
+      "Paracétamol 500 mg, comprimé.",
+      "## 4.1 Indications thérapeutiques",
+      "Douleur légère.",
+      "## 4.2 Posologie et mode d'administration",
+      "500 mg par prise.",
+      "## 4.3 Contre-indications",
+      "Insuffisance hépatique sévère.",
+    ].join("\n\n");
+    const chunks = chunkMarkdownDocument(DOCUMENT, markdown);
+    expect(chunks).toHaveLength(4);
+    expect(chunks.every((chunk) => chunk.sectionMixed === false)).toBe(true);
+  });
+
+  it("does not let a stale mapped ancestor swallow later numbered sections", () => {
+    // The cleaned DailyMed labels lost their `## 8` and `## 12` headings, so
+    // every `### N.M` sits directly under the boxed warning. A numbered
+    // subsection may not inherit that code: one chunk must not span 8 and 12.
+    const markdown = [
+      "# CELECOXIB CAPSULE",
+      "## WARNING: RISK OF SERIOUS CARDIOVASCULAR AND GASTROINTESTINAL",
+      "Warnings text.",
+      "### 8.3 Females and Males of Reproductive Potential",
+      "Fertility text.",
+      "### 12.1 Mechanism of Action",
+      "Mechanism text.",
+    ].join("\n\n");
+    const chunks = chunkMarkdownDocument(DOCUMENT, markdown);
+    const withFertility = chunks.find((chunk) => chunk.content.includes("Fertility text."));
+    const withMechanism = chunks.find((chunk) => chunk.content.includes("Mechanism text."));
+    expect(withFertility?.chunkUid).not.toBe(withMechanism?.chunkUid);
+    expect(withFertility?.content).not.toContain("Mechanism text.");
+    expect(withMechanism?.content).not.toContain("Fertility text.");
+    expect([withFertility?.sectionCode, withMechanism?.sectionCode]).toEqual(["other", "other"]);
+  });
+
+  it("keeps numbered patient-notice sections apart when both headings are unmapped", () => {
+    const markdown = [
+      "# NOTICE",
+      "## 1 QU'EST-CE QUE LE MEDICAMENT",
+      "Première réponse.",
+      "## 2 QUELLES SONT LES INFORMATIONS",
+      "Deuxième réponse.",
+    ].join("\n\n");
+    const chunks = chunkMarkdownDocument(DOCUMENT, markdown);
+    expect(chunks.map((chunk) => chunk.sectionCode)).toEqual(["other", "other"]);
+    expect(chunks[0]?.content).not.toContain("Deuxième réponse.");
+    expect(chunks[1]?.content).not.toContain("Première réponse.");
+  });
+
+  it("inherits a numbered subsection from the mapped parent in the same section", () => {
+    const markdown = [
+      "## 5 WARNINGS AND PRECAUTIONS",
+      "### 5.1 Cardiovascular Thrombotic Events",
+      "Cardiovascular text.",
+      "## 6 ADVERSE REACTIONS",
+      "### 6.1 Clinical Trials Experience",
+      "Adverse text.",
+    ].join("\n\n");
+    const chunks = chunkMarkdownDocument(DOCUMENT, markdown);
+    expect(chunks.map((chunk) => chunk.sectionCode)).toEqual(["warnings", "adverse_effects"]);
+    expect(chunks[0]?.content).toContain("5.1 Cardiovascular");
+    expect(chunks[0]?.content).not.toContain("Adverse text.");
+  });
+
+  it("treats a dosing range heading as part of the dosage section", () => {
+    const markdown = [
+      "## 2 DOSAGE AND ADMINISTRATION",
+      "### 10.1 to 12.5",
+      "Ten to twelve text.",
+      "### 28.1 to 33",
+      "Twenty-eight text.",
+    ].join("\n\n");
+    const chunks = chunkMarkdownDocument(DOCUMENT, markdown);
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]?.sectionCode).toBe("dosage");
+    expect(chunks[0]?.content).toContain("Ten to twelve text.");
+    expect(chunks[0]?.content).toContain("Twenty-eight text.");
+  });
+
+  it("promotes a flattened 4.9 heading and isolates the reporting block", () => {
+    const markdown = [
+      "## 4.8 Effets indésirables",
+      "Nausées et vertiges. Déclaration des effets indésirables suspectés : Centre National de Pharmacovigilance, cnpm@example.dz 4.9. Surdosage (symptômes, conduite d'urgence) Un surdosage expose à une hépatotoxicité.",
+    ].join("\n\n");
+    const chunks = chunkMarkdownDocument(DOCUMENT, markdown);
+    expect(chunks.map((chunk) => chunk.sectionCode)).toEqual([
+      "adverse_effects",
+      "adverse_effects",
+      "overdose",
+    ]);
+    const reporting = chunks.find((chunk) => chunk.content.includes("cnpm@example.dz"));
+    const overdose = chunks.find((chunk) => chunk.content.includes("hépatotoxicité"));
+    expect(reporting?.content).not.toContain("hépatotoxicité");
+    expect(overdose?.content).not.toContain("cnpm@example.dz");
+    expect(reporting?.sectionHeading).toBe("Déclaration des effets indésirables suspectés");
+    expect(overdose?.sectionHeading).toContain("4.9");
+  });
+});
+
+describe("tables", () => {
+  it("repeats the table header on every part and keeps every row once", () => {
+    const header = "| Substance | Dose | Population | Voie |";
+    const separator = "| --- | --- | --- | --- |";
+    const rows = Array.from(
+      { length: 12 },
+      (_, index) =>
+        `| substance-${index + 1}-long-name | ${100 + index} mg | adulte insuffisance renale | orale |`,
+    );
+    const table = [header, separator, ...rows].join("\n");
+    const chunks = chunkMarkdownDocument(DOCUMENT, `## Posologie\n\n${table}`, {
+      targetTokens: 120,
+      maxTokens: 160,
+      overlapTokens: 20,
     });
-    const indications = chunks.find((chunk) => chunk.sectionCode === "indications");
-    expect(indications?.sectionCodes).toEqual(["indications"]);
-    expect(indications?.sectionMixed).toBe(false);
+
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) {
+      expect(chunk.content).toContain(header);
+      expect(chunk.content).toContain(separator);
+    }
+    const emitted = chunks
+      .flatMap((chunk) => chunk.content.split("\n"))
+      .filter((line) => line.startsWith("| substance-"));
+    expect(emitted).toEqual(rows);
   });
 });
 

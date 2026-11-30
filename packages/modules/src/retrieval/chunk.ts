@@ -4,9 +4,11 @@ import { createHash } from "node:crypto";
  * Structure-aware Markdown chunking for the clinical corpus.
  *
  * The cleaner already produced Markdown with a real heading hierarchy. The
- * chunker keeps that hierarchy, packs consecutive subsections of one document
- * section into chunks of 512-1024 tokens, and only falls back to a character
- * window when a single section is oversized.
+ * chunker keeps that hierarchy: one canonical section per chunk, split into
+ * parts of roughly 800 tokens with a hard 1,024-token ceiling and a 100-token
+ * overlap when a single section is larger. It never packs two sections into
+ * one chunk, so a chunk labelled `indications` cannot contain
+ * contraindications, and `sectionMixed` is always false.
  *
  * Four identities are kept apart on purpose:
  *
@@ -63,9 +65,9 @@ export interface ChunkDraft {
   readonly legacyChunkId: string;
   readonly identityVersion: string;
   readonly artifactId: string;
-  /** Primary section code: the first mapped code in the packed chunk. */
+  /** The one canonical section code this chunk belongs to. */
   readonly sectionCode: string;
-  /** Every section code the packed chunk covers, in document order. */
+  /** Always exactly `[sectionCode]`; kept for schema and query compatibility. */
   readonly sectionCodes: readonly string[];
   readonly sectionHeading: string;
   readonly sectionPath: string;
@@ -73,7 +75,7 @@ export interface ChunkDraft {
   readonly sectionSource: "heading" | "fallback";
   /** Fraction of packed segments that carried a mapped heading (0..1). */
   readonly sectionConfidence: number;
-  /** True when the packed chunk spans more than one mapped section code. */
+  /** Always false since chunk-identity-v2: one chunk never spans two sections. */
   readonly sectionMixed: boolean;
   readonly ordinal: number;
   readonly content: string;
@@ -89,32 +91,34 @@ export interface ChunkDraft {
 }
 
 export interface ChunkingOptions {
-  /** Soft maximum characters per chunk. Defaults to 4,096 (~1,024 tokens). */
-  readonly maxChars?: number;
-  /** Overlap between adjacent character windows. Defaults to 15% of max. */
-  readonly overlapChars?: number;
+  /** Soft target chunk size in tokens. Defaults to 800. */
+  readonly targetTokens?: number;
+  /** Hard ceiling in tokens; no part exceeds it. Defaults to 1,024. */
+  readonly maxTokens?: number;
+  /** Overlap in tokens between adjacent parts of one section. Defaults to 100. */
+  readonly overlapTokens?: number;
+  /**
+   * Characters per token used by the budget. Defaults to 2.4: the measured
+   * p99 of the BGE-M3 tokenizer over this corpus is 0.417 tokens per French
+   * character, so 2.4 keeps the ceiling even for dense tables. The tokenizer
+   * remains the authority; `retrieval:chunks:preview` output is re-counted
+   * with it before a baseline is accepted.
+   */
+  readonly charsPerToken?: number;
   /**
    * Model-written context notes keyed by `contextKey`. A missing note falls
    * back to the deterministic document note.
    */
   readonly contextNotes?: ReadonlyMap<string, string>;
-  /** Sections smaller than this are packed into a neighbour. Defaults to 800. */
-  readonly minGroupChars?: number;
-  /**
-   * Legacy packing merges a small section into its predecessor even when the
-   * canonical section code changes, which is why a chunk labelled
-   * `indications` can contain contraindications. Set this to `false` to pack
-   * only within one canonical code. Defaults to `true` so the committed
-   * corpus stays byte-compatible until it is re-embedded.
-   */
-  readonly packAcrossSections?: boolean;
 }
 
-const DEFAULT_MAX_CHARS = 4_096;
-const DEFAULT_MIN_GROUP_CHARS = 800;
+const DEFAULT_TARGET_TOKENS = 800;
+const DEFAULT_MAX_TOKENS = 1_024;
+const DEFAULT_OVERLAP_TOKENS = 100;
+const DEFAULT_CHARS_PER_TOKEN = 2.4;
 
 /** Bump when the document/chunk identity recipe changes. */
-export const CHUNK_IDENTITY_VERSION = "chunk-identity-v1" as const;
+export const CHUNK_IDENTITY_VERSION = "chunk-identity-v2" as const;
 
 /**
  * Version markers for helpers shared with the graph profile. Bump the relevant
@@ -139,10 +143,18 @@ interface Segment {
 }
 
 interface Group {
+  readonly code: string;
+  /** First mapped heading above the group: the top-level section it belongs to. */
+  readonly topId: string;
+  /** Top-level section number the group belongs to, when the heading carries one. */
+  readonly topNumber: string | null;
+  readonly sectionHeading: string;
   readonly segments: readonly Segment[];
-  /** One heading path per source section that was packed into this group. */
-  readonly headingPaths: readonly string[];
-  readonly chars: number;
+  readonly headingPath: string;
+  /** Longest heading path common to every segment in the group. */
+  readonly pathFrames: readonly HeadingFrame[];
+  /** Reporting blocks never merge with their neighbours. */
+  readonly ownChunk: boolean;
 }
 
 const INJECTION_PATTERNS: readonly RegExp[] = [
@@ -216,23 +228,29 @@ export function chunkMarkdownDocument(
   markdown: string,
   options: ChunkingOptions = {},
 ): ChunkDraft[] {
-  const maxChars = options.maxChars ?? DEFAULT_MAX_CHARS;
-  const overlapChars = options.overlapChars ?? Math.max(0, Math.floor(maxChars * 0.15));
-  const minGroupChars = options.minGroupChars ?? DEFAULT_MIN_GROUP_CHARS;
-  if (!Number.isInteger(maxChars) || maxChars < 400) {
-    throw new Error("Chunk maxChars must be an integer of at least 400");
+  const targetTokens = options.targetTokens ?? DEFAULT_TARGET_TOKENS;
+  const maxTokens = options.maxTokens ?? DEFAULT_MAX_TOKENS;
+  const overlapTokens = options.overlapTokens ?? DEFAULT_OVERLAP_TOKENS;
+  const charsPerToken = options.charsPerToken ?? DEFAULT_CHARS_PER_TOKEN;
+  if (!Number.isInteger(targetTokens) || targetTokens < 100) {
+    throw new Error("Chunk targetTokens must be an integer of at least 100");
   }
-  if (!Number.isInteger(overlapChars) || overlapChars < 0 || overlapChars >= maxChars) {
-    throw new Error("Chunk overlapChars must be a non-negative integer below maxChars");
+  if (!Number.isInteger(maxTokens) || maxTokens < targetTokens) {
+    throw new Error("Chunk maxTokens must be an integer of at least targetTokens");
+  }
+  if (!Number.isInteger(overlapTokens) || overlapTokens < 0 || overlapTokens >= targetTokens) {
+    throw new Error("Chunk overlapTokens must be a non-negative integer below targetTokens");
+  }
+  if (!Number.isFinite(charsPerToken) || charsPerToken <= 0) {
+    throw new Error("Chunk charsPerToken must be a positive number");
   }
 
   const body = sanitizeRetrievalText(stripFrontMatter(markdown));
   const segments = splitIntoSegments(body);
-  const groups = packGroups(
+  const groups = balanceGroups(
     groupSegments(segments, document.title),
-    maxChars,
-    Math.min(minGroupChars, maxChars),
-    options.packAcrossSections ?? true,
+    targetTokens,
+    charsPerToken,
   );
   const documentUid = documentUidFor(document);
   const occurrences = new Map<string, number>();
@@ -240,21 +258,21 @@ export function chunkMarkdownDocument(
   const chunks: ChunkDraft[] = [];
 
   for (const group of groups) {
-    const codes = uniqueCodes(group.segments);
-    const primary = codes.find((code) => code !== "other") ?? "other";
+    const primary = group.code;
     const occurrence = occurrences.get(primary) ?? 0;
     occurrences.set(primary, occurrence + 1);
-    const sectionPath = group.headingPaths.join(" | ") || document.title;
-    const sectionHeading = groupSectionHeading(group, document.title);
-    const mappedSegments = group.segments.filter(
-      (segment) => deepestMappedCode(segment.frames) !== "other",
-    ).length;
-    const mappedRatio = group.segments.length === 0 ? 0 : mappedSegments / group.segments.length;
-    const sectionSource: "heading" | "fallback" =
-      group.headingPaths.length > 0 && primary !== "other" ? "heading" : "fallback";
-    const sectionConfidence = primary === "other" ? Math.min(mappedRatio, 0.3) : mappedRatio;
-    const sectionMixed = codes.filter((code) => code !== "other").length > 1;
-    const parts = splitBody(groupText(group), maxChars, overlapChars);
+    const sectionPath = group.headingPath || document.title;
+    const sectionHeading = group.sectionHeading;
+    const sectionSource: "heading" | "fallback" = primary === "other" ? "fallback" : "heading";
+    const sectionConfidence = primary === "other" ? 0.3 : 1;
+    // One group is one mapped heading, so every segment in it has the same
+    // code. Assert it instead of reporting a mixed chunk we never want to
+    // produce again.
+    const codes = new Set(group.segments.map((segment) => groupCode(segment)));
+    if (codes.size > 1) {
+      throw new Error(`Chunk group ${sectionPath} mixes sections ${[...codes].join(", ")}`);
+    }
+    const parts = splitGroup(group, targetTokens, maxTokens, overlapTokens, charsPerToken);
 
     for (let ordinal = 0; ordinal < parts.length; ordinal += 1) {
       const content = parts[ordinal]!;
@@ -275,19 +293,19 @@ export function chunkMarkdownDocument(
         identityVersion: CHUNK_IDENTITY_VERSION,
         artifactId: document.artifactId,
         sectionCode: primary,
-        sectionCodes: codes,
+        sectionCodes: [primary],
         sectionHeading,
         sectionPath,
         sectionSource,
         sectionConfidence,
-        sectionMixed,
+        sectionMixed: false,
         ordinal,
         content,
         contextNote,
         contextualizedContent,
         contentHash: sha256(contextualizedContent),
         contextKey,
-        tokenEstimate: Math.ceil(content.length / 4),
+        tokenEstimate: estimateTokens(content, charsPerToken),
         injectionRisk: detectRetrievalInjection(content),
       });
     }
@@ -342,86 +360,349 @@ function splitIntoSegments(markdown: string): Segment[] {
     const text = sanitizeRetrievalText(markdown);
     if (text) segments.push({ frames: [], headingLine: "", body: text });
   }
-  return segments;
+  const allocateId = () => {
+    const id = nextHeadingId;
+    nextHeadingId += 1;
+    return id;
+  };
+  return segments.flatMap((segment) => promoteInlineSections(segment, allocateId));
+}
+
+interface InlineBoundary {
+  readonly start: number;
+  readonly bodyStart: number;
+  readonly level: number;
+  readonly title: string;
+  readonly code: string;
 }
 
 /**
- * Pick the heading level that actually divides the document. A lone H1 title
- * does not count, so a SmPC with one title and thirty H2 sections groups by H2
- * while a DailyMed label with twelve H1 sections groups by H1.
+ * The cleaner sometimes leaves a section heading inside a paragraph: ANPP
+ * SmPCs flatten `4.9 Surdosage` and the pharmacovigilance contact block into
+ * the 4.8 body. Promote only headings whose title maps to a canonical code,
+ * and only when they are not a `voir rubrique 4.4` cross-reference. Everything
+ * after the promoted heading becomes its own segment, so a chunk labelled
+ * `adverse_effects` cannot answer with overdose text.
  */
-function groupLevelFor(segments: readonly Segment[]): number | null {
-  const distinct = new Map<number, Set<string>>();
-  for (const segment of segments) {
-    for (const frame of segment.frames) {
-      const set = distinct.get(frame.level) ?? new Set<string>();
-      set.add(frame.text);
-      distinct.set(frame.level, set);
-    }
+function promoteInlineSections(segment: Segment, allocateId: () => number): Segment[] {
+  const boundaries = findInlineBoundaries(segment);
+  if (boundaries.length === 0) return [segment];
+  const parts: Segment[] = [];
+  const prefix = segment.body.slice(0, boundaries[0]!.start).trim();
+  if (prefix) {
+    parts.push({ ...segment, body: prefix });
   }
-  const levels = [...distinct.keys()].sort((a, b) => a - b);
-  for (const level of levels) {
-    if ((distinct.get(level)?.size ?? 0) >= 2) return level;
+  const stack = segment.frames.filter((frame) => frame.level < boundaries[0]!.level);
+  const base = stack.length > 0 ? [...stack] : [...segment.frames];
+  for (let index = 0; index < boundaries.length; index += 1) {
+    const boundary = boundaries[index]!;
+    while (stack.length > 0 && stack.at(-1)!.level >= boundary.level) stack.pop();
+    stack.push({
+      id: allocateId(),
+      level: boundary.level,
+      text: boundary.title,
+      code: boundary.code,
+    });
+    const end = boundaries[index + 1]?.start ?? segment.body.length;
+    const body = segment.body
+      .slice(boundary.bodyStart, end)
+      .replace(/^\s*[:\-–]\s*/, "")
+      .trim();
+    if (!body) continue;
+    parts.push({
+      frames: [...base, ...stack],
+      headingLine: `${"#".repeat(boundary.level)} ${boundary.title}`,
+      body,
+    });
   }
-  return levels[0] ?? null;
+  return parts.length > 0 ? parts : [segment];
 }
 
+/** A phrase that introduces a reference, not a heading. */
+const CROSS_REFERENCE = /(rubrique|section|chapitre|voir|cf\.?|see)\s*$/i;
+
+function insideTableRow(text: string, index: number): boolean {
+  const lineStart = text.lastIndexOf("\n", index) + 1;
+  return text.slice(lineStart, index).trimStart().startsWith("|");
+}
+
+function findInlineBoundaries(segment: Segment): InlineBoundary[] {
+  const boundaries: InlineBoundary[] = [];
+  const numbered = /(\d{1,2}(?:\.\d{1,2})+\.?)[ \t]+([A-ZÀ-Ý][^\n(.;:!?]{2,60})/gu;
+  for (const match of segment.body.matchAll(numbered)) {
+    const start = match.index ?? 0;
+    if (insideTableRow(segment.body, start)) continue;
+    const before = segment.body.slice(Math.max(0, start - 24), start);
+    if (CROSS_REFERENCE.test(before)) continue;
+    const title = `${match[1]} ${match[2]!.trim()}`;
+    const code = sectionCodeForHeading(title);
+    if (code === "other") continue;
+    boundaries.push({
+      start,
+      bodyStart: start + match[0].length,
+      level: 1 + match[1]!.split(".").filter(Boolean).length,
+      title,
+      code,
+    });
+  }
+  const reporting =
+    /(Déclaration des effets indésirables suspectés|Reporting of suspected adverse reactions|Reporting suspected adverse reactions)/giu;
+  for (const match of segment.body.matchAll(reporting)) {
+    const start = match.index ?? 0;
+    if (insideTableRow(segment.body, start)) continue;
+    const before = segment.body.slice(Math.max(0, start - 24), start);
+    if (CROSS_REFERENCE.test(before)) continue;
+    boundaries.push({
+      start,
+      bodyStart: start + match[0].length,
+      level: Math.max(4, (segment.frames.at(-1)?.level ?? 2) + 1),
+      title: match[1]!,
+      code: "adverse_effects",
+    });
+  }
+  boundaries.sort((left, right) => left.start - right.start);
+  const deduped: InlineBoundary[] = [];
+  for (const boundary of boundaries) {
+    const previous = deduped.at(-1);
+    if (previous && boundary.start < previous.bodyStart) continue;
+    deduped.push(boundary);
+  }
+  return deduped;
+}
+
+/**
+ * Group segments by the canonical section they belong to, not by a heading
+ * level. A segment inherits the deepest mapped heading above it, so an
+ * unnumbered subheading stays inside its section, and a new mapped heading
+ * always starts a new group. This is what makes `section_mixed` structurally
+ * impossible instead of merely reported.
+ */
 function groupSegments(segments: readonly Segment[], title: string): Group[] {
-  const groupLevel = groupLevelFor(segments);
   const groups: Group[] = [];
-  let current: { key: string; segments: Segment[] } | null = null;
+  let current: {
+    key: string;
+    code: string;
+    topId: string;
+    topNumber: string | null;
+    heading: string;
+    ownChunk: boolean;
+    segments: Segment[];
+  } | null = null;
 
   for (const segment of segments) {
-    const key = groupKey(segment, groupLevel);
+    const key = sectionGroupKey(segment);
     if (!current || current.key !== key) {
-      if (current) groups.push(buildGroup(current.segments, groupLevel, title));
-      current = { key, segments: [segment] };
+      if (current) {
+        groups.push(
+          buildGroup(
+            current.segments,
+            title,
+            current.code,
+            current.topId,
+            current.topNumber,
+            current.heading,
+            current.ownChunk,
+          ),
+        );
+      }
+      const mapped = mappedFrame(segment);
+      const top = topMappedFrame(segment);
+      current = {
+        key,
+        code: groupCode(segment),
+        topId: top ? String(top.id) : "other",
+        topNumber: groupTopNumber(segment, top),
+        heading: mapped?.text ?? title,
+        ownChunk: mapped ? isAdverseReportingHeading(mapped.text) : false,
+        segments: [segment],
+      };
       continue;
     }
     current.segments.push(segment);
   }
-  if (current) groups.push(buildGroup(current.segments, groupLevel, title));
+  if (current) {
+    groups.push(
+      buildGroup(
+        current.segments,
+        title,
+        current.code,
+        current.topId,
+        current.topNumber,
+        current.heading,
+        current.ownChunk,
+      ),
+    );
+  }
   return groups;
 }
 
-function groupKey(segment: Segment, groupLevel: number | null): string {
-  if (groupLevel === null) return "";
-  const frame = frameAtOrAbove(segment.frames, groupLevel);
-  return frame ? `${frame.level}:${frame.id}` : "";
+/**
+ * Pack consecutive subsections of the same top-level section and the same
+ * canonical code up to the soft target. Two different sections never merge,
+ * which is the defect v1 had: a chunk labelled `indications` could contain
+ * contraindications because a small section was packed into its predecessor.
+ */
+function balanceGroups(
+  groups: readonly Group[],
+  targetTokens: number,
+  charsPerToken: number,
+): Group[] {
+  const balanced: Group[] = [];
+  for (const group of groups) {
+    const last = balanced.at(-1);
+    if (
+      last &&
+      !last.ownChunk &&
+      !group.ownChunk &&
+      last.code === group.code &&
+      last.topId === group.topId &&
+      last.topNumber === group.topNumber &&
+      (last.topId !== "other" || last.topNumber !== null) &&
+      estimateTokens(`${groupText(last)}\n\n${groupText(group)}`, charsPerToken) <= targetTokens
+    ) {
+      const shared = commonFramePrefix(last.pathFrames, group.pathFrames);
+      balanced[balanced.length - 1] = {
+        ...last,
+        segments: [...last.segments, ...group.segments],
+        pathFrames: shared,
+        sectionHeading: deepestMappedText(shared) ?? last.sectionHeading,
+      };
+      continue;
+    }
+    balanced.push(group);
+  }
+  return balanced;
 }
 
-function buildGroup(segments: readonly Segment[], groupLevel: number | null, title: string): Group {
+/**
+ * Section identity for grouping. Two segments share a key only when they map to
+ * the same heading, so a group never spans two section codes. The adverse
+ * reaction reporting heading is its own key even inside 4.8: it carries contact
+ * facts and is the answer to "how do I report a suspected reaction".
+ */
+function sectionGroupKey(segment: Segment): string {
+  const mapped = mappedFrame(segment);
+  if (mapped && isAdverseReportingHeading(mapped.text)) return `reporting:${mapped.id}`;
+  if (mapped) return `section:${mapped.id}`;
+  return `other:${segment.frames.at(-1)?.id ?? "root"}`;
+}
+
+function groupCode(segment: Segment): string {
+  const mapped = mappedFrame(segment);
+  if (mapped && isAdverseReportingHeading(mapped.text)) return "adverse_effects";
+  return mapped?.code ?? "other";
+}
+
+function mappedFrame(segment: Segment): HeadingFrame | undefined {
+  const heading = segment.frames.at(-1);
+  const headingNumber = heading ? sectionNumber(heading.text) : null;
+  for (let index = segment.frames.length - 1; index >= 0; index -= 1) {
+    const frame = segment.frames[index]!;
+    if (frame.code === "other") continue;
+    if (frame.id === heading?.id) return frame;
+    // A numbered subsection may only inherit a mapped heading from the same
+    // top-level section. The cleaned DailyMed labels lost their `## 8` and
+    // `## 12` headings, so without this check every `### 8.3` inherited the
+    // boxed-warning code and one chunk could span sections 8 and 12.
+    if (headingNumber) {
+      const frameNumber = sectionNumber(frame.text);
+      if (!frameNumber || frameNumber !== headingNumber) continue;
+    }
+    return frame;
+  }
+  return undefined;
+}
+
+/** Top-level section number of a heading: `8.3` and `8` are both `8`. */
+function sectionNumber(heading: string): string | null {
+  const text = heading.trim();
+  // "10.1 to 12.5" is a dosing range, not a section number.
+  if (/^\d+(?:\.\d+)*\s*(?:to|or|and|[-–])\s*\d/i.test(text)) return null;
+  const match = /^(\d+)(?:\.\d+)*\.?\s/.exec(text);
+  return match?.[1] ?? null;
+}
+
+/** The outermost mapped heading: the top-level section a subsection belongs to. */
+function topMappedFrame(segment: Segment): HeadingFrame | undefined {
+  return segment.frames.find((frame) => frame.code !== "other");
+}
+
+function isAdverseReportingHeading(heading: string): boolean {
+  const normalized = heading
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase();
+  return ADVERSE_REPORTING_HEADINGS.some((prefix) => normalized.includes(prefix));
+}
+
+const ADVERSE_REPORTING_HEADINGS: readonly string[] = [
+  "declaration des effets indesirables",
+  "declaration des effets suspectes",
+  "reporting of suspected adverse reactions",
+  "reporting suspected adverse reactions",
+  "declaration of suspected adverse reactions",
+  "notifier les effets indesirables",
+];
+
+function buildGroup(
+  segments: readonly Segment[],
+  title: string,
+  code: string,
+  topId: string,
+  topNumber: string | null,
+  sectionHeading: string,
+  ownChunk: boolean,
+): Group {
   const first = segments[0]!;
-  const path = headingPath(first, groupLevel, title);
   return {
+    code,
+    topId,
+    topNumber,
+    sectionHeading,
     segments,
-    headingPaths: path ? [path] : [],
-    chars: segments.reduce((total, segment) => total + segmentChars(segment), 0),
+    headingPath: headingPath(first, title),
+    pathFrames: first.frames,
+    ownChunk,
   };
 }
 
-function headingPath(segment: Segment, groupLevel: number | null, title: string): string {
-  const frames =
-    groupLevel === null
-      ? segment.frames
-      : segment.frames.filter((frame) => frame.level <= groupLevel);
-  const texts = frames.map((frame) => frame.text);
-  // A single H1 above the grouping level is the document title, not a section.
-  if (groupLevel !== null && groupLevel > 1 && texts.length > 1) texts.shift();
+/**
+ * Top-level section number the group belongs to. A mapped heading with a
+ * number wins; otherwise the segment's own heading supplies it. Two groups may
+ * only merge when this number matches, so an unmapped `## 1` never merges with
+ * an unmapped `## 2` just because both inherit the same document title.
+ */
+function groupTopNumber(segment: Segment, top: HeadingFrame | undefined): string | null {
+  const deepest = segment.frames.at(-1);
+  const own = deepest ? sectionNumber(deepest.text) : null;
+  if (own) return own;
+  return top ? sectionNumber(top.text) : null;
+}
+
+function commonFramePrefix(
+  left: readonly HeadingFrame[],
+  right: readonly HeadingFrame[],
+): readonly HeadingFrame[] {
+  let index = 0;
+  while (index < left.length && index < right.length && left[index]!.id === right[index]!.id) {
+    index += 1;
+  }
+  return left.slice(0, index);
+}
+
+function deepestMappedText(frames: readonly HeadingFrame[]): string | undefined {
+  for (let index = frames.length - 1; index >= 0; index -= 1) {
+    const frame = frames[index]!;
+    if (frame.code !== "other") return frame.text;
+  }
+  return undefined;
+}
+
+/** Full heading path, minus a leading H1 that is only the document title. */
+function headingPath(segment: Segment, title: string): string {
+  const texts = segment.frames.map((frame) => frame.text);
   if (texts[0] === title) texts.shift();
   return texts.join(" > ");
-}
-
-function frameAtOrAbove(frames: readonly HeadingFrame[], level: number): HeadingFrame | undefined {
-  let candidate: HeadingFrame | undefined;
-  for (const frame of frames) {
-    if (frame.level <= level) candidate = frame;
-  }
-  return candidate;
-}
-
-function segmentChars(segment: Segment): number {
-  return segment.headingLine.length + segment.body.length + 2;
 }
 
 function groupText(group: Group): string {
@@ -430,74 +711,77 @@ function groupText(group: Group): string {
     .join("\n\n");
 }
 
-/** Merge undersized groups into their predecessor while the budget allows. */
-function packGroups(
-  groups: readonly Group[],
-  maxChars: number,
-  minGroupChars: number,
-  packAcrossSections = true,
-): Group[] {
-  const packed: Group[] = [];
-  for (const group of groups) {
-    const last = packed.at(-1);
-    const sameSection = !last || primaryCodeOf(last.segments) === primaryCodeOf(group.segments);
-    if (
-      last &&
-      group.chars < minGroupChars &&
-      last.chars + group.chars <= maxChars &&
-      (packAcrossSections || sameSection)
-    ) {
-      packed[packed.length - 1] = {
-        segments: [...last.segments, ...group.segments],
-        headingPaths: [...last.headingPaths, ...group.headingPaths],
-        chars: last.chars + group.chars,
-      };
-      continue;
+/**
+ * Split one section into parts. The heading is repeated on every part so a
+ * later part is still self-describing when retrieved on its own, and the
+ * overlap is carried inside the ceiling rather than on top of it.
+ *
+ * The character budget is derived from the token estimate for this specific
+ * text, so an Arabic section (about two characters per token) gets half the
+ * characters of a French one instead of silently doubling its token count.
+ */
+function splitGroup(
+  group: Group,
+  targetTokens: number,
+  maxTokens: number,
+  overlapTokens: number,
+  charsPerToken: number,
+): string[] {
+  const text = groupText(group);
+  const headingLine = group.segments[0]?.headingLine ?? "";
+  const measured = estimateTokens(text, charsPerToken);
+  const localCharsPerToken = measured > 0 ? text.length / measured : charsPerToken;
+  const headingReserve = headingLine ? headingLine.length + 2 : 0;
+  const maxChars = Math.max(200, Math.floor(maxTokens * localCharsPerToken) - headingReserve);
+  if (text.length <= maxChars && measured <= maxTokens) return [text];
+  const parts = splitBody(
+    text,
+    Math.floor(targetTokens * localCharsPerToken),
+    maxChars,
+    Math.floor(overlapTokens * localCharsPerToken),
+  );
+  if (parts.length < 2 || !headingLine) return parts;
+  return parts.map((part, index) =>
+    index === 0 || part.startsWith(headingLine) ? part : `${headingLine}\n\n${part}`,
+  );
+}
+
+/**
+ * Token estimate for the chunk budget. The default is deliberately
+ * conservative: 2.4 Latin characters per BGE-M3 token, measured from the p99
+ * of this corpus, not the 4-character average that let dense tables overflow
+ * the ceiling. Arabic averages about two characters per token. The value is a
+ * budget, not a measurement: the preview output is re-counted with the real
+ * tokenizer before it is accepted.
+ */
+export function estimateTokens(text: string, charsPerToken = DEFAULT_CHARS_PER_TOKEN): number {
+  let latin = 0;
+  let arabic = 0;
+  for (const character of text) {
+    if (/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/u.test(character)) {
+      arabic += 1;
+    } else {
+      latin += 1;
     }
-    packed.push(group);
   }
-  return packed;
+  return Math.ceil(latin / charsPerToken + arabic / 2);
 }
 
-function primaryCodeOf(segments: readonly Segment[]): string {
-  return uniqueCodes(segments).find((code) => code !== "other") ?? "other";
-}
-
-function uniqueCodes(segments: readonly Segment[]): string[] {
-  const codes: string[] = [];
-  for (const segment of segments) {
-    const code = deepestMappedCode(segment.frames);
-    if (!codes.includes(code)) codes.push(code);
-  }
-  return codes.length > 0 ? codes : ["other"];
-}
-
-function deepestHeading(segments: readonly Segment[]): string | undefined {
-  const first = segments[0];
-  if (!first) return undefined;
-  return first.frames.at(-1)?.text;
-}
-
-/** The section-level heading a packed chunk belongs to. */
-function groupSectionHeading(group: Group, title: string): string {
-  const path = group.headingPaths[0];
-  if (!path) return deepestHeading(group.segments) ?? title;
-  const parts = path.split(" > ");
-  return parts.at(-1) ?? title;
-}
-
-function splitBody(body: string, maxChars: number, overlapChars: number): string[] {
+function splitBody(
+  body: string,
+  targetChars: number,
+  maxChars: number,
+  overlapChars: number,
+): string[] {
   if (body.length <= maxChars) return [body];
-  // The overlap is carried inside the ceiling, not on top of it: each part is
-  // built to `budget` and the repeated tail brings the final text back up to
-  // `maxChars` at most.
-  const budget = Math.max(400, maxChars - overlapChars);
-  const paragraphs = body
+  const budget = Math.max(200, Math.min(targetChars, maxChars - overlapChars));
+  const blocks = body
     .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
+    .map((block) => block.trim())
     .filter(Boolean);
   const parts: string[] = [];
   let current = "";
+  let prefix = "";
 
   const flush = () => {
     if (!current) return;
@@ -505,24 +789,88 @@ function splitBody(body: string, maxChars: number, overlapChars: number): string
     current = "";
   };
 
-  for (const paragraph of paragraphs) {
-    if (paragraph.length > budget) {
+  for (const block of blocks) {
+    // A heading is a prefix for the block that follows, never a part of its
+    // own: a heading with no text tells the model nothing.
+    if (/^#{1,6}\s+\S/.test(block)) {
       flush();
-      for (const piece of splitOversized(paragraph, budget)) parts.push(piece);
+      prefix = prefix ? `${prefix}\n\n${block}` : block;
       continue;
     }
-    const candidate = current ? `${current}\n\n${paragraph}` : paragraph;
+    if (isMarkdownTable(block)) {
+      flush();
+      const tableParts = splitTable(
+        block,
+        Math.max(200, budget - prefix.length - 2),
+        Math.max(200, maxChars - prefix.length - 2),
+      );
+      if (prefix) {
+        tableParts[0] = `${prefix}\n\n${tableParts[0]}`;
+        prefix = "";
+      }
+      parts.push(...tableParts);
+      continue;
+    }
+    const withPrefix = prefix ? `${prefix}\n\n${block}` : block;
+    prefix = "";
+    if (withPrefix.length > budget) {
+      flush();
+      for (const piece of splitOversized(withPrefix, budget)) parts.push(piece);
+      continue;
+    }
+    const candidate = current ? `${current}\n\n${withPrefix}` : withPrefix;
     if (candidate.length <= budget) {
       current = candidate;
       continue;
     }
     flush();
-    current = paragraph;
+    current = withPrefix;
   }
   flush();
+  // A trailing heading with no body still has to reach the index.
+  if (prefix) parts.push(prefix);
 
   if (parts.length === 0) return [body];
   return applyOverlap(parts, overlapChars, maxChars);
+}
+
+/** A pipe table with a separator row, the shape the cleaner emits. */
+function isMarkdownTable(block: string): boolean {
+  const lines = block.split("\n");
+  if (lines.length < 3) return false;
+  const separator = lines[1]?.trim() ?? "";
+  return (
+    lines[0]!.trimStart().startsWith("|") &&
+    separator.includes("|") &&
+    separator.includes("-") &&
+    /^[\s|:-]+$/.test(separator)
+  );
+}
+
+/**
+ * Split a table by rows, repeating the header and separator on every part. A
+ * header-less table fragment is unusable: the model cannot tell which column a
+ * number belongs to.
+ */
+function splitTable(block: string, budget: number, maxChars: number): string[] {
+  const lines = block.split("\n");
+  if (lines.length <= 3) return [block];
+  const header = `${lines[0]}\n${lines[1]}`;
+  const rows = lines.slice(2);
+  const parts: string[] = [];
+  let current = header;
+  for (const row of rows) {
+    const limit = Math.min(maxChars, Math.max(budget, header.length + row.length + 1));
+    const candidate = `${current}\n${row}`;
+    if (candidate.length <= limit) {
+      current = candidate;
+      continue;
+    }
+    parts.push(current);
+    current = `${header}\n${row}`;
+  }
+  parts.push(current);
+  return parts;
 }
 
 function splitOversized(text: string, maxChars: number): string[] {
@@ -574,6 +922,11 @@ function applyOverlap(parts: readonly string[], overlapChars: number, maxChars: 
   const result = [parts[0]!];
   for (let index = 1; index < parts.length; index += 1) {
     const previous = parts[index - 1]!;
+    // A repeated tail would put header-less rows on the next table part.
+    if (isMarkdownTable(previous) || isMarkdownTable(parts[index]!)) {
+      result.push(parts[index]!);
+      continue;
+    }
     const tail = previous.slice(Math.max(0, previous.length - overlapChars));
     const boundary = tail.search(/\s/);
     const cleanTail = boundary >= 0 ? tail.slice(boundary + 1) : tail;
@@ -668,14 +1021,6 @@ function headingMatches(normalized: string, keyword: string): boolean {
   if (keyword.length > 6) return normalized.includes(keyword);
   const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b${escaped}\\b`, "u").test(normalized);
-}
-
-function deepestMappedCode(frames: readonly HeadingFrame[]): string {
-  for (let index = frames.length - 1; index >= 0; index -= 1) {
-    const code = frames[index]?.code;
-    if (code && code !== "other") return code;
-  }
-  return "other";
 }
 
 function sha256(value: string): string {

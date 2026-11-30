@@ -2,10 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { chunkMarkdownDocument, type ChunkSourceDocument } from "@repo/modules/retrieval";
 
 /**
- * These tests characterize the current production chunker. They intentionally
- * assert existing behavior, including behavior that should be revisited in a
- * later phase. Do not "fix" these expectations without changing the chunker
- * contract and updating the Phase 1 report.
+ * These tests characterize the `chunk-identity-v2` production chunker: one
+ * canonical section per chunk, parts bounded by the token budget, table headers
+ * repeated, and positional ids that still renumber when an earlier section is
+ * inserted. They assert the contract retrieval now depends on; changing an
+ * expectation requires a new identity version and a new baseline.
  */
 const DOCUMENT: ChunkSourceDocument = {
   artifactId: "ART_CHARACTERIZATION",
@@ -44,65 +45,51 @@ function numberedSentences(count: number): string {
   ).join(" ");
 }
 
-describe("production chunker characterization: overlap", () => {
-  it("drops the requested overlap when each part already consumes the character budget", () => {
-    // maxChars=400 and overlapChars=100 make the internal budget
-    // max(400, 400 - 100) = 400. The overlap candidate is therefore over the
-    // ceiling by the two-character separator and applyOverlap falls back to the
-    // non-overlapped part.
+describe("chunker v2: overlap", () => {
+  it("repeats the tail of the previous part at a word boundary", () => {
     const chunks = chunkMarkdownDocument(DOCUMENT, numberedSentences(14), {
-      maxChars: 400,
-      overlapChars: 100,
-      minGroupChars: 0,
+      targetTokens: 100,
+      maxTokens: 150,
+      overlapTokens: 25,
     });
 
     expect(chunks.length).toBeGreaterThan(1);
-    expect(chunks[0]?.content).not.toContain("Phrase 05");
-    expect(chunks[1]?.content.startsWith("Phrase 05")).toBe(true);
-  });
-
-  it("creates character-window overlap that can begin in the middle of a sentence", () => {
-    const chunks = chunkMarkdownDocument(DOCUMENT, numberedSentences(14), {
-      maxChars: 600,
-      overlapChars: 60,
-      minGroupChars: 0,
-    });
-
-    expect(chunks.length).toBeGreaterThan(1);
-    expect(chunks[1]?.content.startsWith("clinique distincte")).toBe(true);
-    expect(chunks[1]?.content.startsWith("Phrase ")).toBe(false);
+    expect(chunks[0]?.content).toContain("Phrase 01");
+    const firstPart = chunks[0]!.content;
+    const tail = firstPart.split(/\s+/).slice(-3).join(" ");
+    expect(chunks[1]?.content).toContain(tail);
+    expect(chunks[1]?.content.startsWith("Phrase 01")).toBe(false);
   });
 });
 
-describe("production chunker characterization: sections", () => {
-  it("packs small adjacent clinical sections into one chunk by default", () => {
+describe("chunker v2: sections", () => {
+  it("emits one chunk per section and labels it with that section", () => {
     const chunks = chunkMarkdownDocument(DOCUMENT, PACKED_MARKDOWN);
 
-    expect(chunks).toHaveLength(1);
-    expect(chunks[0]?.sectionCodes).toEqual([
+    expect(chunks).toHaveLength(4);
+    expect(chunks.map((chunk) => chunk.sectionCode)).toEqual([
       "denomination",
       "indications",
       "dosage",
       "contraindications",
     ]);
-    expect(chunks[0]?.content).toContain("## Indications");
-    expect(chunks[0]?.content).toContain("## Posologie");
-    expect(chunks[0]?.content).toContain("## Contre-indications");
-  });
-
-  it("uses the first mapped code as primary while sectionCodes retains packed membership", () => {
-    const [chunk] = chunkMarkdownDocument(DOCUMENT, PACKED_MARKDOWN);
-
-    expect(chunk?.sectionCode).toBe("denomination");
-    expect(chunk?.sectionHeading).toBe("Denomination");
-    expect(chunk?.sectionPath).toBe("Denomination | Indications | Posologie | Contre-indications");
-    expect(chunk?.sectionCodes).toContain("dosage");
-    expect(chunk?.content).toContain("500 mg par prise.");
+    for (const chunk of chunks) {
+      expect(chunk.sectionCodes).toEqual([chunk.sectionCode]);
+      expect(chunk.sectionMixed).toBe(false);
+    }
+    expect(chunks.map((chunk) => chunk.sectionHeading)).toEqual([
+      "Denomination",
+      "Indications",
+      "Posologie",
+      "Contre-indications",
+    ]);
+    expect(chunks[2]?.sectionPath).toBe("Posologie");
+    expect(chunks[2]?.content).toContain("500 mg par prise.");
   });
 });
 
-describe("production chunker characterization: tables and lists", () => {
-  it("splits Markdown table rows and repeats no header on later parts", () => {
+describe("chunker v2: tables and lists", () => {
+  it("repeats the Markdown table header on every part and loses no row", () => {
     const header = "| Substance | Dose | Population | Voie |";
     const separator = "| --- | --- | --- | --- |";
     const rows = Array.from(
@@ -111,30 +98,30 @@ describe("production chunker characterization: tables and lists", () => {
         `| substance-${index + 1}-long-name | ${100 + index} mg | adulte insuffisance renale | orale |`,
     );
     const table = [header, separator, ...rows].join("\n");
-    const chunks = chunkMarkdownDocument(DOCUMENT, table, {
-      maxChars: 400,
-      overlapChars: 0,
-      minGroupChars: 0,
+    const chunks = chunkMarkdownDocument(DOCUMENT, `## Posologie\n\n${table}`, {
+      targetTokens: 120,
+      maxTokens: 160,
+      overlapTokens: 20,
     });
 
-    expect(table).toContain(rows[4]!);
     expect(chunks.length).toBeGreaterThan(1);
-    expect(chunks.some((chunk) => chunk.content.includes(rows[4]!))).toBe(false);
-    expect(chunks.every((chunk) => !chunk.content.includes("\n"))).toBe(true);
-    expect(chunks[0]?.content).toContain(header);
-    expect(chunks[1]?.content).not.toContain(header);
+    expect(chunks.every((chunk) => chunk.content.includes(header))).toBe(true);
+    const emitted = chunks
+      .flatMap((chunk) => chunk.content.split("\n"))
+      .filter((line) => line.startsWith("| substance-"));
+    expect(emitted).toEqual(rows);
   });
 
-  it("splits one long list item and does not repeat its bullet", () => {
+  it("keeps a long list item readable but does not repeat its bullet", () => {
     const item = `- ${Array.from(
       { length: 8 },
       (_, index) =>
         `Clause ${index + 1} de securite clinique avec des mots supplementaires pour depasser la fenetre.`,
     ).join(" ")}`;
     const chunks = chunkMarkdownDocument(DOCUMENT, item, {
-      maxChars: 400,
-      overlapChars: 0,
-      minGroupChars: 0,
+      targetTokens: 100,
+      maxTokens: 150,
+      overlapTokens: 0,
     });
 
     expect(item.length).toBeGreaterThan(400);
@@ -145,12 +132,11 @@ describe("production chunker characterization: tables and lists", () => {
   });
 });
 
-describe("production chunker characterization: identity", () => {
-  it("renumbers later same-code chunks when an earlier section is inserted", () => {
+describe("chunker v2: identity", () => {
+  it("renumbers later positional ids when an earlier section is inserted", () => {
     const before = chunkMarkdownDocument(
       DOCUMENT,
       ["## Posologie", "Premiere posologie.", "## Posologie", "Deuxieme posologie."].join("\n\n"),
-      { minGroupChars: 0 },
     );
     const after = chunkMarkdownDocument(
       DOCUMENT,
@@ -162,7 +148,6 @@ describe("production chunker characterization: identity", () => {
         "## Posologie",
         "Deuxieme posologie.",
       ].join("\n\n"),
-      { minGroupChars: 0 },
     );
 
     expect(before.map((chunk) => chunk.chunkId)).toEqual([
@@ -174,11 +159,9 @@ describe("production chunker characterization: identity", () => {
       "ART_CHARACTERIZATION#dosage-1#0",
       "ART_CHARACTERIZATION#dosage-2#0",
     ]);
-    expect(after.find((chunk) => chunk.content.includes("Premiere posologie."))?.chunkId).toBe(
-      "ART_CHARACTERIZATION#dosage-1#0",
-    );
-    expect(after.find((chunk) => chunk.content.includes("Deuxieme posologie."))?.chunkId).toBe(
-      "ART_CHARACTERIZATION#dosage-2#0",
-    );
+    const premierBefore = before.find((chunk) => chunk.content.includes("Premiere posologie."));
+    const premierAfter = after.find((chunk) => chunk.content.includes("Premiere posologie."));
+    expect(premierAfter?.chunkId).toBe("ART_CHARACTERIZATION#dosage-1#0");
+    expect(premierAfter?.chunkUid).toBe(premierBefore?.chunkUid);
   });
 });

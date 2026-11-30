@@ -9,7 +9,6 @@
  * index the whole artifact.
  */
 import {
-  CHUNK_IDENTITY_VERSION,
   chunkUidFor,
   detectRetrievalInjection,
   documentUidFor,
@@ -127,7 +126,8 @@ export function artifactDocumentsFromSnapshot(
     // The snapshot carries the canonical section code but not the heading
     // path, so the artifact path anchors identity on the code. A Markdown
     // re-ingest can assign a different chunk_uid; the legacy id map records
-    // the move rather than rewriting citations.
+    // the move rather than rewriting citations. It therefore keeps the v1
+    // section-code identity even after the Markdown chunker moved to v2.
     const documentUid = documentUidFor(source);
     const duplicateSuffix = new Map<string, number>();
     const chunks: ChunkDraft[] = artifactRows.map((row) => {
@@ -139,7 +139,7 @@ export function artifactDocumentsFromSnapshot(
         chunkUid: index === 0 ? baseUid : `${baseUid}-${index}`,
         documentUid,
         legacyChunkId: row.chunkId,
-        identityVersion: CHUNK_IDENTITY_VERSION,
+        identityVersion: "chunk-identity-v1",
         artifactId: row.artifactId,
         sectionCode: row.sectionCode,
         sectionCodes: [row.sectionCode],

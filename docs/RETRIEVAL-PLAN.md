@@ -1,11 +1,13 @@
 # Retrieval accuracy plan — one chunker, contextual retrieval, multilingual
 
-Status: proposed, with one exception. Phase 1a — deleting the second chunker —
-is implemented in the commit that introduced this document. The v2 algorithm
-in Section 3.2 is not implemented: `chunk.ts` still packs 4,096-character
-windows and `CHUNK_IDENTITY_VERSION` is still `chunk-identity-v1`. Nothing
-else in this document is enabled by default, and no number here is a result
-until it appears in `docs/benchmark.md` with its trace.
+Status: Phase 1a and Phase 1b are implemented. Phase 1a deleted the second
+chunker. Phase 1b rewrote `chunk.ts` to `chunk-identity-v2`: one canonical
+section per chunk, an 800-token target, a 1,024-token ceiling, a 100-token
+overlap, table-header repetition, and a separate chunk for the ADR-reporting
+block. The read-only `retrieval:chunks:preview` worker exists, but nothing has
+been re-indexed: the committed corpus, contextual notes, vectors and benchmark
+baseline are still v1. No number here is a result until it appears in
+`docs/benchmark.md` with its trace.
 
 This plan exists because the current corpus was built by a chunker whose
 grouping step merges documents across section boundaries. Everything else —
@@ -169,6 +171,24 @@ remove the only record of what the packing used to do.
 - A table split across chunks repeats its header.
 - Re-running ingestion on an unchanged corpus produces identical
   `chunk_uid` values.
+
+#### Phase 1b preview
+
+`bun run retrieval:chunks:preview -- --out <dir>` ran the production chunker
+read-only over the 528 clean documents before any re-index. The BGE-M3
+tokenizer counted 20,397 chunks (14,734 fr / 5,663 en): median 236, p95 625,
+max 966, zero above 1,024, zero mixed sections, zero chunks spanning two
+numbered top-level sections, and 354 ADR-reporting chunks. The v1 chunker on
+the same corpus produced 7,245 chunks with median 835, 1,859 above 1,024 and
+3,912 mixed.
+
+One check is not met. Step 5's 200-token minimum-join is not implemented:
+joining a small leaf section to its parent re-creates a chunk that covers two
+sections, so the preview keeps one leaf section per chunk and under-fills.
+The median of 236 is below the 400–800 target. Phase 2 must choose between an
+honest parent-label join and accepting the fragmentation, and measure that
+choice on the frozen question set. The preview numbers are corpus
+measurements, not retrieval results; no retrieval metric has been re-run.
 
 ## 4. Contextual retrieval, rebuilt on v2
 

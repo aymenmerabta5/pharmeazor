@@ -7,6 +7,7 @@ export {
   contextKeyFor,
   detectRetrievalInjection,
   documentUidFor,
+  estimateTokens,
   sanitizeRetrievalText,
   sectionCodeForHeading,
   stripFrontMatter,

@@ -508,15 +508,20 @@ No labels required, and they catch drift that a static golden set cannot:
 
 Each step is measurable on its own. Do not combine steps.
 
-The chunker is the exception, and it is first. `chunk.ts` packs heading
-groups into 4,096-character windows and then labels each window with its
-dominant section, so 1,490 of 7,245 chunks carry more than one numbered
-heading and 223 of the 245 chunks holding the SmPC 4.8 ADR-reporting block
-are labelled `indications`. Every later stage sits on that index.
+The chunker is the exception, and it is first. The v1 chunker packed heading
+groups into 4,096-character windows and labeled each window with its dominant
+section, so 1,490 of 7,245 chunks carried more than one numbered heading and
+223 of the 245 chunks holding the SmPC 4.8 ADR-reporting block were labeled
+`indications`. Every later stage sat on that index.
 [`docs/RETRIEVAL-PLAN.md`](./RETRIEVAL-PLAN.md) is the single-chunker plan:
-deletions, the v2 algorithm, contextual-retrieval changes, the Arabic
-layers, and the per-phase gates. Steps 1–4 below describe the target
-pipeline; the plan describes how the current one gets there without
+deletions, the v2 algorithm, contextual-retrieval changes, the Arabic layers,
+and the per-phase gates. Phase 1b now implements `chunk-identity-v2` in
+`chunk.ts`: one canonical section per chunk, a token budget measured for
+BGE-M3, repeated table headers, and an isolated ADR-reporting block. A
+read-only preview over the committed clean corpus produced 20,397 chunks with
+zero mixed sections and zero chunks above 1,024 tokens; it has not been
+re-indexed, so no retrieval metric has changed yet. Steps 1–4 below describe
+the target pipeline; the plan describes how the current one gets there without
 measuring the defect as if it were the change.
 
 1. **Index.** `pgvector` + BM25 postings schema, structure-aware chunking, stable
@@ -556,8 +561,10 @@ Mirror the `storage` capability rather than inventing a new shape.
 clean Markdown plus an import manifest and stops there. It is not a runtime
 path, so it never parses a document in a request. The chunk table, the chunk
 identifiers and the contextualization notes are owned by
-`packages/modules/src/retrieval/`; the Python splitter inside the corpus tool is
-a preview that proves the documents split cleanly, not the production chunker.
+`packages/modules/src/retrieval/`; the corpus tool no longer contains a
+chunker of its own. `retrieval:chunks:preview` runs the production chunker
+read-only and writes review files without touching PostgreSQL or an embedding
+server.
 
 Provider SDKs stay in the adapters. Domain code depends on ports, never on an
 SDK, a vector client, or an embedding API.

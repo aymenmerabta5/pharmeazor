@@ -85,7 +85,9 @@ interface Options {
   readonly sourceIds: readonly string[];
   readonly artifacts: readonly string[];
   readonly limit: number | null;
-  readonly maxChars: number;
+  readonly targetTokens: number;
+  readonly maxTokens: number;
+  readonly overlapTokens: number;
   readonly notesFile: string | null;
   readonly bodyChars: number;
   readonly pendingOnly: boolean;
@@ -446,7 +448,9 @@ async function loadDocuments(
       source,
       markdown,
       chunks: chunkMarkdownDocument(source, markdown, {
-        maxChars: options.maxChars,
+        targetTokens: options.targetTokens,
+        maxTokens: options.maxTokens,
+        overlapTokens: options.overlapTokens,
         contextNotes: notes,
       }),
     });
@@ -566,7 +570,9 @@ function parseOptions(argv: readonly string[]): Options {
   let notes = process.env.RETRIEVAL_CONTEXT_NOTES?.trim() || DEFAULT_NOTES;
   let packets = process.env.RETRIEVAL_CONTEXT_PACKETS?.trim() || DEFAULT_PACKETS;
   let embedInput = process.env.RETRIEVAL_EMBED_INPUT?.trim() || DEFAULT_EMBED_INPUT;
-  let maxChars = 4_096;
+  let targetTokens = 800;
+  let maxTokens = 1_024;
+  let overlapTokens = 100;
   let limit: number | null = null;
   let notesFile: string | null = null;
   let bodyChars = 90;
@@ -623,9 +629,19 @@ function parseOptions(argv: readonly string[]): Options {
       case "--limit":
         limit = positiveInteger(next(), "--limit");
         break;
-      case "--max-chars":
-        maxChars = positiveInteger(next(), "--max-chars");
+      case "--target-tokens":
+        targetTokens = positiveInteger(next(), "--target-tokens");
         break;
+      case "--max-tokens":
+        maxTokens = positiveInteger(next(), "--max-tokens");
+        break;
+      case "--overlap-tokens":
+        overlapTokens = nonNegativeInteger(next(), "--overlap-tokens");
+        break;
+      case "--max-chars":
+        throw new Error(
+          "--max-chars was replaced by --target-tokens and --max-tokens (chunk-identity-v2)",
+        );
       case "--allow-unknown":
         allowUnknown = true;
         break;
@@ -653,7 +669,9 @@ function parseOptions(argv: readonly string[]): Options {
     sourceIds: [...new Set(sourceIds)],
     artifacts: [...new Set(artifacts)],
     limit,
-    maxChars,
+    targetTokens,
+    maxTokens,
+    overlapTokens,
     notesFile: notesFile ? resolve(notesFile) : null,
     bodyChars,
     pendingOnly,
@@ -682,7 +700,9 @@ function helpText(): string {
     "  --source <id>          restrict to one source, e.g. BDPM_FR",
     "  --artifact <id>        restrict to one artifact (repeatable)",
     "  --limit <n>            at most n documents",
-    "  --max-chars <n>        chunk ceiling (default 4096)",
+    "  --target-tokens <n>    soft chunk target (default 800)",
+    "  --max-tokens <n>       chunk ceiling (default 1024)",
+    "  --overlap-tokens <n>   overlap between parts (default 100)",
     "  --body <n>             digest body preview length (default 90)",
     "  --pending-only         digest only chunks that still need a note",
     "  --allow-unknown        apply notes whose chunk no longer exists",
@@ -694,6 +714,13 @@ function positiveInteger(value: string, flag: string): number {
   const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed <= 0)
     throw new Error(`${flag} must be a positive integer`);
+  return parsed;
+}
+
+function nonNegativeInteger(value: string, flag: string): number {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0)
+    throw new Error(`${flag} must be a non-negative integer`);
   return parsed;
 }
 

@@ -92,7 +92,9 @@ interface IngestOptions {
   readonly dryRun: boolean;
   readonly force: boolean;
   readonly prune: boolean;
-  readonly maxChars: number;
+  readonly targetTokens: number;
+  readonly maxTokens: number;
+  readonly overlapTokens: number;
   readonly notes: string | null;
   readonly requireContext: boolean;
   readonly vectors: string | null;
@@ -453,7 +455,9 @@ function parseOptions(argv: readonly string[]): IngestOptions {
   let dryRun = false;
   let force = false;
   let prune = false;
-  let maxChars = 4_096;
+  let targetTokens = 800;
+  let maxTokens = 1_024;
+  let overlapTokens = 100;
   let notes: string | null = resolve("tooling/cleaning-lab/output/context/notes.jsonl");
   let requireContext = false;
   let vectors: string | null = null;
@@ -489,9 +493,19 @@ function parseOptions(argv: readonly string[]): IngestOptions {
           medicineIds.push(id);
         }
         break;
-      case "--max-chars":
-        maxChars = positiveInteger(next(), "--max-chars");
+      case "--target-tokens":
+        targetTokens = positiveInteger(next(), "--target-tokens");
         break;
+      case "--max-tokens":
+        maxTokens = positiveInteger(next(), "--max-tokens");
+        break;
+      case "--overlap-tokens":
+        overlapTokens = nonNegativeInteger(next(), "--overlap-tokens");
+        break;
+      case "--max-chars":
+        throw new Error(
+          "--max-chars was replaced by --target-tokens and --max-tokens (chunk-identity-v2)",
+        );
       case "--notes":
         notes = next();
         break;
@@ -531,7 +545,10 @@ function parseOptions(argv: readonly string[]): IngestOptions {
             "  --limit <n>         index at most n documents",
             "  --medicine <id>     index one or more MEDxxx documents",
             "  --artifact <id>     index one artifact",
-            "  --max-chars <n>     chunk size ceiling (default 4096)",
+            "  --target-tokens <n> soft chunk target in tokens (default 800)",
+            "  --max-tokens <n>    hard chunk ceiling in tokens (default 1024)",
+            "  --overlap-tokens <n> overlap between parts of one section (default 100)",
+            "  --max-chars <n>     removed; use --target-tokens/--max-tokens",
             "  --notes <path>      model context notes (default tooling/cleaning-lab/output/context/notes.jsonl)",
             "  --no-notes          ignore model context notes and use the fallback note",
             "  --require-context   fail when any selected chunk has no model-written note",
@@ -569,7 +586,9 @@ function parseOptions(argv: readonly string[]): IngestOptions {
     dryRun,
     force,
     prune,
-    maxChars,
+    targetTokens,
+    maxTokens,
+    overlapTokens,
     notes: notes ? resolve(notes) : null,
     requireContext,
     vectors,
@@ -669,7 +688,9 @@ async function loadDocument(
     contentSha256,
     markdown: stripFrontMatter(markdown),
     chunks: chunkMarkdownDocument(source, markdown, {
-      maxChars: options.maxChars,
+      targetTokens: options.targetTokens,
+      maxTokens: options.maxTokens,
+      overlapTokens: options.overlapTokens,
       contextNotes: notes,
     }),
   };
@@ -951,6 +972,13 @@ function positiveInteger(value: string, name: string): number {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isInteger(parsed) || parsed < 1)
     throw new Error(`${name} must be a positive integer`);
+  return parsed;
+}
+
+function nonNegativeInteger(value: string, name: string): number {
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isInteger(parsed) || parsed < 0)
+    throw new Error(`${name} must be a non-negative integer`);
   return parsed;
 }
 
