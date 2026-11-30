@@ -62,7 +62,8 @@ The trace is committed, so this needs no Postgres, no TEI, and no Groq key.
 - **Candidate@50** is the fused RRF list before the reranker. A reference missing
   at 50 cannot be recovered by any reranker ordering. This is the ceiling.
 - **Fusion@12** is the same 12 chunks ordered by the recorded RRF score. It is
-  the fusion arm's real return, not the 50-candidate diagnostic list.
+  the `rag` arm's return, not the 50-candidate diagnostic list, but the reranker
+  still selected which 12 chunks these are.
 - **Rerank@12** is the cross-encoder order returned by the current pipeline. The
   benchmark's R@10 uses the first 10 of those 12.
 - **Exact-chunk matching** is the benchmark rule: a reference counts only if the
@@ -317,13 +318,16 @@ references**.
 **fusion Recall@10 over the same 12 recorded passages** (`0.6467`). The pair
 reproduces exactly:
 
-| Metric              | Fusion top 12 | Reranked top 12 | Delta (rerank - fusion) |
-| ------------------- | ------------: | --------------: | ----------------------: |
-| Recall@1            |        0.1300 |          0.2267 |                 +0.0967 |
-| Recall@5            |        0.4800 |          0.5167 |                 +0.0367 |
-| Recall@10           |        0.6467 |          0.6167 |                 -0.0300 |
-| MRR                 |        0.3163 |          0.4104 |                 +0.0941 |
-| nDCG@10 (corrected) |        0.3758 |          0.4380 |                 +0.0622 |
+| Metric              | Fusion order (same 12) | Rerank order (same 12) | Delta (rerank - fusion) |
+| ------------------- | ---------------------: | ---------------------: | ----------------------: |
+| Recall@1            |                 0.1300 |                 0.2267 |                 +0.0967 |
+| Recall@5            |                 0.4800 |                 0.5167 |                 +0.0367 |
+| Recall@10           |                 0.6467 |                 0.6167 |                 -0.0300 |
+| MRR                 |                 0.3163 |                 0.4104 |                 +0.0941 |
+| nDCG@10 (corrected) |                 0.3758 |                 0.4380 |                 +0.0622 |
+
+The 12 passages were selected after reranking, so this is an ordering ablation,
+not a reranker-off arm. The comparison isolates ordering from set selection.
 
 The reranker is not uniformly better. It improves Recall@1 by 9.67 points,
 Recall@5 by 3.67, MRR by 0.0941, and nDCG@10 by 0.0622. It **lowers Recall@10

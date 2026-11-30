@@ -1,15 +1,19 @@
 # Implementation Status — @repo/benchmark
 
-_Last updated: 2026-11-27_
+_Last updated: 2026-12-02_
 
 ## Current state
 
 The package registers five arms and implements the evaluation, review,
 reporting, and reproducibility tooling around them. `rag` and `rag-rerank` read
-a recorded retrieval trace produced by the offline indexer in fusion and
-cross-encoder order respectively. `rag-graph` is scaffolded and refuses to run
-until its own trace exists; it never falls back to the base trace. The
-deterministic retrieval gate has a committed baseline and was left unchanged.
+the same recorded retrieval trace. That trace is reranker-selected: its 12
+passages were chosen after cross-encoder reranking. `rag` sorts those 12 by RRF
+and `rag-rerank` keeps the cross-encoder order, so the pair measures ordering
+only, not a reranker-off retrieval arm. A true no-reranker baseline needs a
+trace recorded with the reranker disabled. The `rag-graph` generation arm is
+scaffolded and refuses to run until its own trace exists; it never falls back to
+the base trace. Graph retrieval itself is scored in V2 below. The deterministic
+retrieval gate has a committed baseline and was left unchanged.
 
 The old per-run artifacts (`raw-*`, `oracle-*`, `rag-*`, `compare-*.md`, and the
 generated `retrieval-metrics.json`) were cleared when the arm registry changed.
@@ -17,20 +21,20 @@ generated `retrieval-metrics.json`) were cleared when the arm registry changed.
 single-review numbers remain in `PROVISIONAL_BASELINES.*`; the old `rag` figure
 now corresponds to `rag-rerank`, not the fusion-order `rag` arm.
 
-| Area                          | State                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------- |
-| Dataset                       | 50 questions, 30 `fr` / 10 `en` / 10 `ar`, all `APPROVED` and signed off          |
-| Gold annotations              | 50 `VERIFIED` corpus-derived annotations with reconciled sign-off fields          |
-| Raw arm (`raw`)               | implemented, tested, live run reviewed (single review)                            |
-| Oracle arm (`oracle`)         | implemented, tested, curated bundles populated, live run reviewed (single review) |
-| RAG arm (`rag`)               | implemented; recorded trace in fusion order                                       |
-| RAG + reranker (`rag-rerank`) | implemented; recorded trace in cross-encoder order                                |
-| RAG + graph (`rag-graph`)     | scaffolded, not ready; requires `retrieval-trace-graph.jsonl`, fails loudly       |
-| Retrieval gate                | unchanged; recall/precision/MRR/nDCG baseline committed                           |
-| Deterministic evaluation      | implemented, advisory only                                                        |
-| Human review + reconciliation | implemented; historical 150/150 responses scored once                             |
-| Reporting / comparison        | per-run reports with retrieval block; cross-arm `arms report`; identity guards    |
-| Live runs                     | old run artifacts cleared; fresh five-arm runs required                           |
+| Area                          | State                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------- |
+| Dataset                       | 50 questions, 30 `fr` / 10 `en` / 10 `ar`, all `APPROVED` and signed off           |
+| Gold annotations              | 50 `VERIFIED` corpus-derived annotations with reconciled sign-off fields           |
+| Raw arm (`raw`)               | implemented, tested, live run reviewed (single review)                             |
+| Oracle arm (`oracle`)         | implemented, tested, curated bundles populated, live run reviewed (single review)  |
+| RAG arm (`rag`)               | implemented; fusion ordering over the recorded reranker-selected 12; ordering-only |
+| RAG + reranker (`rag-rerank`) | implemented; same trace in cross-encoder order                                     |
+| RAG + graph (`rag-graph`)     | retrieval scored in V2; generation arm scaffolded, requires its own trace          |
+| Retrieval gate                | unchanged; recall/precision/MRR/nDCG baseline committed                            |
+| Deterministic evaluation      | implemented, advisory only                                                         |
+| Human review + reconciliation | implemented; historical 150/150 responses scored once                              |
+| Reporting / comparison        | per-run reports with retrieval block; cross-arm `arms report`; identity guards     |
+| Live runs                     | old run artifacts cleared; fresh five-arm runs required                            |
 
 `dataset stats` reports `scorable_questions: 50`. Every question, fact, retrieval
 label, and oracle passage is derived from
@@ -76,12 +80,34 @@ run is listed as missing; an arm with no human review shows `N/A`, never `0%`.
 | `evidenceGain` | `raw`        | `oracle`     | value of perfect evidence     |
 | `systemGain`   | `raw`        | `rag`        | value of the retrieval system |
 | `retrievalGap` | `oracle`     | `rag`        | retrieval headroom            |
-| `rerankGain`   | `rag`        | `rag-rerank` | value of the cross-encoder    |
+| `rerankGain`   | `rag`        | `rag-rerank` | value of cross-encoder order  |
 | `graphGain`    | `rag-rerank` | `rag-graph`  | value of graph expansion      |
 
-The graph arm is the only arm that cannot run today. It fails with
+The graph generation arm is the only arm that cannot run today. It fails with
 `RAG + graph is not ready` rather than measuring the base trace, so `graphGain`
-stays `N/A` until the graph pipeline emits a trace.
+stays `N/A` until the graph pipeline emits a generation trace. Graph retrieval
+itself is scored in V2 below.
+
+## V2 retrieval results (2026-11-30)
+
+These are retrieval-only measurements on the same 50 questions, 61 evidence
+clusters and `BAAI/bge-m3` index. They are not reviewed generation runs.
+
+| Method                        | evidence R@10 | evidence MRR | evidence nDCG@10 | candidate evidence @ pool |
+| ----------------------------- | ------------: | -----------: | ---------------: | ------------------------: |
+| Dense only                    |        64.67% |       0.4498 |           0.4759 |                    82.33% |
+| Sparse only                   |        41.00% |       0.2832 |           0.2945 |                    52.00% |
+| Hybrid RRF + reranker         |        62.67% |       0.4477 |           0.4683 |                    80.33% |
+| Hybrid RRF + reranker + graph |        64.67% |       0.4512 |           0.4754 |                    81.00% |
+
+Graph-on raises evidence R@10 by **+2.00 pp** over the hybrid cell (64.67% vs
+62.67%); the paired interval reaches zero and rank 1 never changes. The
+attribution is one graph-supplied Arabic register row on a metadata question,
+two RRF reshuffles, and one English cluster lost to a different dedupe twin.
+The graph list shares the 50 fused slots, so it cannot widen the rerank pool.
+The full table, intervals and commands are in
+[`docs/benchmark.md`](../../docs/benchmark.md) §V2 and
+[`docs/RETRIEVAL.md`](../../docs/RETRIEVAL.md) §Graph arm 2x2.
 
 ## Design decisions
 
@@ -269,10 +295,12 @@ All gates ran from a clean checkout where needed so local ignored artifacts
 (such as `apps/eve/`) could not distort repository-wide checks. No detector,
 exception, or safeguard was suppressed or weakened to obtain these results.
 
-## Local verification after the five-arm cleanup
+## Local verification after the five-arm cleanup (historical)
 
 The benchmark was not executed; no live Groq call was made and no retrieval
-gate baseline was rewritten. The checks actually run on the current tree:
+gate baseline was rewritten. These checks ran before the 2026-12-02
+ordering-caveat and token-estimate documentation changes; they were not re-run
+for that change. The checks actually run at that time:
 
 | Check                                                                | Result                                        |
 | -------------------------------------------------------------------- | --------------------------------------------- |
@@ -291,9 +319,16 @@ changed.
 
 1. Raise retrieval quality: measured recall@20 is 0.49 against the 0.90 target;
    tune one stage at a time and re-run the golden set.
-2. Add judge-based generation metrics as a nightly trend, not a merge gate.
-3. Produce `data/v1/retrieval-trace-graph.jsonl` from the graph pipeline before
-   the `rag-graph` arm can run; it must never fall back to the base trace.
-4. Restore the generator-owned seven-day dependency release-age delay when a
+2. Record a reranker-off trace (`retrieval-trace-fusion.jsonl`) so `rag` can be
+   measured as a true no-reranker arm. The current trace is reranker-selected;
+   reordering its 12 passages by RRF is an ordering ablation only.
+3. Add judge-based generation metrics as a nightly trend, not a merge gate.
+4. Produce `data/v1/retrieval-trace-graph.jsonl` from the graph pipeline before
+   the `rag-graph` generation arm can run; it must never fall back to the base
+   trace.
+5. Re-count the v2 chunk preview with the BGE-M3 tokenizer and migrate the v1
+   gold labels by span overlap before comparing a v2 index to the published v1
+   baseline.
+6. Restore the generator-owned seven-day dependency release-age delay when a
    GhostInit release supports Bun 1.4.5 (repository follow-up, not benchmark
    scope).

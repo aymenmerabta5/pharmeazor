@@ -272,6 +272,9 @@ export function generateMarkdownReport(input: ReportInput): GeneratedReport {
       "- This is the RAG + reranker arm. It differs from `rag` only in passage ordering: the cross-encoder order instead of the fusion order.",
     );
     L.push(
+      "- Both arms reorder the same 12 passages, which were selected after reranking; the comparison is an ordering ablation, not a reranker-off arm.",
+    );
+    L.push(
       "- The grounding table is deterministic and advisory; the human review is authoritative.",
     );
   } else if (metadata.run_mode === "rag-graph") {
@@ -282,7 +285,9 @@ export function generateMarkdownReport(input: ReportInput): GeneratedReport {
       "- The grounding table is deterministic and advisory; the human review is authoritative.",
     );
   } else {
-    L.push("- This is the RAG arm: hybrid retrieval in fusion order, with no reranker.");
+    L.push(
+      "- This is the RAG arm: fusion ordering over the recorded reranker-selected 12, not a reranker-off arm.",
+    );
     L.push(
       "- The grounding table is deterministic and advisory; the human review is authoritative.",
     );
@@ -355,7 +360,7 @@ function pct(value: number | null): string {
 }
 
 function orderingLabel(ordering: "fusion" | "rerank" | "recorded"): string {
-  if (ordering === "fusion") return "reciprocal-rank fusion (no reranker)";
+  if (ordering === "fusion") return "reciprocal-rank fusion order";
   if (ordering === "rerank") return "cross-encoder rerank";
   return "recorded trace order";
 }

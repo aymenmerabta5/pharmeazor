@@ -14,7 +14,10 @@ condition changes, which is what makes the deltas interpretable:
 
 `rag` and `rag-rerank` read the same recorded trace and differ _only_ in passage
 ordering: `rag` sorts by the recorded reciprocal-rank-fusion score, while
-`rag-rerank` keeps the cross-encoder order. The graph arm reads
+`rag-rerank` keeps the cross-encoder order. `rag` is an ordering ablation over
+the reranker-selected 12, not a reranker-off arm; `rerankGain` therefore
+measures the cross-encoder's ordering effect, not its effect on which passages
+are returned. The graph arm reads
 `data/v1/retrieval-trace-graph.jsonl` and exits with a clear error if it is
 absent; it never falls back to the base trace and cannot silently report a graph
 number measured without a graph.
@@ -162,14 +165,19 @@ sign-off reconciliation. See [`docs/oracle.md`](./docs/oracle.md).
 
 All three retrieval arms use the same `rag-v1` prompt and the same
 `[E#]` citation contract, and all replay a recorded trace rather than calling a
-live retriever. The trace records both orderings, so no live reranker is needed
-to measure `rerankGain`:
+live retriever. The trace records RRF and cross-encoder scores for the same 12
+passages, so no live reranker is needed to compare orderings:
 
-- `rag` sorts the recorded chunks by `scores.rrf` (fusion, no reranker).
+- `rag` sorts the recorded 12 chunks by `scores.rrf`. The trace's 12 were
+  selected after reranking, so this is a fusion-ordering ablation, not a
+  reranker-off retrieval arm.
 - `rag-rerank` keeps the trace's recorded cross-encoder order and refuses to run
   if the trace has no rerank scores.
 - `rag-graph` reads a separate graph trace with the recorded order. Until that
   trace is produced by the pipeline it exits with `RAG + graph is not ready`.
+
+A true no-reranker arm needs a trace recorded with the reranker disabled; the
+current 12-passage trace cannot provide one.
 
 `evaluate run` rebuilds the evidence bundle with the arm's ordering, so the
 grounding signals match what the model actually saw. `summary`/`report` add a
@@ -177,9 +185,9 @@ retrieval-quality table (recall, MRR, nDCG, candidate recall) measured against
 gold chunk ids, separately from answer quality. The CI gate
 (`retrieval evaluate`) still scores the trace's recorded order against the
 committed `runs/retrieval-baseline.json`; changing the gate is a separate,
-baseline-invalidating change. `retrieval compare` is the equal-depth view of
-the fusion and rerank arms over the same recorded passages; it does not change
-the gate.
+baseline-invalidating change. `retrieval compare` is the equal-depth ordering
+view of the same recorded 12 passages; it isolates ordering from set selection
+and does not change the gate.
 
 ## Dataset model
 

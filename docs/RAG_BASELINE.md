@@ -141,7 +141,7 @@ ordering lost it".
 
 | Metric (rerank order) | Exact ids | Evidence clusters |
 | --------------------- | --------: | ----------------: |
-| candidate recall@50   |    80.33% |            89.33% |
+| candidate recall@50   |    80.33% |            80.33% |
 | recall@1              |    22.67% |            30.67% |
 | recall@5              |    42.67% |            50.67% |
 | recall@10             |    54.67% |            62.67% |
@@ -153,9 +153,9 @@ Per language, rerank order, evidence ground truth:
 
 | Language |   n | evidence R@10 | evidence MRR | candidate evidence R@50 |
 | -------- | --: | ------------: | -----------: | ----------------------: |
-| fr       |  30 |        62.78% |       0.4826 |                  93.89% |
-| en       |  10 |        75.00% |       0.4658 |                  85.00% |
-| ar       |  10 |        50.00% |       0.3250 |                  80.00% |
+| fr       |  30 |        62.78% |       0.4826 |                  88.89% |
+| en       |  10 |        75.00% |       0.4658 |                  75.00% |
+| ar       |  10 |        50.00% |       0.3250 |                  60.00% |
 
 Latency over the 50 questions: mean 2,236 ms, p50 2,257 ms, p95 2,859 ms, max
 2,975 ms, dominated by the reranker over 50 candidates.
@@ -163,8 +163,11 @@ Latency over the 50 questions: mean 2,236 ms, p50 2,257 ms, p95 2,859 ms, max
 ### Reranking is a trade, not a free lift
 
 The same 50 candidates are scored twice: in fusion order and in rerank order.
-Reranking raises early precision and MRR and _lowers_ recall at 10, because it
-demotes some relevant passages below the window:
+This is the wider-pool view. It differs from the 12-passage ordering comparison
+in [`benchmark.md`](./benchmark.md), where both orderings reorder the same
+reranker-selected passages. Reranking raises early precision and MRR and
+_lowers_ recall at 10, because it demotes some relevant passages below the
+window:
 
 | Metric             | Fusion | Rerank | Delta (95% bootstrap CI)   | W/L/T    |
 | ------------------ | -----: | -----: | -------------------------- | -------- |

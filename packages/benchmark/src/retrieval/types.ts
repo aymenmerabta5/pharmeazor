@@ -57,9 +57,12 @@ export interface RetrievedPassage {
 /**
  * How a retrieval arm orders the recorded chunks.
  *
- * - `fusion`   uses the recorded reciprocal-rank-fusion score (no reranker)
- * - `rerank`   uses the recorded cross-encoder order
+ * - `fusion`   sorts the recorded set by the reciprocal-rank-fusion score
+ * - `rerank`   uses the recorded cross-encoder order over the same set
  * - `recorded` trusts the trace's own rank column
+ *
+ * The recorded set may itself have been selected by a reranker. An ordering
+ * choice therefore does not by itself make an arm reranker-free.
  */
 export type RetrievalOrdering = "fusion" | "rerank" | "recorded";
 

@@ -2,12 +2,12 @@
   "schema_version": "retrieval-report-v2",
   "label": "sparse-only-20261130",
   "trace": {
-    "path": "D:\\MyWork\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\sparse-only-20261130.jsonl",
+    "path": "C:\\Users\\lahla\\Documents\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\sparse-only-20261130.jsonl",
     "hash": "4cc8a4d3ad3293e8590bfc12531207e612d9298f755798ce4540d9030d736194",
     "configHash": "b9345556e8e2d4a149f7b4d1ea1176afab3cc5c14d074c39d2dba6ac2f4ff73b"
   },
   "gold": {
-    "path": "D:\\MyWork\\pharmeazor\\packages\\benchmark\\data\\v2\\gold_evidence.jsonl",
+    "path": "C:\\Users\\lahla\\Documents\\pharmeazor\\packages\\benchmark\\data\\v2\\gold_evidence.jsonl",
     "hash": "2916dce4dc020e13a0ff387131a10067aac9c1e1cdb8a2e0e5ca0d8a47be66ac",
     "questions": 50,
     "clusters": 61
@@ -32,7 +32,7 @@
       "evidence_precision@10": 0.04600000000000001,
       "candidate_exact_recall@50": 0.52,
       "candidate_evidence_recall@50": 0.52,
-      "candidate_pool_size": 46.94,
+      "candidate_pool_size": 41.94,
       "candidate_exact_recall@pool": 0.52,
       "candidate_evidence_recall@pool": 0.52
     },
@@ -51,7 +51,7 @@
         "evidence_ndcg": 0.13333333333333333,
         "candidate_exact_recall@50": 0.3,
         "candidate_evidence_recall@50": 0.3,
-        "candidate_pool_size": 44,
+        "candidate_pool_size": 19,
         "candidate_exact_recall@pool": 0.3,
         "candidate_evidence_recall@pool": 0.3
       },
@@ -1159,7 +1159,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1184,7 +1184,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1209,7 +1209,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1234,7 +1234,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1334,7 +1334,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1410,7 +1410,7 @@
       "evidence_precision@10": 0.04600000000000001,
       "candidate_exact_recall@50": 0.52,
       "candidate_evidence_recall@50": 0.52,
-      "candidate_pool_size": 46.94,
+      "candidate_pool_size": 41.94,
       "candidate_exact_recall@pool": 0.52,
       "candidate_evidence_recall@pool": 0.52
     },
@@ -1429,7 +1429,7 @@
         "evidence_ndcg": 0.11309297535714576,
         "candidate_exact_recall@50": 0.3,
         "candidate_evidence_recall@50": 0.3,
-        "candidate_pool_size": 44,
+        "candidate_pool_size": 19,
         "candidate_exact_recall@pool": 0.3,
         "candidate_evidence_recall@pool": 0.3
       },
@@ -2537,7 +2537,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -2562,7 +2562,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -2587,7 +2587,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -2612,7 +2612,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -2712,7 +2712,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 0,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -2832,7 +2832,7 @@
     }
   ],
   "baseline": {
-    "path": "D:\\MyWork\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\control-postfix-20261129.jsonl",
+    "path": "C:\\Users\\lahla\\Documents\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\control-postfix-20261129.jsonl",
     "hash": "5b392bff4707fed16b71fed306ec7800ee0563be16e36eb1d44a344359e65f12",
     "configHash": "67ce258cd92dafcefebb146cb647d715c91063acff81d38d3dfd2f2d0e47f37f",
     "rerank": {

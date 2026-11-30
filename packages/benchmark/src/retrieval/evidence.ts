@@ -302,9 +302,10 @@ interface QuestionRowMetrics {
 function candidatePoolSize(row: RetrievalTraceRow): number {
   const reported = Number((row.diagnostics as { rerankPool?: number }).rerankPool);
   // A recorded pool is the depth the reranker actually saw, even when a cell
-  // deliberately ran a narrower one. Only a trace without the field falls back
-  // to the historical fixed 50-slot cut.
-  if (Number.isInteger(reported) && reported >= 1) return reported;
+  // deliberately ran a narrower one or returned nothing at all. Zero is a
+  // measured value, not a missing field; only a trace without the field falls
+  // back to the historical fixed 50-slot cut.
+  if (Number.isInteger(reported) && reported >= 0) return reported;
   return 50;
 }
 

@@ -1,15 +1,19 @@
 /**
- * Equal-depth comparison of the two retrieval orderings in the recorded trace.
+ * Equal-depth ordering comparison of the two orderings in the recorded trace.
  *
  * The gate scores the trace's recorded (cross-encoder) order. The fusion arm
  * used to be measured over the full 50-candidate list while the reranked arm
  * was measured over 12 returned passages, which is not a like-for-like
  * comparison. This module reorders the same recorded passages by RRF and by
  * cross-encoder and scores both at the same depth.
+ *
+ * The recorded 12 passages were selected after reranking, so the fusion column
+ * is an ordering ablation over that set. It is not a reranker-off arm: the
+ * reranker still decides which passages reach the comparison.
  */
 import type { GoldAnnotation } from "../dataset/schema";
 import { computeRetrievalMetrics, type RetrievalMetrics } from "./metrics";
-import { orderTraceChunks, type LoadedRetrievalTrace } from "./trace";
+import { hasRerankScores, orderTraceChunks, type LoadedRetrievalTrace } from "./trace";
 
 export const DEFAULT_COMPARISON_DEPTH = 12;
 
@@ -52,6 +56,12 @@ export function compareRetrievalOrderings(
 ): RetrievalComparison {
   const rows = [...trace.rows.values()];
   if (rows.length === 0) throw new Error("retrieval trace is empty");
+  if (!hasRerankScores(trace)) {
+    throw new Error(
+      "retrieval comparison requires a trace recorded with the cross-encoder enabled; " +
+        "without rerank scores the rerank column is the recorded order, not a cross-encoder ordering",
+    );
+  }
   if (!Number.isInteger(depth) || depth <= 0) {
     throw new Error(`comparison depth must be a positive integer, got ${depth}`);
   }

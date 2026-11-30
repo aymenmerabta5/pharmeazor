@@ -4,7 +4,7 @@ import { RAG_PROMPT_VERSION, RAG_SYSTEM_PROMPT_V1 } from "../prompts/rag/v1";
 import { createGroqClient } from "../providers/groq/client";
 import { runRagBenchmark } from "../runner/rag";
 import { ARM_LABELS, ARM_RETRIEVAL_ORDERING, isRetrievalArm, type RetrievalArm } from "../arms";
-import { createTraceGateway, type LoadedRetrievalTrace } from "../retrieval/trace";
+import { createTraceGateway, hasRerankScores, type LoadedRetrievalTrace } from "../retrieval/trace";
 import { loadArmTrace } from "../retrieval/arm-trace";
 import { sha256 } from "../shared/hash";
 import { readRunMetadata } from "../storage/fs";
@@ -31,6 +31,13 @@ async function runRetrievalArm(arm: RetrievalArm, flags: Record<string, string>)
   } catch (error) {
     logger.error((error as Error).message);
     return 1;
+  }
+
+  if (arm === "rag" && hasRerankScores(trace)) {
+    logger.warn(
+      "the recorded trace is reranker-selected; `rag` reorders the same 12 passages by RRF. " +
+        "This is an ordering ablation, not a reranker-off retrieval arm.",
+    );
   }
 
   const { selected, datasetHash } = await loadDatasetSelection(flags);

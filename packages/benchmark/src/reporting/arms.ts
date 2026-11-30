@@ -155,8 +155,9 @@ export function formatArmsReport(input: ArmsReportInput): string {
   L.push("");
   L.push(
     "Retrieval is measured against the gold chunk ids with each arm's ordering: `rag` uses the " +
-      "reciprocal-rank-fusion order, `rag-rerank` uses the cross-encoder order, `rag-graph` uses the " +
-      "graph trace's recorded order.",
+      "reciprocal-rank-fusion order over the recorded reranker-selected 12, `rag-rerank` uses the " +
+      "cross-encoder order over the same 12, and `rag-graph` uses the graph trace's recorded order. " +
+      "`rag` versus `rag-rerank` is an ordering ablation, not a reranker-off arm.",
   );
   L.push("");
 

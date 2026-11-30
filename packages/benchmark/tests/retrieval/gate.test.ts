@@ -84,7 +84,7 @@ describe("retrieval metrics", () => {
         ...chunk,
         // The last recorded chunk is the gold one. Fusion puts it first; the
         // recorded (rerank) order leaves it at rank 12, outside Recall@10.
-        scores: { rrf: chunk.chunk_id === "c12" ? 1 : 0 },
+        scores: { rrf: chunk.chunk_id === "c12" ? 1 : 0, rerank: chunk.rank },
       })),
     };
     const trace = {
@@ -101,6 +101,18 @@ describe("retrieval metrics", () => {
     expect(comparison.per_question[0]?.fusion_recall_at_10).toBe(1);
     expect(comparison.per_question[0]?.rerank_recall_at_10).toBe(0);
     expect(comparison.per_question[0]?.delta).toBe(-1);
+  });
+
+  it("refuses a trace without cross-encoder scores", () => {
+    const trace = {
+      rows: new Map([["Q-1", traceRow("Q-1", ["c1"])]]),
+      configHash: "a".repeat(64),
+      traceHash: "b".repeat(64),
+    };
+
+    expect(() => compareRetrievalOrderings(trace, [annotation("Q-1", ["c1"])], 1)).toThrow(
+      /cross-encoder/,
+    );
   });
 });
 

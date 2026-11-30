@@ -62,15 +62,16 @@ Only the evidence condition changes between arms. The model is
 | `raw`                | question only                                       |  8/50 (16.0%) |     33/50 (66.0%) |  9/50 (18.0%) |  44/50 (88.0%) |         42/50 (84.0%) |
 | `oracle`             | question + curator evidence bundle                  | 34/50 (68.0%) |     15/50 (30.0%) |   1/50 (2.0%) |  49/50 (98.0%) |         27/50 (54.0%) |
 | `rag` (reviewed run) | question + recorded passages in cross-encoder order | 23/50 (46.0%) |     17/50 (34.0%) | 10/50 (20.0%) | 50/50 (100.0%) |           3/50 (6.0%) |
-| `rag` (fusion order) | question + recorded passages in RRF order           |           N/A |               N/A |           N/A |            N/A |                   N/A |
+| `rag` (fusion order) | question + the same recorded passages in RRF order  |           N/A |               N/A |           N/A |            N/A |                   N/A |
 | `rag-graph`          | question + graph-expanded passages                  |           N/A |               N/A |           N/A |            N/A |                   N/A |
 
 `N/A` means no reviewed generation run exists. It is not `0%`. The reviewed
 `rag` run is `rag-20261125-132013-24sxon` (2026-11-25). It used the
 cross-encoder ordering, which is the current `rag-rerank` arm after the
 five-arm split. The current fusion-order `rag` arm has retrieval metrics but no
-reviewed generation run. The `rag-graph` arm has no trace at all, so it cannot
-run.
+reviewed generation run. It reorders the same reranker-selected passages, so a
+generation comparison between `rag` and `rag-rerank` isolates ordering, not the
+full reranker stage. The `rag-graph` arm has no trace at all, so it cannot run.
 
 The generation deltas on the reviewed runs:
 
@@ -105,20 +106,23 @@ metrics and the ordering.
 These metrics need no model and no API key. They are computed from the
 committed trace and gold annotations. Both arms read the same 50 questions and
 the same 61 gold references, and both return **12 passages per question**. The
-fusion arm orders those 12 by the recorded RRF score; the reranked arm uses the
-cross-encoder order. The 50-candidate list is a diagnostic ceiling, not an arm.
+12 passages were selected after reranking: the fusion arm reorders that same set
+by the recorded RRF score, and the reranked arm uses the cross-encoder order.
+This is an **ordering ablation**, not a reranker-off arm; a true no-reranker
+baseline needs a trace recorded with the reranker disabled. The 50-candidate
+list is a diagnostic ceiling, not an arm.
 
-| Metric              | Fusion top 12 | Reranked top 12 | Delta (rerank - fusion) |
-| ------------------- | ------------: | --------------: | ----------------------: |
-| Recall@1            |        0.1300 |          0.2267 |                 +0.0967 |
-| Recall@5            |        0.4800 |          0.5167 |                 +0.0367 |
-| Recall@10           |        0.6467 |          0.6167 |                 -0.0300 |
-| Precision@5         |        0.1080 |          0.1160 |                 +0.0080 |
-| Precision@10        |        0.0740 |          0.0700 |                 -0.0040 |
-| MRR                 |        0.3163 |          0.4104 |                 +0.0941 |
-| nDCG@10             |        0.3758 |          0.4380 |                 +0.0622 |
-| Candidate recall@20 |        0.7367 |          0.7367 |                       0 |
-| Candidate recall@50 |        0.7833 |          0.7833 |                       0 |
+| Metric              | Fusion order (same 12) | Rerank order (same 12) | Delta (rerank - fusion) |
+| ------------------- | ---------------------: | ---------------------: | ----------------------: |
+| Recall@1            |                 0.1300 |                 0.2267 |                 +0.0967 |
+| Recall@5            |                 0.4800 |                 0.5167 |                 +0.0367 |
+| Recall@10           |                 0.6467 |                 0.6167 |                 -0.0300 |
+| Precision@5         |                 0.1080 |                 0.1160 |                 +0.0080 |
+| Precision@10        |                 0.0740 |                 0.0700 |                 -0.0040 |
+| MRR                 |                 0.3163 |                 0.4104 |                 +0.0941 |
+| nDCG@10             |                 0.3758 |                 0.4380 |                 +0.0622 |
+| Candidate recall@20 |                 0.7367 |                 0.7367 |                       0 |
+| Candidate recall@50 |                 0.7833 |                 0.7833 |                       0 |
 
 The reranker is not uniformly better. It improves Recall@1 by 9.67 points,
 Recall@5 by 3.67 points, MRR by 0.0941, and nDCG@10 by 0.0622. It **lowers
@@ -131,7 +135,10 @@ An earlier version of this table scored a 50-candidate fusion list against the
 12-passage reranked list. That was an unequal-depth comparison and produced the
 false conclusion that the reranker raised Recall@10. The reproducible command
 is now `benchmark retrieval compare`, which reorders the same 12 recorded
-passages both ways and prints the table above.
+passages both ways and prints the table above. It deliberately isolates ordering
+from set selection, so it does not measure the reranker's effect on which 12
+chunks are returned. The shared-50-candidate comparison in
+[`RAG_BASELINE.md`](./RAG_BASELINE.md) §Reranking is the wider-pool view.
 
 The candidate list is shared by both arms. **Candidate recall@50 is 78.33%**
 (macro; 77.05% micro over 61 references), the ceiling for any ordering of that
@@ -239,15 +246,16 @@ denominator. The per-question failure table is in
 ## The reranker claim: 64.7% -> 61.7% is real
 
 `61.7%` is the reranked Recall@10 (`0.6167`). `64.7%` is the fusion Recall@10
-when the same 12 recorded passages are ordered by RRF (`0.6467`). The pair
-reproduces exactly, and the reranker **lowers Recall@10 by 3.00 points**.
+when the same 12 reranker-selected passages are ordered by RRF (`0.6467`). The
+pair reproduces exactly, and the reranker **lowers Recall@10 by 3.00 points**.
 
 An earlier version of this document compared a 50-candidate fusion list
 (Recall@10 `0.5100`) with a 12-passage reranked list (`0.6167`) and concluded
 that the reranker raised Recall@10. That was an unequal-depth comparison. The
 fusion arm, as the `rag` benchmark arm actually reads it, returns 12 passages;
 the 50-candidate list is only the diagnostic ceiling. `benchmark retrieval
-compare` now scores both orderings over the same 12 chunks.
+compare` now scores both orderings over the same 12 chunks. That isolates
+ordering from set selection; it is not a reranker-off arm.
 
 At that depth the per-question picture is: 1 question improves, 3 degrade, and
 46 are unchanged at Recall@10. The three degradations are exact-chunk and
@@ -320,9 +328,9 @@ is excluded from fusion, so latency is not a clean arm-only cost.
 | Method                                    | evidence R@10 | evidence MRR | evidence nDCG@10 | candidate evidence@pool | mean pool | mean latency |
 | ----------------------------------------- | ------------: | -----------: | ---------------: | ----------------------: | --------: | -----------: |
 | Dense only                                |        64.67% |       0.4498 |           0.4759 |                  82.33% |      47.7 |     1,934 ms |
-| Sparse only                               |        41.00% |       0.2832 |           0.2945 |                  52.00% |      46.9 |     1,593 ms |
+| Sparse only                               |        41.00% |       0.2832 |           0.2945 |                  52.00% |      41.9 |     1,593 ms |
 | Hybrid RRF + reranker (RAG)               |        62.67% |       0.4477 |           0.4683 |                  80.33% |      47.6 |     2,113 ms |
-| Hybrid RRF + reranker + graph (RAG-graph) |        64.67% |       0.4512 |           0.4754 |                  81.00% |      50.0 |     2,249 ms |
+| Hybrid RRF + reranker + graph (RAG-graph) |        64.67% |       0.4512 |           0.4754 |                  81.00% |      47.4 |     2,249 ms |
 
 Paired against the hybrid RAG cell on the same questions:
 
@@ -387,9 +395,10 @@ evidence; the exact metric still counts the mirrored id it did not return.
 The dense arm also changed: pgvector's HNSW scan returns at most
 `hnsw.ef_search` tuples, so a `LIMIT 50` arm was silently returning 40 rows on
 47 of 50 questions. The arm now requests `max(2 × limit, 100)` candidates with
-`iterative_scan = strict_order`, which moved the default cell from evidence R@10
-60.67% to 62.67% and MRR 0.4264 to 0.4477. A wider budget (150 candidates) was
-measured and rejected: lower recall and 3.2× the latency.
+`iterative_scan = strict_order`; under the corrected V2 metric, candidate
+evidence@50 is 78.33% on the pre-fix V1 trace and 80.33% on the post-fix control
+trace. A wider budget (150 candidates) was measured and rejected: lower recall
+and 3.2× the latency.
 
 The ceiling has two halves. Under the control cell (dedupe on, graph off) 48 of
 61 references (78.69% micro) reach candidate@50, across 12 questions, and the
@@ -400,15 +409,15 @@ contributes `1/109` to RRF, so it cannot reach the fused top 50 while dozens of
 lexical hits outrank it — which is why the depth-150 run bought no candidates
 despite tripling latency.
 
-The other half is ordering, and the current trace separates the two. Of the 61
-gold clusters on the graph-on baseline, 38 are found, 11 reached the pool and
-were ordered below 10, 3 were returned by an arm but dropped by fusion, and 9
-were returned by no arm. Widening the pool to 100 removes every fusion loss and
-loses two more clusters to the reranker, so at that depth the pool is no longer
-the binding constraint. The per-cluster split is in §Where the gold is lost. The
-macro average (80.33% after the mirror correction) and the micro average
-(78.69%) are two summaries of the same references; a question with one reference
-scores 1.0 or 0.0, so macro weights single-reference questions more.
+The other half is ordering, and the graph-on trace separates the two. Of the 61
+gold clusters on that baseline, 49 reach the pool (81.00% macro, 80.33% micro
+after the mirror correction): 38 are found, 11 were ordered below 10, 3 were
+returned by an arm but dropped by fusion, and 9 were returned by no arm.
+Widening the pool to 100 removes every fusion loss and loses two more
+clusters to the reranker, so at that depth the pool is no longer the binding
+constraint. The per-cluster split is in §Where the gold is lost. Macro and micro
+are two summaries of the same references; a question with one reference scores
+1.0 or 0.0, so macro weights single-reference questions more.
 
 ```bash
 bun run retrieval:gold:v2
@@ -561,7 +570,7 @@ On the baseline trace the cross-encoder accounts for 2,112 ms of the 2,249 ms
 mean (93.9%); everything else — embed, dense, lexical, graph, fuse — is 137 ms.
 Scoring the same pool in fusion order instead gives evidence R@10 63.67% and MRR
 0.4062, against 64.67% and 0.4512 for the reranked order: +1.00 pp R@10,
-+4.50 pp MRR, +4.25 pp nDCG for roughly 16× the retrieval latency. The reranker
++0.0450 MRR, +0.0425 nDCG for roughly 16× the retrieval latency. The reranker
 is a precision-at-the-top device. It cannot recover a cluster fusion dropped,
 and at depth 100 it lost two.
 
@@ -626,8 +635,8 @@ Impact on the committed baseline:
 
 | Arm                                          | Old (buggy) nDCG@10 | Corrected nDCG@10 |
 | -------------------------------------------- | ------------------: | ----------------: |
-| Fusion top 12                                |              0.6584 |            0.3758 |
-| Reranked top 12                              |              0.6262 |            0.4380 |
+| Fusion order (same 12)                       |              0.6584 |            0.3758 |
+| Rerank order (same 12)                       |              0.6262 |            0.4380 |
 | Fusion 50-candidate (diagnostic, not an arm) |              0.5213 |            0.3209 |
 
 The old fusion-12 value is the one that explains the reported `nDCG@10` drop:
@@ -780,8 +789,9 @@ they are not a generation fixture.
 **Are the teacher notes addressed?** Yes for publication, metric definitions,
 out-of-corpus count, sources/filtering, and failure analysis. The nDCG half of
 the reranker note was a measurement bug and is now corrected. The substantive
-quality conclusion is **not** "everything is good": at the default depth, 19% of
-gold clusters are outside the candidate pool and 11 of the 61 clusters that
-reach the pool are ordered below 10. The binding constraint is ranking, the
-Arabic lexical path is structurally absent, and the chunker still merges
-adjacent sections. Those are documented as open problems, not solved ones.
+quality conclusion is **not** "everything is good": at the default depth, about
+one in five gold clusters is outside the candidate pool and 11 of the 49
+clusters that reach the pool are ordered below 10. The binding constraint is
+ranking, the Arabic lexical path is structurally absent, and the chunker still
+merges adjacent sections. Those are documented as open problems, not solved
+ones.

@@ -197,6 +197,25 @@ describe("computeEvidenceMetrics", () => {
     expect(wide.averages["candidate_exact_recall@pool"]).toBe(0);
   });
 
+  it("keeps a recorded empty pool at zero", () => {
+    // An empty arm list is a measured pool of zero, not a missing field. Falling
+    // back to 50 would make the sparse-only mean pool five points too high.
+    const empty = computeEvidenceMetrics({
+      rows: [
+        {
+          ...traceRow("Q-1", [], []),
+          diagnostics: { elapsedMs: 10, rerankPool: 0 },
+        },
+      ],
+      gold,
+      languageByQuestion: new Map(),
+      configHash: "cfg",
+      traceHash: "trace",
+    });
+    expect(empty.averages.candidate_pool_size).toBe(0);
+    expect(empty.averages["candidate_evidence_recall@pool"]).toBe(0);
+  });
+
   it("groups per language", () => {
     expect(metrics.per_language.fr?.questions).toBe(1);
     expect(metrics.per_language.fr?.["exact_recall@1"]).toBe(0);

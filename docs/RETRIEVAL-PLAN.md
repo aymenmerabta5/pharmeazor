@@ -41,11 +41,11 @@ Measured on the committed 50-question set and the 7,245-chunk corpus.
 | Sparse only           | 41.00%, 0.2832 (zero candidates on 5/10 Arabic questions) |
 | Hybrid + rerank (RAG) | 62.67%, 0.4477                                            |
 | RAG + graph           | 64.67%, 0.4512                                            |
-| Candidate evidence@50 | 82.3%                                                     |
+| Candidate evidence@50 | 81.0%                                                     |
 | Fate of 61 references | 38 found, 11 rerank-loss, 3 fusion-loss, 9 arm-miss       |
 | Arabic chunks         | 0 (4,605 fr, 2,640 en)                                    |
 
-The gap between 82.3% candidate recall and 64.67% top-10 is the ranking
+The gap between 81.0% candidate recall and 64.67% top-10 is the ranking
 bottleneck. The 9 arm-misses are a coverage problem, 3 of them Arabic.
 
 ### Chunker audit
@@ -120,18 +120,22 @@ not add it.
 3. Group **only within the same section key**. A group never spans two
    different section numbers. This is the fix for all 1,490 mixed chunks.
 4. Pack paragraphs inside the group until the token budget. Budget is
-   measured with the **BGE-M3 tokenizer**, not `cl100k_base`: the current
-   tiktoken preview and the character window both misprice French and
-   Arabic.
+   calibrated to the **BGE-M3 tokenizer**, not `cl100k_base`: the current
+   tiktoken preview and the character window both misprice French and Arabic.
+   Until the preview is re-counted with the real tokenizer, `chunk.ts` uses a
+   conservative character estimate (2.4 Latin characters per token, 2 Arabic
+   characters per token) derived from the tokenizer's p99 on this corpus.
 5. `target_tokens = 800`, hard ceiling `1_024`, `overlap_tokens = 100`
    (12.5%), minimum `200` tokens. 800 is Anthropic's published starting
    point for the chunk sizes that produced their Contextual Retrieval
    numbers, and it sits inside the 512–1,024 window `AGENTS.md` requires.
    A section below the minimum joins its **parent** section, never a
    sibling.
-6. A section above the budget splits at paragraph boundaries; every part
-   repeats the heading path as a prefix in `text`, and `content` stays the
-   raw span.
+6. A section above the budget splits at paragraph boundaries. Every part
+   repeats its heading line at the start of `content`, so a later part is
+   self-describing when retrieved on its own. That heading is source text, but
+   on a later part it is a deliberate repeat, not part of one contiguous span;
+   the contextual note is never inside `content`.
 7. Tables: one table is one chunk while it fits. A split table repeats its
    header row. A row is never separated from its header.
 8. Lists: a numbered list item is never separated from the list intro.
@@ -165,7 +169,9 @@ remove the only record of what the packing used to do.
 
 - Zero chunks contain two different top-level section numbers, and
   `section_mixed` is `false` on every row.
-- No chunk exceeds 1,024 tokens; p95 ≤ 1,024; median between 400 and 800.
+- No chunk exceeds the 1,024-token estimate; p95 ≤ 1,024; median between 400
+  and 800. A BGE-M3 tokenizer recount must confirm the ceiling before a
+  retrieval baseline is accepted.
 - Every 4.8 ADR block is in a chunk whose `section_code` is
   `adverse_effects`/`adverse_reaction_reporting`.
 - A table split across chunks repeats its header.
@@ -175,19 +181,21 @@ remove the only record of what the packing used to do.
 #### Phase 1b preview
 
 `bun run retrieval:chunks:preview -- --out <dir>` ran the production chunker
-read-only over the 528 clean documents before any re-index. The BGE-M3
-tokenizer counted 20,397 chunks (14,734 fr / 5,663 en): median 236, p95 625,
-max 966, zero above 1,024, zero mixed sections, zero chunks spanning two
-numbered top-level sections, and 354 ADR-reporting chunks. The v1 chunker on
-the same corpus produced 7,245 chunks with median 835, 1,859 above 1,024 and
-3,912 mixed.
+read-only over the 528 clean documents before any re-index. The chunker's
+calibrated `estimateTokens` counted 20,397 chunks (14,734 fr / 5,663 en):
+median 236, p95 625, max 966, zero above 1,024, zero mixed sections, zero chunks
+spanning two numbered top-level sections, and 354 ADR-reporting chunks. The v1
+chunker on the same corpus produced 7,245 chunks with median 835, 1,859 above
+1,024 and 3,912 mixed. These are estimates, not a tokenizer recount:
+`preview-chunks.ts` says to re-count with BGE-M3 before accepting the ceiling,
+and no recount artifact is committed yet.
 
 One check is not met. Step 5's 200-token minimum-join is not implemented:
 joining a small leaf section to its parent re-creates a chunk that covers two
 sections, so the preview keeps one leaf section per chunk and under-fills.
-2,525 chunks (12.4%) are under 40 tokens and the median of 236 is below the
-400–800 target. Phase 2 must choose between an honest parent-label join and
-accepting the fragmentation, and measure that choice on the frozen question
+2,525 chunks (12.4%) are under 40 estimated tokens and the median of 236 is
+below the 400–800 target. Phase 2 must choose between an honest parent-label
+join and accepting the fragmentation, and measure that choice on the frozen question
 set. The preview numbers are corpus measurements, not retrieval results; no
 retrieval metric has been re-run.
 
@@ -247,11 +255,12 @@ What changes:
    authority level, section path, language. It must state what the section
    is and what it covers, and it must not add facts, numbers or
    indications that are absent from the chunk.
-3. `content` stays the raw span for citation and `contextualized_content`
-   stays the indexed text. `ChunkDraft.contextNote` already exists
-   (`packages/modules/src/retrieval/chunk.ts:81`) but no column stores it —
-   only `context_key` survives — so the note is currently unrecoverable
-   without re-running the chunker. Add `context_note` and enforce
+3. `content` stays the citation surface — source text with the repeated
+   heading line, never the note — and `contextualized_content` stays the
+   indexed text. `ChunkDraft.contextNote` already exists in
+   `packages/modules/src/retrieval/chunk.ts` but no column stores it — only
+   `context_key` survives — so the note is currently unrecoverable without
+   re-running the chunker. Add `context_note` and enforce
    `contextualized_content = context_note || '\n\n' || content` in code, so
    the index input is auditable and the citation surface is never the
    concatenation.

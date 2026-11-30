@@ -26,8 +26,9 @@ graphGain    = rag-graph  - rag-rerank
 
 `oracle` is a ceiling, not a product claim. `rag` and `rag-rerank` read the same
 recorded trace in fusion and cross-encoder order respectively and are scored
-with the same rubric. `rag-graph` is scaffolded and has no reviewed run; its
-delta stays `N/A` until the graph pipeline emits a trace.
+with the same rubric. The trace is reranker-selected, so that pair is an
+ordering ablation, not a reranker-off arm. `rag-graph` is scaffolded and has no
+reviewed run; its delta stays `N/A` until the graph pipeline emits a trace.
 
 ## Deterministic signals (computed, never final)
 

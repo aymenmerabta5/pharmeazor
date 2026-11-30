@@ -2,12 +2,12 @@
   "schema_version": "retrieval-report-v2",
   "label": "graph-baseline-20261129",
   "trace": {
-    "path": "D:\\MyWork\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\graph-baseline-20261129.jsonl",
+    "path": "C:\\Users\\lahla\\Documents\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\graph-baseline-20261129.jsonl",
     "hash": "3fba52954672c05c52e39a8524845cfad94b12cb8943a0b34483cae1d53b8e70",
     "configHash": "e042d70bf384fb9af5526cbfa7452779dcca3ca140a37ed65ff7f236c1025930"
   },
   "gold": {
-    "path": "D:\\MyWork\\pharmeazor\\packages\\benchmark\\data\\v2\\gold_evidence.jsonl",
+    "path": "C:\\Users\\lahla\\Documents\\pharmeazor\\packages\\benchmark\\data\\v2\\gold_evidence.jsonl",
     "hash": "2916dce4dc020e13a0ff387131a10067aac9c1e1cdb8a2e0e5ca0d8a47be66ac",
     "questions": 50,
     "clusters": 61
@@ -32,7 +32,7 @@
       "evidence_precision@10": 0.07400000000000004,
       "candidate_exact_recall@50": 0.81,
       "candidate_evidence_recall@50": 0.81,
-      "candidate_pool_size": 50,
+      "candidate_pool_size": 47.44,
       "candidate_exact_recall@pool": 0.81,
       "candidate_evidence_recall@pool": 0.81
     },
@@ -51,7 +51,7 @@
         "evidence_ndcg": 0.4048743252324331,
         "candidate_exact_recall@50": 0.7,
         "candidate_evidence_recall@50": 0.7,
-        "candidate_pool_size": 50,
+        "candidate_pool_size": 46,
         "candidate_exact_recall@pool": 0.7,
         "candidate_evidence_recall@pool": 0.7
       },
@@ -69,7 +69,7 @@
         "evidence_ndcg": 0.504402942934878,
         "candidate_exact_recall@50": 0.75,
         "candidate_evidence_recall@50": 0.75,
-        "candidate_pool_size": 50,
+        "candidate_pool_size": 48.1,
         "candidate_exact_recall@pool": 0.75,
         "candidate_evidence_recall@pool": 0.75
       },
@@ -87,7 +87,7 @@
         "evidence_ndcg": 0.4892803253525961,
         "candidate_exact_recall@50": 0.8666666666666667,
         "candidate_evidence_recall@50": 0.8666666666666667,
-        "candidate_pool_size": 50,
+        "candidate_pool_size": 47.7,
         "candidate_exact_recall@pool": 0.8666666666666667,
         "candidate_evidence_recall@pool": 0.8666666666666667
       }
@@ -127,7 +127,7 @@
           "evidenceNdcg": 0.17723928678404774,
           "candidateExact": 0.5,
           "candidateEvidence": 0.5,
-          "candidatePool": 50,
+          "candidatePool": 41,
           "candidateExactPool": 0.5,
           "candidateEvidencePool": 0.5
         }
@@ -183,7 +183,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -208,7 +208,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 45,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -233,7 +233,7 @@
           "evidenceNdcg": 0.5,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -283,7 +283,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -308,7 +308,7 @@
           "evidenceNdcg": 0.6309297535714575,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 40,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -333,7 +333,7 @@
           "evidenceNdcg": 0.6131471927654584,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -389,7 +389,7 @@
           "evidenceNdcg": 0.3333333333333333,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 45,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -414,7 +414,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -464,7 +464,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -539,7 +539,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -589,7 +589,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 39,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -614,7 +614,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 44,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -639,7 +639,7 @@
           "evidenceNdcg": 0.6131471927654584,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 47,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -664,7 +664,7 @@
           "evidenceNdcg": 0.31546487678572877,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -689,7 +689,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 45,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -739,7 +739,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 47,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -895,7 +895,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -945,7 +945,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -970,7 +970,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1001,7 +1001,7 @@
           "evidenceNdcg": 0.5249810332008933,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1026,7 +1026,7 @@
           "evidenceNdcg": 0.6309297535714575,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1051,7 +1051,7 @@
           "evidenceNdcg": 0.23719771276929622,
           "candidateExact": 0.5,
           "candidateEvidence": 0.5,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 0.5,
           "candidateEvidencePool": 0.5
         }
@@ -1082,7 +1082,7 @@
           "evidenceNdcg": 0.6509209298071326,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1107,7 +1107,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 39,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1182,7 +1182,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 47,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1207,7 +1207,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 47,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1282,7 +1282,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 46,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1307,7 +1307,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 35,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1332,7 +1332,7 @@
           "evidenceNdcg": 0.6309297535714575,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 46,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1357,7 +1357,7 @@
           "evidenceNdcg": 0.3562071871080222,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 39,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1408,7 +1408,7 @@
       "evidence_precision@10": 0.07400000000000004,
       "candidate_exact_recall@50": 0.81,
       "candidate_evidence_recall@50": 0.81,
-      "candidate_pool_size": 50,
+      "candidate_pool_size": 47.44,
       "candidate_exact_recall@pool": 0.81,
       "candidate_evidence_recall@pool": 0.81
     },
@@ -1427,7 +1427,7 @@
         "evidence_ndcg": 0.30650398870707074,
         "candidate_exact_recall@50": 0.7,
         "candidate_evidence_recall@50": 0.7,
-        "candidate_pool_size": 50,
+        "candidate_pool_size": 46,
         "candidate_exact_recall@pool": 0.7,
         "candidate_evidence_recall@pool": 0.7
       },
@@ -1445,7 +1445,7 @@
         "evidence_ndcg": 0.4043763584165914,
         "candidate_exact_recall@50": 0.75,
         "candidate_evidence_recall@50": 0.75,
-        "candidate_pool_size": 50,
+        "candidate_pool_size": 48.1,
         "candidate_exact_recall@pool": 0.75,
         "candidate_evidence_recall@pool": 0.75
       },
@@ -1463,7 +1463,7 @@
         "evidence_ndcg": 0.4846070936764877,
         "candidate_exact_recall@50": 0.8666666666666667,
         "candidate_evidence_recall@50": 0.8666666666666667,
-        "candidate_pool_size": 50,
+        "candidate_pool_size": 47.7,
         "candidate_exact_recall@pool": 0.8666666666666667,
         "candidate_evidence_recall@pool": 0.8666666666666667
       }
@@ -1503,7 +1503,7 @@
           "evidenceNdcg": 0.18457569677956817,
           "candidateExact": 0.5,
           "candidateEvidence": 0.5,
-          "candidatePool": 50,
+          "candidatePool": 41,
           "candidateExactPool": 0.5,
           "candidateEvidencePool": 0.5
         }
@@ -1559,7 +1559,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1584,7 +1584,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 45,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1609,7 +1609,7 @@
           "evidenceNdcg": 0.6309297535714575,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1659,7 +1659,7 @@
           "evidenceNdcg": 0.6309297535714575,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1684,7 +1684,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 40,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1709,7 +1709,7 @@
           "evidenceNdcg": 0.6131471927654584,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1765,7 +1765,7 @@
           "evidenceNdcg": 0.6309297535714575,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 45,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1790,7 +1790,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1840,7 +1840,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1915,7 +1915,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -1965,7 +1965,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 39,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -1990,7 +1990,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 44,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2015,7 +2015,7 @@
           "evidenceNdcg": 0.38685280723454163,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 47,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2040,7 +2040,7 @@
           "evidenceNdcg": 0.3333333333333333,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2065,7 +2065,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 45,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2115,7 +2115,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 47,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2271,7 +2271,7 @@
           "evidenceNdcg": 0.43067655807339306,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2321,7 +2321,7 @@
           "evidenceNdcg": 0.43067655807339306,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2346,7 +2346,7 @@
           "evidenceNdcg": 0.2890648263178879,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2377,7 +2377,7 @@
           "evidenceNdcg": 0.48247555939075504,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 48,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2402,7 +2402,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2427,7 +2427,7 @@
           "evidenceNdcg": 0.6131471927654584,
           "candidateExact": 0.5,
           "candidateEvidence": 0.5,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 0.5,
           "candidateEvidencePool": 0.5
         }
@@ -2458,7 +2458,7 @@
           "evidenceNdcg": 0.7977228895450266,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 49,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2483,7 +2483,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 39,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2558,7 +2558,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 47,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -2583,7 +2583,7 @@
           "evidenceNdcg": 0.3010299956639812,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 47,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2658,7 +2658,7 @@
           "evidenceNdcg": 0,
           "candidateExact": 0,
           "candidateEvidence": 0,
-          "candidatePool": 50,
+          "candidatePool": 46,
           "candidateExactPool": 0,
           "candidateEvidencePool": 0
         }
@@ -2683,7 +2683,7 @@
           "evidenceNdcg": 0.43067655807339306,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 35,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2708,7 +2708,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 46,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2733,7 +2733,7 @@
           "evidenceNdcg": 1,
           "candidateExact": 1,
           "candidateEvidence": 1,
-          "candidatePool": 50,
+          "candidatePool": 39,
           "candidateExactPool": 1,
           "candidateEvidencePool": 1
         }
@@ -2828,9 +2828,9 @@
     }
   ],
   "baseline": {
-    "path": "D:\\MyWork\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\repro-control-2.jsonl",
-    "hash": "4461bca9cb12f9bc4a8951110d9d4562576c9b247f3e179c8f3babd927410771",
-    "configHash": "c32f4817062c675094191686948e54c50ffc0971f44396261b17ff512d0e0ef6",
+    "path": "C:\\Users\\lahla\\Documents\\pharmeazor\\packages\\benchmark\\data\\v2\\experiments\\control-postfix-20261129.jsonl",
+    "hash": "5b392bff4707fed16b71fed306ec7800ee0563be16e36eb1d44a344359e65f12",
+    "configHash": "67ce258cd92dafcefebb146cb647d715c91063acff81d38d3dfd2f2d0e47f37f",
     "rerank": {
       "exact_recall@1": 0.22666666666666666,
       "exact_recall@5": 0.4266666666666667,
@@ -2846,7 +2846,7 @@
       "evidence_precision@10": 0.07200000000000004,
       "candidate_exact_recall@50": 0.8033333333333335,
       "candidate_evidence_recall@50": 0.8033333333333335,
-      "candidate_pool_size": 50,
+      "candidate_pool_size": 47.56,
       "candidate_exact_recall@pool": 0.8033333333333335,
       "candidate_evidence_recall@pool": 0.8033333333333335
     }

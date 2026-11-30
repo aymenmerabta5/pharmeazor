@@ -85,12 +85,14 @@ function formatDelta(value: number): string {
 function comparisonMarkdown(comparison: RetrievalComparison): string {
   const depth = comparison.depth;
   const lines = [
-    `Equal-depth retrieval comparison: ${comparison.questions} questions, ` +
-      `${depth} passages per question.`,
+    `Equal-depth ordering comparison: ${comparison.questions} questions, ` +
+      `${depth} recorded passages per question.`,
+    `The trace is reranker-selected; both columns reorder the same ${depth} passages, ` +
+      "so this is an ordering ablation, not a full reranker-off arm.",
     `configHash: ${comparison.configHash}`,
     `traceHash: ${comparison.traceHash}`,
     "",
-    `| Metric | Fusion top ${depth} | Reranked top ${depth} | Delta (rerank - fusion) |`,
+    `| Metric | Fusion order (same ${depth}) | Rerank order (same ${depth}) | Delta (rerank - fusion) |`,
     "| --- | ---: | ---: | ---: |",
   ];
   for (const [key, label] of COMPARISON_METRICS) {
@@ -132,6 +134,9 @@ function comparisonMarkdown(comparison: RetrievalComparison): string {
  * both at the same depth. The gate keeps scoring the recorded order; this
  * command exists so the reranker delta cannot be measured against a deeper
  * fusion list again.
+ *
+ * The recorded passages were selected by the reranker. This isolates ordering
+ * from set selection; it is not a reranker-off retrieval arm.
  */
 export async function runRetrievalCompare(flags: Record<string, string>): Promise<number> {
   const trace = await loadRetrievalTrace(dataV1Path("retrieval-trace.jsonl"));
