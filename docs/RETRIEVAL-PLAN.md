@@ -185,18 +185,22 @@ the same corpus produced 7,245 chunks with median 835, 1,859 above 1,024 and
 One check is not met. Step 5's 200-token minimum-join is not implemented:
 joining a small leaf section to its parent re-creates a chunk that covers two
 sections, so the preview keeps one leaf section per chunk and under-fills.
-The median of 236 is below the 400–800 target. Phase 2 must choose between an
-honest parent-label join and accepting the fragmentation, and measure that
-choice on the frozen question set. The preview numbers are corpus
-measurements, not retrieval results; no retrieval metric has been re-run.
+2,525 chunks (12.4%) are under 40 tokens and the median of 236 is below the
+400–800 target. Phase 2 must choose between an honest parent-label join and
+accepting the fragmentation, and measure that choice on the frozen question
+set. The preview numbers are corpus measurements, not retrieval results; no
+retrieval metric has been re-run.
 
 A second gap is visible in the labels. 17.0% of v2 chunks carry
 `section_code: "other"`, against 7.7% of v1 rows: 27.8% of DailyMed chunks,
 because DailyMed numbers its label 8.x–17 while the taxonomy only maps the
 SmPC scheme. The text is still retrievable, but a filter or a metadata prior on
-the section code does nothing for a quarter of the English corpus. Extending
-the taxonomy to DailyMed numbering is Phase 2 work and must be measured like
-any other ranking change.
+the section code does nothing for a quarter of the English corpus. The
+pre-existing classifier also labels `1.1 Dénomination commerciale, dosage et
+forme pharmaceutique` as `dosage`, because `dosage` matches before
+`denomination`, although the section holds the brand name. Extending and
+correcting the taxonomy is Phase 2 work and must be measured like any other
+ranking change.
 
 ## 4. Contextual retrieval, rebuilt on v2
 
