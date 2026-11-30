@@ -190,6 +190,14 @@ honest parent-label join and accepting the fragmentation, and measure that
 choice on the frozen question set. The preview numbers are corpus
 measurements, not retrieval results; no retrieval metric has been re-run.
 
+A second gap is visible in the labels. 17.0% of v2 chunks carry
+`section_code: "other"`, against 7.7% of v1 rows: 27.8% of DailyMed chunks,
+because DailyMed numbers its label 8.x–17 while the taxonomy only maps the
+SmPC scheme. The text is still retrievable, but a filter or a metadata prior on
+the section code does nothing for a quarter of the English corpus. Extending
+the taxonomy to DailyMed numbering is Phase 2 work and must be measured like
+any other ranking change.
+
 ## 4. Contextual retrieval, rebuilt on v2
 
 The repo already implements Anthropic's Contextual Retrieval
