@@ -129,9 +129,11 @@ not add it.
    numbers, and it sits inside the 512–1,024 window `AGENTS.md` requires.
    A section below the minimum joins its **parent** section, never a
    sibling.
-6. A section above the budget splits at paragraph boundaries; every part
-   repeats the heading path as a prefix in `text`, and `content` stays the
-   raw span.
+6. A section above the budget splits at paragraph boundaries. Every part
+   repeats its heading line at the start of `content`, so a later part is
+   self-describing when retrieved on its own. That heading is source text, but
+   on a later part it is a deliberate repeat, not part of one contiguous span;
+   the contextual note is never inside `content`.
 7. Tables: one table is one chunk while it fits. A split table repeats its
    header row. A row is never separated from its header.
 8. Lists: a numbered list item is never separated from the list intro.
@@ -247,11 +249,12 @@ What changes:
    authority level, section path, language. It must state what the section
    is and what it covers, and it must not add facts, numbers or
    indications that are absent from the chunk.
-3. `content` stays the raw span for citation and `contextualized_content`
-   stays the indexed text. `ChunkDraft.contextNote` already exists
-   (`packages/modules/src/retrieval/chunk.ts:81`) but no column stores it —
-   only `context_key` survives — so the note is currently unrecoverable
-   without re-running the chunker. Add `context_note` and enforce
+3. `content` stays the citation surface — source text with the repeated
+   heading line, never the note — and `contextualized_content` stays the
+   indexed text. `ChunkDraft.contextNote` already exists in
+   `packages/modules/src/retrieval/chunk.ts` but no column stores it — only
+   `context_key` survives — so the note is currently unrecoverable without
+   re-running the chunker. Add `context_note` and enforce
    `contextualized_content = context_note || '\n\n' || content` in code, so
    the index input is auditable and the citation surface is never the
    concatenation.
