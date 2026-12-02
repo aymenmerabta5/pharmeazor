@@ -281,7 +281,7 @@ What changes:
 
 ## 5. Ranking, because it is the actual bottleneck
 
-Candidate recall is 82.3% and top-10 is 64.67%. Most of the loss happens
+Candidate recall is 81.0% and top-10 is 64.67%. Most of the loss happens
 after the candidate set exists.
 
 1. Rerank depth: today 50 fused → 50 reranked. Test 50 → 20, 100 → 50 and

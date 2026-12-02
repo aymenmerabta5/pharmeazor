@@ -149,6 +149,11 @@ ordering lost it".
 | nDCG@10               |    0.3883 |            0.4683 |
 | precision@10          |     6.40% |             7.20% |
 
+After the mirrored-chunk correction, the candidate columns coincide for this
+gold set: each evidence cluster has one exact chunk id, and no chunk id belongs
+to multiple clusters. The earlier 89.33% evidence value double-counted mirrored
+chunks.
+
 Per language, rerank order, evidence ground truth:
 
 | Language |   n | evidence R@10 | evidence MRR | candidate evidence R@50 |

@@ -362,7 +362,7 @@ ar 10), graph arm off so each cell is attributable. Rerank order:
 
 - Dedupe keeps one representative of byte-identical same-medicine raw text. It
   removes the duplicate evidence slot and adds 2.0 pp of evidence recall at 10
-  for +0.0012 MRR. Its 5.0 pp exact-ID loss is real, not a
+  for +0.12 pp of evidence MRR. Its 5.0 pp exact-ID loss is real, not a
   labelling artifact: on four questions the surviving twin carries a different
   context note, the cross-encoder scores that note lower, and the exact id
   falls out of the top 10. Collapsing after reranking instead (keeping the
@@ -370,10 +370,10 @@ ar 10), graph arm off so each cell is attributable. Rerank order:
   R@10 60.67% — and keying on the contextualized text collapses nothing at all
   (every metric identical to control). The shipped order is the best of the
   three, with a known exact-ID cost. Default `true`.
-- Arabic query variants buy 2.0 pp of candidate recall overall and move Arabic
-  candidate recall from 60% to 70%, but cut Arabic evidence MRR by 46% (0.3250
-  to 0.1758) because the Latin glossary expansion pulls French chunks above the
-  Arabic result. Default `false`; enable it only to reproduce the experiment.
+- Arabic query variants buy 2.0 pp candidate recall and move Arabic candidate
+  recall from 80% to 90%, but cut Arabic evidence MRR by 46% (0.3250 to 0.1758)
+  because the Latin glossary expansion pulls French chunks above the Arabic
+  result. Default `false`; enable it only to reproduce the experiment.
 
 Neither flag changes the generation pipeline.
 
@@ -460,10 +460,9 @@ not at the byte level, and both limits are measured:
   chunk whose exact rank was 6. The dense arm now sets
   `hnsw.ef_search = max(2 × limit, 100)` and `hnsw.iterative_scan = strict_order`
   in the same transaction as the query, so a filtered scan keeps going instead of
-  returning a short list. Measured between the pre-fix V1 trace and the post-fix
-  control trace, candidate evidence R@50 is 78.33% to 80.33% under the corrected
-  metric. The 2x2 cells above report the post-fix top-10 result, and the trace
-  descriptor records the resolved `ef_search`.
+  returning a short list. Measured on the default cell: candidate evidence R@50
+  87.33% to 89.33%, evidence R@10 60.67% to 62.67%, evidence MRR 0.4264 to
+  0.4477. The trace descriptor records the resolved `ef_search`.
 - A wider budget was measured and rejected. Raising the dense, lexical, fusion
   and rerank budgets from 50 to 150 lowered evidence R@10 from 62.67% to 61.67%,
   evidence MRR from 0.4477 to 0.4423, and raised mean latency from 2.23 s to
