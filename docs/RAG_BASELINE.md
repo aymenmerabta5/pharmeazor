@@ -141,7 +141,7 @@ ordering lost it".
 
 | Metric (rerank order) | Exact ids | Evidence clusters |
 | --------------------- | --------: | ----------------: |
-| candidate recall@50   |    80.33% |            89.33% |
+| candidate recall@50   |    80.33% |            80.33% |
 | recall@1              |    22.67% |            30.67% |
 | recall@5              |    42.67% |            50.67% |
 | recall@10             |    54.67% |            62.67% |
@@ -149,13 +149,18 @@ ordering lost it".
 | nDCG@10               |    0.3883 |            0.4683 |
 | precision@10          |     6.40% |             7.20% |
 
+After the mirrored-chunk correction, the candidate columns coincide for this
+gold set: each evidence cluster has one exact chunk id, and no chunk id belongs
+to multiple clusters. The earlier 89.33% evidence value double-counted mirrored
+chunks.
+
 Per language, rerank order, evidence ground truth:
 
 | Language |   n | evidence R@10 | evidence MRR | candidate evidence R@50 |
 | -------- | --: | ------------: | -----------: | ----------------------: |
-| fr       |  30 |        62.78% |       0.4826 |                  93.89% |
-| en       |  10 |        75.00% |       0.4658 |                  85.00% |
-| ar       |  10 |        50.00% |       0.3250 |                  80.00% |
+| fr       |  30 |        62.78% |       0.4826 |                  88.89% |
+| en       |  10 |        75.00% |       0.4658 |                  75.00% |
+| ar       |  10 |        50.00% |       0.3250 |                  60.00% |
 
 Latency over the 50 questions: mean 2,236 ms, p50 2,257 ms, p95 2,859 ms, max
 2,975 ms, dominated by the reranker over 50 candidates.

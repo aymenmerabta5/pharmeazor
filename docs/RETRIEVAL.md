@@ -355,14 +355,14 @@ ar 10), graph arm off so each cell is attributable. Rerank order:
 
 | cell                          | exact R@10 | evidence R@10 | evidence MRR | candidate evidence R@50 | ar evidence MRR | duplicate slots top-12 |
 | ----------------------------- | ---------: | ------------: | -----------: | ----------------------: | --------------: | ---------------------: |
-| control (dedupe off, var off) |     59.67% |        60.67% |       0.4465 |                  89.33% |          0.3250 |                   0.10 |
-| dedupe on                     |     54.67% |        62.67% |       0.4477 |                  89.33% |          0.3250 |                   0.00 |
-| query variants on             |     59.67% |        60.67% |       0.4167 |                  91.33% |          0.1758 |                   0.10 |
-| both on                       |     56.67% |        62.67% |       0.4210 |                  91.33% |          0.1917 |                   0.00 |
+| control (dedupe off, var off) |     59.67% |        60.67% |       0.4465 |                  80.33% |          0.3250 |                   0.10 |
+| dedupe on                     |     54.67% |        62.67% |       0.4477 |                  80.33% |          0.3250 |                   0.00 |
+| query variants on             |     59.67% |        60.67% |       0.4167 |                  82.33% |          0.1758 |                   0.10 |
+| both on                       |     56.67% |        62.67% |       0.4210 |                  82.33% |          0.1917 |                   0.00 |
 
 - Dedupe keeps one representative of byte-identical same-medicine raw text. It
   removes the duplicate evidence slot and adds 2.0 pp of evidence recall at 10
-  for +0.12 pp of evidence MRR. Its 5.0 pp exact-ID loss is real, not a
+  for +0.0012 evidence MRR. Its 5.0 pp exact-ID loss is real, not a
   labelling artifact: on four questions the surviving twin carries a different
   context note, the cross-encoder scores that note lower, and the exact id
   falls out of the top 10. Collapsing after reranking instead (keeping the
@@ -371,7 +371,7 @@ ar 10), graph arm off so each cell is attributable. Rerank order:
   (every metric identical to control). The shipped order is the best of the
   three, with a known exact-ID cost. Default `true`.
 - Arabic query variants buy 2.0 pp candidate recall and move Arabic candidate
-  recall from 80% to 90%, but cut Arabic evidence MRR by 46% (0.3250 to 0.1758)
+  recall from 60% to 70%, but cut Arabic evidence MRR by 46% (0.3250 to 0.1758)
   because the Latin glossary expansion pulls French chunks above the Arabic
   result. Default `false`; enable it only to reproduce the experiment.
 
@@ -385,10 +385,10 @@ was recorded as a second 2x2 over dedupe, query variants off, rerank order:
 
 | cell                 | exact R@10 | evidence R@10 | evidence MRR | evidence nDCG@10 | candidate evidence R@50 | mean latency |
 | -------------------- | ---------: | ------------: | -----------: | ---------------: | ----------------------: | -----------: |
-| control (graph off)  |     59.67% |        60.67% |       0.4465 |           0.4628 |                  89.33% |     2,382 ms |
-| control, graph on    |     63.67% |        64.67% |       0.4525 |           0.4762 |                  90.00% |     2,479 ms |
-| dedupe on, graph off |     54.67% |        62.67% |       0.4477 |           0.4683 |                  89.33% |     2,236 ms |
-| dedupe on, graph on  |     58.67% |        64.67% |       0.4512 |           0.4754 |                  90.00% |     2,293 ms |
+| control (graph off)  |     59.67% |        60.67% |       0.4465 |           0.4628 |                  80.33% |     2,382 ms |
+| control, graph on    |     63.67% |        64.67% |       0.4525 |           0.4762 |                  81.00% |     2,479 ms |
+| dedupe on, graph off |     54.67% |        62.67% |       0.4477 |           0.4683 |                  80.33% |     2,236 ms |
+| dedupe on, graph on  |     58.67% |        64.67% |       0.4512 |           0.4754 |                  81.00% |     2,293 ms |
 
 Paired per-question deltas, graph-on minus graph-off (deterministic bootstrap
 over the 50 questions, rerank order):
@@ -407,7 +407,7 @@ per-question attribution is exact:
   `Q-TOS-009` (ar) has a gold chunk that is absent from the hybrid
   candidate@50; the graph's structural bridge (anchor medicine ids to
   `retrieval_chunks.medicine_ids`) returns it, and it reranks at 4. That single
-  question is the whole Arabic movement: candidate@50 80% → 90%, evidence R@10
+  question is the whole Arabic movement: candidate@50 60% → 70%, evidence R@10
   50% → 60%. But `docs/retrieval-failures.md` §4 already classifies this as a
   register question where the gold is one arbitrary instance of a class-level
   answer; any `nomenclature_*` row shows the same thing. The graph satisfied an
@@ -426,7 +426,7 @@ per-question attribution is exact:
 The structural reason the upside is bounded: the graph list joins the same fused
 pool that is truncated to `fusionCandidates: 50`, so its 30 candidates can only
 displace hybrid candidates, never widen the rerank pool. French candidate@50
-falls 93.89% → 91.67% on the dedupe cell for that reason. A reserved-slot variant
+falls 88.89% → 86.67% on the dedupe cell for that reason. A reserved-slot variant
 (hybrid top-50 plus graph top-k) is the obvious next experiment and is **not**
 measured here.
 
@@ -460,9 +460,11 @@ not at the byte level, and both limits are measured:
   chunk whose exact rank was 6. The dense arm now sets
   `hnsw.ef_search = max(2 × limit, 100)` and `hnsw.iterative_scan = strict_order`
   in the same transaction as the query, so a filtered scan keeps going instead of
-  returning a short list. Measured on the default cell: candidate evidence R@50
-  87.33% to 89.33%, evidence R@10 60.67% to 62.67%, evidence MRR 0.4264 to
-  0.4477. The trace descriptor records the resolved `ef_search`.
+  returning a short list. The corrected candidate evidence@50 is 78.33% on the
+  pre-fix V1 trace and 80.33% on the current control cell; these records do not
+  isolate an HNSW-only effect. See §Two retrieval flags for the comparable
+  per-cell top-10 results. The trace descriptor records the resolved
+  `ef_search`.
 - A wider budget was measured and rejected. Raising the dense, lexical, fusion
   and rerank budgets from 50 to 150 lowered evidence R@10 from 62.67% to 61.67%,
   evidence MRR from 0.4477 to 0.4423, and raised mean latency from 2.23 s to

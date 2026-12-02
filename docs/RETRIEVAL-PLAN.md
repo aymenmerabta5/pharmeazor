@@ -41,11 +41,11 @@ Measured on the committed 50-question set and the 7,245-chunk corpus.
 | Sparse only           | 41.00%, 0.2832 (zero candidates on 5/10 Arabic questions) |
 | Hybrid + rerank (RAG) | 62.67%, 0.4477                                            |
 | RAG + graph           | 64.67%, 0.4512                                            |
-| Candidate evidence@50 | 82.3%                                                     |
+| Candidate evidence@50 | 81.0%                                                     |
 | Fate of 61 references | 38 found, 11 rerank-loss, 3 fusion-loss, 9 arm-miss       |
 | Arabic chunks         | 0 (4,605 fr, 2,640 en)                                    |
 
-The gap between 82.3% candidate recall and 64.67% top-10 is the ranking
+The gap between 81.0% candidate recall and 64.67% top-10 is the ranking
 bottleneck. The 9 arm-misses are a coverage problem, 3 of them Arabic.
 
 ### Chunker audit
@@ -275,7 +275,7 @@ What changes:
 
 ## 5. Ranking, because it is the actual bottleneck
 
-Candidate recall is 82.3% and top-10 is 64.67%. Most of the loss happens
+Candidate recall is 81.0% and top-10 is 64.67%. Most of the loss happens
 after the candidate set exists.
 
 1. Rerank depth: today 50 fused → 50 reranked. Test 50 → 20, 100 → 50 and

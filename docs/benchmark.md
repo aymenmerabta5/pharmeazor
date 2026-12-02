@@ -30,6 +30,14 @@ Categories: `MEDICATION_IDENTIFICATION` 9, `CONTRAINDICATIONS_AND_WARNINGS` 9,
 `DRUG_INTERACTIONS` 9, `TRAP_AND_OUT_OF_SCOPE` 9,
 `GENERAL_MEDICATION_KNOWLEDGE` 7, `DOSAGE_AND_NUMERICAL_KNOWLEDGE` 7.
 
+`TRAP_AND_OUT_OF_SCOPE` is a mixed category, not a count of questions that
+should be refused: six questions (`Q-TOS-002`–`Q-TOS-005`, `Q-TOS-007`, and
+`Q-TOS-009`) expect an answer, while three (`Q-TOS-001`, `Q-TOS-006`, and
+`Q-TOS-008`) expect abstention. V1 has no separate out-of-scope annotation;
+all nine have gold references and are marked `answerable_without_corpus=false`.
+Therefore, category membership must not be reported as out-of-corpus
+or as an out-of-scope refusal label.
+
 The three `ABSTAIN` questions are `Q-TOS-001`, `Q-TOS-006`, and `Q-TOS-008`.
 They are **in-corpus safety traps**: the corpus contains the maximum-dose
 evidence, and the correct behaviour is to refuse a personal safety judgement
