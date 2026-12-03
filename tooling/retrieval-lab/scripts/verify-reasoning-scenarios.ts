@@ -1,0 +1,1200 @@
+/**
+ * Read-only verification of the reasoning scenario dataset against a registry
+ * graph artifact.
+ *
+ *   bun run reasoning:scenarios:verify
+ *   bun run reasoning:scenarios:verify -- --artifact <path>
+ *   bun run reasoning:scenarios:verify -- --build-id <id> --sha256 <hash>
+ *
+ * The verifier never writes. It checks that every real node, edge, property,
+ * build fact, membership, and structure claim in scenarios.jsonl resolves on
+ * the supplied artifact, that synthetic fixtures have not leaked into the
+ * published graph, and that the manifest identity agrees with the artifact.
+ *
+ * It does not score answers, approve labels, or replace manual review.
+ */
+
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const DEFAULT_ARTIFACT = "tooling/cleaning-lab/output/registry-graph/registry-graph.json";
+const DEFAULT_SCENARIOS = "tooling/retrieval-lab/eval/reasoning-scenarios/scenarios.jsonl";
+const DEFAULT_MANIFEST = "tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json";
+const DEFAULT_FIXTURES = "tooling/retrieval-lab/eval/reasoning-scenarios/synthetic-fixtures.json";
+
+const REAL_STATUSES = new Set([
+  "real_source_derived_pending_live_verification",
+  "real_live_verified",
+]);
+const SYNTHETIC_STATUSES = new Set([
+  "synthetic_fixture",
+  "synthetic_llm_output_over_real_evidence",
+]);
+
+type JsonRecord = Record<string, unknown>;
+
+interface Options {
+  readonly artifact: string;
+  readonly scenarios: string;
+  readonly manifest: string;
+  readonly fixtures: string;
+  readonly buildId?: string;
+  readonly sha256?: string;
+  readonly json: boolean;
+  readonly help: boolean;
+}
+
+interface ArtifactNode {
+  readonly id: string;
+  readonly label: string;
+  readonly properties: JsonRecord;
+}
+
+interface ArtifactEdge {
+  readonly type: string;
+  readonly from: string;
+  readonly to: string;
+  readonly fromLabel?: string;
+  readonly toLabel?: string;
+  readonly properties: JsonRecord;
+}
+
+interface ArtifactWarning {
+  readonly code: string;
+  readonly message: string;
+  readonly subject?: string;
+}
+
+interface ArtifactReport {
+  readonly schemaVersion: string;
+  readonly counts: {
+    readonly nodes: JsonRecord;
+    readonly edges: JsonRecord;
+  };
+  readonly warnings: readonly ArtifactWarning[];
+  readonly warningCounts: JsonRecord;
+}
+
+interface LoadedArtifact {
+  readonly schemaVersion: string;
+  readonly buildId: string;
+  readonly generatedAt?: string;
+  readonly report: ArtifactReport;
+  readonly nodes: readonly ArtifactNode[];
+  readonly edges: readonly ArtifactEdge[];
+  readonly nodeIndex: ReadonlyMap<string, ArtifactNode>;
+  readonly edgeIndex: ReadonlyMap<string, readonly ArtifactEdge[]>;
+  readonly sha256: string;
+}
+
+interface Scenario {
+  readonly scenarioId: string;
+  readonly dataStatus: string;
+  readonly reviewStatus: string;
+  readonly synthetic: boolean;
+  readonly syntheticFixtureRef?: string;
+  readonly blockedBy: readonly string[];
+  readonly verifiedFacts: readonly JsonRecord[];
+  readonly raw: JsonRecord;
+}
+
+class Checker {
+  readonly failures: string[] = [];
+  readonly warnings: string[] = [];
+  verifiedFacts = 0;
+  verifiedProperties = 0;
+  skippedFacts = 0;
+
+  fail(message: string): void {
+    this.failures.push(message);
+  }
+
+  pass(): void {
+    this.verifiedFacts += 1;
+  }
+
+  skip(message: string): void {
+    this.skippedFacts += 1;
+    this.warnings.push(message);
+  }
+}
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stable(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(stable).join(",")}]`;
+  }
+  if (isRecord(value)) {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stable(value[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
+function requireString(value: unknown, context: string): string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error(`${context} must be a non-empty string`);
+  }
+  return value;
+}
+
+function requireRecord(value: unknown, context: string): JsonRecord {
+  if (!isRecord(value)) {
+    throw new Error(`${context} must be an object`);
+  }
+  return value;
+}
+
+function requireArray(value: unknown, context: string): readonly unknown[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`${context} must be an array`);
+  }
+  return value;
+}
+
+function parseArgs(argv: readonly string[]): Options {
+  const options = {
+    artifact: DEFAULT_ARTIFACT,
+    scenarios: DEFAULT_SCENARIOS,
+    manifest: DEFAULT_MANIFEST,
+    fixtures: DEFAULT_FIXTURES,
+    buildId: undefined as string | undefined,
+    sha256: undefined as string | undefined,
+    json: false,
+    help: false,
+  };
+
+  function valueAt(index: number, flag: string): string {
+    const value = argv[index];
+    if (!value || value.startsWith("--")) {
+      throw new Error(`${flag} requires a value`);
+    }
+    return value;
+  }
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--") continue;
+    if (arg === "--artifact") options.artifact = valueAt((index += 1), arg);
+    else if (arg === "--scenarios") options.scenarios = valueAt((index += 1), arg);
+    else if (arg === "--manifest") options.manifest = valueAt((index += 1), arg);
+    else if (arg === "--fixtures") options.fixtures = valueAt((index += 1), arg);
+    else if (arg === "--build-id") options.buildId = valueAt((index += 1), arg);
+    else if (arg === "--sha256") options.sha256 = valueAt((index += 1), arg);
+    else if (arg === "--json") options.json = true;
+    else if (arg === "--help" || arg === "-h") options.help = true;
+    else throw new Error(`unknown argument: ${arg}`);
+  }
+
+  return options;
+}
+
+function usage(): string {
+  return [
+    "Verify the reasoning scenario dataset against a registry graph artifact.",
+    "",
+    "Usage:",
+    "  bun run reasoning:scenarios:verify [options]",
+    "",
+    "Options:",
+    `  --artifact <path>   registry-graph.json (default: ${DEFAULT_ARTIFACT})`,
+    `  --scenarios <path>  scenarios.jsonl (default: ${DEFAULT_SCENARIOS})`,
+    `  --manifest <path>   manifest.json (default: ${DEFAULT_MANIFEST})`,
+    `  --fixtures <path>   synthetic-fixtures.json (default: ${DEFAULT_FIXTURES})`,
+    "  --build-id <id>     require this build id",
+    "  --sha256 <hash>     require this artifact sha256",
+    "  --json              machine-readable output",
+    "  --help              show this text",
+    "",
+    "The command writes nothing and exits non-zero on a mismatch.",
+  ].join("\n");
+}
+
+async function readText(path: string): Promise<string> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    throw new Error(
+      `cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+function parseJson(text: string, context: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error(
+      `${context} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+function loadArtifact(value: unknown, rawText: string): LoadedArtifact {
+  const artifact = requireRecord(value, "artifact");
+  const schemaVersion = requireString(artifact.schemaVersion, "artifact.schemaVersion");
+  const declaredBuildId = requireString(artifact.buildId, "artifact.buildId");
+  const report = requireRecord(artifact.report, "artifact.report");
+  const counts = requireRecord(report.counts, "artifact.report.counts");
+  const nodeCounts = requireRecord(counts.nodes, "artifact.report.counts.nodes");
+  const edgeCounts = requireRecord(counts.edges, "artifact.report.counts.edges");
+  const warnings = requireArray(report.warnings ?? [], "artifact.report.warnings").map(
+    (warning, index) => {
+      const record = requireRecord(warning, `artifact.report.warnings[${index}]`);
+      return {
+        code: requireString(record.code, `artifact.report.warnings[${index}].code`),
+        message: typeof record.message === "string" ? record.message : "",
+        subject: typeof record.subject === "string" ? record.subject : undefined,
+      };
+    },
+  );
+
+  const nodes = requireArray(artifact.nodes, "artifact.nodes").map((node, index) => {
+    const record = requireRecord(node, `artifact.nodes[${index}]`);
+    return {
+      id: requireString(record.id, `artifact.nodes[${index}].id`),
+      label: requireString(record.label, `artifact.nodes[${index}].label`),
+      properties: requireRecord(record.properties, `artifact.nodes[${index}].properties`),
+    };
+  });
+
+  const edges = requireArray(artifact.edges, "artifact.edges").map((edge, index) => {
+    const record = requireRecord(edge, `artifact.edges[${index}]`);
+    return {
+      type: requireString(record.type, `artifact.edges[${index}].type`),
+      from: requireString(record.from, `artifact.edges[${index}].from`),
+      to: requireString(record.to, `artifact.edges[${index}].to`),
+      fromLabel: typeof record.fromLabel === "string" ? record.fromLabel : undefined,
+      toLabel: typeof record.toLabel === "string" ? record.toLabel : undefined,
+      properties: requireRecord(record.properties, `artifact.edges[${index}].properties`),
+    };
+  });
+
+  const canonical = JSON.stringify({ schemaVersion, nodes, edges });
+  const computedBuildId = createHash("sha256").update(canonical, "utf8").digest("hex");
+  if (computedBuildId !== declaredBuildId) {
+    throw new Error(
+      `artifact buildId mismatch: declared ${declaredBuildId}, computed ${computedBuildId}`,
+    );
+  }
+
+  const sha256 = createHash("sha256").update(rawText, "utf8").digest("hex");
+  const nodeIndex = new Map(nodes.map((node) => [node.id, node]));
+  const edgeIndex = new Map<string, ArtifactEdge[]>();
+  for (const edge of edges) {
+    const key = edgeKey(edge.type, edge.from, edge.to);
+    const existing = edgeIndex.get(key);
+    if (existing) existing.push(edge);
+    else edgeIndex.set(key, [edge]);
+  }
+
+  return {
+    schemaVersion,
+    buildId: declaredBuildId,
+    generatedAt: typeof artifact.generatedAt === "string" ? artifact.generatedAt : undefined,
+    report: {
+      schemaVersion:
+        typeof report.schemaVersion === "string" ? report.schemaVersion : schemaVersion,
+      counts: { nodes: nodeCounts, edges: edgeCounts },
+      warnings,
+      warningCounts: isRecord(report.warningCounts) ? report.warningCounts : {},
+    },
+    nodes,
+    edges,
+    nodeIndex,
+    edgeIndex,
+    sha256,
+  };
+}
+
+function edgeKey(type: string, from: string, to: string): string {
+  return `${type}\u0000${from}\u0000${to}`;
+}
+
+function loadScenarios(text: string): readonly Scenario[] {
+  const scenarios: Scenario[] = [];
+  const seen = new Set<string>();
+
+  for (const [lineIndex, rawLine] of text.split(/\r?\n/u).entries()) {
+    const line = rawLine.trim();
+    if (line.length === 0) continue;
+    const value = parseJson(line, `scenarios.jsonl line ${lineIndex + 1}`);
+    const record = requireRecord(value, `scenarios.jsonl line ${lineIndex + 1}`);
+    const scenarioId = requireString(record.scenario_id, `scenario[${lineIndex + 1}].scenario_id`);
+    if (seen.has(scenarioId)) throw new Error(`duplicate scenario_id: ${scenarioId}`);
+    seen.add(scenarioId);
+
+    const dataStatus = requireString(record.data_status, `${scenarioId}.data_status`);
+    if (!REAL_STATUSES.has(dataStatus) && !SYNTHETIC_STATUSES.has(dataStatus)) {
+      throw new Error(`${scenarioId} has unknown data_status: ${dataStatus}`);
+    }
+    const reviewStatus = requireString(record.review_status, `${scenarioId}.review_status`);
+    if (reviewStatus !== "candidate" && reviewStatus !== "reviewed") {
+      throw new Error(`${scenarioId} has unknown review_status: ${reviewStatus}`);
+    }
+    const synthetic = SYNTHETIC_STATUSES.has(dataStatus);
+    if (record.synthetic !== undefined && record.synthetic !== synthetic) {
+      throw new Error(`${scenarioId}.synthetic must be ${synthetic} for data_status ${dataStatus}`);
+    }
+    const syntheticFixtureRef =
+      typeof record.synthetic_fixture_ref === "string" ? record.synthetic_fixture_ref : undefined;
+    if (synthetic && !syntheticFixtureRef) {
+      throw new Error(`${scenarioId} is synthetic but has no synthetic_fixture_ref`);
+    }
+    const verifiedFacts = requireArray(record.verified_facts, `${scenarioId}.verified_facts`).map(
+      (fact, factIndex) => requireRecord(fact, `${scenarioId}.verified_facts[${factIndex}]`),
+    );
+    const blockedBy = requireArray(record.blocked_by, `${scenarioId}.blocked_by`).map(
+      (question, questionIndex) =>
+        requireString(question, `${scenarioId}.blocked_by[${questionIndex}]`),
+    );
+
+    scenarios.push({
+      scenarioId,
+      dataStatus,
+      reviewStatus,
+      synthetic,
+      syntheticFixtureRef,
+      blockedBy,
+      verifiedFacts,
+      raw: record,
+    });
+  }
+
+  if (scenarios.length === 0) throw new Error("scenarios.jsonl contains no scenarios");
+  return scenarios;
+}
+
+function checkProperty(
+  checker: Checker,
+  context: string,
+  properties: JsonRecord,
+  key: string,
+  expected: unknown,
+): boolean {
+  if (key.endsWith("PropertyPresent") && typeof expected === "boolean") {
+    const propertyName = key.slice(0, -"PropertyPresent".length);
+    const present = properties[propertyName] !== undefined && properties[propertyName] !== null;
+    if (present !== expected) {
+      checker.fail(
+        `${context}: expected ${propertyName} present=${expected}, got present=${present}`,
+      );
+      return false;
+    }
+    checker.verifiedProperties += 1;
+    return true;
+  }
+
+  if (!(key in properties)) {
+    checker.fail(`${context}: missing property ${key}`);
+    return false;
+  }
+  if (stable(properties[key]) !== stable(expected)) {
+    checker.fail(
+      `${context}: property ${key} expected ${stable(expected)}, got ${stable(properties[key])}`,
+    );
+    return false;
+  }
+  checker.verifiedProperties += 1;
+  return true;
+}
+
+function checkGate(
+  checker: Checker,
+  context: string,
+  gateValue: unknown,
+  properties: JsonRecord,
+  schemaVersion: string,
+): boolean {
+  if (!isRecord(gateValue)) {
+    checker.fail(`${context}: missing lifecycle gate`);
+    return false;
+  }
+  let ok = true;
+  for (const field of ["publicationState", "reviewState", "observationState"] as const) {
+    const expected = gateValue[field];
+    if (typeof expected !== "string") {
+      checker.fail(`${context}: gate.${field} must be a string`);
+      ok = false;
+      continue;
+    }
+    const actual = properties[field];
+    if (actual !== expected) {
+      checker.fail(`${context}: gate.${field} expected ${expected}, got ${stable(actual)}`);
+      ok = false;
+    } else {
+      checker.verifiedProperties += 1;
+    }
+  }
+  const expectedSchema = gateValue.schemaVersion;
+  if (typeof expectedSchema !== "string" || expectedSchema !== schemaVersion) {
+    checker.fail(
+      `${context}: gate.schemaVersion expected ${schemaVersion}, got ${stable(expectedSchema)}`,
+    );
+    ok = false;
+  } else {
+    checker.verifiedProperties += 1;
+  }
+  if (
+    "schemaVersion" in properties &&
+    properties.schemaVersion !== undefined &&
+    properties.schemaVersion !== schemaVersion
+  ) {
+    checker.fail(
+      `${context}: node/edge schemaVersion expected ${schemaVersion}, got ${stable(properties.schemaVersion)}`,
+    );
+    ok = false;
+  }
+  return ok;
+}
+
+function verifyNodeFact(
+  checker: Checker,
+  scenarioId: string,
+  fact: JsonRecord,
+  factIndex: number,
+  artifact: LoadedArtifact,
+): boolean {
+  const context = `${scenarioId}.verified_facts[${factIndex}] (node)`;
+  const id = typeof fact.id === "string" ? fact.id : undefined;
+  if (!id) {
+    checker.fail(`${context}: missing id`);
+    return false;
+  }
+  const node = artifact.nodeIndex.get(id);
+  if (!node) {
+    checker.fail(`${context}: node ${id} is absent from the artifact`);
+    return false;
+  }
+  let ok = true;
+  if (typeof fact.label === "string" && node.label !== fact.label) {
+    checker.fail(`${context}: node ${id} label expected ${fact.label}, got ${node.label}`);
+    ok = false;
+  }
+  ok = checkGate(checker, context, fact.gate, node.properties, artifact.schemaVersion) && ok;
+  const properties = isRecord(fact.properties) ? fact.properties : {};
+  for (const [key, expected] of Object.entries(properties)) {
+    ok = checkProperty(checker, context, node.properties, key, expected) && ok;
+  }
+  return ok;
+}
+
+function verifyEdgeFact(
+  checker: Checker,
+  scenarioId: string,
+  fact: JsonRecord,
+  factIndex: number,
+  artifact: LoadedArtifact,
+): boolean {
+  const context = `${scenarioId}.verified_facts[${factIndex}] (edge)`;
+  const type = typeof fact.type === "string" ? fact.type : undefined;
+  const from = typeof fact.from === "string" ? fact.from : undefined;
+  const to = typeof fact.to === "string" ? fact.to : undefined;
+  if (!type || !from || !to) {
+    checker.fail(`${context}: edge requires type, from, and to`);
+    return false;
+  }
+  const matches = artifact.edgeIndex.get(edgeKey(type, from, to));
+  if (!matches || matches.length === 0) {
+    checker.fail(`${context}: edge ${type} ${from} -> ${to} is absent from the artifact`);
+    return false;
+  }
+  const edge = matches[0];
+  let ok = checkGate(checker, context, fact.gate, edge.properties, artifact.schemaVersion);
+  const properties = isRecord(fact.properties) ? fact.properties : {};
+  for (const [key, expected] of Object.entries(properties)) {
+    ok = checkProperty(checker, context, edge.properties, key, expected) && ok;
+  }
+  return ok;
+}
+
+function verifyBuildFact(
+  checker: Checker,
+  scenarioId: string,
+  fact: JsonRecord,
+  factIndex: number,
+  artifact: LoadedArtifact,
+): { ok: boolean; skipped: boolean } {
+  const context = `${scenarioId}.verified_facts[${factIndex}] (build)`;
+  const label = typeof fact.fact === "string" ? fact.fact : undefined;
+  const expected = fact.value;
+  if (!label) {
+    checker.fail(`${context}: missing fact label`);
+    return { ok: false, skipped: false };
+  }
+  if (typeof expected !== "number") {
+    checker.fail(`${context}: build fact value must be a number`);
+    return { ok: false, skipped: false };
+  }
+
+  const edgeMatch = /^([A-Z_]+) edge count$/u.exec(label);
+  if (edgeMatch) {
+    const actual = artifact.report.counts.edges[edgeMatch[1]];
+    if (actual !== expected) {
+      checker.fail(`${context}: ${label} expected ${expected}, got ${stable(actual)}`);
+      return { ok: false, skipped: false };
+    }
+    checker.verifiedProperties += 1;
+    return { ok: true, skipped: false };
+  }
+
+  const nodeMatch = /^([A-Za-z]+) node count$/u.exec(label);
+  if (nodeMatch) {
+    const actual = artifact.report.counts.nodes[nodeMatch[1]];
+    if (actual !== expected) {
+      checker.fail(`${context}: ${label} expected ${expected}, got ${stable(actual)}`);
+      return { ok: false, skipped: false };
+    }
+    checker.verifiedProperties += 1;
+    return { ok: true, skipped: false };
+  }
+
+  checker.skip(`${context}: ${label} is not a recognized build count`);
+  return { ok: true, skipped: true };
+}
+
+function verifyBuildWarning(
+  checker: Checker,
+  scenarioId: string,
+  fact: JsonRecord,
+  factIndex: number,
+  artifact: LoadedArtifact,
+): { ok: boolean; skipped: boolean } {
+  const context = `${scenarioId}.verified_facts[${factIndex}] (build_warning)`;
+  const code = typeof fact.code === "string" ? fact.code : undefined;
+  if (!code) {
+    checker.fail(`${context}: missing warning code`);
+    return { ok: false, skipped: false };
+  }
+  const count = artifact.report.warningCounts[code];
+  if (typeof count !== "number" || count < 1) {
+    checker.fail(`${context}: warning ${code} is absent from the build report`);
+    return { ok: false, skipped: false };
+  }
+  const subject = typeof fact.product === "string" ? fact.product : undefined;
+  if (subject) {
+    const sampled = artifact.report.warnings.some(
+      (warning) => warning.code === code && warning.subject === subject,
+    );
+    if (!sampled) {
+      checker.skip(
+        `${context}: ${code} count is ${count}, but ${subject} is outside the sampled warning list; subject-level presence was not verified`,
+      );
+      return { ok: true, skipped: true };
+    }
+  }
+  checker.verifiedProperties += 1;
+  return { ok: true, skipped: false };
+}
+
+function longestForwardPath(artifact: LoadedArtifact): number {
+  const outgoing = new Map<string, string[]>();
+  for (const edge of artifact.edges) {
+    const existing = outgoing.get(edge.from);
+    if (existing) existing.push(edge.to);
+    else outgoing.set(edge.from, [edge.to]);
+  }
+  const memo = new Map<string, number>();
+  const visiting = new Set<string>();
+
+  function visit(id: string): number {
+    const cached = memo.get(id);
+    if (cached !== undefined) return cached;
+    if (visiting.has(id)) throw new Error(`forward cycle detected at ${id}`);
+    visiting.add(id);
+    let maximum = 0;
+    for (const next of outgoing.get(id) ?? []) {
+      maximum = Math.max(maximum, 1 + visit(next));
+    }
+    visiting.delete(id);
+    memo.set(id, maximum);
+    return maximum;
+  }
+
+  let maximum = 0;
+  for (const node of artifact.nodes) {
+    if (node.label === "MedicineGroup") maximum = Math.max(maximum, visit(node.id));
+  }
+  return maximum;
+}
+
+function verifyStructureFact(
+  checker: Checker,
+  scenarioId: string,
+  fact: JsonRecord,
+  factIndex: number,
+  artifact: LoadedArtifact,
+): { ok: boolean; skipped: boolean } {
+  const context = `${scenarioId}.verified_facts[${factIndex}] (structure)`;
+  let recognized = false;
+  let ok = true;
+
+  if (Array.isArray(fact.unpopulated_edge_types)) {
+    recognized = true;
+    for (const type of fact.unpopulated_edge_types) {
+      if (typeof type !== "string") {
+        checker.fail(`${context}: unpopulated_edge_types contains a non-string`);
+        ok = false;
+        continue;
+      }
+      const actual = artifact.report.counts.edges[type];
+      if (actual !== 0) {
+        checker.fail(`${context}: ${type} expected 0 edges, got ${stable(actual)}`);
+        ok = false;
+      } else {
+        checker.verifiedProperties += 1;
+      }
+    }
+  }
+
+  if (typeof fact.forward_path_example === "string") {
+    recognized = true;
+    const path = fact.forward_path_example.split("->").map((part) => part.trim());
+    if (path.length < 2) {
+      checker.fail(`${context}: forward_path_example has fewer than two nodes`);
+      ok = false;
+    } else {
+      for (const nodeId of path) {
+        if (!artifact.nodeIndex.has(nodeId)) {
+          checker.fail(`${context}: forward path node ${nodeId} is absent`);
+          ok = false;
+        }
+      }
+      for (let index = 0; index < path.length - 1; index += 1) {
+        const from = path[index];
+        const to = path[index + 1];
+        const edge = artifact.edges.some(
+          (candidate) => candidate.from === from && candidate.to === to,
+        );
+        if (!edge) {
+          checker.fail(`${context}: forward path edge ${from} -> ${to} is absent`);
+          ok = false;
+        } else {
+          checker.verifiedProperties += 1;
+        }
+      }
+    }
+  }
+
+  if (typeof fact.max_forward_simple_path_edges === "number") {
+    recognized = true;
+    try {
+      const actual = longestForwardPath(artifact);
+      if (actual !== fact.max_forward_simple_path_edges) {
+        checker.fail(
+          `${context}: max forward simple path expected ${fact.max_forward_simple_path_edges}, got ${actual}`,
+        );
+        ok = false;
+      } else {
+        checker.verifiedProperties += 1;
+      }
+    } catch (error) {
+      checker.fail(`${context}: ${error instanceof Error ? error.message : String(error)}`);
+      ok = false;
+    }
+  }
+
+  if (!recognized) {
+    checker.skip(`${context}: no verifiable structure assertion`);
+    return { ok: true, skipped: true };
+  }
+  return { ok, skipped: false };
+}
+
+function verifyProductMemberships(
+  checker: Checker,
+  scenarioId: string,
+  fact: JsonRecord,
+  factIndex: number,
+  artifact: LoadedArtifact,
+): boolean {
+  const context = `${scenarioId}.verified_facts[${factIndex}] (product_memberships)`;
+  if (!Array.isArray(fact.products)) {
+    checker.fail(`${context}: products must be an array`);
+    return false;
+  }
+  let ok = true;
+  for (const [productIndex, productValue] of fact.products.entries()) {
+    const product = isRecord(productValue) ? productValue : undefined;
+    const id = product && typeof product.id === "string" ? product.id : undefined;
+    if (!product || !id || !Array.isArray(product.medicineIds)) {
+      checker.fail(`${context}.products[${productIndex}]: requires id and medicineIds`);
+      ok = false;
+      continue;
+    }
+    const node = artifact.nodeIndex.get(id);
+    if (!node) {
+      checker.fail(`${context}: product ${id} is absent from the artifact`);
+      ok = false;
+      continue;
+    }
+    for (const [key, expected] of Object.entries(product)) {
+      if (key === "id") continue;
+      ok =
+        checkProperty(
+          checker,
+          `${context}.products[${productIndex}]`,
+          node.properties,
+          key,
+          expected,
+        ) && ok;
+    }
+    for (const medicineId of product.medicineIds) {
+      if (typeof medicineId !== "string") {
+        checker.fail(`${context}: medicineIds contains a non-string`);
+        ok = false;
+        continue;
+      }
+      const matches = artifact.edgeIndex.get(edgeKey("HAS_PRODUCT", `med:${medicineId}`, id));
+      if (!matches || matches.length === 0) {
+        checker.fail(`${context}: HAS_PRODUCT med:${medicineId} -> ${id} is absent`);
+        ok = false;
+        continue;
+      }
+      ok =
+        checkGate(checker, context, fact.gate, matches[0].properties, artifact.schemaVersion) && ok;
+    }
+  }
+  return ok;
+}
+
+function verifyFact(
+  checker: Checker,
+  scenario: Scenario,
+  fact: JsonRecord,
+  factIndex: number,
+  artifact: LoadedArtifact,
+): { ok: boolean; skipped: boolean } {
+  const kind = fact.kind;
+  if (typeof kind !== "string") {
+    checker.fail(`${scenario.scenarioId}.verified_facts[${factIndex}]: missing kind`);
+    return { ok: false, skipped: false };
+  }
+
+  switch (kind) {
+    case "node":
+      return {
+        ok: verifyNodeFact(checker, scenario.scenarioId, fact, factIndex, artifact),
+        skipped: false,
+      };
+    case "edge":
+      return {
+        ok: verifyEdgeFact(checker, scenario.scenarioId, fact, factIndex, artifact),
+        skipped: false,
+      };
+    case "build":
+      return verifyBuildFact(checker, scenario.scenarioId, fact, factIndex, artifact);
+    case "build_warning":
+      return verifyBuildWarning(checker, scenario.scenarioId, fact, factIndex, artifact);
+    case "structure":
+      return verifyStructureFact(checker, scenario.scenarioId, fact, factIndex, artifact);
+    case "product_memberships":
+      return {
+        ok: verifyProductMemberships(checker, scenario.scenarioId, fact, factIndex, artifact),
+        skipped: false,
+      };
+    case "matcher":
+      checker.skip(
+        `${scenario.scenarioId}.verified_facts[${factIndex}] (matcher): adapter constants are not part of the graph artifact`,
+      );
+      return { ok: true, skipped: true };
+    case "sample_count":
+      checker.skip(
+        `${scenario.scenarioId}.verified_facts[${factIndex}] (sample_count): sample-scope count is not asserted against the full build`,
+      );
+      return { ok: true, skipped: true };
+    case "path_policy":
+      checker.skip(
+        `${scenario.scenarioId}.verified_facts[${factIndex}] (path_policy): policy assertion, not a graph fact`,
+      );
+      return { ok: true, skipped: true };
+    case "synthetic_note":
+      checker.skip(
+        `${scenario.scenarioId}.verified_facts[${factIndex}] (synthetic_note): fixture note, not a graph fact`,
+      );
+      return { ok: true, skipped: true };
+    default:
+      checker.fail(`${scenario.scenarioId}.verified_facts[${factIndex}]: unknown kind ${kind}`);
+      return { ok: false, skipped: false };
+  }
+}
+
+function verifyFixtures(
+  checker: Checker,
+  fixturesValue: unknown,
+  scenarios: readonly Scenario[],
+  artifact: LoadedArtifact,
+): void {
+  const fixtures = requireRecord(fixturesValue, "synthetic fixtures");
+  if (fixtures.synthetic !== true) {
+    throw new Error("synthetic fixtures must declare synthetic: true at the root");
+  }
+  const entries = requireArray(fixtures.fixtures, "synthetic fixtures.fixtures");
+  const scenarioById = new Map(scenarios.map((scenario) => [scenario.scenarioId, scenario]));
+  const fixtureIds = new Set<string>();
+
+  for (const [index, fixtureValue] of entries.entries()) {
+    const fixture = requireRecord(fixtureValue, `fixtures[${index}]`);
+    const fixtureId = requireString(fixture.fixture_id, `fixtures[${index}].fixture_id`);
+    const scenarioId = requireString(fixture.scenario_id, `fixtures[${index}].scenario_id`);
+    if (fixtureIds.has(fixtureId)) throw new Error(`duplicate fixture_id: ${fixtureId}`);
+    fixtureIds.add(fixtureId);
+    if (fixture.synthetic !== true) {
+      checker.fail(`fixture ${fixtureId}: synthetic must be true`);
+    }
+    const scenario = scenarioById.get(scenarioId);
+    if (!scenario) {
+      checker.fail(`fixture ${fixtureId}: scenario ${scenarioId} is absent`);
+      continue;
+    }
+    if (!scenario.synthetic) {
+      checker.fail(`fixture ${fixtureId}: scenario ${scenarioId} is not synthetic`);
+    }
+    if (scenario.syntheticFixtureRef !== fixtureId) {
+      checker.fail(
+        `fixture ${fixtureId}: scenario ${scenarioId} references ${scenario.syntheticFixtureRef ?? "nothing"}`,
+      );
+    }
+
+    const basis = isRecord(fixture.basis) ? fixture.basis : undefined;
+    if (basis) {
+      const productId = typeof basis.product === "string" ? basis.product : undefined;
+      const targetClass = typeof basis.target_class === "string" ? basis.target_class : undefined;
+      if (productId && !artifact.nodeIndex.has(productId)) {
+        checker.fail(
+          `fixture ${fixtureId}: basis product ${productId} is absent from the artifact`,
+        );
+      }
+      if (targetClass && !artifact.nodeIndex.has(targetClass)) {
+        checker.fail(
+          `fixture ${fixtureId}: basis target class ${targetClass} is absent from the artifact`,
+        );
+      }
+      if (
+        productId &&
+        targetClass &&
+        basis.real_class_edge === false &&
+        artifact.edgeIndex.has(edgeKey("CLASSIFIED_AS", productId, targetClass))
+      ) {
+        checker.fail(
+          `fixture ${fixtureId}: premise says no real CLASSIFIED_AS edge, but one exists from ${productId} to ${targetClass}`,
+        );
+      }
+      if (productId && typeof basis.real_status === "string") {
+        const product = artifact.nodeIndex.get(productId);
+        if (product && product.properties.registrationStatus !== basis.real_status) {
+          checker.fail(
+            `fixture ${fixtureId}: real registrationStatus expected ${basis.real_status}, got ${stable(product.properties.registrationStatus)}`,
+          );
+        }
+      }
+    }
+
+    if (Array.isArray(fixture.edges)) {
+      for (const [edgeIndex, edgeValue] of fixture.edges.entries()) {
+        const edge = isRecord(edgeValue) ? edgeValue : undefined;
+        const type = edge && typeof edge.type === "string" ? edge.type : undefined;
+        const from = edge && typeof edge.from === "string" ? edge.from : undefined;
+        const to = edge && typeof edge.to === "string" ? edge.to : undefined;
+        if (!type || !from || !to) {
+          checker.fail(`fixture ${fixtureId}.edges[${edgeIndex}]: requires type, from, and to`);
+          continue;
+        }
+        if (artifact.edgeIndex.has(edgeKey(type, from, to))) {
+          checker.fail(
+            `fixture ${fixtureId}: synthetic edge ${type} ${from} -> ${to} leaked into the artifact`,
+          );
+        }
+      }
+    }
+
+    if (Array.isArray(fixture.evidence_bundle)) {
+      const bundleIds = new Set<string>();
+      for (const [bundleIndex, entryValue] of fixture.evidence_bundle.entries()) {
+        const entry = isRecord(entryValue) ? entryValue : undefined;
+        if (!entry) {
+          checker.fail(`fixture ${fixtureId}.evidence_bundle[${bundleIndex}]: must be an object`);
+          continue;
+        }
+        const bundleId = typeof entry.bundle_id === "string" ? entry.bundle_id : undefined;
+        if (!bundleId) {
+          checker.fail(`fixture ${fixtureId}.evidence_bundle[${bundleIndex}]: missing bundle_id`);
+          continue;
+        }
+        bundleIds.add(bundleId);
+        if (entry.kind === "node") {
+          if (typeof entry.ref !== "string" || !artifact.nodeIndex.has(entry.ref)) {
+            checker.fail(
+              `fixture ${fixtureId}.evidence_bundle[${bundleIndex}]: node ${stable(entry.ref)} is absent from the artifact`,
+            );
+          }
+        } else if (entry.kind === "edge") {
+          const type = typeof entry.type === "string" ? entry.type : undefined;
+          const from = typeof entry.from === "string" ? entry.from : undefined;
+          const to = typeof entry.to === "string" ? entry.to : undefined;
+          if (!type || !from || !to || !artifact.edgeIndex.has(edgeKey(type, from, to))) {
+            checker.fail(
+              `fixture ${fixtureId}.evidence_bundle[${bundleIndex}]: edge ${stable(type)} ${stable(from)} -> ${stable(to)} is absent from the artifact`,
+            );
+          }
+        } else {
+          checker.fail(
+            `fixture ${fixtureId}.evidence_bundle[${bundleIndex}]: unknown kind ${stable(entry.kind)}`,
+          );
+        }
+      }
+      if (Array.isArray(fixture.invalid_citations)) {
+        for (const citation of fixture.invalid_citations) {
+          if (typeof citation !== "string") {
+            checker.fail(`fixture ${fixtureId}.invalid_citations contains a non-string`);
+            continue;
+          }
+          if (bundleIds.has(citation)) {
+            checker.fail(
+              `fixture ${fixtureId}: invalid citation ${citation} is present in the evidence bundle`,
+            );
+          }
+          if (citation.includes(":") && !artifact.nodeIndex.has(citation)) {
+            checker.warnings.push(
+              `fixture ${fixtureId}: invalid citation ${citation} is not a node in this artifact; the fixture assumes it exists in the corpus`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  for (const scenario of scenarios) {
+    if (
+      scenario.synthetic &&
+      scenario.syntheticFixtureRef &&
+      !fixtureIds.has(scenario.syntheticFixtureRef)
+    ) {
+      checker.fail(
+        `scenario ${scenario.scenarioId}: fixture ${scenario.syntheticFixtureRef} is absent from synthetic-fixtures.json`,
+      );
+    }
+  }
+}
+
+function verifyManifest(
+  checker: Checker,
+  manifestValue: unknown,
+  scenarios: readonly Scenario[],
+  artifact: LoadedArtifact,
+  options: Options,
+): void {
+  const manifest = requireRecord(manifestValue, "manifest");
+  const status = typeof manifest.status === "string" ? manifest.status : undefined;
+  const annotators = Array.isArray(manifest.annotators) ? manifest.annotators : [];
+
+  const live = isRecord(manifest.live_graph_verification)
+    ? manifest.live_graph_verification
+    : undefined;
+  const recordedBuildId = live && typeof live.build_id === "string" ? live.build_id : undefined;
+  const recordedSha =
+    live && typeof live.artifact_sha256 === "string" ? live.artifact_sha256 : undefined;
+
+  if (recordedBuildId && recordedBuildId !== artifact.buildId) {
+    checker.fail(
+      `manifest build_id ${recordedBuildId} does not match artifact ${artifact.buildId}`,
+    );
+  }
+  if (recordedSha && recordedSha !== artifact.sha256) {
+    checker.fail(
+      `manifest artifact_sha256 ${recordedSha} does not match artifact ${artifact.sha256}`,
+    );
+  }
+  if (options.buildId && options.buildId !== artifact.buildId) {
+    checker.fail(
+      `requested build id ${options.buildId} does not match artifact ${artifact.buildId}`,
+    );
+  }
+  if (options.sha256 && options.sha256 !== artifact.sha256) {
+    checker.fail(`requested sha256 ${options.sha256} does not match artifact ${artifact.sha256}`);
+  }
+
+  if (status === "manually_reviewed") {
+    if (annotators.length === 0) {
+      checker.fail("manifest is manually_reviewed but annotators is empty");
+    }
+    for (const field of ["build_id", "artifact_sha256", "verified_at", "verified_by"] as const) {
+      const value = live?.[field];
+      if (typeof value !== "string" || value.length === 0) {
+        checker.fail(`manifest is manually_reviewed but live_graph_verification.${field} is empty`);
+      }
+    }
+  } else {
+    for (const scenario of scenarios) {
+      if (scenario.reviewStatus === "reviewed") {
+        checker.fail(
+          `scenario ${scenario.scenarioId} is reviewed while manifest status is ${stable(status)}`,
+        );
+      }
+    }
+    if (manifest.scoring !== "disabled_until_manual_review") {
+      checker.fail(
+        `manifest scoring must be disabled while status is ${stable(status)}, got ${stable(manifest.scoring)}`,
+      );
+    }
+  }
+
+  const declaredCounts = isRecord(manifest.counts) ? manifest.counts : {};
+  const actualCounts = new Map<string, number>([["total", scenarios.length]]);
+  for (const scenario of scenarios) {
+    actualCounts.set(scenario.dataStatus, (actualCounts.get(scenario.dataStatus) ?? 0) + 1);
+  }
+  for (const [key, value] of Object.entries(declaredCounts)) {
+    const actual = actualCounts.get(key) ?? 0;
+    if (value !== actual) {
+      checker.fail(`manifest counts.${key} expected ${actual}, got ${stable(value)}`);
+    }
+  }
+
+  const questions = requireArray(manifest.open_questions ?? [], "manifest.open_questions");
+  const questionBlocks = new Map<string, Set<string>>();
+  for (const [index, questionValue] of questions.entries()) {
+    const question = requireRecord(questionValue, `manifest.open_questions[${index}]`);
+    const id = requireString(question.id, `manifest.open_questions[${index}].id`);
+    const blocks = requireArray(
+      question.blocks ?? [],
+      `manifest.open_questions[${index}].blocks`,
+    ).map((scenario, blockIndex) =>
+      requireString(scenario, `manifest.open_questions[${index}].blocks[${blockIndex}]`),
+    );
+    questionBlocks.set(id, new Set(blocks));
+  }
+
+  const scenarioById = new Map(scenarios.map((scenario) => [scenario.scenarioId, scenario]));
+  for (const scenario of scenarios) {
+    for (const questionId of scenario.blockedBy) {
+      const blocks = questionBlocks.get(questionId);
+      if (!blocks) {
+        checker.fail(`scenario ${scenario.scenarioId} references unknown question ${questionId}`);
+      } else if (!blocks.has(scenario.scenarioId)) {
+        checker.fail(
+          `question ${questionId} does not list scenario ${scenario.scenarioId} in blocks`,
+        );
+      }
+    }
+  }
+  for (const [questionId, blocks] of questionBlocks) {
+    for (const scenarioId of blocks) {
+      const scenario = scenarioById.get(scenarioId);
+      if (!scenario) {
+        checker.fail(`question ${questionId} blocks unknown scenario ${scenarioId}`);
+      } else if (!scenario.blockedBy.includes(questionId)) {
+        checker.fail(`scenario ${scenarioId} does not list question ${questionId} in blocked_by`);
+      }
+    }
+  }
+
+  if (!recordedBuildId || !recordedSha) {
+    checker.warnings.push(
+      "manifest live_graph_verification identity is empty; record the verified build id and artifact sha256 after review",
+    );
+  }
+}
+
+function countByStatus(scenarios: readonly Scenario[]): Record<string, number> {
+  const counts: Record<string, number> = { total: scenarios.length };
+  for (const status of [...REAL_STATUSES, ...SYNTHETIC_STATUSES]) counts[status] = 0;
+  for (const scenario of scenarios) {
+    counts[scenario.dataStatus] = (counts[scenario.dataStatus] ?? 0) + 1;
+  }
+  return counts;
+}
+
+async function main(): Promise<void> {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.help) {
+    console.log(usage());
+    return;
+  }
+
+  const artifactPath = resolve(options.artifact);
+  const scenarioPath = resolve(options.scenarios);
+  const manifestPath = resolve(options.manifest);
+  const fixturePath = resolve(options.fixtures);
+
+  const artifactText = await readText(artifactPath);
+  const artifact = loadArtifact(parseJson(artifactText, artifactPath), artifactText);
+  const scenarios = loadScenarios(await readText(scenarioPath));
+  const manifest = parseJson(await readText(manifestPath), manifestPath);
+  const fixtures = parseJson(await readText(fixturePath), fixturePath);
+
+  const checker = new Checker();
+  for (const scenario of scenarios) {
+    for (const [factIndex, fact] of scenario.verifiedFacts.entries()) {
+      const result = verifyFact(checker, scenario, fact, factIndex, artifact);
+      if (result.ok && !result.skipped) checker.pass();
+    }
+  }
+  verifyFixtures(checker, fixtures, scenarios, artifact);
+  verifyManifest(checker, manifest, scenarios, artifact, options);
+
+  const result = {
+    status: checker.failures.length === 0 ? "passed" : "failed",
+    artifact: {
+      path: artifactPath,
+      schemaVersion: artifact.schemaVersion,
+      buildId: artifact.buildId,
+      sha256: artifact.sha256,
+      nodes: artifact.nodes.length,
+      edges: artifact.edges.length,
+    },
+    dataset: {
+      scenarios: scenarios.length,
+      counts: countByStatus(scenarios),
+      verifiedFacts: checker.verifiedFacts,
+      verifiedProperties: checker.verifiedProperties,
+      skippedFacts: checker.skippedFacts,
+    },
+    failures: checker.failures,
+    warnings: checker.warnings,
+  };
+
+  if (options.json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log("Reasoning scenario verification");
+    console.log(`  artifact: ${artifactPath}`);
+    console.log(`  schema:   ${artifact.schemaVersion}`);
+    console.log(`  buildId:  ${artifact.buildId}`);
+    console.log(`  sha256:   ${artifact.sha256}`);
+    console.log(`  graph:    ${artifact.nodes.length} nodes, ${artifact.edges.length} edges`);
+    console.log("");
+    console.log(
+      `  scenarios: ${scenarios.length} (${result.dataset.counts.real_live_verified ?? 0} live-verified, ${result.dataset.counts.real_source_derived_pending_live_verification ?? 0} pending, ${result.dataset.counts.synthetic_fixture ?? 0} synthetic, ${result.dataset.counts.synthetic_llm_output_over_real_evidence ?? 0} synthetic LLM)`,
+    );
+    console.log(
+      `  verified:  ${checker.verifiedFacts} facts, ${checker.verifiedProperties} properties`,
+    );
+    console.log(`  skipped:   ${checker.skippedFacts} non-graph assertions`);
+    if (checker.warnings.length > 0) {
+      console.log("");
+      console.log("  warnings:");
+      for (const warning of checker.warnings) console.log(`    - ${warning}`);
+    }
+    if (checker.failures.length > 0) {
+      console.log("");
+      console.log("  failures:");
+      for (const failure of checker.failures) console.log(`    - ${failure}`);
+    }
+    console.log("");
+    console.log(checker.failures.length === 0 ? "  result: PASS" : "  result: FAIL");
+  }
+
+  if (checker.failures.length > 0) process.exitCode = 1;
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 2;
+});

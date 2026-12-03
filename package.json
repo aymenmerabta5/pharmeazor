@@ -58,6 +58,7 @@
     "retrieval:graph:apply": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/apply-registry-graph.ts",
     "retrieval:graph:verify": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/verify-registry-graph.ts",
     "retrieval:graph:evaluate": "bun --conditions=react-server packages/api/src/workers/retrieval/evaluate-graph.ts",
+    "reasoning:scenarios:verify": "bun tooling/retrieval-lab/scripts/verify-reasoning-scenarios.ts",
     "retrieval:fetch:vectors": "python tooling/embedding-lab/fetch_artifact.py",
     "retrieval:fetch:vectors:check": "python tooling/embedding-lab/fetch_artifact.py --validate-only",
     "retrieval:import:r2": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/import-r2.ts",
