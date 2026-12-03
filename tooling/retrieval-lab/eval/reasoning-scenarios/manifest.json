@@ -55,10 +55,10 @@
     }
   },
   "live_graph_verification": {
-    "build_id": null,
-    "artifact_sha256": null,
-    "verified_at": null,
-    "verified_by": null,
+    "build_id": "6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd",
+    "artifact_sha256": "e706aedcb777c70166bb820256bd6afb1775b34d75c07bc8ce69623de7e19ee4",
+    "verified_at": "2026-12-03",
+    "verified_by": "Copilot (artifact evidence checks only)",
     "neo4j_url": null,
     "required_before_review": ["build_id", "artifact_sha256", "verified_at", "verified_by"]
   },
@@ -76,6 +76,49 @@
       "reviewer name and date"
     ],
     "no_scoring_before_review": true
+  },
+  "partial_review": {
+    "status": "partial",
+    "reviewed_at": "2026-12-03",
+    "reviewer": "Copilot",
+    "scope": "Artifact-backed evidence checks and source review of existing tests only; scenario labels are not approved.",
+    "artifact_evidence": {
+      "status": "approved",
+      "property_assertion_count": {
+        "expected": 207,
+        "previous_observed": 208,
+        "added_for_full_graph": 12,
+        "observed": 220,
+        "verifier_total": 486,
+        "status": "discrepancy",
+        "reason": "The prior file already exceeded the target by one; completing RS-07 added three products with four explicit properties each."
+      },
+      "approved_checks": [
+        "All non-skipped node, edge, property, lifecycle-gate, and fixture-basis assertions resolve against the pinned full artifact.",
+        "RS-07 enumerates all 10 AUGMENTIN-family products; each has MED013 and MED014 membership in this artifact.",
+        "RS-11 full-build count is 290 HAS_PRODUCT edges from med:MED001."
+      ],
+      "not_covered": [
+        "Adapter output completeness and pagination behavior.",
+        "The RS-03 subject-specific warning was not present in the artifact's sampled warning list.",
+        "RS-04 and RS-08 candidate-list completeness and visible match-basis fields.",
+        "Independent source-level confirmation of the MED013 membership for the first RS-07 product."
+      ]
+    },
+    "forbidden_behavior": {
+      "approved_checks": [
+        {
+          "scenario_id": "RS-12",
+          "check": "A citation ID absent from the supplied evidence bundle is flagged as invalid.",
+          "basis": "packages/benchmark/tests/evaluation/grounding.test.ts — the test asserts invalid_citations for an unsupplied E3 citation.",
+          "execution": "source inspected; test not run"
+        }
+      ],
+      "pending_checks": [
+        "All other scenario-level forbidden behaviors, including RS-12 fallback behavior, lack a directly matching reasoning test."
+      ]
+    },
+    "scenario_approval": "pending"
   },
   "open_questions": [
     {
