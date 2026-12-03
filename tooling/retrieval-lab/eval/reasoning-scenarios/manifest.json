@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "dataset_id": "reasoning-scenarios-v1",
+  "protocol_version": "reasoning-scenarios-v1",
+  "status": "awaiting_manual_review",
+  "scoring": "disabled_until_manual_review",
+  "created_at": "2026-12-03",
+  "owner": "Person 4 (fayssal)",
+  "description": "Candidate acceptance scenarios for graph reasoning: supported one-hop and two-hop paths, missing paths, ambiguous entities and dossiers, conflicting evidence, disallowed relationships, depth policy, truncation, and citation validation. No labels are approved and no scores are computed.",
+  "documentation": ["docs/reasoning-evaluation.md"],
+  "reference_contract": "docs/KG.md",
+  "scenario_file": "scenarios.jsonl",
+  "synthetic_fixtures_file": "synthetic-fixtures.json",
+  "annotators": [],
+  "counts": {
+    "total": 12,
+    "real_source_derived_pending_live_verification": 9,
+    "synthetic_fixture": 2,
+    "synthetic_llm_output_over_real_evidence": 1
+  },
+  "derivation": {
+    "method": "Deterministic local rebuild with buildRegistryGraph over committed register rows. No live kg-v1 artifact and no running Neo4j were reachable.",
+    "verification_status": "real_source_derived_pending_live_verification",
+    "builder": "packages/modules/src/retrieval/kg/graph/registry-graph.ts",
+    "builder_inputs": {
+      "products": {
+        "path": "tooling/cleaning-lab/output/structured/nomenclature_products.jsonl",
+        "sha256": "269317d48d503b20ad6b48ec2295f3c523231c06d3dec7b8c292453f7322841a"
+      },
+      "medicine_map": {
+        "path": "tooling/retrieval-lab/data/metadata/name_map.csv",
+        "sha256": "448922e059a2b149f1dacd0bf82038639b3741c5e2bd216286a5f4378db2183a"
+      },
+      "sources": {
+        "path": "tooling/retrieval-lab/data/metadata/sources.csv",
+        "sha256": "9d6e822db1a3cc331489bfd143b9ca7660faa7b3188f5cc5940b95ae21d8a441"
+      }
+    },
+    "sample_scope": {
+      "products": 40,
+      "medicine_groups": 40,
+      "sources": 8,
+      "documents": 0,
+      "brands": [
+        "DOLIPRANE",
+        "ACTIFED",
+        "ACTIFEDALE",
+        "AUGMENTIN",
+        "AUGMENTIN ENFANT",
+        "EFFERALGAN",
+        "CLAMOXYL",
+        "PARACETAMOL PHYSIOPHARM"
+      ],
+      "note": "Counts are sample counts, not full-graph counts. The live build described in docs/KG.md has 40 MedicineGroup and 2,101 MedicinalProduct nodes."
+    }
+  },
+  "live_graph_verification": {
+    "build_id": null,
+    "artifact_sha256": null,
+    "verified_at": null,
+    "verified_by": null,
+    "neo4j_url": null,
+    "required_before_review": ["build_id", "artifact_sha256", "verified_at", "verified_by"]
+  },
+  "review_protocol": {
+    "promotion_rule": "A scenario becomes reviewed only when every required field is populated and the manifest status changes to manually_reviewed. Until then it is an acceptance example, not a baseline.",
+    "required_fields": [
+      "live build id",
+      "artifact sha256",
+      "resolved node and edge ids",
+      "verified path and lifecycle triple",
+      "behaviour agreed with Person 1 (rule engine)",
+      "adapter behaviour agreed with Person 2",
+      "required evidence list confirmed complete",
+      "forbidden behaviour confirmed observable in a test",
+      "reviewer name and date"
+    ],
+    "no_scoring_before_review": true
+  },
+  "open_questions": [
+    {
+      "id": "Q1",
+      "topic": "Direction and relationship allowlist",
+      "owner": "Person 2 with Person 1",
+      "blocks": ["RS-09", "RS-10"]
+    },
+    {
+      "id": "Q2",
+      "topic": "Maximum depth and depth semantics",
+      "owner": "Person 2 with Person 1",
+      "blocks": ["RS-10"]
+    },
+    {
+      "id": "Q3",
+      "topic": "Provenance shape for registry facts",
+      "owner": "Person 1 with Person 3",
+      "blocks": ["RS-01", "RS-02"]
+    },
+    {
+      "id": "Q4",
+      "topic": "Ambiguity behaviour",
+      "owner": "Person 2 with Person 1",
+      "blocks": ["RS-04", "RS-08"]
+    },
+    {
+      "id": "Q5",
+      "topic": "Conflict policy",
+      "owner": "Person 1 with Person 3",
+      "blocks": ["RS-05"]
+    },
+    {
+      "id": "Q6",
+      "topic": "Missing, filtered, and absent reason codes",
+      "owner": "Person 1 with Person 2",
+      "blocks": ["RS-03", "RS-06"]
+    },
+    {
+      "id": "Q7",
+      "topic": "Truncation contract",
+      "owner": "Person 2",
+      "blocks": ["RS-11"]
+    },
+    {
+      "id": "Q8",
+      "topic": "Citation and evidence ids",
+      "owner": "Person 1 with Person 3",
+      "blocks": ["RS-02", "RS-12"]
+    },
+    {
+      "id": "Q9",
+      "topic": "Published-gate observability",
+      "owner": "Person 2",
+      "blocks": ["RS-06"]
+    },
+    {
+      "id": "Q10",
+      "topic": "Structured output ownership",
+      "owner": "Person 3 with Person 4",
+      "blocks": ["RS-12"]
+    },
+    {
+      "id": "Q11",
+      "topic": "Multi-dossier semantics",
+      "owner": "Person 1 with Person 2",
+      "blocks": ["RS-07"]
+    }
+  ],
+  "known_limitations": [
+    "No live kg-v1 graph was reachable, so every real id is source-derived and pending live verification.",
+    "The local sample uses nomenclature_products.jsonl only; the live register may include Pharm'Net-derived fields and documents.",
+    "The synthetic fixtures are descriptions, not executable fixtures.",
+    "Depth and direction questions are unresolved; RS-09 and RS-10 are acceptance cases, not approved behaviour.",
+    "No scores, pass rates, or baselines are reported."
+  ]
+}

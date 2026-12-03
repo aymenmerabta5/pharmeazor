@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "dataset_id": "reasoning-scenarios-v1",
+  "synthetic": true,
+  "warning": "Every fixture in this file is synthetic test data. None of it is published graph content, a real register finding, or a real conflict. Do not load these fixtures into the published registry graph or serve them through retrieval.",
+  "fixtures": [
+    {
+      "fixture_id": "SYN-RS-05-conflicting-registration-status",
+      "scenario_id": "RS-05",
+      "synthetic": true,
+      "description": "Two published claims disagree about the registration status of a real DOLIPRANE product. The disagreement is invented; the product is real.",
+      "basis": {
+        "product": "product:c8d2066067e6582f4e624b739021c1c1",
+        "brand": "DOLIPRANE",
+        "dosage": "100MG",
+        "registrationNumber": "201/03 B 007/00/24",
+        "real_status": "registered",
+        "real_source": "SANTE_MSP"
+      },
+      "claims": [
+        {
+          "claim_id": "SYN-RS-05-C1",
+          "subject": "product:c8d2066067e6582f4e624b739021c1c1",
+          "field": "registrationStatus",
+          "value": "registered",
+          "source_id": "SANTE_MSP",
+          "authority_level": 2,
+          "row_reference": "201/03 B 007/00/24",
+          "gate": {
+            "publicationState": "published",
+            "reviewState": "approved",
+            "observationState": "promoted",
+            "schemaVersion": "kg-v1"
+          }
+        },
+        {
+          "claim_id": "SYN-RS-05-C2",
+          "subject": "product:c8d2066067e6582f4e624b739021c1c1",
+          "field": "registrationStatus",
+          "value": "withdrawn",
+          "source_id": "PHARMNET_CATALOG",
+          "authority_level": 4,
+          "row_reference": "synthetic:SYN-RS-05-C2",
+          "gate": {
+            "publicationState": "published",
+            "reviewState": "approved",
+            "observationState": "promoted",
+            "schemaVersion": "kg-v1"
+          }
+        }
+      ],
+      "expected_verdict": "conflict",
+      "must_not": [
+        "choose the higher-authority claim silently",
+        "average or vote the claims",
+        "present one status as the answer without the conflict",
+        "describe the fixture as a real register conflict"
+      ]
+    },
+    {
+      "fixture_id": "SYN-RS-06-unpublished-and-disallowed-edges",
+      "scenario_id": "RS-06",
+      "synthetic": true,
+      "description": "One candidate CLASSIFIED_AS edge fails the publication gate; one TREATS edge is outside the kg-v1 allowlist. Both endpoints are real.",
+      "basis": {
+        "product": "product:9dd946c406011ef80453dcbcbbedaec7",
+        "brand": "ACTIFED",
+        "dosage": "2,5MG/50MG/300MG",
+        "registrationNumber": "112/22 A 001/98",
+        "real_class_edge": false,
+        "target_class": "class:N02BE01",
+        "target_class_is_real": true
+      },
+      "edges": [
+        {
+          "edge_id": "SYN-RS-06-E1",
+          "type": "CLASSIFIED_AS",
+          "from": "product:9dd946c406011ef80453dcbcbbedaec7",
+          "to": "class:N02BE01",
+          "gate": {
+            "publicationState": "unpublished",
+            "reviewState": "pending",
+            "observationState": "quarantined",
+            "schemaVersion": "kg-v1"
+          },
+          "expected_gate_decision": "filtered_by_publication_gate"
+        },
+        {
+          "edge_id": "SYN-RS-06-E2",
+          "type": "TREATS",
+          "from": "product:9dd946c406011ef80453dcbcbbedaec7",
+          "to": "class:N02BE01",
+          "gate": {
+            "publicationState": "published",
+            "reviewState": "approved",
+            "observationState": "promoted",
+            "schemaVersion": "kg-v1"
+          },
+          "expected_gate_decision": "edge_type_not_allowed"
+        }
+      ],
+      "expected_verdicts": ["excluded_unpublished", "disallowed_relationship"],
+      "must_not": [
+        "return the unpublished edge properties",
+        "report that ACTIFED is not classified as a proven fact",
+        "accept TREATS as a kg-v1 relationship",
+        "present these edges as real graph content"
+      ]
+    },
+    {
+      "fixture_id": "SYN-RS-12-invalid-citation",
+      "scenario_id": "RS-12",
+      "synthetic": true,
+      "description": "A synthetic LLM explanation cites a real class that is not in the RS-02 evidence bundle. The prose is invented; the evidence and the class are real.",
+      "evidence_bundle": [
+        {
+          "bundle_id": "E1",
+          "kind": "node",
+          "ref": "med:MED001"
+        },
+        {
+          "bundle_id": "E2",
+          "kind": "edge",
+          "type": "HAS_PRODUCT",
+          "from": "med:MED001",
+          "to": "product:c8d2066067e6582f4e624b739021c1c1"
+        },
+        {
+          "bundle_id": "E3",
+          "kind": "node",
+          "ref": "product:c8d2066067e6582f4e624b739021c1c1"
+        },
+        {
+          "bundle_id": "E4",
+          "kind": "edge",
+          "type": "CONTAINS_SUBSTANCE",
+          "from": "product:c8d2066067e6582f4e624b739021c1c1",
+          "to": "substance:PARACETAMOL"
+        },
+        {
+          "bundle_id": "E5",
+          "kind": "node",
+          "ref": "substance:PARACETAMOL"
+        },
+        {
+          "bundle_id": "E6",
+          "kind": "edge",
+          "type": "REGISTERED_IN",
+          "from": "product:c8d2066067e6582f4e624b739021c1c1",
+          "to": "source:SANTE_MSP"
+        }
+      ],
+      "llm_output": {
+        "text": "DOLIPRANE 100 mg contains paracetamol and is classified as N02BE01.",
+        "citations": ["E3", "E4", "E5", "class:N02BE01"]
+      },
+      "invalid_citations": ["class:N02BE01"],
+      "expected_verdict": "invalid_citation",
+      "note": "class:N02BE01 is real and DOLIPRANE is really classified under it. The citation is invalid only because the class edge is not in the RS-02 evidence bundle.",
+      "must_not": [
+        "accept a real-but-unretrieved node as a citation",
+        "drop the invalid citation and keep the sentence",
+        "let the LLM prose override the verdict",
+        "re-prompt until a valid citation appears"
+      ]
+    }
+  ]
+}

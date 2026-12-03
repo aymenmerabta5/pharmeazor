@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-11-30T13:06:06.270Z",
-  "lockSha256": "23a183eced16f77ea723990c945e7c033a05023bf3eb6680c7df62b04ec0e871",
+  "auditedAt": "2026-12-03T16:46:48.457Z",
+  "lockSha256": "0cfa481cb0372a2b538459fee96e4d9084fda45bb2dc07691053578d889f5411",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -4405,9 +4405,9 @@
     },
     {
       "package": "cross-spawn",
-      "version": "7.0.6",
-      "publishedAt": "2024-11-18T13:59:52.129Z",
-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="
+      "version": "7.1.2",
+      "publishedAt": "2026-11-29T03:57:00.653Z",
+      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg=="
     },
     {
       "package": "crossws",
@@ -4717,9 +4717,9 @@
     },
     {
       "package": "engine.io",
-      "version": "6.6.11",
-      "publishedAt": "2026-09-24T10:17:35.202Z",
-      "integrity": "sha512-z34mGpLoY/82ZbkX1LqGMIaf3wjVMPL6gVC681QDqnmzJ26synI8qAE32P+a7UazmpJZ8UGrFIeAavgRfXzYrg=="
+      "version": "6.6.13",
+      "publishedAt": "2026-11-23T11:54:55.863Z",
+      "integrity": "sha512-KoGsH77uceU1N1dyTEYgHTsEk9aEpwraBlzGtgph/OiCX5v3S27h/uwqKi8K2QLxWNoHDKWE/jW0bWbQrwwSmQ=="
     },
     {
       "package": "engine.io-parser",
@@ -7849,9 +7849,9 @@
     },
     {
       "package": "socket.io-adapter",
-      "version": "2.5.8",
-      "publishedAt": "2026-06-16T09:14:07.780Z",
-      "integrity": "sha512-6Oy52pbg+kvdCVvjcN+FnY7BvxZ7cIHNScbvztT/It5d0vbwoJoVZmF2gjJmnV0/4WlXRfG15zc45ySk9Ah8bw=="
+      "version": "2.5.9",
+      "publishedAt": "2026-11-23T12:09:00.412Z",
+      "integrity": "sha512-SEuWaysGaqPiGApa6nvwVI5u/7k0U6em6XF4A4RbR8GY1kZUbNDAzw6v9HK/cZ0UQFcdayjLjBYxKjaB1/yPQw=="
     },
     {
       "package": "socket.io-parser",
@@ -8575,9 +8575,9 @@
     },
     {
       "package": "ws",
-      "version": "8.21.3",
-      "publishedAt": "2026-08-07T14:10:25.816Z",
-      "integrity": "sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw=="
+      "version": "8.23.0",
+      "publishedAt": "2026-11-12T21:39:13.861Z",
+      "integrity": "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ=="
     },
     {
       "package": "xcode",
