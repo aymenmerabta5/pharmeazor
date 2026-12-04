@@ -10,7 +10,10 @@ const policy = {
     { package: "braces", id: "GHSA-vfj7-8cjw-p6xm" },
     { package: "node-forge", id: "GHSA-86w9-cpqp-85rv" },
   ],
-  protectedPackageVersions: { "image-size": "1.2.1", braces: "3.0.3", "node-forge": "1.4.0" },
+  // Only packages whose reviewed patch must stay byte-identical belong here.
+  // node-forge is a dependency floor, not a patched package (its 1.4.0 patch
+  // was retired), so security repairs may raise it.
+  protectedPackageVersions: { "image-size": "1.2.1", braces: "3.0.3" },
 };
 const usage =
   "Usage: bun scripts/security-dependencies.cjs <audit|fix|install> [--json] [--dry-run] [--bootstrap (install only)]";

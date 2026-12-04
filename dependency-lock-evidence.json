@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-03T16:46:48.457Z",
-  "lockSha256": "0cfa481cb0372a2b538459fee96e4d9084fda45bb2dc07691053578d889f5411",
+  "auditedAt": "2026-12-04T16:41:53.626Z",
+  "lockSha256": "bdbd535af375e442f14432d57c8c8c08184437b8564bac2c5857081d3309c0a3",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -4651,9 +4651,9 @@
     },
     {
       "package": "dompurify",
-      "version": "3.4.18",
-      "publishedAt": "2026-11-14T14:18:25.242Z",
-      "integrity": "sha512-ofe3wI/uNm68HInABYFJYqQxRw1EaKAjNdrFVKqjUY+UZurvNd2L/HuQe097s/4RivWiZyP6tT7aoT8atjfhwg=="
+      "version": "3.5.0",
+      "publishedAt": "2026-11-22T14:32:04.961Z",
+      "integrity": "sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw=="
     },
     {
       "package": "domutils",
@@ -6721,9 +6721,9 @@
     },
     {
       "package": "node-forge",
-      "version": "1.4.3",
-      "publishedAt": "2026-11-04T01:06:47.014Z",
-      "integrity": "sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g=="
+      "version": "1.4.4",
+      "publishedAt": "2026-11-23T05:37:27.574Z",
+      "integrity": "sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg=="
     },
     {
       "package": "node-int64",
@@ -8125,9 +8125,9 @@
     },
     {
       "package": "terser",
-      "version": "5.51.2",
-      "publishedAt": "2026-08-27T11:31:25.786Z",
-      "integrity": "sha512-bWnjSNscmuI+GJze6ZupnHP8G/cTcsJF+bXCeQknk2SHQsgbNJnLrqiH9jZ2W4STPVXH2mDKKRX3iwPhc9Cn/Q=="
+      "version": "5.51.3",
+      "publishedAt": "2026-11-20T08:40:45.672Z",
+      "integrity": "sha512-j5jPZZ6Sz0Eg2unusKhdRzUhUlHXJ3Bw2AkIXyJ6AqajWwihUlZOdJS+KSnZzmtVk6mFGdm3hHg0+M2sgyEz5Q=="
     },
     {
       "package": "throat",
