@@ -171,6 +171,15 @@ LIMIT $limit`;
 
 const KNOWN_LABEL_SET: ReadonlySet<string> = new Set(GRAPH_NODE_LABELS);
 
+/** Query parameter names used by the lifecycle predicates. */
+function publishedParameters(): Readonly<Record<string, string>> {
+  return {
+    published: GRAPH_PUBLISHED_RECORD.publicationState,
+    approved: GRAPH_PUBLISHED_RECORD.reviewState,
+    promoted: GRAPH_PUBLISHED_RECORD.observationState,
+  };
+}
+
 export function createNeo4jGraphEntityResolver(client: Neo4jClient): GraphEntityResolver {
   return {
     async resolve(input) {
@@ -185,7 +194,7 @@ export function createNeo4jGraphEntityResolver(client: Neo4jClient): GraphEntity
         term,
         labels,
         limit: limit + 1,
-        ...GRAPH_PUBLISHED_RECORD,
+        ...publishedParameters(),
       });
 
       const candidates = new Map<string, GraphEntityCandidate>();
@@ -609,7 +618,7 @@ function buildPatternBranches(
           types1: hopTypes[0],
           ...(depth === 2 ? { types2: hopTypes[1] } : {}),
           limit: limit + 1,
-          ...GRAPH_PUBLISHED_RECORD,
+          ...publishedParameters(),
         },
       });
     }
@@ -1468,7 +1477,7 @@ async function loadRegistryChain(
   const rows = await client.query(REGISTRY_CHAIN_QUERY, {
     productIds,
     limit: REGISTRY_CHAIN_LIMIT + 1,
-    ...GRAPH_PUBLISHED_RECORD,
+    ...publishedParameters(),
   });
   if (rows.length > REGISTRY_CHAIN_LIMIT) {
     throw new GraphReasoningBundleError(

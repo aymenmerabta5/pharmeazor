@@ -39,6 +39,12 @@ const PUBLISHED = {
   observationState: "promoted",
 } as const;
 
+const PUBLISHED_PARAMETERS = {
+  published: "published",
+  approved: "approved",
+  promoted: "promoted",
+} as const;
+
 function properties(
   label: string,
   aliases: readonly string[] = [],
@@ -115,7 +121,7 @@ describe("graph entity resolution", () => {
       term: null,
       labels: [],
       limit: DEFAULT_ENTITY_CANDIDATE_LIMIT + 1,
-      ...PUBLISHED,
+      ...PUBLISHED_PARAMETERS,
     });
     expect(client.calls[0]?.statement).toContain("ORDER BY entityId ASC");
     expect(client.calls[0]?.statement).toContain("LIMIT $limit");
@@ -503,6 +509,7 @@ describe("graph reasoning path reader", () => {
     );
 
     expect(client.calls[0]?.statements).toHaveLength(2);
+    expect(client.calls[0]?.statements[0]?.parameters).toMatchObject(PUBLISHED_PARAMETERS);
     expect(result.truncated).toBe(false);
     expect(result.returned).toBe(1);
     expect(result.total).toBe(1);
@@ -637,13 +644,15 @@ describe("graph reasoning path reader", () => {
   it("refuses a request deeper than the adopted policy instead of shortening it", async () => {
     const client = new FakeNeo4jPathClient(() => []);
 
-    await expect(
-      createNeo4jGraphPathReader(client).findPaths({
-        startId: "med:MED001",
-        relationshipTypes: ["HAS_PRODUCT"],
-        maxHops: 3,
-      }),
-    ).rejects.toBeInstanceOf(GraphReasoningDepthError);
+    for (const maxHops of [3, 4]) {
+      await expect(
+        createNeo4jGraphPathReader(client).findPaths({
+          startId: "med:MED001",
+          relationshipTypes: ["HAS_PRODUCT"],
+          maxHops,
+        }),
+      ).rejects.toBeInstanceOf(GraphReasoningDepthError);
+    }
     expect(client.calls).toHaveLength(0);
   });
 
@@ -1265,6 +1274,44 @@ describe("graph reasoning evidence bundle", () => {
     expect(absence.reasonCode).toBe("edge_type_unpopulated");
   });
 
+  it("distinguishes edge_not_present from edge_type_unpopulated", () => {
+    const bundle = assembleGraphReasoningEvidenceBundle({
+      path: TYPED_PATH,
+      graph: TYPED_GRAPH,
+      build: {
+        ...BUILD_CONTEXT,
+        edgeCounts: { ...BUILD_CONTEXT.edgeCounts, HAS_ROUTE: 1 },
+      },
+      claim: CLAIM_REQUEST,
+      absence: {
+        request: { edgeType: "HAS_ROUTE", from: "product:1" },
+        graph: { nodes: [TYPED_PRODUCT], edges: [] },
+      },
+    });
+
+    const absence = detectMissingReasoningEvidence(bundle.input.absence!);
+    expect(absence.verdict).toBe("not_recorded");
+    expect(absence.reasonCode).toBe("edge_not_present");
+  });
+
+  it("does not assume a missing build edge count means zero", () => {
+    const bundle = assembleGraphReasoningEvidenceBundle({
+      path: TYPED_PATH,
+      graph: TYPED_GRAPH,
+      build: { ...BUILD_CONTEXT, edgeCounts: {} },
+      claim: CLAIM_REQUEST,
+      absence: {
+        request: { edgeType: "HAS_ROUTE", from: "product:1" },
+        graph: { nodes: [TYPED_PRODUCT], edges: [] },
+      },
+    });
+
+    const absence = detectMissingReasoningEvidence(bundle.input.absence!);
+    expect(absence.verdict).toBeNull();
+    expect(absence.reasonCode).toBeNull();
+    expect(absence.issues.map((issue) => issue.code)).toContain("missing_build_edge_count");
+  });
+
   it("does not claim registry evidence is complete without the source chain", () => {
     const bundle = assembleGraphReasoningEvidenceBundle({
       path: TYPED_PATH,
@@ -1337,6 +1384,8 @@ describe("graph reasoning evidence bundle", () => {
     expect(client.queries.map((query) => query.statement.includes("REGISTERED_IN"))).toContain(
       true,
     );
+    const chainQuery = client.queries.find((query) => query.statement.includes("REGISTERED_IN"));
+    expect(chainQuery?.parameters).toMatchObject(PUBLISHED_PARAMETERS);
     expect(client.queries.some((query) => query.statement.includes("type(r) = $edgeType"))).toBe(
       true,
     );
