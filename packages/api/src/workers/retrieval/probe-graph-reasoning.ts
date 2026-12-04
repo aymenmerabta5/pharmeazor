@@ -303,7 +303,7 @@ async function main(): Promise<void> {
     );
   }
 
-  const client = new HttpNeo4jClient({ ...config, timeoutMs: 10_000 });
+  const client = new HttpNeo4jClient({ ...config, timeoutMs: 10_000, maxRetries: 1 });
   const result = await probeGraphReasoning(client, parsed);
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   if (result.status === "ambiguous") process.exitCode = 2;

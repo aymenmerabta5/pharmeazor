@@ -36,18 +36,32 @@ export interface Neo4jHttpConfig {
    * large batches.
    */
   readonly timeoutMs?: number;
+  /**
+   * Bounded retries for transient transport failures only (network errors,
+   * non-JSON responses, 408/429/5xx). Deterministic transaction errors are
+   * never retried. Defaults to 0 so the importer stays single-shot.
+   */
+  readonly maxRetries?: number;
+  readonly retryDelayMs?: number;
   readonly fetchImpl?: typeof fetch;
 }
 
 export class Neo4jHttpError extends Error {
   readonly status: number | null;
   readonly codes: readonly string[];
+  readonly retryable: boolean;
 
-  constructor(message: string, status: number | null, codes: readonly string[] = []) {
+  constructor(
+    message: string,
+    status: number | null,
+    codes: readonly string[] = [],
+    retryable = false,
+  ) {
     super(message);
     this.name = "Neo4jHttpError";
     this.status = status;
     this.codes = codes;
+    this.retryable = retryable;
   }
 }
 
@@ -55,6 +69,8 @@ export class HttpNeo4jClient implements Neo4jClient {
   private readonly endpoint: string;
   private readonly authorization: string;
   private readonly timeoutMs: number | null;
+  private readonly maxRetries: number;
+  private readonly retryDelayMs: number;
   private readonly fetchImpl: typeof fetch;
 
   constructor(config: Neo4jHttpConfig) {
@@ -75,11 +91,36 @@ export class HttpNeo4jClient implements Neo4jClient {
       config.timeoutMs !== undefined && Number.isFinite(config.timeoutMs) && config.timeoutMs > 0
         ? config.timeoutMs
         : null;
+    this.maxRetries =
+      config.maxRetries !== undefined &&
+      Number.isSafeInteger(config.maxRetries) &&
+      config.maxRetries > 0
+        ? config.maxRetries
+        : 0;
+    this.retryDelayMs =
+      config.retryDelayMs !== undefined &&
+      Number.isFinite(config.retryDelayMs) &&
+      config.retryDelayMs >= 0
+        ? config.retryDelayMs
+        : 100;
     this.fetchImpl = config.fetchImpl ?? fetch;
   }
 
   async run(statements: readonly Neo4jStatement[]): Promise<readonly Neo4jQueryResult[]> {
     if (statements.length === 0) return [];
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.runOnce(statements);
+      } catch (error) {
+        if (attempt >= this.maxRetries || !isRetryable(error)) throw error;
+        await delay(this.retryDelayMs * (attempt + 1));
+      }
+    }
+  }
+
+  private async runOnce(
+    statements: readonly Neo4jStatement[],
+  ): Promise<readonly Neo4jQueryResult[]> {
     const response = await this.fetchImpl(this.endpoint, {
       method: "POST",
       headers: {
@@ -102,6 +143,8 @@ export class HttpNeo4jClient implements Neo4jClient {
       throw new Neo4jHttpError(
         `Neo4j returned a non-JSON response (${response.status})`,
         response.status,
+        [],
+        true,
       );
     }
     if (!response.ok) {
@@ -177,4 +220,23 @@ function parseResult(value: unknown): Neo4jQueryResult {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isRetryable(error: unknown): boolean {
+  if (error instanceof Neo4jHttpError) {
+    return (
+      error.retryable ||
+      error.status === null ||
+      error.status === 408 ||
+      error.status === 429 ||
+      error.status >= 500
+    );
+  }
+  return (
+    error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError")
+  );
+}
+
+function delay(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }

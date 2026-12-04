@@ -105,6 +105,49 @@ export interface RegistryGraphInput {
   readonly generatedAt: string;
 }
 
+/** Normalize a register number for the name-map join without changing display data. */
+export function registrationLookupKey(value: string): string {
+  return value.trim().toUpperCase().replace(/\s+/gu, " ");
+}
+
+/**
+ * Derive product-to-medicine memberships from the collection lab's name map.
+ *
+ * The map can carry several medicine rows for one registration number (a
+ * combination product belongs to more than one dossier). The import keeps the
+ * register's own `medicine_ids` column, but that column is not always complete;
+ * joining the map by registration number restores the multi-membership without
+ * inventing a dossier or trusting a brand string.
+ */
+export function deriveProductMedicineMemberships(
+  header: readonly string[],
+  rows: readonly (readonly string[])[],
+): ReadonlyMap<string, readonly string[]> {
+  const index = new Map<string, number>();
+  header.forEach((name, position) => index.set(name.trim().toLowerCase(), position));
+  const medicineIdIndex = index.get("medicine_id");
+  const registrationIndex = index.get("num_enregistrement");
+  if (medicineIdIndex === undefined || registrationIndex === undefined) return new Map();
+
+  const memberships = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const medicineId = row[medicineIdIndex]?.trim();
+    const registrationNumber = row[registrationIndex]?.trim();
+    if (!medicineId || !registrationNumber) continue;
+    const key = registrationLookupKey(registrationNumber);
+    const ids = memberships.get(key) ?? new Set<string>();
+    ids.add(medicineId);
+    memberships.set(key, ids);
+  }
+
+  return new Map(
+    [...memberships.entries()].map(([registrationNumber, ids]) => [
+      registrationNumber,
+      [...ids].sort(),
+    ]),
+  );
+}
+
 export interface GraphBuildWarning {
   readonly code: string;
   readonly message: string;

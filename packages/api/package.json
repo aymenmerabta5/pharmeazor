@@ -8,6 +8,7 @@
     "./openapi": "./src/openapi.ts",
     "./reasoning": "./src/reasoning/index.ts",
     "./retrieval": "./src/retrieval/index.ts",
+    "./retrieval/graph-reasoning": "./src/composition/graph-reasoning.ts",
     "./storage": "./src/storage/index.ts",
     "./workers/storage/cleanup": "./src/workers/storage/cleanup.ts"
   },

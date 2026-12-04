@@ -55,24 +55,28 @@
     }
   },
   "live_graph_verification": {
-    "build_id": "6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd",
-    "artifact_sha256": "e706aedcb777c70166bb820256bd6afb1775b34d75c07bc8ce69623de7e19ee4",
-    "verified_at": "2026-12-03",
-    "verified_by": "Copilot (artifact evidence checks only)",
-    "neo4j_url": null,
+    "build_id": "93feaf1f3120479768468135e5615aef4d5aa555170928ec02e599b8a2d1eb3e",
+    "artifact_sha256": "537b2d7ab89643be351de800c693dcbe6e43b1d536f7d9f5bdcb557c972ab771",
+    "verified_at": "2026-12-04",
+    "verified_by": "Person 2 (Chaima)",
+    "neo4j_url": "http://localhost:7475",
     "required_before_review": ["build_id", "artifact_sha256", "verified_at", "verified_by"]
   },
   "person_2_live_probe": {
-    "build_id": "a68799b020bfbc67297eddb4b989b6f09f9969e6b37c7b5a68f0ddaf927ebfab",
-    "artifact_sha256": "000374bae0a73eff4b12aadb67d17ffdf7f53f3a7780230fad64ed0e5d393c29",
+    "build_id": "93feaf1f3120479768468135e5615aef4d5aa555170928ec02e599b8a2d1eb3e",
+    "artifact_sha256": "537b2d7ab89643be351de800c693dcbe6e43b1d536f7d9f5bdcb557c972ab771",
     "verified_at": "2026-12-04",
     "verified_by": "Person 2 (Chaima)",
     "neo4j_url": "http://localhost:7475",
     "graph": {
-      "nodes": 2773,
-      "edges": 12297,
+      "nodes": 3116,
+      "edges": 12676,
       "lifecycle_violations": 0,
-      "documents": 0
+      "documents": 343,
+      "document_edges": {
+        "PUBLISHED_BY": 343,
+        "MENTIONS": 0
+      }
     },
     "paths": [
       {
@@ -104,7 +108,54 @@
         "valid": true
       }
     ],
-    "note": "The live graph was built from the nomenclature catalogue only. It does not replace the older scenario derivation artifact; document edges remain unverified."
+    "document_probe": {
+      "start_id": "doc:MED001__SRC_ANPP_RCP__DOC002",
+      "end_id": "source:ANPP_RCP",
+      "relationship_types": ["PUBLISHED_BY"],
+      "steps": ["forward"],
+      "valid": true,
+      "note": "Document and PUBLISHED_BY nodes are live-verified. MENTIONS remains unpopulated because extracted entity mentions are approval-gated."
+    },
+    "evidence_bundle_probe": {
+      "command": "bun run retrieval:graph:reasoning:bundle -- --start-id med:MED013 --relationship-types HAS_PRODUCT,CONTAINS_SUBSTANCE --medicine-id MED013 --section-code indications --field indication --value 'Traitement des infections bacteriennes' --row-id row-1 --max-hops 2 --limit 1",
+      "path_key": "med:MED013\u0000product:0020c5c66a591336301e1225ddd7bd8b\u0002HAS_PRODUCT\u0000med:MED013\u0000product:0020c5c66a591336301e1225ddd7bd8b",
+      "verdict": "supported",
+      "verdict_id": "V-01",
+      "applied_rule": "R-01",
+      "path_valid": true,
+      "claim_status": "complete",
+      "conflicts": 0,
+      "truncated": true,
+      "total": null,
+      "cursor": "med:MED013\u0000product:0020c5c66a591336301e1225ddd7bd8b\u0002HAS_PRODUCT\u0000med:MED013\u0000product:0020c5c66a591336301e1225ddd7bd8b",
+      "note": "The live bundle path, registry chain and build counts reach Person 1's deterministic V-01 conclusion. The test asserts suite is in packages/api/tests/verify-graph-reasoning-bundle.test.ts."
+    },
+    "latency_probe": {
+      "targeted_four_hop": {
+        "start_id": "med:MED013",
+        "end_id": "substance:1",
+        "min_hops": 4,
+        "max_hops": 4,
+        "query_budget": 32,
+        "runs": 20,
+        "p50_ms": 1919.85,
+        "p95_ms": 2785.74,
+        "max_ms": 2966.65
+      },
+      "unbounded_one_to_four_hop": {
+        "start_id": "med:MED013",
+        "min_hops": 1,
+        "max_hops": 4,
+        "query_budget": 60,
+        "runs": 20,
+        "p50_ms": 7615.69,
+        "p95_ms": 8892.41,
+        "max_ms": 8981.44
+      },
+      "timeout_ms": 10000,
+      "note": "Measured against the local Neo4j 5.26.34 graph on 2026-12-04 with one warm-up run. Unbounded one-to-four-hop requests are near the transport timeout; use an end id or a lower max depth on the request path."
+    },
+    "note": "The live graph was built from the nomenclature catalogue and 488 clean document parts (343 document ids). Document and PUBLISHED_BY edges are live-verified; MENTIONS remains unpopulated because extracted mentions are approval-gated."
   },
   "review_protocol": {
     "promotion_rule": "A scenario becomes reviewed only when every required field is populated and the manifest status changes to manually_reviewed. Until then it is an acceptance example, not a baseline.",
@@ -488,8 +539,9 @@
     }
   ],
   "known_limitations": [
-    "The scenario labels are validated against the shared vocabulary and their declared scoring surfaces, but they remain unapproved; the live probe verified registry paths, not every scenario expectation.",
-    "The local sample uses nomenclature_products.jsonl only; the live graph currently has no documents, so document edges are not live-verified.",
+    "The scenario labels are validated against the shared vocabulary and declared scoring surfaces, and the verifier passes against the recorded artifact; neither is manual label review or approval of every scenario expectation.",
+    "The local sample uses the nomenclature catalogue only. The pinned scenario artifact records 290 MED001 products; the separate 2026-12-04 live probe build records 307, so counts must remain tied to their build identities.",
+    "The live graph has 343 Document nodes and 343 PUBLISHED_BY edges; MENTIONS remains 0 because extracted mentions are approval-gated.",
     "The synthetic fixtures are descriptions, not executable fixtures.",
     "supported_truncated and ambiguous_entity are implemented at the adapter-result surface; the deterministic conclusion engine does not assign V-02 or V-04. multi_membership, ambiguous_dossier, no_meaningful_path and unverified_evidence have no emitter and are not scoreable.",
     "invalid_citation is a fallback reason, not a final verdict; the fallback verdict is evidence_only or insufficient_evidence.",

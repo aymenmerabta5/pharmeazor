@@ -111,23 +111,24 @@ in advance.
 
 ## 4. Task status
 
-| Task                                                                             | Status      |
-| -------------------------------------------------------------------------------- | ----------- |
-| Workspace location analysis                                                      | VERIFIED    |
-| Workspace creation (folder + tracking documents)                                 | VERIFIED    |
-| Repository analysis — reasoning-engine surfaces                                  | VERIFIED    |
-| Reasoning rules specification (concerns 2–7)                                     | IN PROGRESS |
-| Graph path validation implementation (R-04/R-05/R-07)                            | TESTED      |
-| Graph path validation tests                                                      | TESTED      |
-| Publication/provenance validation implementation (G-01/R-08)                     | TESTED      |
-| Publication/provenance validation tests                                          | TESTED      |
-| Missing/conflicting evidence detection (R-11/R-12)                               | TESTED      |
-| Missing/conflicting evidence tests                                               | TESTED      |
-| Deterministic conclusions and verdicts (R-13 with R-01/R-02)                     | TESTED      |
-| Deterministic conclusion tests (incl. repeated-run reproducibility)              | TESTED      |
-| Independent final audit (17 items, fresh execution)                              | VERIFIED    |
-| Root-gate repair (local environment, no tracked file)                            | VERIFIED    |
-| Remaining reasoning engine (query patterns, bundle contract, citations, adapter) | NOT STARTED |
+| Task                                                                              | Status      |
+| --------------------------------------------------------------------------------- | ----------- |
+| Workspace location analysis                                                       | VERIFIED    |
+| Workspace creation (folder + tracking documents)                                  | VERIFIED    |
+| Repository analysis — reasoning-engine surfaces                                   | VERIFIED    |
+| Reasoning rules specification (concerns 2–7)                                      | IN PROGRESS |
+| Graph path validation implementation (R-04/R-05/R-07)                             | TESTED      |
+| Graph path validation tests                                                       | TESTED      |
+| Publication/provenance validation implementation (G-01/R-08)                      | TESTED      |
+| Publication/provenance validation tests                                           | TESTED      |
+| Missing/conflicting evidence detection (R-11/R-12)                                | TESTED      |
+| Missing/conflicting evidence tests                                                | TESTED      |
+| Deterministic conclusions and verdicts (R-13 with R-01/R-02)                      | TESTED      |
+| Deterministic conclusion tests (incl. repeated-run reproducibility)               | TESTED      |
+| Independent final audit (17 items, fresh execution)                               | VERIFIED    |
+| Root-gate repair (local environment, no tracked file)                             | VERIFIED    |
+| Graph adapter, runtime bundle, live probe and decision records                    | VERIFIED    |
+| Remaining reasoning engine (query patterns, citation validation, LLM explanation) | NOT STARTED |
 
 ## 5. Completed work
 
@@ -284,9 +285,16 @@ in advance.
   Entity resolution, directed 1–4-hop Cypher, complete path/provenance
   preservation, truncation, publication diagnostics, evidence bundles and a
   read-only live probe are implemented. Mocked suites pass and live 1-, 2-, 3-
-  and 4-hop paths were validated against the applied registry graph. Decision
+  and 4-hop paths were validated against the applied registry graph. The live
+  graph now also carries 343 document nodes and 343 `PUBLISHED_BY` edges
+  (`retrieval:import:documents`; 488 clean parts), and a document edge passed
+  the path validator. `retrieval:graph:reasoning:bundle` reaches `supported` /
+  `V-01` with a complete claim and the registry-chain evidence, and
+  `retrieval:graph:reasoning:benchmark` measured the four-hop query budget.
+  `reasoning:scenarios:verify` passes against the current artifact. Decision
   records are in [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the
-  scenario manifest.
+  scenario manifest. `MENTIONS` remains 0 because extracted mentions are
+  approval-gated; that is a data/approval limit, not an adapter gap.
 
 ## 6. Pending work (NOT STARTED)
 
@@ -305,20 +313,20 @@ Each item begins only on project-owner approval:
   `artifactId`, `quote` and `entityId`.
 - Person 3’s structured-output/citation contract, the LLM explanation of an
   assigned verdict, and the final two-reviewer scenario evaluation.
-- Live verification of document-backed edges once clean documents are imported;
-  the current live graph has registry edges only.
+- `MENTIONS` population once the extraction/approval artifact is recorded; the
+  current live graph has 0 `MENTIONS` edges by design, so do not fabricate one.
 
 ## 7. Blocked work
 
-| Work                               | Blocked by                                                                                                                                     | Evidence                                                          |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Approving RS-09 and RS-10          | Rule-engine owner countersignature on Q4/U-09 and manual scenario review; the graph adapter has accepted Q1/Q2 and live-verified 1–4-hop paths | `REASONING-RULES.md` §5.1; `manifest.json` `decision_record`      |
-| Any scenario label promotion       | manual review protocol; live graph is available but scenario labels remain unapproved                                                          | `manifest.json` (`live_graph_verification`, `partial_review`)     |
-| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6     |
-| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`     |
-| Document-backed live evidence      | the applied graph currently has 0 Document nodes and 0 MENTIONS/PUBLISHED_BY edges; clean documents are not imported                           | `retrieval:graph:verify`; live probe verifies registry edges only |
-| Formal U-09 countersignature       | The graph adapter recorded the attachment-lifecycle decision; the rule-engine owner’s countersignature is pending                              | `REASONING-RULES.md` §5.1; `graph-import.ts:441-495`              |
-| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-04/U-06                                                                                            | `tooling/rules/REASONING-RULES.md` §5                             |
+| Work                               | Blocked by                                                                                                                                     | Evidence                                                      |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Approving RS-09 and RS-10          | Rule-engine owner countersignature on Q4/U-09 and manual scenario review; the graph adapter has accepted Q1/Q2 and live-verified 1–4-hop paths | `REASONING-RULES.md` §5.1; `manifest.json` `decision_record`  |
+| Any scenario label promotion       | manual review protocol; live graph is available but scenario labels remain unapproved                                                          | `manifest.json` (`live_graph_verification`, `partial_review`) |
+| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6 |
+| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43` |
+| Document `MENTIONS` evidence       | 343 Document nodes and 343 PUBLISHED_BY edges are live-verified; MENTIONS stays 0 because extracted mentions need a recorded approval artifact | `retrieval:graph:verify`; `retrieval:graph:reasoning:probe`   |
+| Formal U-09 countersignature       | The graph adapter recorded the attachment-lifecycle decision; the rule-engine owner’s countersignature is pending                              | `REASONING-RULES.md` §5.1; `graph-import.ts:441-495`          |
+| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-04/U-06                                                                                            | `tooling/rules/REASONING-RULES.md` §5                         |
 
 ## 8. Files created or modified
 
@@ -692,19 +700,18 @@ Independent final audit (2026-12-04):
 - The rule-engine brief is not in the repository. The graph-adapter brief is
   referenced at `docs/reasoning-evaluation.md:660`, but no brief document
   is committed.
-- Only the scoped path, publication/provenance, evidence-audit validators
-  and the deterministic conclusion engine are implemented. Query-pattern
-  classification, the runtime evidence-bundle contract, citation
-  validation, the LLM explanation step and adapter integration do not
-  exist. Every verdict label in `docs/reasoning-evaluation.md` §3
-  remains a candidate awaiting review; the engine quotes them as
-  adopted, it does not promote the scenarios.
-- All four modules are pure models over constructed records. None has
-  been wired into an API or adapter, and none has been exercised against
-  a live `kg-v1` Neo4j graph. The R-11 detector needs real build edge
-  counts, the R-12 audit needs real claim rows, and the R-13 engine
-  needs both plus a live traversal before its verdicts describe the
-  register.
+- The scoped path, publication/provenance, evidence-audit validators, the
+  deterministic conclusion engine and the runtime evidence bundle are
+  implemented. Query-pattern classification, citation validation of
+  LLM-emitted ids and the LLM explanation step are not. Every verdict label
+  in `docs/reasoning-evaluation.md` §3 remains a candidate awaiting review;
+  the engine quotes them as adopted, it does not promote the scenarios.
+- The pure modules are wired through
+  `packages/api/src/adapters/retrieval/graph-reasoning.ts` and exercised
+  against a live `kg-v1` Neo4j graph. The bundle reader supplies real build
+  edge counts, a real registry chain and a real path; the live verifier
+  reaches V-01. `MENTIONS` and text-span evidence still lack a live source,
+  so those remain explicit limits rather than passing checks.
 - The conclusion engine assigns only V-01, V-03, V-07, V-08, V-09 and
   V-11. V-02 needs the truncation contract (U-01), V-04/V-05 the
   ambiguity behaviour (U-02), V-06 the R-14 semantics, V-10 the
@@ -716,11 +723,12 @@ Independent final audit (2026-12-04):
   the approved rules, documented in `conclusion.ts`; when several rules
   could apply, the trace still carries every validation result, so no
   result is hidden by the ordering.
-- The engine performs no association check between the submitted path and
-  the asserted claims (for example, that the claim's product is the
-  path's endpoint). No approved rule defines that check; the bundle
-  contract (R-10) that would anchor it is unimplemented, so inventing
-  one here would be unsupported.
+- The engine performs no independent association check between the submitted
+  path and the asserted claims (for example, that the claim's product is the
+  path's endpoint). The bundle assembler builds the evidence from the path and
+  the registry chain, but no approved rule defines a separate invariant, so
+  inventing one here would be unsupported. The live bundle test is the current
+  integration check.
 - Conflict comparability uses raw exact string inequality on the claim
   value. No case folding, numeric tolerance, normalization or unit
   comparison is applied, because none is approved; two claims that differ
@@ -731,9 +739,10 @@ Independent final audit (2026-12-04):
   is neither dropped nor resolved. It is not a new verdict label, and no
   verdict is invented for it (U-04).
 - The audit's claim input (`EvidenceClaimInput`) is a validator model
-  assembled from the R-08 fields and the R-12 evidence requirements. It is
-  not the runtime evidence-bundle contract (R-10), which remains
-  unimplemented and unapproved in its output shape.
+  assembled from the R-08 fields and the R-12 evidence requirements. The
+  runtime bundle now produces it, with stable evidence ids and edge
+  references; the LLM citation contract that consumes those ids is still
+  Person 3/4 work.
 - The published evidence reader (`graph-evidence.ts:37-43`) returns only
   `evidenceId`, `artifactId`, `quote` and `entityId`, so the R-08
   text-span fields (offsets and quote hash) cannot yet be verified from a
@@ -773,10 +782,11 @@ Independent final audit (2026-12-04):
   to
   `C:\Users\SERVEUR\AppData\Local\Temp\opencode\{apps-eve,web-next}-backup-2026-12-04`
   and can be deleted once nothing else needs them.
-- The scenario IDs remain `real_source_derived_pending_live_verification`;
-  no live `kg-v1` graph was reachable when the scenarios were written
-  (`manifest.json`, `known_limitations`).
-- The 2026-12-04 architecture analysis is a static source read: no live
-  Neo4j, PostgreSQL or harness runtime was available or queried. Runtime
-  behaviour statements are cited from code, tests and the repository's own
-  documented limitations, not from an executed run.
+- The scenario IDs remain `real_source_derived_pending_live_verification` as a
+  review-status marker, even though `reasoning:scenarios:verify` now passes
+  against the live artifact; label promotion still requires the manual review
+  protocol (`manifest.json`).
+- The 2026-12-04 architecture analysis was a static source read. The same-day
+  graph work added an executed live Neo4j check, an evidence-bundle check and a
+  document-edge check; PostgreSQL was also queried for the document import.
+  Statements about the harness or LLM runtime remain source-derived.

@@ -5,8 +5,10 @@ import {
   GRAPH_NODE_LABELS,
   GRAPH_SCHEMA_VERSION,
   buildRegistryGraph,
+  deriveProductMedicineMemberships,
   deriveRegistryMedicines,
   graphDocumentId,
+  registrationLookupKey,
   graphMedicineId,
   graphProductId,
   graphSourceId,
@@ -328,6 +330,19 @@ describe("registry graph builder", () => {
 });
 
 describe("medicine map derivation", () => {
+  it("derives every medicine membership for a shared registration number", () => {
+    const header = ["medicine_id", "num_enregistrement"];
+    const memberships = deriveProductMedicineMemberships(header, [
+      ["MED013", "042/13 G 051/98"],
+      ["MED014", "042/13 G 051/98"],
+      ["MED014", " 262/13 g 204/04 "],
+      ["MED013", ""],
+    ]);
+    expect(memberships.get(registrationLookupKey("042/13 G 051/98"))).toEqual(["MED013", "MED014"]);
+    expect(memberships.get(registrationLookupKey("262/13 G 204/04"))).toEqual(["MED014"]);
+    expect(memberships.size).toBe(2);
+  });
+
   it("summarizes one row per medicine and flags conflicting ATC codes", () => {
     const header = ["medicine_id", "dci", "atc", "class"];
     const medicines = deriveRegistryMedicines(header, [
