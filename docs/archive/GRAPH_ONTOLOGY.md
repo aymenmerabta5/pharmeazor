@@ -258,9 +258,9 @@ governance before any authority rank is treated as a canonical fact:
   as level 1 and the Pharm'Net catalogue as level 2.
 - `docs/RETRIEVAL.md` describes the official Algerian sources at level 1.
 - The observed clean manifest records `SANTE_MSP` documents at authority level 2.
-- `packages/services/src/retrieval/authority.ts:22-35` defines level 1 as ANPP
+- `packages/services/src/retrieval/authority.ts:33-47` defines level 1 as ANPP
   plus the Ministry of Health and level 2 as the non-official Pharm'Net register;
-  `AUTHORITY_PRECEDENCE` repeats this at `authority.ts:80-87`.
+  `AUTHORITY_PRECEDENCE` repeats this at `authority.ts:91-98`.
 
 This is not only a documentary mismatch. The production retrieval rows inherit
 the manifest's level 2 for `SANTE_MSP`, while `authorityDescriptor(2)` describes

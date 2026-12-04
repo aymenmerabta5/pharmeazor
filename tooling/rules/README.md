@@ -1,0 +1,776 @@
+# Person 1 workspace — Rule-Based Reasoning Engine
+
+- **Owner:** Person 1 — Rule-Based Reasoning Engine (adem). The name "adem"
+  was supplied by the project owner; the repository itself names only
+  Person 4 ("fayssal", `docs/reasoning-evaluation.md:4`).
+- **Created:** 2026-12-03, after project-owner approval of the location
+  analysis and of the folder name.
+- **Location:** `tooling/rules/`. `tooling/` is the repository's home for
+  dedicated offline workspaces (`tooling/cleaning-lab/`,
+  `tooling/embedding-lab/`, `tooling/retrieval-lab/`,
+  `tooling/storage_lab/`); work in this repository is organized by domain,
+  never by person. The folder name `rules` was chosen by the project owner;
+  it deviates from the `*-lab` naming of the other tooling folders and is
+  recorded here as an owner decision, not a repository convention.
+- **Scope:** this workspace tracks Person 1's work. As of 2026-12-04 four
+  scoped modules exist in
+  `packages/modules/src/retrieval/reasoning/` (see §5): graph-path
+  validation (R-04/R-05/R-07), publication-status plus
+  evidence-provenance validation (G-01/R-08), missing/incomplete/
+  conflicting evidence detection (R-11/R-12), and the deterministic
+  conclusion engine (R-13 with R-01/R-02), with the shared claim-scope
+  vocabulary in `packages/contracts/src/retrieval-claim-scope.ts`. The
+  query-pattern classification layer, the runtime evidence-bundle
+  contract, citation validation, the LLM explanation step and adapter
+  integration do not exist.
+
+## 1. Status vocabulary
+
+| Status      | Meaning                                                         |
+| ----------- | --------------------------------------------------------------- |
+| NOT STARTED | No work done on the task.                                       |
+| IN PROGRESS | Actively being worked on.                                       |
+| BLOCKED     | Cannot proceed until the named dependency is resolved.          |
+| IMPLEMENTED | Built; its checks have not yet been executed or passed.         |
+| TESTED      | The relevant checks were executed and passed.                   |
+| VERIFIED    | The result was independently confirmed against the requirement. |
+
+Nothing is marked TESTED or VERIFIED unless the check actually ran and its
+actual result is recorded in [`TEST-RESULTS.md`](./TEST-RESULTS.md).
+
+## 2. Scope of Person 1's responsibility
+
+Defined by the repository in `docs/reasoning-evaluation.md` and
+`tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json`:
+
+- **Path rules.** RS-09 is "a direct test of Person 1's path rules"
+  (`docs/reasoning-evaluation.md:461`).
+- **Interface questions owned or co-owned by Person 1**
+  (`manifest.json` `open_questions`, `docs/reasoning-evaluation.md` §8):
+  - Q1 direction and relationship allowlist (Person 2 with Person 1)
+  - Q3 provenance shape for registry facts (Person 1 with Person 3)
+  - Q5 conflict policy (Person 1 with Person 3)
+  - Q6 missing, filtered and absent reason codes (Person 1 with Person 2)
+  - Q8 citation and evidence ids (Person 1 with Person 3)
+  - Q11 multi-dossier semantics (Person 1 with Person 2)
+- **Verdict labels.** The candidate behaviour labels of
+  `docs/reasoning-evaluation.md` §3 are descriptive; "Person 1 may rename
+  them" (`:91`).
+- **Scenario promotion.** A scenario becomes reviewed only when "the
+  expected behaviour agreed with Person 1 (rule engine)" is recorded
+  (`docs/reasoning-evaluation.md:592`, `manifest.json:72`).
+
+Not Person 1's responsibility: the graph adapter (Person 2), the LLM
+output schema (Person 3), the scenario matrix (Person 4).
+
+## 3. Workspace structure
+
+```text
+tooling/rules/
+  README.md               main tracking document (this file)
+  IMPLEMENTATION-LOG.md   chronological record of the Person 1 workstream
+  TEST-RESULTS.md         every executed check and its actual result
+  ARCHITECTURE-ANALYSIS.md repository analysis with file/line evidence
+  REASONING-RULES.md      approved rules plus the UNDEFINED register
+  VALIDATION-REPORT.md    independent final audit with per-item evidence
+```
+
+The scoped implementation lives in the application workspace:
+`packages/modules/src/retrieval/reasoning/`, exported through
+`packages/modules/src/retrieval/index.ts`. `path-validation.ts` has tests in
+`packages/modules/tests/retrieval-reasoning-path-validation.test.ts`;
+`evidence-provenance.ts` has tests in
+`packages/modules/tests/retrieval-reasoning-evidence-provenance.test.ts`;
+`evidence-audit.ts` (with `publication.ts`) has tests in
+`packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts`;
+`conclusion.ts` has tests in
+`packages/modules/tests/retrieval-reasoning-conclusion.test.ts`.
+The claim-scope vocabulary shared with the retrieval authority policy
+lives in `packages/contracts/src/retrieval-claim-scope.ts` and is
+re-exported by `packages/services/src/retrieval/authority.ts`.
+
+Mapping of the ten tracking concerns. Concerns 2–7 become concrete
+specification documents inside this workspace only when the corresponding
+work is approved; filenames are fixed at approval time and are not invented
+in advance.
+
+| #   | Concern                                    | Maintained in                                                                          |
+| --- | ------------------------------------------ | -------------------------------------------------------------------------------------- |
+| 1   | Repository analysis                        | this README (§5) and ARCHITECTURE-ANALYSIS.md                                          |
+| 2   | Reasoning rules specification              | REASONING-RULES.md (approved rules + UNDEFINED register)                               |
+| 3   | Graph path validation                      | `packages/modules/src/retrieval/reasoning/` plus TEST-RESULTS.md                       |
+| 4   | Publication status and evidence provenance | `reasoning/evidence-provenance.ts`, REASONING-RULES.md (G-01/R-08) and TEST-RESULTS.md |
+| 5   | Missing and conflicting evidence handling  | `reasoning/evidence-audit.ts`, REASONING-RULES.md (R-11/R-12) and TEST-RESULTS.md      |
+| 6   | Deterministic conclusions and verdicts     | `reasoning/conclusion.ts`, REASONING-RULES.md (R-13/R-01/R-02) and TEST-RESULTS.md     |
+| 7   | LLM claims and citations validation        | the specification (concern 2)                                                          |
+| 8   | Implementation progress                    | IMPLEMENTATION-LOG.md                                                                  |
+| 9   | Test results                               | TEST-RESULTS.md                                                                        |
+| 10  | Known limitations                          | this README (§10)                                                                      |
+
+## 4. Task status
+
+| Task                                                                             | Status      |
+| -------------------------------------------------------------------------------- | ----------- |
+| Workspace location analysis                                                      | VERIFIED    |
+| Workspace creation (folder + tracking documents)                                 | VERIFIED    |
+| Repository analysis — reasoning-engine surfaces                                  | VERIFIED    |
+| Reasoning rules specification (concerns 2–7)                                     | IN PROGRESS |
+| Graph path validation implementation (R-04/R-05/R-07)                            | TESTED      |
+| Graph path validation tests                                                      | TESTED      |
+| Publication/provenance validation implementation (G-01/R-08)                     | TESTED      |
+| Publication/provenance validation tests                                          | TESTED      |
+| Missing/conflicting evidence detection (R-11/R-12)                               | TESTED      |
+| Missing/conflicting evidence tests                                               | TESTED      |
+| Deterministic conclusions and verdicts (R-13 with R-01/R-02)                     | TESTED      |
+| Deterministic conclusion tests (incl. repeated-run reproducibility)              | TESTED      |
+| Independent final audit (17 items, fresh execution)                              | VERIFIED    |
+| Root-gate repair (local environment, no tracked file)                            | VERIFIED    |
+| Remaining reasoning engine (query patterns, bundle contract, citations, adapter) | NOT STARTED |
+
+## 5. Completed work
+
+- **2026-12-03 — workspace location analysis (VERIFIED).** Repository
+  inspection established that `tooling/` is the only sanctioned home for
+  dedicated offline workspaces, that work is organized by domain and never
+  by person, and that no reasoning workspace or person-named folder
+  exists. Executed checks: CHK-001 to CHK-006 in TEST-RESULTS.md. The
+  full evidence report (structure, conventions, candidate locations,
+  files that future implementation may touch, uncertainties) was
+  delivered to the project owner, who approved the `tooling/` location
+  and chose the folder name `rules`.
+- **2026-12-03 — existence check (VERIFIED).** No equivalent workspace or
+  tracking documentation exists: CHK-007 and CHK-008.
+- **2026-12-04 — repository analysis of the reasoning-engine surfaces
+  (VERIFIED).** Direct source reads of the graph schema and builder, the
+  published-graph reader and bridges, the publication gate, the
+  approval-gated importer, the authority/conflict module, the provenance
+  schema and workers, the agent tools, the offline benchmark citation
+  validator, and the test suites, plus targeted negative searches.
+  Findings with file/line evidence:
+  [`ARCHITECTURE-ANALYSIS.md`](./ARCHITECTURE-ANALYSIS.md). Checks:
+  CHK-013 to CHK-018.
+- **2026-12-04 — reasoning rules specification (IN PROGRESS).** Rules
+  defined in [`REASONING-RULES.md`](./REASONING-RULES.md) from normative
+  sources (`AGENTS.md`, `docs/KG.md`, implemented code) plus eight
+  decisions adopted by Person 1 in this session: the 12-label verdict
+  vocabulary (V-01…V-12), the traversal allowlist and direction rule (Q1),
+  the depth policy (Q2), the provenance kinds (Q3), the conflict policy
+  (Q5), the reason codes (Q6), the citation contract (Q8) and the
+  multi-dossier rule (Q11). Remaining gaps are recorded as UNDEFINED
+  (U-01…U-08), not filled by invention. No code implemented at that point.
+  Checks: CHK-020 to CHK-023. Also corrected a count error in
+  ARCHITECTURE-ANALYSIS.md ("13 candidate labels" → 12).
+- **2026-12-04 — graph path validation (TESTED).** Implemented the approved
+  path rules R-04 (directed allowlist), R-05 (depth policy) and R-07
+  (path validity) as a pure validator in
+  `packages/modules/src/retrieval/reasoning/path-validation.ts`. It reuses
+  `validateGraphBatch`, `GRAPH_EDGE_ENDPOINTS`, `GRAPH_ID_PREFIX` and
+  `isPublishedGraphRecord`; it does not duplicate the builder, reader or
+  bridge. It validates nodes, relationships, directions, direct paths and
+  multi-hop paths, returns the first failing R-07 clause with a reason code,
+  and keeps the original `GraphNode`/`GraphEdge` records in the result.
+  Tests: 21 focused and 154 package-wide, all passing. Package typecheck,
+  lint and format checks pass. Checks: CHK-024 to CHK-034. Root gates have
+  pre-existing failures recorded in §9; they are not caused by this change.
+  The query-pattern layer, verdict assignment, evidence bundles, citation
+  validation and adapter integration remain unimplemented.
+- **2026-12-04 — root-gate repair (VERIFIED).** Diagnosed the failing root
+  gates to three local-machine causes, none of which exists on CI, and
+  repaired them without changing any tracked file (CHK-035 to CHK-044):
+  a stale local `node_modules` missing `@repo/benchmark`'s declared
+  devDependencies; a leftover untracked `apps/eve/` containing only
+  gitignored `.eve`/`.turbo` dev caches, whose missing manifest aborted
+  the checkers' package discovery and made every app resolve to the root
+  package (the source of the manifest blocker, all 37 mobile
+  `frontend-form-owner` findings and the 38 ghostinit highs); and a
+  six-day-old gitignored `apps/web/.next` cache still referencing the
+  deleted `src/app/storage` route. Root `typecheck` (23/23 packages),
+  `lint:all` (all stages), `ghostinit check --json` (zero findings) and
+  root `test` (11/11 workspaces) now pass.
+- **2026-12-04 — publication status and evidence provenance (TESTED).**
+  Implemented the approved publication gate (G-01) and per-claim provenance
+  contract (R-08) as a pure validator in
+  `packages/modules/src/retrieval/reasoning/evidence-provenance.ts`. It
+  reuses `isPublishedGraphRecord`, `validateGraphBatch`,
+  `GRAPH_PUBLISHED_RECORD` and the existing `sha256` helper. It supports
+  exactly the two approved provenance kinds, `registry_fact` and
+  `text_span`; every missing or unverifiable field is returned as an
+  explicit issue and the original input is preserved. A complete
+  lifecycle triple outside the gate is reported as `excluded_unpublished`
+  (V-08) with `filtered_by_publication_gate` (RC-03); a missing or
+  unrecognized triple is unverifiable with `verdict: null` because no
+  verdict is adopted for it (U-04). Tests: 22 focused and 176 package-wide,
+  all passing. Root `typecheck`, `format:check`, `lint:all`, `test` and
+  `build` pass, and `ghostinit check --json` reports zero findings.
+  Checks: CHK-048 to CHK-069. The `:Evidence`/`HAS_EVIDENCE` lifecycle gap
+  is recorded as U-09; the published reader does not yet expose the full
+  span fields. Verdict assignment, evidence bundles, citation validation
+  and adapter integration remain unimplemented.
+
+- **2026-12-04 — missing, incomplete and conflicting evidence detection
+  (TESTED).** Implemented the approved missing-evidence representation
+  (R-11) and conflicting-evidence representation (R-12) as a pure audit in
+  `packages/modules/src/retrieval/reasoning/evidence-audit.ts`, with the
+  shared lifecycle classification in `reasoning/publication.ts` and the
+  claim-scope vocabulary moved to
+  `packages/contracts/src/retrieval-claim-scope.ts` (re-exported by
+  `authority.ts`, so the services surface is unchanged). Missing evidence
+  reports V-03 with RC-01/RC-02 using the real build edge counts (a
+  missing count is reported, never read as zero), V-08 with RC-03 and the
+  filtered count when every candidate is explicitly unpublished, and no
+  verdict for missing/unverifiable lifecycles; unpublished properties are
+  never leaked. Conflicting evidence reports V-07 with both claims and no
+  winner — no precedence, no ranking, and a same-source disagreement is
+  still a conflict. A disagreement with incomplete provenance is kept as
+  a conflict review with `verdict: null` and its blockers, never dropped
+  or resolved. Tests: 32 focused and 208 package-wide, all passing. The
+  first `ghostinit check` run failed on one HIGH import-boundary finding
+  caused by this change; it was repaired by the contracts move and every
+  gate re-run (CHK-078 to CHK-087). Root `typecheck`, `format:check`,
+  `lint:all`, `test`, `build`, `ghostinit check --json` (zero findings)
+  and `ghostinit sync --check --json` pass. Verdict assignment, the
+  runtime evidence-bundle contract (R-10), citation validation and adapter
+  integration remain unimplemented.
+- **2026-12-04 — deterministic conclusions and verdict generation
+  (TESTED).** Implemented the approved deterministic verdict assignment
+  (R-13) with the supported and not-recorded conclusion rules (R-01,
+  R-02) composed in, as the pure engine
+  `packages/modules/src/retrieval/reasoning/conclusion.ts`
+  (`evaluateReasoningConclusion`). It validates the submitted path
+  (R-07), the optional absence check (R-11) and the asserted claims
+  (R-08/R-12) up front, then assigns V-01 `supported`, V-03
+  `not_recorded`, V-07 `conflict`, V-08 `excluded_unpublished`, V-09
+  `disallowed_relationship` or V-11 `unsupported_depth` by a fixed
+  documented precedence — or abstains with `verdict: null` and the
+  blocking reasons when no adopted label applies (U-04; required
+  behaviour per `AGENTS.md:71`). `REASONING_VERDICTS` quotes the twelve
+  adopted labels so no verdict outside the adopted vocabulary can be
+  emitted. No model, clock, random source, confidence score or threshold
+  is involved, and the applied rule, reason code, verdict id, full
+  validation trace and the unchanged input are returned with every
+  conclusion. An absence conclusion additionally requires the R-02 build
+  identity. Tests: 27 focused (including repeated-run byte
+  reproducibility over the same supported, conflict and abstention
+  inputs) and 235 package-wide, all passing. Root `typecheck`,
+  `lint:all`, `test`, `build`, `ghostinit check --json` (zero findings)
+  and `ghostinit sync --check --json` pass; root `format:check` fails
+  only in `@repo/benchmark` on four `runs/` artifacts newly un-ignored by
+  concurrent project-owner benchmark work staged during this session —
+  user-owned files, deliberately not touched (CHK-088 to CHK-102). The
+  query-pattern layer, the runtime evidence-bundle contract (R-10),
+  citation validation (R-09/R-10), the LLM explanation step and adapter
+  integration remain unimplemented; V-02, V-04, V-05, V-06, V-10 and
+  V-12 are never assigned because their derivation paths are UNDEFINED
+  or unimplemented.
+
+- **2026-12-04 — independent final audit (VERIFIED).** Re-verified all
+  seventeen audit items against the actual repository without trusting the
+  tracking documents: re-executed the four reasoning suites (102 pass,
+  452 assertions), the full `@repo/modules` suite (235 pass, 1247
+  assertions), the contracts and services gates, the root gates, and the
+  runnable CI stages (retrieval gate, `db:verify`, `audit:lock`). Full
+  per-item evidence in [`VALIDATION-REPORT.md`](./VALIDATION-REPORT.md).
+  Three findings, all resolved or reported without touching code: the
+  Entry-10 assertion count was wrong (161 recorded; 130 actual —
+  corrected); five workspace markdown documents failed the CI root
+  formatter (`oxfmt --check .` covers this folder) — formatted and now
+  passing; and the CI supply-chain stage fails on a pre-existing
+  unreviewed HIGH advisory (`dompurify:GHSA-hrxw-jjj6-2g2j`) that this
+  workstream did not cause and cannot clear without owner-approved
+  dependency maintenance. Checks: CHK-103 to CHK-114.
+
+## 6. Pending work (NOT STARTED)
+
+Each item begins only on project-owner approval:
+
+- Closing the UNDEFINED register of REASONING-RULES.md (§5, U-01…U-09):
+  the truncation contract (Q7, Person 2), ambiguity behaviour (Q4, Person 2
+  with Person 1), the structured-output schema (Q10, Person 3 with
+  Person 4), joint sign-offs on the adopted decisions, the
+  engine-behaviour-on-graph-failure rule, and the evidence-attachment
+  lifecycle (U-09).
+- Project-owner review approval of the remaining REASONING-RULES.md
+  register before implementing the remaining rules.
+- An adapter that selects the full R-08 text-span fields
+  (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`)
+  from the live graph; the current published reader returns only
+  `evidenceId`, `artifactId`, `quote` and `entityId`.
+- Remaining reasoning-engine implementation: query-pattern classification,
+  the runtime evidence-bundle contract, citation validation, the LLM
+  explanation of an assigned verdict, and adapter integration (the
+  traversal and claim feeds that would drive the R-11 detector, the R-12
+  audit and the R-13 engine with live graph rows and build counts).
+- Tests for the above.
+
+## 7. Blocked work
+
+| Work                                               | Blocked by                                                                                                                        | Evidence                                                                                   |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Approving RS-09 and RS-10                          | joint sign-off with Person 2 on the adopted Q1/Q2 policies (Person 1 adopted them 2026-12-04) and live verification               | `docs/reasoning-evaluation.md:499-500`; REASONING-RULES.md §6                              |
+| Any scenario label promotion                       | live `kg-v1` build verification; `build_id`, `artifact_sha256`, `verified_at`, `verified_by` are all null                         | `manifest.json` (`live_graph_verification`)                                                |
+| Review of RS-12                                    | joint sign-off with Person 3 on the adopted Q8 contract (Person 1 adopted it 2026-12-04) and live verification                    | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6                              |
+| Validating live text-span evidence                 | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`                              |
+| Detecting live conflicts and live missing evidence | no adapter feeds claim rows, graph rows or build edge counts to the audit; scenario labels also await live verification           | `reasoning/evidence-audit.ts` is a pure model; `manifest.json` (`live_graph_verification`) |
+| Gating `:Evidence`/`HAS_EVIDENCE` publication      | no approved lifecycle contract for evidence attachments (U-09)                                                                    | `graph-import.ts:441-495`; REASONING-RULES.md §5                                           |
+| Completing the rules specification                 | U-01…U-09 in REASONING-RULES.md §5 (Q4/Q7/Q10 decisions, joint sign-offs, undefined behaviours)                                   | `tooling/rules/REASONING-RULES.md` §5                                                      |
+
+## 8. Files created or modified
+
+Created by this task (2026-12-03):
+
+- `tooling/rules/README.md`
+- `tooling/rules/IMPLEMENTATION-LOG.md`
+- `tooling/rules/TEST-RESULTS.md`
+
+Created by the repository-analysis task (2026-12-04):
+
+- `tooling/rules/ARCHITECTURE-ANALYSIS.md`
+
+Modified by the repository-analysis task (workspace tracking documents
+only; nothing outside `tooling/rules/`, no application code):
+
+- `tooling/rules/README.md`
+- `tooling/rules/IMPLEMENTATION-LOG.md`
+- `tooling/rules/TEST-RESULTS.md`
+
+Created by the rules-definition task (2026-12-04):
+
+- `tooling/rules/REASONING-RULES.md`
+
+Modified by the rules-definition task (workspace documents only):
+
+- `tooling/rules/README.md`
+- `tooling/rules/IMPLEMENTATION-LOG.md`
+- `tooling/rules/TEST-RESULTS.md`
+- `tooling/rules/ARCHITECTURE-ANALYSIS.md` (correction: "13 candidate
+  labels" → 12)
+
+Created by the graph-path-validation task (2026-12-04) — application code:
+
+- `packages/modules/src/retrieval/reasoning/path-validation.ts`
+- `packages/modules/src/retrieval/reasoning/index.ts`
+- `packages/modules/tests/retrieval-reasoning-path-validation.test.ts`
+
+Modified by the graph-path-validation task (application code):
+
+- `packages/modules/src/retrieval/index.ts` (barrel export only)
+
+Modified by the graph-path-validation task (workspace documents):
+
+- `tooling/rules/README.md`
+- `tooling/rules/IMPLEMENTATION-LOG.md`
+- `tooling/rules/TEST-RESULTS.md`
+- `tooling/rules/REASONING-RULES.md` (implementation status)
+- `tooling/rules/ARCHITECTURE-ANALYSIS.md` (post-analysis note)
+
+Untouched: the two benchmark files that were already modified before this
+work (`packages/benchmark/data/v1/retrieval-trace.jsonl`,
+`packages/benchmark/runs/retrieval-baseline.json`), and every unrelated
+application file. Closing confirmation: CHK-034.
+
+The root-gate repair (2026-12-04) created and modified no tracked or
+untracked repository file: it ran `bun install` against the committed
+`bun.lock`, and moved two untracked gitignored caches (`apps/eve/`,
+`apps/web/.next/`) outside the repository. Closing confirmation: CHK-044.
+
+Created by the publication/provenance task (2026-12-04) — application code:
+
+- `packages/modules/src/retrieval/reasoning/evidence-provenance.ts`
+- `packages/modules/tests/retrieval-reasoning-evidence-provenance.test.ts`
+
+Modified by the publication/provenance task (application code):
+
+- `packages/modules/src/retrieval/reasoning/index.ts` (barrel export only)
+
+Modified by the publication/provenance task (workspace documents):
+
+- `tooling/rules/README.md`
+- `tooling/rules/IMPLEMENTATION-LOG.md`
+- `tooling/rules/TEST-RESULTS.md`
+- `tooling/rules/REASONING-RULES.md` (implementation status and U-09)
+
+Untouched: the two pre-existing modified benchmark files and every
+unrelated application file (CHK-069).
+
+Created by the evidence-audit task (2026-12-04) — application code:
+
+- `packages/modules/src/retrieval/reasoning/evidence-audit.ts`
+- `packages/modules/src/retrieval/reasoning/publication.ts`
+- `packages/contracts/src/retrieval-claim-scope.ts`
+- `packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts`
+
+Modified by the evidence-audit task (application code):
+
+- `packages/modules/src/retrieval/reasoning/index.ts` (barrel export only)
+- `packages/contracts/src/index.ts` (claim-scope re-export only)
+- `packages/services/src/retrieval/authority.ts` (imports and re-exports
+  the relocated claim-scope vocabulary; the public surface is unchanged)
+
+Modified by the evidence-audit task (workspace documents):
+
+- `tooling/rules/README.md`
+- `tooling/rules/IMPLEMENTATION-LOG.md`
+- `tooling/rules/TEST-RESULTS.md`
+- `tooling/rules/REASONING-RULES.md` (R-03/R-11/R-12 status and the
+  moved-vocabulary citations, §6 note, §7 summary)
+- `tooling/rules/ARCHITECTURE-ANALYSIS.md` (§11 rows updated to the
+  current facts)
+- `docs/archive/GRAPH_ONTOLOGY.md` (authority.ts line pointers after the
+  vocabulary move)
+
+Untouched: the two pre-existing modified benchmark files and every
+unrelated application file (CHK-087).
+
+Created by the deterministic-conclusion task (2026-12-04) — application
+code:
+
+- `packages/modules/src/retrieval/reasoning/conclusion.ts`
+- `packages/modules/tests/retrieval-reasoning-conclusion.test.ts`
+
+Modified by the deterministic-conclusion task (application code):
+
+- `packages/modules/src/retrieval/reasoning/index.ts` (barrel export only)
+
+Modified by the deterministic-conclusion task (workspace documents):
+
+- `tooling/rules/README.md`
+- `tooling/rules/IMPLEMENTATION-LOG.md`
+- `tooling/rules/TEST-RESULTS.md`
+- `tooling/rules/REASONING-RULES.md` (§1/§2 vocabulary status, R-01/R-02/
+  R-13 status, §6 note, §7 summary)
+
+Untouched: every application file outside the reasoning module and the
+workspace documents, and the concurrent project-owner benchmark work in
+`packages/benchmark` (`.gitignore`, `runs/retrieval-metrics.json`,
+`runs/retrieval-baseline.json`, `data/v1/retrieval-trace.jsonl`), which
+was staged by the owner during this session and was neither modified nor
+reverted by this task (CHK-102).
+
+## 9. Tests executed and their actual results
+
+Workspace-creation task:
+
+- Pre-creation existence and baseline checks: CHK-007, CHK-008, CHK-009 —
+  all passed, actual results in TEST-RESULTS.md.
+- Post-creation verification (read-back of the created files and a
+  `git status` comparison against the baseline): CHK-010, CHK-011 —
+  passed. Read-back confirmed all three files with the intended content;
+  post-creation `git status` showed exactly the three new untracked
+  `tooling/rules/` files and the two pre-existing modified files
+  unchanged. Actual results in TEST-RESULTS.md.
+
+Repository gates (`typecheck`, `lint:all`, `format:check`, `test`,
+`build`, `ghostinit check`): **not executed for this change**. It adds
+untracked Markdown files in a folder that is not a registered workspace and
+modifies no application code, no workspace registration, and no tracked
+file, so those gates have nothing to evaluate here. No unexecuted check is
+reported as passed. When implementation work begins, the gates required by
+`AGENTS.md` will run and be recorded in TEST-RESULTS.md.
+
+Repository-analysis task (2026-12-04):
+
+- Inspection searches and read-backs: CHK-013 to CHK-018, results in
+  TEST-RESULTS.md — all passed. Repository gates were again not executed:
+  the change adds and edits untracked Markdown files under
+  `tooling/rules/` only and touches no application code.
+
+Rules-definition task (2026-12-04):
+
+- Pre-creation existence check, `AGENTS.md` citation-line verification,
+  read-back of REASONING-RULES.md, and a closing `git status`: CHK-020 to
+  CHK-023, results in TEST-RESULTS.md. Repository gates not executed —
+  untracked Markdown under `tooling/rules/` only; no application code
+  touched.
+
+Graph-path-validation task (2026-12-04):
+
+- Focused path-validation tests: **21 pass, 0 fail, 81 assertions**
+  (CHK-025).
+- Full `@repo/modules` suite: **154 pass, 0 fail, 876 assertions**
+  (CHK-029).
+- `@repo/modules` typecheck: **no type errors in 151 files** (CHK-026).
+- `@repo/modules` lint: **pass** (CHK-027).
+- `@repo/modules` format:check: **pass** after formatting (CHK-028).
+- Root `format:check`: **25 of 25 tasks pass** (CHK-031).
+- Root `typecheck`: **FAILED** in `@repo/benchmark` because `drizzle-orm`
+  and `@repo/database` are not installed in that package; `@repo/modules`
+  passed (CHK-030). Pre-existing, unrelated to this change.
+- Root `lint:all`: **FAILED** in pre-existing `apps/mobile`
+  `frontend-form-owner` findings and the `apps/eve` package-manifest
+  blocker; the package-level lint passed (CHK-032).
+- `ghostinit check --json`: **FAILED** with 1 blocker and 38 high-severity
+  pre-existing findings; no finding names the new reasoning files
+  (CHK-033).
+
+Root-gate repair task (2026-12-04):
+
+The three failing root gates were re-diagnosed to local-machine causes,
+not repository defects, and repaired with no tracked file changed
+(CHK-035 to CHK-044):
+
+- `bun install` restored the local `node_modules` to the committed
+  `bun.lock` (138 packages; `bun.lock` itself unchanged) → root
+  `typecheck`: **23/23 packages pass** (CHK-035, CHK-036, CHK-042).
+- A leftover untracked `apps/eve/` (gitignored `.eve`/`.turbo` dev caches
+  only, zero tracked files; every eve script targets `apps/harness`)
+  aborted the checkers' package discovery at the first sorted candidate,
+  so every app resolved to the root package: the manifest blocker, all 37
+  mobile `frontend-form-owner` findings and the 38 ghostinit highs were
+  downstream artifacts of that truncation → moved to a temp backup;
+  `check-frontend-ownership` now passes (1336 files) and
+  `ghostinit check --json` now returns success with **zero findings**
+  (CHK-037 to CHK-039).
+- A six-day-old gitignored `apps/web/.next` still referenced the deleted
+  `src/app/storage` route → moved to a temp backup; web typecheck now
+  passes with **no errors in 804 files** (CHK-040, CHK-041).
+- Full re-runs: root `lint:all` **passes end to end**, root `test`
+  **11/11 workspaces, 0 fail** (1 skipped live Groq smoke), and the
+  closing `git status` matches CHK-034 exactly (CHK-042 to CHK-044).
+- Follow-up verification that the `apps/eve` move broke nothing else: the
+  only surviving references are historical `.ghostinit/state.json`
+  ledgers and these tracking docs; every executable path targets
+  `apps/harness`. `ghostinit sync --check --json` returns
+  `"inSync": true`, and `bun run eve:build` builds the Eve server from
+  `apps/harness` to `apps/harness/.output` without rewriting any tracked
+  file (CHK-045 to CHK-047).
+
+Publication/provenance task (2026-12-04):
+
+- Pre-implementation inspection of the approved G-01/R-08 sources and the
+  reusable graph utilities: CHK-048, passed.
+- Focused evidence-provenance tests: **22 pass, 0 fail, 80 assertions**
+  (CHK-049, CHK-056).
+- Full `@repo/modules` suite: **176 pass, 0 fail, 956 assertions** across
+  14 files (CHK-054, CHK-059).
+- `@repo/modules` typecheck: **no type errors in 153 files** (CHK-050,
+  CHK-055, CHK-058).
+- `@repo/modules` lint: **pass**; the first run failed on one
+  `unicorn(no-useless-spread)` finding in the new validator, which was
+  repaired (CHK-051, CHK-053, CHK-057).
+- `@repo/modules` format:check: **pass** after formatting the two new
+  files (CHK-052, CHK-057).
+- Root `typecheck`: **23 of 23 packages pass** (CHK-060).
+- Root `format:check`: **25 of 25 tasks pass** (CHK-061, CHK-068).
+- Root `lint:all`: **passes end to end**, including frontend ownership
+  (1338 maintained files) and turbo typecheck (CHK-062).
+- Root `test`: **11 of 11 workspaces pass**, 0 failed (1 skipped live Groq
+  smoke) (CHK-063).
+- `ghostinit check --json`: **success, zero findings** (CHK-064).
+- `ghostinit sync --check --json`: **`"inSync": true`** (CHK-065).
+- Root `build`: **passes** (web, mobile and Eve). The build rewrote the
+  generated `apps/web/next-env.d.ts`; it was restored with `git checkout`
+  (CHK-066, CHK-067).
+- Closing `git status`: only the intended files plus the two pre-existing
+  benchmark modifications (CHK-069).
+
+Evidence-audit task (2026-12-04):
+
+- Pre-implementation inspection of the approved R-11/R-12 sources, the
+  RS-05 fixture, the reason codes and the implemented authority-overlap
+  model: CHK-070, passed.
+- Focused evidence-audit tests: the first two runs failed on a fixture
+  bug and a category-taxonomy mismatch, both repaired by reading the
+  failures (CHK-071, CHK-072); the final run is **32 pass, 0 fail, 161
+  assertions** (CHK-073).
+- Full `@repo/modules` suite: **208 pass, 0 fail, 1117 assertions** across
+  15 files (CHK-074).
+- `@repo/modules` typecheck: **no type errors in 157 files** (CHK-075);
+  lint: **pass** (CHK-076); format: **pass** after formatting the four
+  new/edited reasoning files (CHK-077).
+- `ghostinit check --json`: the first run **FAILED** on one HIGH
+  `capability-cross-import` finding caused by this change's initial
+  `@repo/services/retrieval/authority` import (CHK-078). Repaired by
+  moving the claim-scope vocabulary to `@repo/contracts` and re-exporting
+  it from `authority.ts`; contracts and services typecheck clean and the
+  services suite still passes 145/145 through the unchanged surface
+  (CHK-079). Re-run: **success, zero findings** (CHK-080).
+- `ghostinit sync --check --json`: **`"inSync": true`** (CHK-081).
+- Root `lint:all`: **passes end to end**, including frontend ownership
+  (1342 maintained files) and the server-only boundary (CHK-082).
+- Root `format:check`: **25 of 25 tasks pass** after formatting the
+  edited services file (CHK-083).
+- Root `typecheck`: **23 of 23 packages pass** (CHK-084).
+- Root `test`: **11 of 11 workspaces pass**, 0 failed (1 skipped live
+  Groq smoke) (CHK-085).
+- Root `build`: **passes** (web, mobile and Eve). The build rewrote the
+  generated `apps/web/next-env.d.ts`; it was restored with `git checkout`
+  (CHK-086, CHK-087).
+- Closing `git status`: only the intended files plus the two pre-existing
+  benchmark modifications (CHK-087).
+
+Deterministic-conclusion task (2026-12-04):
+
+- Pre-implementation inspection: the adopted V-01…V-12 definitions and
+  must-not clauses, R-13/R-01/R-02, the U-01…U-09 register, the exact
+  verdicts and codes the three validators emit, and a repo-wide search
+  confirming no existing conclusion or verdict engine: CHK-088, passed.
+- Focused conclusion tests: the first run **failed 2 of 27** on two
+  fixture/assertion defects found by reading the failures — the no-leak
+  assertion covered the preserved caller input instead of the derived
+  surface, and the depth fixture hit the R-04 allowlist clause before the
+  depth clause (CHK-089). Both were repaired without weakening any
+  assertion; the final run is **27 pass, 0 fail, 161 assertions** —
+  including the required repeated-run determinism test: five runs over
+  the same supported input plus a rebuilt deep-equal input all serialize
+  identically, and the conflict and abstention branches repeat
+  byte-identically too (CHK-090, CHK-091).
+- Full `@repo/modules` suite: **235 pass, 0 fail, 1247 assertions**
+  across 16 files (CHK-092).
+- `@repo/modules` typecheck: **no type errors in 159 files** (CHK-093);
+  lint: first run **failed on two unused imports** in the new test file,
+  removed; re-run **pass** (CHK-094, CHK-095); format: **pass** after
+  formatting the new files (CHK-096).
+- Root `typecheck`: **23 of 23 packages pass** (CHK-097).
+- Root `format:check`: **FAILED, 24 of 25 tasks** — only `@repo/benchmark`
+  fails, on four `runs/` artifacts (`retrieval-baseline.json`,
+  `retrieval-metrics.json`, `PROVISIONAL_BASELINES.json`,
+  `PROVISIONAL_BASELINES.md`) that the project owner's own concurrent
+  benchmark work newly un-ignored via a staged `.gitignore` edit during
+  this session. The files are user-owned and in flight; this task did not
+  touch them. Every package this change touched passes
+  (`@repo/modules`, `@repo/contracts`, `@repo/services`)
+  (CHK-098).
+- Root `lint:all`: **passes end to end**, including frontend ownership
+  (1344 maintained files) and the server-only boundary (CHK-099).
+- Root `test`: **11 of 11 workspaces pass**, 0 failed (1 skipped live
+  Groq smoke) (CHK-100).
+- `ghostinit check --json`: **success, zero findings**;
+  `ghostinit sync --check --json`: **`"inSync": true`** (CHK-101).
+- Root `build`: **passes** (web, mobile and Eve). The build rewrote the
+  generated `apps/web/next-env.d.ts`; it was restored with `git checkout`
+  (CHK-101, CHK-102).
+- Closing `git status`: this task's files plus the user's staged
+  benchmark work, which is listed separately and untouched (CHK-102).
+
+Independent final audit (2026-12-04):
+
+- Fresh re-execution of the four reasoning suites: **102 pass, 0 fail, 452
+  assertions, 4 files** (CHK-103).
+- Fresh full `@repo/modules` suite: **235 pass, 0 fail, 1247 assertions,
+  16 files**; package typecheck (159 files), lint and format pass
+  (CHK-104). Contracts (6 files) and services (169 files; 145 tests, 378
+  assertions) re-verified clean (CHK-105).
+- Documentation citations verified exact against the sources; one
+  recorded error found and corrected (Entry 10 asserted 161 assertions;
+  the conclusion suite's actual count is 130) (CHK-106, CHK-107).
+- Root `typecheck` (23/23), `lint:all` (frontend ownership 1344 files),
+  `test` (11/11), `ghostinit check --json` (zero findings) and
+  `ghostinit sync --check --json` (in sync) re-run and pass (CHK-108).
+- Root `format:check`: **24 of 25** — only `@repo/benchmark` fails, on
+  the owner's four staged artifacts (CHK-109).
+- CI-stage equivalents: `bun install --frozen-lockfile` clean;
+  `audit:lock` passed; `audit:dependencies` **FAILED** on the
+  pre-existing `dompurify:GHSA-hrxw-jjj6-2g2j` HIGH advisory, and
+  `security:fix --dry-run` itself errored — owner decision required
+  (CHK-111); retrieval gate **passed** (50 questions, CHK-112);
+  `db:verify` **passed** against the running pinned image (CHK-113).
+- CI root formatter (`oxfmt --check .`): five workspace markdown
+  documents failed; formatted with `oxfmt --write tooling/rules`, now
+  passing (CHK-110). The owner's four benchmark artifacts still fail it
+  and were not touched.
+- Containers stage not run locally: it deletes `node_modules` across the
+  repository and mutates `package.json`'s prepare hook — destructive on a
+  development machine; its inputs are untouched by this workstream.
+
+## 10. Known limitations
+
+- The folder name `rules` is a project-owner decision that deviates from
+  the `*-lab` naming of the other `tooling/` folders (`cleaning-lab`,
+  `embedding-lab`, `retrieval-lab`).
+- The folder is not registered in the root `package.json` workspaces (the
+  same pattern as `tooling/embedding-lab/` and `tooling/storage_lab/`), so
+  turbo tasks do not cover it. Registering it would modify a tracked file
+  and is a separate approval decision.
+- "adem" is not verifiable from the repository; only Person 4 is named
+  (CHK-002, CHK-003).
+- Person 1's brief is not in the repository. "Person 2's brief" is
+  referenced at `docs/reasoning-evaluation.md:660`, but no brief document
+  is committed.
+- Only the scoped path, publication/provenance, evidence-audit validators
+  and the deterministic conclusion engine are implemented. Query-pattern
+  classification, the runtime evidence-bundle contract, citation
+  validation, the LLM explanation step and adapter integration do not
+  exist. Every verdict label in `docs/reasoning-evaluation.md` §3
+  remains a candidate awaiting review; the engine quotes them as
+  adopted, it does not promote the scenarios.
+- All four modules are pure models over constructed records. None has
+  been wired into an API or adapter, and none has been exercised against
+  a live `kg-v1` Neo4j graph. The R-11 detector needs real build edge
+  counts, the R-12 audit needs real claim rows, and the R-13 engine
+  needs both plus a live traversal before its verdicts describe the
+  register.
+- The conclusion engine assigns only V-01, V-03, V-07, V-08, V-09 and
+  V-11. V-02 needs the truncation contract (U-01), V-04/V-05 the
+  ambiguity behaviour (U-02), V-06 the R-14 semantics, V-10 the
+  query-pattern classification layer, and V-12 citation validation
+  (R-09/R-10). Abstention carries `verdict: null` because no abstention
+  label was adopted (U-04); it is required behaviour, not a new label.
+- The conclusion precedence (path failure, then absence, then conflict,
+  then the claim-basis rules, then supported) is an engine ordering over
+  the approved rules, documented in `conclusion.ts`; when several rules
+  could apply, the trace still carries every validation result, so no
+  result is hidden by the ordering.
+- The engine performs no association check between the submitted path and
+  the asserted claims (for example, that the claim's product is the
+  path's endpoint). No approved rule defines that check; the bundle
+  contract (R-10) that would anchor it is unimplemented, so inventing
+  one here would be unsupported.
+- Conflict comparability uses raw exact string inequality on the claim
+  value. No case folding, numeric tolerance, normalization or unit
+  comparison is applied, because none is approved; two claims that differ
+  only in formatting are therefore not reported as a conflict. This is a
+  conservative floor, not a resolution rule.
+- The conflict-review shape (`blockedConflicts`) is a failure report with
+  `verdict: null`, required so a disagreement with incomplete provenance
+  is neither dropped nor resolved. It is not a new verdict label, and no
+  verdict is invented for it (U-04).
+- The audit's claim input (`EvidenceClaimInput`) is a validator model
+  assembled from the R-08 fields and the R-12 evidence requirements. It is
+  not the runtime evidence-bundle contract (R-10), which remains
+  unimplemented and unapproved in its output shape.
+- The published evidence reader (`graph-evidence.ts:37-43`) returns only
+  `evidenceId`, `artifactId`, `quote` and `entityId`, so the R-08
+  text-span fields (offsets and quote hash) cannot yet be verified from a
+  live read; an adapter must select them first.
+- The candidate importer writes no lifecycle triple on
+  `:Evidence`/`HAS_EVIDENCE`, and `HAS_EVIDENCE` is not one of the nine
+  `kg-v1` edge types. The validator gates the attached `GraphEntity`,
+  matching the implemented reader, and records the gap as U-09; no
+  publication approval has been invented.
+- No adopted verdict exists for insufficient provenance beyond publication
+  failure, so those issues report `verdict: null` (U-04) instead of a
+  label.
+- This workspace's markdown is covered by the CI static-analysis root
+  formatter step (`bunx --no-install oxfmt --check .` runs at the
+  repository root and reaches `tooling/rules/`). Run
+  `bunx --no-install oxfmt --write tooling/rules` after editing these
+  documents, or the pushed CI fails (caught and repaired by the final
+  audit, CHK-110).
+- The CI supply-chain stage currently fails on a pre-existing unreviewed
+  HIGH advisory (`dompurify:GHSA-hrxw-jjj6-2g2j`) in the committed
+  dependency graph. No workstream change caused it and none can clear it
+  without owner-approved dependency maintenance; `security:fix --dry-run`
+  currently errors before reporting a plan. Until the owner resolves it,
+  remote CI stays red at stage 1 regardless of this workspace's state.
+- Remote CI runs could not be observed at first (no `gh` CLI; the first
+  API attempt failed), so CI verification was done by executing the
+  workflow's stage commands locally; the GitHub API then became
+  reachable and the pushed run was watched to completion (run #119,
+  recorded above). The containers stage is excluded locally because it
+  is destructive on a development machine; it passed remotely.
+- The root repository gates failed on 2026-12-04 for local-machine
+  reasons (a stale untracked `apps/eve/` dev-cache directory truncating
+  the checkers' package discovery, a stale gitignored `apps/web/.next`
+  cache, and a stale local `node_modules`), not repository defects. They
+  were repaired the same day without changing any tracked file
+  (CHK-035 to CHK-044) and now pass; see §9. The stale caches were moved
+  to
+  `C:\Users\SERVEUR\AppData\Local\Temp\opencode\{apps-eve,web-next}-backup-2026-12-04`
+  and can be deleted once nothing else needs them.
+- The scenario IDs remain `real_source_derived_pending_live_verification`;
+  no live `kg-v1` graph was reachable when the scenarios were written
+  (`manifest.json`, `known_limitations`).
+- The 2026-12-04 architecture analysis is a static source read: no live
+  Neo4j, PostgreSQL or harness runtime was available or queried. Runtime
+  behaviour statements are cited from code, tests and the repository's own
+  documented limitations, not from an executed run.

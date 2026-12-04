@@ -32,6 +32,7 @@ interface Options {
   readonly nomenclature: string;
   readonly pharmnet: string;
   readonly dryRun: boolean;
+  readonly nomenclatureOnly: boolean;
 }
 
 interface RegisterRow {
@@ -71,10 +72,13 @@ function parseOptions(argv: readonly string[]): Options {
   let nomenclature = NOMENCLATURE_CSV;
   let pharmnet = PHARMNET_CSV;
   let dryRun = false;
+  let nomenclatureOnly = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--nomenclature-only") {
+      nomenclatureOnly = true;
     } else if (arg === "--nomenclature") {
       const value = argv[index + 1];
       if (!value) throw new Error("--nomenclature requires a path");
@@ -86,13 +90,15 @@ function parseOptions(argv: readonly string[]): Options {
       pharmnet = value;
       index += 1;
     } else if (arg === "--help" || arg === "-h") {
-      console.log("Usage: import-registry [--nomenclature <csv>] [--pharmnet <csv>] [--dry-run]");
+      console.log(
+        "Usage: import-registry [--nomenclature <csv>] [--pharmnet <csv>] [--nomenclature-only] [--dry-run]",
+      );
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  return { nomenclature, pharmnet, dryRun };
+  return { nomenclature, pharmnet, dryRun, nomenclatureOnly };
 }
 
 function clean(value: string | undefined): string | null {
@@ -498,7 +504,7 @@ async function main(): Promise<void> {
   const startedAt = performance.now();
   const [nomenclature, pharmnet] = await Promise.all([
     readCsv(options.nomenclature),
-    readCsv(options.pharmnet),
+    options.nomenclatureOnly ? Promise.resolve([]) : readCsv(options.pharmnet),
   ]);
   const merged = merge(nomenclature, pharmnet);
   const byStatus = merged.rows.reduce<Record<string, number>>((counts, row) => {

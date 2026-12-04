@@ -2,40 +2,8 @@
   "$schema": "https://ghostinit.dev/schemas/state.schema.json",
   "schemaVersion": 2,
   "version": 2,
-  "configHash": "d038771e1d663567ebd99a7ba6902b822baac05b3034f39c2fb749d4dcb25916",
-  "generationPlan": {
-    "$schema": "https://ghostinit.dev/schemas/generation-plan.schema.json",
-    "schemaVersion": 1,
-    "projectConfigHash": "d038771e1d663567ebd99a7ba6902b822baac05b3034f39c2fb749d4dcb25916",
-    "planHash": "3262aac6999ff2d2e7594e7b05bf02d63d58a376e676a7ecbf043912188970e5",
-    "fileCount": 982,
-    "renderers": [
-      "ghostinit.desired-config.v2",
-      "resolved-template-compiler.v2"
-    ],
-    "secretReferences": [
-      "ai-gateway.api-key",
-      "auth.session-secret",
-      "chargily.api-key",
-      "chargily.pro-price-id",
-      "chargily.secret-key",
-      "database.postgres-password",
-      "eve.internal-auth-secret",
-      "github.client-id",
-      "github.client-secret",
-      "google.client-id",
-      "google.client-secret",
-      "resend.api-key",
-      "s3.access-key-id",
-      "s3.secret-access-key",
-      "storage.bucket",
-      "stripe.pro-price-id",
-      "stripe.secret-key",
-      "stripe.webhook-secret",
-      "upstash.redis-rest-token",
-      "upstash.redis-rest-url"
-    ]
-  },
+  "configHash": "da9d4f0f32856f66d8abd471444c6741937056ff143142b72be75731232dd4b8",
+  "generationPlan": null,
   "generatedBy": "0.1.0",
   "generatedAt": "2026-11-27T11:56:41.450Z",
   "files": {
@@ -13526,8 +13494,8 @@
       "path": "ghostinit.config.json",
       "owner": "ghostinit",
       "lifecycle": "generator-owned",
-      "contentHash": "a53be9b9b9932e868531cb741bb8fe3c830e0d856ba4bc047cdbced4914d4b68",
-      "size": 890,
+      "contentHash": "51ddc3de3ea4dbd95b6bfa19ca50b325c6f4e633398693261a56493e1e6d8191",
+      "size": 1434,
       "provenance": {
         "renderer": "ghostinit.desired-config.v2",
         "source": "src/templates/default",

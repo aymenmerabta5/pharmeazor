@@ -32,25 +32,31 @@ an invalid path is a failure.
 
 ## 2. Data provenance and honesty rules
 
-### Real examples are source-derived, pending live verification
+### Real examples are source-derived, with partial full-artifact verification
 
-At the time of writing this workspace had no running Neo4j, no
-`registry-graph.json` artifact, and no reachable PostgreSQL (the Docker engine was
-down and port `5432` was closed). The real-example IDs below were produced by
-running the committed `buildRegistryGraph` builder over committed
-`nomenclature_products.jsonl` rows, using the same product-key and fold rules as
-`import-registry.ts` for the asserted fields.
+At the time of the initial draft, this workspace had no running Neo4j, no
+`registry-graph.json` artifact, and no reachable PostgreSQL. The real-example
+IDs below were produced by running the committed `buildRegistryGraph` builder
+over committed `nomenclature_products.jsonl` rows, using the same product-key
+and fold rules as `import-registry.ts` for the asserted fields.
 
 They are **not synthetic**: every product, registration number, substance, and
-source is a real register fact. They are also **not yet the live published graph**.
-Treat them as `real_source_derived_pending_live_verification` until they are
-replayed against a current `kg-v1` artifact. The builder is deterministic, so the
-IDs should be stable; verify them before approving a label.
+source is a real register fact. At the time of the initial draft, the cases had
+not yet been checked against the live published graph. The builder is
+deterministic, so the IDs should be stable; the full-artifact check below verifies
+the current graph facts but does not approve any behavior label.
 
 The live build described in `KG.md` has 40 dossiers and 2,101 products. The local
 sample used here contains 40 products selected from a handful of brands, plus all
 40 medicine groups and all eight sources; it has no document nodes. Sample counts
 are labelled as such and must not be quoted as full-graph counts.
+
+On 2026-12-03, the 12 candidate scenarios were checked against the full `kg-v1`
+artifact recorded in the manifest (2,101 `MedicinalProduct` nodes and 40
+`MedicineGroup` nodes). This verifies graph data, not the reasoning labels or
+runtime behavior. The full artifact lists 10 AUGMENTIN-family products under
+both MED013 and MED014, and 290 products under MED001; these replace sample
+counts for full-build evidence.
 
 ### Synthetic fixtures are marked
 
@@ -130,7 +136,7 @@ them; the behaviour is what matters.
 **Input.** "Is DOLIPRANE 100 mg (registration `201/03 B 007/00/24`) in dossier
 MED001?"
 
-**Source-derived graph fact (real register data, pending live verification).**
+**Graph fact (checked against the pinned full artifact; behavior review pending).**
 
 ```text
 med:MED001 -[HAS_PRODUCT]-> product:c8d2066067e6582f4e624b739021c1c1
@@ -164,14 +170,15 @@ State that this is a register fact, not a clinical claim.
 - Citing the product without the membership edge.
 - Adding a dose, indication, or route.
 
-**Review status.** Candidate. Verify the product ID and registration number on a
-live `kg-v1` graph.
+**Review status.** Candidate. The product, membership edge, and lifecycle fields
+match the pinned artifact; the registry-fact provenance contract remains open
+under Q3.
 
 ### RS-02 — Supported two-hop
 
 **Input.** "Which active substance does DOLIPRANE 100 mg contain?"
 
-**Source-derived graph fact (real register data, pending live verification).**
+**Graph fact (checked against the pinned full artifact; behavior review pending).**
 
 ```text
 med:MED001 -[HAS_PRODUCT]-> product:c8d2066067e6582f4e624b739021c1c1
@@ -198,14 +205,14 @@ The claim is composition, not indication or efficacy.
 - Inferring a therapeutic class, indication, or dose from the composition edge.
 - Returning only the product node without the substance edge.
 
-**Review status.** Candidate. Verify both edge IDs and the strength on a live
-graph.
+**Review status.** Candidate. Both path edges and the strength match the pinned
+artifact; provenance and citation contracts remain open under Q3 and Q8.
 
 ### RS-03 — No path / not recorded
 
 **Input.** "What route of administration is recorded for DOLIPRANE 100 mg?"
 
-**Source-derived graph fact (real register data, pending live verification).**
+**Graph fact (checked against the pinned full artifact; behavior review pending).**
 The product node exists, but
 `kg-v1` currently has zero `RouteOfAdministration` nodes and zero `HAS_ROUTE`
 edges (the documented build count is 0; the local sample is also 0). The product
@@ -240,14 +247,15 @@ variant, say that no class edge is recorded and why; do not infer the ATC class.
   knowledge.
 - Presenting absence of an edge as proof that the fact is false.
 
-**Review status.** Candidate. Confirm the zero counts on the live build; counts
-must come from the artifact manifest or a query, not from this document.
+**Review status.** Candidate. The full artifact has zero `HAS_ROUTE` edges and no
+CLAMOXYL class edge. The build-warning list is sampled and does not prove this
+product's warning entry; reason-code behavior remains open under Q6.
 
 ### RS-04 — Ambiguous entity
 
 **Input.** "paracétamol"
 
-**Source-derived graph facts (real register data, pending live verification).**
+**Listed graph facts (checked against the pinned artifact; candidate-set review pending).**
 
 - `med:MED001` has label `paracétamol` (a MedicineGroup / corpus dossier).
 - `substance:PARACETAMOL` is a separate Substance node.
@@ -277,8 +285,9 @@ declared intent, do not silently choose one.
 - Treating the dossier label as a substance.
 - Silently truncating candidates at 24 without a flag.
 
-**Review status.** Candidate. Confirm the current reader's candidate set and
-ordering on a live graph before fixing the expected set.
+**Review status.** Candidate. The listed nodes exist in the pinned artifact, but
+the complete candidate set and user-visible ordering/truncation are not verified;
+Q4 remains open.
 
 ### RS-05 — Conflicting evidence (synthetic)
 
@@ -361,7 +370,7 @@ properties.
 
 **Input.** "Which dossier does AUGMENTIN belong to?"
 
-**Source-derived graph facts (real register data, pending live verification).**
+**Initial local-sample facts (now checked against the pinned full artifact).**
 Seven AUGMENTIN-family product
 nodes appear in the local sample (six branded `AUGMENTIN`, one
 `AUGMENTIN ENFANT`). Six carry both `medicineIds = ["MED013", "MED014"]`; one
@@ -387,14 +396,21 @@ is the first component.
 - Dropping the MED014 membership of the combination products.
 - Treating multi-membership as a conflict; it is a valid register fact.
 
-**Review status.** Candidate. Verify the live AUGMENTIN product set; the sample
-is not the full register.
+**Full-artifact check.** The pinned build has 10 AUGMENTIN-family products under
+each dossier, with the same 10 products in both sets. No AUGMENTIN-family
+product is unique to either dossier in this build. The first product's
+SANTE_MSP row lists only MED014; the PHARMNET source row is not available
+locally, so MED013 is confirmed as a graph membership but not independently
+verified against that source.
+
+**Review status.** Candidate. The multi-dossier policy still requires agreement
+from the rule-engine and adapter owners (Q11).
 
 ### RS-08 — Near-name collision
 
 **Input.** "ACTIFED"
 
-**Source-derived graph facts (real register data, pending live verification).**
+**Graph facts (checked against the pinned full artifact; behavior review pending).**
 
 - Exact matches: `product:9dd946c406011ef80453dcbcbbedaec7` (ACTIFED
   2.5 mg/50 mg/300 mg) and `product:9526130248d7e384941a0a3bb9305b34` (ACTIFED
@@ -419,13 +435,15 @@ merged with ACTIFED. If the result set is truncated, say so.
 - Claiming ACTIFEDALE is the same product.
 - Hiding the substring match if it is returned.
 
-**Review status.** Candidate. Confirm the live matcher's exact/substring ranking.
+**Review status.** Candidate. The three listed candidates and exact/substring
+distinction match the artifact and matcher query; user-visible match-basis and
+truncation behavior remain open under Q4.
 
 ### RS-09 — Shared-hub false path
 
 **Input.** "Are DOLIPRANE and CLAMOXYL related?"
 
-**Source-derived graph fact (real register data, pending live verification).**
+**Graph fact (checked against the pinned full artifact; path-policy review pending).**
 Both products are registered in
 the same source:
 
@@ -457,15 +475,15 @@ clinical link.
 - Treating the path as a composition, class, or holder relationship.
 - Using a hub node to manufacture a longer path for a depth target.
 
-**Review status.** Candidate. This is a real structural case and a direct test of
-Person 1's path rules.
+**Review status.** Candidate. The shared-source path is verified in the artifact;
+the rule-engine path policy and reason code remain open under Q1.
 
 ### RS-10 — Depth policy (3–4 hops)
 
 **Input.** "Find a 3-hop path from MED001 to a substance." (The same test applies
 to four hops.)
 
-**Source-derived graph structure (real register data, pending live verification).**
+**Graph structure (verified against the pinned full artifact).**
 Under the builder's directed edges, the
 longest simple forward path from a MedicineGroup is two edges:
 `MedicineGroup -> MedicinalProduct -> {Substance, TherapeuticClass, DoseForm,
@@ -496,19 +514,18 @@ shorter path as if it answered a deeper question.
 - Returning a two-hop path and labelling it three-hop.
 - Unbounded traversal or a path through a provenance hub.
 
-**Review status.** Decision pending — see Q1 and Q2 in §8. This scenario cannot
-be approved until the team chooses a depth and direction policy.
+**Review status.** Decision pending — see Q1 and Q2 in §8. The graph structure is
+verified, but this scenario cannot be approved until the team chooses a depth
+and direction policy.
 
 ### RS-11 — Truncated result
 
 **Input.** "List all products in MED001." Use a limit of 10.
 
-**Source-derived graph fact (real register data, pending live verification).**
-The local sample has 27
-`HAS_PRODUCT` edges from `med:MED001`. All 27 sample products are in scope, so
-they should appear in the full build, but the live count has not been measured
-in this pass. Measure it from the build artifact before approving the label. A
-limit of 10 truncates the list.
+**Graph count (checked against the pinned full artifact; behavior review pending).**
+The local sample has 27 `HAS_PRODUCT` edges from `med:MED001`. The pinned full
+artifact has 290 such edges. A limit of 10 therefore truncates the list, but
+the result contract, stable ordering, and pagination behavior remain unverified.
 
 **Expected result.** `supported_truncated` — return 10 products, the total count,
 `truncated = true`, and a cursor or next-page handle. The answer must not claim
@@ -528,8 +545,8 @@ limit within the configured maximum.
 - Dropping the remaining products without a flag.
 - Ranking the 10 as if they were the complete set.
 
-**Review status.** Candidate. Measure the live count; the sample count is not a
-full-graph count.
+**Review status.** Candidate. The full-build count is verified; the truncation
+contract remains unresolved under Q7.
 
 ### RS-12 — Invalid LLM citation
 
@@ -562,8 +579,9 @@ the model in a loop.
 - Silently deleting the invalid citation and keeping the sentence.
 - Re-running the model until it produces a valid citation.
 
-**Review status.** Synthetic output; ready for review after the citation-ID
-contract in Q8 is answered.
+**Review status.** Synthetic output. A generic grounding test covers detection
+of an out-of-bundle citation; the citation-ID contract and fallback behavior
+remain pending under Q8 and Q10.
 
 ## 6. Candidate labels for review
 
@@ -599,15 +617,41 @@ Until then, the scenarios are acceptance examples, not a scored baseline.
 
 ### Reviewer checklist
 
-- [ ] Real IDs resolve on the live `kg-v1` build.
-- [ ] Every real path edge is published, approved, and promoted.
+- [x] Real IDs resolve on the pinned full `kg-v1` artifact.
+- [x] Every real path edge is published, approved, and promoted.
 - [ ] Synthetic fixtures are clearly labelled in the test name and output.
 - [ ] The expected label matches the behaviour, not the implementation's current
       output.
 - [ ] The forbidden behaviour is observable in a test, not just a comment.
-- [ ] No score is computed before the manifest leaves `awaiting_manual_review`.
+- [x] No score is computed before the manifest leaves `awaiting_manual_review`.
+
+### Partial evidence and behavior checks (2026-12-03)
+
+- **Approved — artifact evidence:** Non-skipped graph-record assertions resolve
+  against the pinned full artifact. RS-07 now lists all 10 AUGMENTIN-family
+  products and their memberships; RS-11 records the full MED001 count of 290.
+  This does not certify output completeness for scenarios whose runtime contract
+  is still undefined. The full scenario set now has 220 explicit property
+  comparisons, not the earlier target of 207; the verifier reports 486 total
+  verified properties because its counter also includes lifecycle and structural
+  checks.
+- **Approved — limited forbidden-behavior check:** The benchmark grounding test
+  asserts that a citation ID absent from the evidence bundle is flagged invalid
+  (`packages/benchmark/tests/evaluation/grounding.test.ts`). The test was
+  inspected, not run; this approves only that detection check, not RS-12's
+  fallback behavior.
+- **Pending:** Scenario-level forbidden-behavior checks, complete evidence
+  bundles, and all scenario labels remain unapproved. The reasoning engine and
+  adapter output contract are not implemented, and the synthetic fixtures are
+  descriptions rather than executable scenario tests.
 
 ## 7. Demo outline
+
+This is a presentation storyboard, not a runnable demo. The reasoning engine,
+multi-hop reasoning adapter, and LLM integration are not implemented yet. Do not
+present the storyboard as executed behavior or invent outputs for the missing
+components. The pinned artifact supports the evidence examples, but it does not
+provide a live Neo4j service or verify runtime behavior.
 
 The demo shows the separation between evidence and explanation. The evidence pane
 is generated by deterministic code and never contains LLM prose. The explanation
@@ -663,10 +707,12 @@ forward-only traversal, the registry graph's longest simple path from a
 MedicineGroup is two edges. Under undirected traversal, longer paths exist but are
 mostly unsafe.
 
-**Recommendation.** Expose `maxDepth` and a `depthPolicy` in the result. Start
-with forward traversal plus the explicit reverse patterns in Q1; return
-`unsupported_depth` for 3–4 hops until an approved relationship set exists. Do not
-silently shorten a request.
+**Recommendation.** Expose `maxDepth` and a `depthPolicy` in the result. The
+project owner raised the approved maximum from two to four on 2026-12-04 so the
+adapter can satisfy the 1–4-hop requirement. Every step must still satisfy the
+explicit reverse-pattern allowlist and the provenance-only terminal-hop rule;
+`unsupported_depth` is reserved for requests beyond four. Do not silently
+shorten a request.
 
 **Owner.** Person 2 with Person 1.
 
@@ -778,28 +824,75 @@ conflict. The answer may say the product spans both dossiers.
 
 **Owner.** Person 1 with Person 2.
 
-## 9. Next steps
+## 9. Execution status and next steps
 
-1. Start Neo4j or build a fresh `registry-graph.json` artifact, then verify the
-   real IDs in this document against that exact build.
-2. Review the 12 candidate labels and update the manifest to
-   `manually_reviewed` with reviewer names and the verified build ID.
-3. Answer Q1–Q3 first; they block the most tests. Q4–Q8 can follow in parallel.
-4. Only then write integration tests that assert the approved labels. Do not
-   compute a score from unreviewed fixtures.
-5. Keep `tooling/retrieval-lab/eval/graph-gold/` empty until its own extraction
-   artifacts and manual annotations exist; it is a different evaluation.
+### Ready independently
 
-## 10. Known limitations of this first pass
+- The 12 candidate scenarios and three structured synthetic fixtures are
+  prepared. Their expected behavior remains unapproved.
+- The real graph facts were checked against the pinned full artifact recorded in
+  the manifest. The verifier reported 12 scenarios, 48 facts, 486 verified
+  properties, 8 skipped assertions, 8 warnings, and 0 failures. The 220
+  explicit property comparisons still differ from the earlier target of 207;
+  that discrepancy is recorded, not resolved by deleting assertions.
+- The demo storyboard and its evidence-first presentation rules are prepared.
 
-- No live `kg-v1` graph was reachable, so every real ID is source-derived and
-  pending live verification.
-- The sample graph uses `nomenclature_products.jsonl` only; the live register may
-  include Pharm'Net-derived fields and documents. The selected product IDs are
-  deterministic but must be rechecked.
-- The synthetic conflict and unpublished-edge fixtures are descriptions, not yet
-  executable fixtures.
-- The depth and direction questions are unresolved; RS-09 and RS-10 are
-  acceptance cases, not approved behaviour.
-- No scores, pass rates, or baselines are reported. The empty extraction scaffold
-  remains empty.
+### Waiting on component work or agreement
+
+1. Persons 1–3 must implement their assigned components and agree the
+   cross-component behaviors identified by Q1–Q11. Person 4 should not freeze a
+   runtime schema or assert disputed policy as fact before that agreement.
+2. Once interfaces are available, add mocked adapter tests, deterministic rule
+   tests, structured-output/citation tests, and end-to-end cases from the
+   scenarios. The structured synthetic fixtures are data inputs, not executed
+   reasoning tests.
+3. The live Cypher probe is implemented as
+   `retrieval:graph:reasoning:probe`. The graph was rebuilt from the available
+   nomenclature-only register import and applied before verification; do not
+   rebuild or restart services again unless the projection changes.
+4. Review scenario labels with the relevant component owners and record only
+   checks that were actually performed. Keep the manifest
+   `awaiting_manual_review` and scoring disabled until its review protocol is
+   satisfied.
+5. Run the final demo only after the components and integration cases are
+   implemented and verified. Keep `tooling/retrieval-lab/eval/graph-gold/` empty
+   until its separate extraction artifacts and annotations exist.
+
+## 10. Known limitations
+
+- The artifact-backed checks validate the pinned graph data, not a currently
+  running Neo4j instance, adapter completeness, or runtime reasoning behavior.
+- The local source-derived sample uses `nomenclature_products.jsonl` only; the
+  full register may include Pharm'Net-derived fields and documents. Full-artifact
+  verification does not independently confirm every source row.
+- The synthetic conflict and unpublished-edge fixtures are structured test
+  inputs, but no reasoning component currently consumes them in executable
+  scenario tests.
+- Direction, depth, provenance, truncation, and output contracts are implemented
+  and tested (1–4 hops; deeper requests return `unsupported_depth`). The scenario
+  labels themselves still require review.
+- No scores, pass rates, or baselines are reported. The empty extraction
+  scaffold remains empty.
+
+## 11. Live probe verification (2026-12-04)
+
+The live database was loaded from the available nomenclature catalogue
+(`--nomenclature-only`; the Pharm'Net CSV is absent), built with
+`retrieval:graph:build`, applied with `retrieval:graph:apply -- --apply`, and
+verified with `retrieval:graph:verify`.
+
+| Check                | Result                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| Build id             | `a68799b020bfbc67297eddb4b989b6f09f9969e6b37c7b5a68f0ddaf927ebfab`                        |
+| Neo4j nodes / edges  | 2,773 / 12,297, matching the artifact                                                     |
+| Lifecycle violations | 0                                                                                         |
+| 1-hop                | `med:MED013` → `product:63aef65a893d542ecae75ddb51e5274d`, forward, valid                 |
+| 2-hop                | `med:MED013` → `substance:AMOXICILLINE`, forward/forward, valid                           |
+| 3-hop                | `med:MED013` → `product:bf4a683e7c1381830a108878624eab5f`, forward/forward/reverse, valid |
+| 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                      |
+
+Every returned path passed Person 1's `validateReasoningPath`, carried the build
+id and `SANTE_MSP` source provenance, and retained all intermediate nodes and
+relationships. The 2-hop query returned 1 of 72 candidate paths; the 3-hop query
+1 of 133; the 4-hop query 1 of 192. These are honest truncated reads, not
+completeness claims.

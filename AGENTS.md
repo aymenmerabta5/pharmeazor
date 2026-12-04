@@ -21,7 +21,7 @@
 - Durable agent: `apps/harness` on eve@1.0.1, Groq `openai/gpt-oss-120b` with a 131,072-token context window, plus a Python sandbox that reads PDF, Word, and spreadsheet documents.
 - Retrieval is not a GhostInit capability in this configuration. Hybrid retrieval, the additive `graph-evidence-v1` chunking profile and the deterministic register graph are owner-approved extensions assembled from the packages already in this repository. See "Retrieval Architecture" and `docs/KG.md`.
 - Generator CLI: the pinned architecture checker and the generated-state gate run `ghostinit@0.1.0` from the public npm registry. The generator owns `packages/database/src/schema/index.ts`, `packages/api/src/contract.ts`, `packages/api/src/router.ts`, and `packages/modules/src/index.ts`; `bunx --bun ghostinit@0.1.0 sync --check --json` must report them in sync.
-- Dependency floors: `better-auth` 1.7.25, `next` 16.4.6, `zod` 4.6.7, `undici` 8.12.3, `node-forge` 1.4.3, `decode-uri-component` 0.5.1. The transitive floors are root `overrides`; the `node-forge@1.4.0` patch is retired because 1.4.3 clears every advisory it worked around.
+- Dependency floors: `better-auth` 1.7.25, `dompurify` 3.5.0, `next` 16.4.6, `zod` 4.6.7, `undici` 8.12.3, `node-forge` 1.4.3, `decode-uri-component` 0.5.1. The transitive floors are root `overrides`; the `node-forge@1.4.0` patch is retired because 1.4.3 clears every advisory it worked around.
 
 ## Architecture
 
@@ -173,6 +173,8 @@ Use `bun run security:audit` for a read-only report, `bun run security:fix --dry
 Fixes retain the seven-day delay and empty exclusions. High/critical or unknown unresolved findings block repair; unreviewed low/moderate findings remain visible and explicit audit/fix exits nonzero. Keep the verified security floors in `ghostinit.config.json.dependencySecurity` so later reconciliation preserves repaired versions.
 
 `scripts/audit-dependencies.ts` and the copy of it embedded in `policy.auditScriptContent` must stay byte-identical, because the dependency-security runtime rewrites the file from the embedded copy during a repair. `bun scripts/sync-audit-script-policy.mjs` verifies that and `--write` resynchronises it.
+
+The dependency-security runtime accepts only top-level package names in `overrides`. Do not add nested Bun override keys such as `@expo/cli/ws`; resolve the transitive version at the top level or patch the package instead. `dompurify` is held at 3.5.0 or newer for GHSA-hrxw-jjj6-2g2j.
 
 Bun 1.4.5 writes a v3 lockfile whenever it has to resolve a changed graph, and the v3 package map has the same shape as v2, so the audit accepts all three lockfile versions. A v2 lockfile is only preserved while the resolved graph stays unchanged.
 

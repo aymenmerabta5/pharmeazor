@@ -42,5 +42,21 @@
     "notifications": false,
     "featureFlags": false,
     "jobs": false
+  },
+  "dependencySecurity": {
+    "schemaVersion": 1,
+    "resolutions": [
+      {
+        "manifestPath": "package.json",
+        "field": ["overrides", "node-forge"],
+        "package": "node-forge",
+        "originalSpec": "1.4.3",
+        "version": "1.4.4",
+        "integrity": "sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==",
+        "publishedAt": "2026-11-23T05:37:27.574Z",
+        "auditedAt": "2026-12-04T16:32:25.383Z",
+        "advisories": ["GHSA-w73w-hhm4-q25p"]
+      }
+    ]
   }
 }

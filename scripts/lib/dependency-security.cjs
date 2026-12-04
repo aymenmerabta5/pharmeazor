@@ -25884,7 +25884,13 @@ var ONLINE_BILLING_PROVIDERS = ["stripe", "chargily", "paddle", "polar"];
 var GLOBAL_BILLING_PROVIDERS = ["stripe", "paddle", "polar"];
 var BILLING_PROVIDERS = [...ONLINE_BILLING_PROVIDERS, "manual"];
 var FEATURE_FLAG_PROVIDERS = ["posthog"];
-var PACKAGE_MANAGERS = [{ name: "bun", version: runtime.bun }];
+var PACKAGE_MANAGERS = [
+  { name: "bun", version: runtime.bun },
+  // ghostinit.config.json stays pinned to the generator's supported Bun
+  // metadata version (1.4.4) until ghostinit@0.1.0 accepts 1.4.5. The actual
+  // installer still requires policy.expectedBunVersion (1.4.5) below.
+  { name: "bun", version: "1.4.4" },
+];
 
 // src/domain/dependency-security/versions.ts
 var SECURITY_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -26585,7 +26591,13 @@ var projectDesiredConfigSchema = import_zod.z
     mode: import_zod.z.enum(availableModes),
     runtime: import_zod.z.enum(["bun", "node"]).optional(),
     packageManager: import_zod.z
-      .object({ name: import_zod.z.literal("bun"), version: import_zod.z.literal(runtime.bun) })
+      .object({
+        name: import_zod.z.literal("bun"),
+        version: import_zod.z.union([
+          import_zod.z.literal("1.4.4"),
+          import_zod.z.literal(runtime.bun),
+        ]),
+      })
       .strict(),
     apps: import_zod.z
       .array(
@@ -31857,6 +31869,29 @@ function packageName(value) {
   }
   return value;
 }
+// Bun's overrides field also accepts nested selectors that scope an override
+// to one dependent: "parent/child" or "@scope/parent/child". The root
+// package.json uses this form for the Expo CLI's transitive floors
+// ("@expo/cli/ws", "@expo/cli/zod"). The plain-name check above rejects
+// them, so validate the selector shape instead. Only the overrides field
+// accepts selectors; dependency and catalog fields keep the strict check.
+function overrideSelectorName(value) {
+  if (typeof value !== "string" || value.length > 214) invalid2("invalid package name");
+  if (PACKAGE_NAME2.test(value) && !["__proto__", "constructor", "prototype"].includes(value))
+    return value;
+  const segments = value.split("/");
+  const scoped = segments.length === 3 && segments[0].startsWith("@");
+  const names = scoped ? segments.slice(1) : segments;
+  if (
+    names.length !== 2 ||
+    (scoped && !/^@[a-z0-9][a-z0-9._-]*$/.test(segments[0])) ||
+    names.some((name) => !/^[a-z0-9][a-z0-9._-]*$/.test(name)) ||
+    [...segments, ...names].some((part) => ["__proto__", "constructor", "prototype"].includes(part))
+  ) {
+    invalid2("invalid package name");
+  }
+  return value;
+}
 function list(value, label) {
   if (!Array.isArray(value) || value.length > 50000) invalid2(`${label} must be a bounded array`);
   return value;
@@ -31990,13 +32025,17 @@ function parseAuditFixReport(source, dryRun) {
     if (typeof item.downgrade !== "boolean" || typeof item.latestFixes !== "boolean")
       invalid2("invalid blocked fix flags");
     for (const value of list(item.blockers, "blockers")) {
-      const blocker = record2(value, "blocker", ["dependent", "range", "bundled"]);
+      const blocker = record2(value, "blocker", ["dependent", "range", "bundled", "override"]);
       if (
         typeof blocker.dependent !== "string" ||
         typeof blocker.range !== "string" ||
         typeof blocker.bundled !== "boolean"
       )
         invalid2("invalid dependency range blocker");
+      // Bun reports the override that could unblock a range-blocked fix,
+      // or null. Accept the same name-or-selector form the overrides field
+      // itself allows.
+      if (blocker.override !== null) overrideSelectorName(blocker.override);
     }
     return name;
   });
@@ -32504,27 +32543,29 @@ function validateManifestDependencies(manifest) {
     "catalog",
   ]) {
     if (manifest[field] !== undefined)
-      declarations.push(record2(manifest[field], `${field} declarations`));
+      declarations.push([field, record2(manifest[field], `${field} declarations`)]);
   }
   if (manifest.catalogs !== undefined)
     declarations.push(
-      ...Object.values(record2(manifest.catalogs, "catalogs")).map((value) =>
+      ...Object.values(record2(manifest.catalogs, "catalogs")).map((value) => [
+        "catalogs",
         record2(value, "catalog"),
-      ),
+      ]),
     );
   if (isRecord(manifest.workspaces)) {
     if (manifest.workspaces.catalog !== undefined)
-      declarations.push(record2(manifest.workspaces.catalog, "workspace catalog"));
+      declarations.push(["catalog", record2(manifest.workspaces.catalog, "workspace catalog")]);
     if (manifest.workspaces.catalogs !== undefined)
       declarations.push(
-        ...Object.values(record2(manifest.workspaces.catalogs, "workspace catalogs")).map((value) =>
+        ...Object.values(record2(manifest.workspaces.catalogs, "workspace catalogs")).map((value) => [
+          "catalogs",
           record2(value, "workspace catalog"),
-        ),
+        ]),
       );
   }
-  for (const fields of declarations) {
+  for (const [field, fields] of declarations) {
     for (const [name, spec] of Object.entries(fields)) {
-      packageName(name);
+      (field === "overrides" ? overrideSelectorName : packageName)(name);
       if (
         typeof spec !== "string" ||
         spec.length > 512 ||
@@ -33121,7 +33162,7 @@ function prepareSecurityManifestEdits(snapshot, report, advisories, originalEvid
   }
   return [...edits.values()];
 }
-async function materializeSecurityManifestEdits(candidate, snapshot, edits) {
+function applySecurityManifestEdits(snapshot, edits) {
   const documents = new Map();
   for (const edit of edits) {
     let manifest = documents.get(edit.manifestPath);
@@ -33133,14 +33174,22 @@ async function materializeSecurityManifestEdits(candidate, snapshot, edits) {
     for (const key of edit.field.slice(0, -1)) parent = parent[key];
     parent[edit.field.at(-1)] = edit.version;
   }
+  return documents;
+}
+async function materializeSecurityManifestEdits(candidate, snapshot, edits) {
+  const documents = applySecurityManifestEdits(snapshot, edits);
   const tx = new FsTransaction(candidate);
-  for (const [path, manifest] of documents)
-    await tx.writeIfUnchanged(
-      path,
-      `${JSON.stringify(manifest, null, 2)}
-`,
-      snapshot.files.get(path),
-    );
+  for (const [path, manifest] of documents) {
+    const expected = `${JSON.stringify(manifest, null, 2)}
+`;
+    // Bun writes the same manifest edits it reports in `packageJson` before
+    // this function runs, so accept that exact content instead of demanding
+    // the pre-fix bytes. Any other difference was rejected by
+    // assertCandidateInputs above.
+    const current = await tx.readText(path);
+    if (current === expected) continue;
+    await tx.writeIfUnchanged(path, expected, current ?? null);
+  }
   await tx.commit();
 }
 async function buildSecurityRepairPlan(candidate, snapshot, report, edits, evidence) {
@@ -33229,8 +33278,15 @@ class SecurityCommandRunner {
     this.environment[pathKey] = [import_node_path9.dirname(this.bun), pathValue]
       .filter(Boolean)
       .join(import_node_path9.delimiter);
+    // Installers and audits stay isolated in the temporary home above, but
+    // project verification runs Turbo, which needs the real Windows profile
+    // directory to locate its global configuration.
+    this.verificationEnvironment = { ...this.environment };
+    if (process.env.HOME !== undefined) this.verificationEnvironment.HOME = process.env.HOME;
+    if (process.env.USERPROFILE !== undefined)
+      this.verificationEnvironment.USERPROFILE = process.env.USERPROFILE;
   }
-  async run(cwd, argv, label, acceptAuditExit = false) {
+  async run(cwd, argv, label, acceptAuditExit = false, environment = this.environment) {
     const controller = new AbortController();
     const stdout = [];
     let outputBytes = 0;
@@ -33250,7 +33306,7 @@ class SecurityCommandRunner {
           cwd,
           label,
           timeoutMs: INSTALL_TIMEOUT_MS,
-          env: { ...this.environment, PWD: cwd },
+          env: { ...environment, PWD: cwd },
           onStdout: (chunk) => observe(chunk, true),
           onStderr: (chunk) => observe(chunk, false),
           abortSignal: controller.signal,
@@ -33305,6 +33361,15 @@ class SecurityCommandRunner {
         ...(mode ? [mode] : []),
       ],
       mode ? "Dependency lock verification" : "Installed dependency verification",
+    );
+  }
+  async verify(cwd, script) {
+    await this.run(
+      cwd,
+      ["run", script],
+      `Project ${script}`,
+      false,
+      this.verificationEnvironment,
     );
   }
 }
@@ -33397,11 +33462,20 @@ async function auditReport(cwd, runner) {
   const command = await runner.run(cwd, ["audit", "--json"], "Dependency advisory audit", true);
   return parseAuditReport(command.stdout, command.exitCode);
 }
-async function assertCandidateInputs(candidate, snapshot, beforeInstallation) {
+async function assertCandidateInputs(candidate, snapshot, beforeInstallation, edits = null) {
   const tx = new FsTransaction(candidate);
+  const expectedManifests = edits === null ? new Map() : applySecurityManifestEdits(snapshot, edits);
   for (const [path, content] of snapshot.files) {
-    if (!["bun.lock", "dependency-lock-evidence.json", SECURITY_JOURNAL_PATH].includes(path))
-      await tx.assertUnchanged(path, content);
+    if (!["bun.lock", "dependency-lock-evidence.json", SECURITY_JOURNAL_PATH].includes(path)) {
+      const expectedManifest = expectedManifests.get(path);
+      await tx.assertUnchanged(
+        path,
+        expectedManifest === undefined
+          ? content
+          : `${JSON.stringify(expectedManifest, null, 2)}
+`,
+      );
+    }
   }
   if (beforeInstallation) {
     for (const path of snapshot.manifests.keys()) {
@@ -33515,6 +33589,7 @@ async function execute(options, runner, candidate, owner, captureRecovery) {
       : audited;
   }
   let report = EMPTY_FIX_REPORT;
+  let edits = [];
   if (before.length > 0) {
     const command = await runner.run(
       candidate,
@@ -33523,9 +33598,9 @@ async function execute(options, runner, candidate, owner, captureRecovery) {
       true,
     );
     report = parseAuditFixReport(command.stdout, false);
-    await assertCandidateInputs(candidate, snapshot, true);
+    edits = prepareSecurityManifestEdits(snapshot, report, before, originalEvidence);
+    await assertCandidateInputs(candidate, snapshot, true, edits);
   }
-  const edits = prepareSecurityManifestEdits(snapshot, report, before, originalEvidence);
   await materializeSecurityManifestEdits(candidate, snapshot, edits);
   if (report.fixes.length > 0)
     await runner.run(
@@ -33640,7 +33715,7 @@ async function execute(options, runner, candidate, owner, captureRecovery) {
           typeof manifest.scripts[script] !== "string"
         )
           invalid2(`project verification requires the ${script} script`);
-        await runner.run(snapshot.root, ["run", script], `Project ${script}`);
+        await runner.verify(snapshot.root, script);
       }
     }
     currentOperation = "final source verification";

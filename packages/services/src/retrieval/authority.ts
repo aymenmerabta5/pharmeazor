@@ -10,7 +10,18 @@
  * Lower wins. The per-source assignment lives in the collection lab's
  * `data/metadata/sources.csv`; this module owns only what each level means and
  * how conflicting passages are resolved.
+ *
+ * The claim-scope vocabulary (`ClaimScope`, `claimScopeForSource`,
+ * `NON_CLAIM_SECTIONS`) is defined once in `@repo/contracts`
+ * (`retrieval-claim-scope.ts`) so the reasoning validators in
+ * `@repo/modules` apply the same rule without importing this server-only
+ * service. It is re-exported here so this package's public surface is
+ * unchanged.
  */
+
+import { NON_CLAIM_SECTIONS, claimScopeForSource, type ClaimScope } from "@repo/contracts";
+
+export { claimScopeForSource, type ClaimScope };
 
 export interface AuthorityDescriptor {
   readonly level: number;
@@ -98,33 +109,6 @@ export interface AuthorityOverlapInput {
   readonly content?: string;
 }
 
-/**
- * What a source is allowed to make a claim about.
- *
- * A nomenclature or register row states a registered name, strength and
- * status. It does not state an indication, a dose or a contraindication, so it
- * cannot contradict a leaflet on those topics even when both mention the same
- * medicine. Comparing them produced "conflicts" that were really two different
- * kinds of statement, so the scope is part of the conflict key.
- */
-export type ClaimScope = "clinical" | "registration";
-
-const SOURCE_CLAIM_SCOPE: Readonly<Record<string, ClaimScope>> = {
-  ANPP_RCP: "clinical",
-  ANPP_SITE: "clinical",
-  BDPM_FR: "clinical",
-  DAILYMED: "clinical",
-  EMA: "clinical",
-  SANTE_MSP: "registration",
-  PHARMNET: "registration",
-  PHARMNET_CATALOG: "registration",
-};
-
-/** Unknown sources are treated as clinical so a new leaflet is not ignored. */
-export function claimScopeForSource(sourceId: string): ClaimScope {
-  return SOURCE_CLAIM_SCOPE[sourceId] ?? "clinical";
-}
-
 export interface AuthorityOverlapEntry {
   readonly chunkId: string;
   readonly sourceId: string;
@@ -158,9 +142,6 @@ export interface AuthorityOverlap {
 
 /** Keep the hint short; a 12-chunk result set cannot produce more than this. */
 const MAX_OVERLAPS = 8;
-
-/** `other` is the catch-all bucket, not a claim two sources can share. */
-const NON_CLAIM_SECTIONS: ReadonlySet<string> = new Set(["", "other"]);
 
 const NUMBER_UNIT =
   /(\d+(?:[.,]\d+)?)\s*(mg|g|µg|mcg|ml|cl|l|%|heures?|jours?|semaines?|mois|fois|ans?|années?)/gi;

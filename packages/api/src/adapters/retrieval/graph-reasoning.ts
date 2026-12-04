@@ -1,0 +1,1572 @@
+/**
+ * Read-only graph reasoning adapters.
+ *
+ * T1 — entity resolution: exact after normalisation (canonical id, folded
+ * label, folded alias), with match basis and ambiguity surfaced.
+ * T2 — bounded path reading: directed one- and two-hop patterns under Person 1's
+ * adopted allowlist and depth policy, returning complete node/edge paths with
+ * stored direction and provenance.
+ */
+import { createHash } from "node:crypto";
+
+import {
+  GRAPH_EDGE_TYPES,
+  GRAPH_NODE_LABELS,
+  GRAPH_PUBLISHED_RECORD,
+  REASONING_MAX_DEPTH,
+  REASONING_PROVENANCE_ONLY_EDGE_TYPES,
+  REASONING_REVERSE_EDGE_TYPES,
+  foldKgText,
+  isGraphEdgeType,
+  isGraphNodeLabel,
+  isPublishedGraphRecord,
+  type EvidenceClaimInput,
+  type EvidenceSourceFields,
+  type GraphBatch,
+  type GraphEdge,
+  type GraphEdgeType,
+  type GraphNode,
+  type GraphNodeLabel,
+  type MissingEvidenceDetectionInput,
+  type MissingEvidenceRequest,
+  type ReasoningConclusionInput,
+  type ReasoningGraphPath,
+} from "@repo/modules/retrieval";
+import { claimScopeForSource } from "@repo/contracts";
+import type { Neo4jClient } from "./neo4j-http";
+
+export const DEFAULT_ENTITY_CANDIDATE_LIMIT = 20;
+export const MAX_ENTITY_CANDIDATE_LIMIT = 50;
+
+export type GraphEntityMatchBasis = "exact_id" | "exact_label" | "exact_alias";
+
+export interface GraphEntityResolutionRequest {
+  /** Canonical application id. Mutually exclusive with `term`. */
+  readonly id?: string;
+  /** Label or alias, matched exactly after folding. Mutually exclusive with `id`. */
+  readonly term?: string;
+  /** Optional restriction to one or more known kg-v1 node labels. */
+  readonly labels?: readonly GraphNodeLabel[];
+  readonly limit?: number;
+}
+
+export interface GraphEntityCandidate {
+  readonly id: string;
+  /** Human-readable label (`properties.label`), falling back to the id. */
+  readonly label: string;
+  /** All Neo4j labels, sorted for deterministic output. */
+  readonly labels: readonly string[];
+  /** The known kg-v1 node labels carried by this node. */
+  readonly types: readonly GraphNodeLabel[];
+  readonly matchBasis: GraphEntityMatchBasis;
+  /** The raw label or alias that matched. Null for an id match. */
+  readonly matchedName: string | null;
+  readonly properties: Readonly<Record<string, unknown>>;
+}
+
+export interface GraphEntityResolutionResult {
+  readonly candidates: readonly GraphEntityCandidate[];
+  /** True when another exact match may exist beyond the requested limit. */
+  readonly truncated: boolean;
+}
+
+export interface GraphEntityResolver {
+  resolve(request: GraphEntityResolutionRequest): Promise<GraphEntityResolutionResult>;
+}
+
+/**
+ * Neo4j has no Unicode normalisation function, so this static chain mirrors
+ * `foldKgText` for the corpus languages. The expression is always applied to a
+ * fixed property path; user input remains a parameter.
+ */
+const FOLDS: ReadonlyArray<readonly [string, string]> = [
+  ["à", "a"],
+  ["á", "a"],
+  ["â", "a"],
+  ["ã", "a"],
+  ["ä", "a"],
+  ["å", "a"],
+  ["ç", "c"],
+  ["è", "e"],
+  ["é", "e"],
+  ["ê", "e"],
+  ["ë", "e"],
+  ["ì", "i"],
+  ["í", "i"],
+  ["î", "i"],
+  ["ï", "i"],
+  ["ñ", "n"],
+  ["ò", "o"],
+  ["ó", "o"],
+  ["ô", "o"],
+  ["õ", "o"],
+  ["ö", "o"],
+  ["ù", "u"],
+  ["ú", "u"],
+  ["û", "u"],
+  ["ü", "u"],
+  ["ý", "y"],
+  ["ÿ", "y"],
+  ["œ", "oe"],
+  ["æ", "ae"],
+  ["أ", "ا"],
+  ["إ", "ا"],
+  ["آ", "ا"],
+  ["ٱ", "ا"],
+  ["ى", "ي"],
+  ["ة", "ه"],
+  ["\u064b", ""],
+  ["\u064c", ""],
+  ["\u064d", ""],
+  ["\u064e", ""],
+  ["\u064f", ""],
+  ["\u0650", ""],
+  ["\u0651", ""],
+  ["\u0652", ""],
+  ["\u0653", ""],
+  ["\u0654", ""],
+  ["\u0655", ""],
+  ["\u0656", ""],
+  ["\u0657", ""],
+  ["\u0658", ""],
+  ["\u0670", ""],
+  ["\u0640", ""],
+  ["’", "'"],
+  ["‘", "'"],
+  ["`", "'"],
+];
+
+function cypherString(value: string): string {
+  return `'${value.replace(/\\/gu, "\\\\").replace(/'/gu, "\\'")}'`;
+}
+
+/** Static, injection-safe mirror of `foldKgText` for a fixed property path. */
+function foldedExpression(expression: string): string {
+  return FOLDS.reduce(
+    (current, [from, to]) => `replace(${current}, ${cypherString(from)}, ${cypherString(to)})`,
+    `trim(toLower(${expression}))`,
+  );
+}
+
+const ENTITY_RESOLUTION_QUERY = `MATCH (entity:GraphEntity)
+WITH entity,
+     coalesce(entity.id, entity.candidateClusterId) AS entityId,
+     [name IN coalesce(entity.aliases, []) + [coalesce(entity.label, '')]
+       WHERE ${foldedExpression("name")} = $term] AS exactNames
+WHERE entityId IS NOT NULL
+  AND entity.publicationState = $published
+  AND entity.reviewState = $approved
+  AND entity.observationState = $promoted
+  AND ($id IS NULL OR entityId = $id)
+  AND ($term IS NULL OR size(exactNames) > 0)
+  AND (size($labels) = 0 OR any(label IN $labels WHERE label IN labels(entity)))
+RETURN {
+  id: entityId,
+  labels: labels(entity),
+  properties: properties(entity),
+  exactNames: exactNames
+} AS candidate
+ORDER BY entityId ASC
+LIMIT $limit`;
+
+const KNOWN_LABEL_SET: ReadonlySet<string> = new Set(GRAPH_NODE_LABELS);
+
+/** Query parameter names used by the lifecycle predicates. */
+function publishedParameters(): Readonly<Record<string, string>> {
+  return {
+    published: GRAPH_PUBLISHED_RECORD.publicationState,
+    approved: GRAPH_PUBLISHED_RECORD.reviewState,
+    promoted: GRAPH_PUBLISHED_RECORD.observationState,
+  };
+}
+
+export function createNeo4jGraphEntityResolver(client: Neo4jClient): GraphEntityResolver {
+  return {
+    async resolve(input) {
+      const selector = normalizeSelector(input);
+      const labels = normalizeLabels(input.labels);
+      const limit = normalizeLimit(input.limit);
+      const term = selector.term === undefined ? null : foldKgText(selector.term);
+      const id = selector.id ?? null;
+
+      const rows = await client.query(ENTITY_RESOLUTION_QUERY, {
+        id,
+        term,
+        labels,
+        limit: limit + 1,
+        ...publishedParameters(),
+      });
+
+      const candidates = new Map<string, GraphEntityCandidate>();
+      for (const row of rows) {
+        const candidate = parseCandidate(row.candidate, id, term, labels);
+        if (candidate && !candidates.has(candidate.id)) candidates.set(candidate.id, candidate);
+      }
+
+      const ordered = [...candidates.values()].sort((left, right) =>
+        compareText(left.id, right.id),
+      );
+      return {
+        candidates: ordered.slice(0, limit),
+        // Conservatively true when the bounded read may have omitted a match,
+        // even if some returned rows were invalid and were skipped.
+        truncated: rows.length > limit || ordered.length > limit,
+      };
+    },
+  };
+}
+
+function normalizeSelector(input: GraphEntityResolutionRequest): {
+  readonly id?: string;
+  readonly term?: string;
+} {
+  const id = normalizeOptionalString(input.id, "id");
+  const term = normalizeOptionalString(input.term, "term");
+  if ((id === undefined) === (term === undefined)) {
+    throw new Error("Entity resolution requires exactly one of id or term");
+  }
+  return id === undefined ? { term } : { id };
+}
+
+function normalizeOptionalString(value: unknown, name: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new Error(`Entity resolution ${name} must be a non-empty string`);
+  }
+  return value.trim();
+}
+
+function normalizeLabels(values: readonly GraphNodeLabel[] | undefined): readonly GraphNodeLabel[] {
+  if (values === undefined) return [];
+  if (!Array.isArray(values)) throw new Error("Entity resolution labels must be an array");
+  const labels = new Set<GraphNodeLabel>();
+  for (const value of values) {
+    if (typeof value !== "string" || !KNOWN_LABEL_SET.has(value) || !isGraphNodeLabel(value)) {
+      throw new Error(`Unknown kg-v1 entity label: ${String(value)}`);
+    }
+    labels.add(value);
+  }
+  return [...labels].sort(compareText);
+}
+
+function normalizeLimit(value: number | undefined): number {
+  const limit = value ?? DEFAULT_ENTITY_CANDIDATE_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_ENTITY_CANDIDATE_LIMIT) {
+    throw new Error(
+      `Entity resolution limit must be an integer between 1 and ${MAX_ENTITY_CANDIDATE_LIMIT}`,
+    );
+  }
+  return limit;
+}
+
+function parseCandidate(
+  value: unknown,
+  requestedId: string | null,
+  term: string | null,
+  labels: readonly GraphNodeLabel[],
+): GraphEntityCandidate | null {
+  if (!isRecord(value) || !isRecord(value.properties)) return null;
+
+  const id = nonEmptyString(value.id);
+  if (!id) return null;
+  if (requestedId !== null && id !== requestedId) return null;
+
+  if (!Array.isArray(value.labels)) return null;
+  if (!value.labels.every((label) => typeof label === "string" && label.length > 0)) {
+    return null;
+  }
+  const nodeLabels = [...new Set(value.labels as string[])].sort(compareText);
+  if (!nodeLabels.includes("GraphEntity")) return null;
+
+  const types = nodeLabels.filter(isGraphNodeLabel);
+  if (types.length === 0) return null;
+  if (labels.length > 0 && !labels.some((label) => types.includes(label))) return null;
+
+  const properties = { ...value.properties };
+  const propertyId = nonEmptyString(properties.id) ?? nonEmptyString(properties.candidateClusterId);
+  if (propertyId !== null && propertyId !== id) return null;
+  if (!isPublishedGraphRecord(properties)) return null;
+
+  const label = nonEmptyString(properties.label) ?? id;
+  const match =
+    term === null
+      ? ({ basis: "exact_id", matchedName: null } as const)
+      : (labelMatch(label, term) ?? aliasMatch(aliasesOf(properties), term));
+  if (!match) return null;
+
+  return {
+    id,
+    label,
+    labels: nodeLabels,
+    types,
+    matchBasis: match.basis,
+    matchedName: match.matchedName,
+    properties,
+  };
+}
+
+function labelMatch(
+  label: string,
+  term: string,
+):
+  | { readonly basis: "exact_label"; readonly matchedName: string }
+  | { readonly basis: "exact_alias"; readonly matchedName: string }
+  | null {
+  if (foldKgText(label) === term) {
+    return { basis: "exact_label", matchedName: label };
+  }
+  return null;
+}
+
+function aliasMatch(
+  aliases: readonly string[],
+  term: string,
+): { readonly basis: "exact_alias"; readonly matchedName: string } | null {
+  for (const alias of aliases) {
+    if (foldKgText(alias) === term) return { basis: "exact_alias", matchedName: alias };
+  }
+  return null;
+}
+
+function aliasesOf(properties: Readonly<Record<string, unknown>>): readonly string[] {
+  const value = properties.aliases;
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is string => typeof entry === "string" && entry.length > 0);
+}
+
+function nonEmptyString(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+// ---------------------------------------------------------------------------
+// T2 — bounded directed path reading
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_PATH_LIMIT = 20;
+export const MAX_PATH_LIMIT = 50;
+
+export type GraphPathDirection = "forward" | "reverse";
+
+export interface GraphPathReadRequest {
+  readonly startId: string;
+  /** Omit to retrieve every bounded completion. */
+  readonly endId?: string;
+  /** Relationship-type allowlist supplied by the calling rule. */
+  readonly relationshipTypes: readonly GraphEdgeType[];
+  readonly minHops?: number;
+  readonly maxHops?: number;
+  readonly limit?: number;
+}
+
+export interface GraphPathReadResult {
+  /** Complete paths in deterministic order, each node and edge preserved. */
+  readonly paths: readonly ReasoningGraphPath[];
+  /** Build identity and source provenance for each returned path. */
+  readonly provenance: readonly GraphPathProvenance[];
+  /** Number of paths returned in this page. */
+  readonly returned: number;
+  /**
+   * Exact number of valid matching paths when the read is complete.
+   * Null when the read is truncated: a bounded read never claims a total.
+   */
+  readonly total: number | null;
+  /** True when another path may exist beyond the requested limit. */
+  readonly truncated: boolean;
+  /** Deterministic continuation key (the last returned path key), or null. */
+  readonly cursor: string | null;
+  /** Counts and reason codes only; unpublished content is never returned. */
+  readonly diagnostics: GraphReasoningPathDiagnostics;
+}
+
+export interface GraphReasoningPathDiagnostics {
+  /** Structural candidates matched before the published gate. */
+  readonly candidatePaths: number;
+  readonly evaluatedPatterns: number;
+  readonly filteredByPublication: {
+    readonly paths: number;
+    readonly nodes: number;
+    readonly edges: number;
+  };
+  /** Direction/type patterns not generated because the allowlist forbids them. */
+  readonly allowlistSkippedPatterns: number;
+  readonly reasonCodes: readonly ("filtered_by_publication_gate" | "edge_type_not_allowed")[];
+}
+
+/**
+ * Provenance that cannot live on the validator-facing records: the graph
+ * validator treats `id`, `buildId` and `updatedAt` as writer-reserved
+ * properties. The adapter keeps them here instead of dropping them.
+ */
+export interface GraphPathProvenance {
+  readonly pathKey: string;
+  readonly buildIds: readonly string[];
+  readonly updatedAts: readonly string[];
+  readonly sourceIds: readonly string[];
+  readonly artifactIds: readonly string[];
+}
+
+export interface GraphPathReader {
+  findPaths(request: GraphPathReadRequest): Promise<GraphPathReadResult>;
+}
+
+/** A request deeper than the adopted policy; never silently shortened. */
+export class GraphReasoningDepthError extends Error {
+  readonly code = "unsupported_depth" as const;
+
+  constructor(readonly requestedDepth: number) {
+    super(
+      `Requested reasoning depth ${requestedDepth} exceeds the adopted maximum of ${REASONING_MAX_DEPTH}`,
+    );
+    this.name = "GraphReasoningDepthError";
+  }
+}
+
+/** No legal directed pattern exists for the requested types and depth. */
+export class GraphReasoningPatternError extends Error {
+  readonly code = "edge_type_not_allowed" as const;
+
+  constructor(message: string) {
+    super(message);
+    this.name = "GraphReasoningPatternError";
+  }
+}
+
+const REVERSE_EDGE_TYPE_SET: ReadonlySet<GraphEdgeType> = new Set(REASONING_REVERSE_EDGE_TYPES);
+const PROVENANCE_ONLY_EDGE_TYPE_SET: ReadonlySet<GraphEdgeType> = new Set(
+  REASONING_PROVENANCE_ONLY_EDGE_TYPES,
+);
+const KNOWN_EDGE_TYPE_SET: ReadonlySet<string> = new Set(GRAPH_EDGE_TYPES);
+
+interface DirectedPatternBranch {
+  readonly depth: number;
+  readonly directions: readonly GraphPathDirection[];
+  readonly hopTypes: readonly (readonly GraphEdgeType[])[];
+  readonly statement: string;
+  readonly parameters: Readonly<Record<string, unknown>>;
+}
+
+export function createNeo4jGraphPathReader(client: Neo4jClient): GraphPathReader {
+  return {
+    async findPaths(input) {
+      const startId = requiredPathId(input.startId, "startId");
+      const endId = input.endId === undefined ? null : requiredPathId(input.endId, "endId");
+      const relationshipTypes = normalizeRelationshipTypes(input.relationshipTypes);
+      const { minHops, maxHops } = normalizePathDepth(input.minHops, input.maxHops);
+      const limit = normalizePathLimit(input.limit);
+      const { branches, skippedPatterns } = buildPatternBranches(
+        startId,
+        endId,
+        relationshipTypes,
+        minHops,
+        maxHops,
+        limit,
+      );
+      if (branches.length === 0) {
+        throw new GraphReasoningPatternError(
+          "No legal directed reasoning pattern exists for the requested relationship types and depth",
+        );
+      }
+
+      const results = await client.run(
+        branches.map((branch) => ({
+          statement: branch.statement,
+          parameters: branch.parameters,
+        })),
+      );
+      const publication = await readPublicationDiagnostics(client, branches);
+
+      const byKey = new Map<
+        string,
+        { readonly path: ReasoningGraphPath; readonly provenance: GraphPathProvenance }
+      >();
+      let anyBranchMore = false;
+      for (const [index, branch] of branches.entries()) {
+        const result = results[index];
+        const rows = result?.rows ?? [];
+        if (rows.length > limit) anyBranchMore = true;
+        for (const row of rows) {
+          const parsed = parseReasoningPath(
+            row.path,
+            branch.directions,
+            branch.hopTypes,
+            startId,
+            endId,
+          );
+          if (!parsed) continue;
+          const key = reasoningPathKey(parsed.path);
+          if (!byKey.has(key)) byKey.set(key, parsed);
+        }
+      }
+
+      const entries = [...byKey.values()].sort((left, right) =>
+        compareReasoningPaths(left.path, right.path),
+      );
+      const truncated = anyBranchMore || entries.length > limit;
+      const selected = entries.slice(0, limit);
+      return {
+        paths: selected.map((entry) => entry.path),
+        provenance: selected.map((entry) => entry.provenance),
+        returned: selected.length,
+        total: truncated ? null : entries.length,
+        truncated,
+        cursor:
+          truncated && selected.length > 0
+            ? selected[selected.length - 1]!.provenance.pathKey
+            : null,
+        diagnostics: {
+          candidatePaths: publication.candidatePaths,
+          evaluatedPatterns: branches.length,
+          filteredByPublication: {
+            paths: publication.filteredPaths,
+            nodes: publication.unpublishedNodes,
+            edges: publication.unpublishedEdges,
+          },
+          allowlistSkippedPatterns: skippedPatterns,
+          reasonCodes: publicationReasonCodes(publication.filteredPaths, skippedPatterns),
+        },
+      };
+    },
+  };
+}
+
+function requiredPathId(value: unknown, name: string): string {
+  const id = nonEmptyString(value);
+  if (!id) throw new Error(`Graph path ${name} must be a non-empty canonical id`);
+  return id;
+}
+
+function normalizeRelationshipTypes(values: readonly GraphEdgeType[]): readonly GraphEdgeType[] {
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error("Graph path relationshipTypes must contain at least one kg-v1 edge type");
+  }
+  const types = new Set<GraphEdgeType>();
+  for (const value of values) {
+    if (typeof value !== "string" || !KNOWN_EDGE_TYPE_SET.has(value) || !isGraphEdgeType(value)) {
+      throw new Error(`Unknown kg-v1 relationship type: ${String(value)}`);
+    }
+    types.add(value);
+  }
+  return [...types].sort(compareText);
+}
+
+function normalizePathDepth(
+  minValue: number | undefined,
+  maxValue: number | undefined,
+): { readonly minHops: number; readonly maxHops: number } {
+  const minHops = minValue ?? 1;
+  const maxHops = maxValue ?? REASONING_MAX_DEPTH;
+  if (!Number.isInteger(minHops) || minHops < 1) {
+    throw new Error("Graph path minHops must be an integer of at least 1");
+  }
+  if (!Number.isInteger(maxHops) || maxHops < 1) {
+    throw new Error("Graph path maxHops must be an integer of at least 1");
+  }
+  if (maxHops > REASONING_MAX_DEPTH) throw new GraphReasoningDepthError(maxHops);
+  if (minHops > maxHops) {
+    throw new Error("Graph path minHops must not exceed maxHops");
+  }
+  return { minHops, maxHops };
+}
+
+function normalizePathLimit(value: number | undefined): number {
+  const limit = value ?? DEFAULT_PATH_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PATH_LIMIT) {
+    throw new Error(`Graph path limit must be an integer between 1 and ${MAX_PATH_LIMIT}`);
+  }
+  return limit;
+}
+
+function buildPatternBranches(
+  startId: string,
+  endId: string | null,
+  relationshipTypes: readonly GraphEdgeType[],
+  minHops: number,
+  maxHops: number,
+  limit: number,
+): {
+  readonly branches: readonly DirectedPatternBranch[];
+  readonly skippedPatterns: number;
+} {
+  const branches: DirectedPatternBranch[] = [];
+  let skippedPatterns = 0;
+  for (let depth = minHops; depth <= maxHops; depth += 1) {
+    const directionTuples = directedPatternTuples(depth);
+    for (const directions of directionTuples) {
+      const hopTypes = hopTypesForDirections(relationshipTypes, directions, depth);
+      if (hopTypes.some((types) => types.length === 0)) {
+        skippedPatterns += 1;
+        continue;
+      }
+      branches.push({
+        depth,
+        directions,
+        hopTypes,
+        statement: pathStatement(directions),
+        parameters: {
+          startId,
+          endId,
+          types1: hopTypes[0],
+          ...(depth > 1
+            ? Object.fromEntries(
+                hopTypes.slice(1).map((types, index) => [`types${index + 2}`, types]),
+              )
+            : {}),
+          limit: limit + 1,
+          ...publishedParameters(),
+        },
+      });
+    }
+  }
+  return { branches, skippedPatterns };
+}
+
+function hopTypesForDirections(
+  relationshipTypes: readonly GraphEdgeType[],
+  directions: readonly GraphPathDirection[],
+  depth: number,
+): readonly (readonly GraphEdgeType[])[] {
+  return directions.map((direction, index) => {
+    const atTerminalHop = index === depth - 1;
+    const legalTypes = atTerminalHop
+      ? relationshipTypes
+      : relationshipTypes.filter((type) => !PROVENANCE_ONLY_EDGE_TYPE_SET.has(type));
+    return direction === "forward"
+      ? legalTypes
+      : legalTypes.filter((type) => REVERSE_EDGE_TYPE_SET.has(type));
+  });
+}
+
+function directedPatternTuples(depth: number): readonly (readonly GraphPathDirection[])[] {
+  let tuples: GraphPathDirection[][] = [[]];
+  for (let index = 0; index < depth; index += 1) {
+    tuples = tuples.flatMap((tuple) => [
+      [...tuple, "forward"],
+      [...tuple, "reverse"],
+    ]);
+  }
+  return tuples;
+}
+
+function pathStatement(directions: readonly GraphPathDirection[]): string {
+  let pattern = "(start:GraphEntity)";
+  for (const [index, direction] of directions.entries()) {
+    const variable = `r${index + 1}`;
+    const node = index === directions.length - 1 ? "end" : `n${index + 1}`;
+    pattern += `${relationshipPattern(variable, index, direction)}(${node}:GraphEntity)`;
+  }
+
+  return `MATCH (start:GraphEntity)
+WHERE coalesce(start.id, start.candidateClusterId) = $startId
+MATCH p = ${pattern}
+WHERE all(node IN nodes(p) WHERE
+  node:GraphEntity
+  AND coalesce(node.id, node.candidateClusterId) IS NOT NULL
+  AND node.publicationState = $published
+  AND node.reviewState = $approved
+  AND node.observationState = $promoted
+)
+  AND ($endId IS NULL OR coalesce(end.id, end.candidateClusterId) = $endId)
+RETURN {
+  nodes: [node IN nodes(p) | {
+    id: coalesce(node.id, node.candidateClusterId),
+    labels: labels(node),
+    properties: properties(node)
+  }],
+  relationships: [edge IN relationships(p) | {
+    type: type(edge),
+    startNodeId: coalesce(startNode(edge).id, startNode(edge).candidateClusterId),
+    endNodeId: coalesce(endNode(edge).id, endNode(edge).candidateClusterId),
+    properties: properties(edge)
+  }]
+} AS path
+ORDER BY coalesce(end.id, end.candidateClusterId) ASC,
+  [node IN nodes(p) | coalesce(node.id, node.candidateClusterId)] ASC,
+  [edge IN relationships(p) | type(edge)] ASC
+LIMIT $limit`;
+}
+
+function relationshipPattern(
+  variable: string,
+  index: number,
+  direction: GraphPathDirection,
+  includePublication = true,
+): string {
+  const lifecycle = includePublication
+    ? `
+    AND ${variable}.publicationState = $published
+    AND ${variable}.reviewState = $approved
+    AND ${variable}.observationState = $promoted`
+    : "";
+  const predicate = `type(${variable}) IN $types${index + 1}${lifecycle}`;
+  return direction === "forward"
+    ? `-[${variable} WHERE ${predicate}]->`
+    : `<-[${variable} WHERE ${predicate}]-`;
+}
+
+function diagnosticStatement(directions: readonly GraphPathDirection[]): string {
+  let pattern = "(start:GraphEntity)";
+  for (const [index, direction] of directions.entries()) {
+    const variable = `r${index + 1}`;
+    const node = index === directions.length - 1 ? "end" : `n${index + 1}`;
+    pattern += `${relationshipPattern(variable, index, direction, false)}(${node}:GraphEntity)`;
+  }
+
+  const nodePublished = `node.publicationState = $published
+      AND node.reviewState = $approved
+      AND node.observationState = $promoted`;
+  const edgePublished = `edge.publicationState = $published
+      AND edge.reviewState = $approved
+      AND edge.observationState = $promoted`;
+
+  return `MATCH (start:GraphEntity)
+WHERE coalesce(start.id, start.candidateClusterId) = $startId
+MATCH p = ${pattern}
+WHERE ($endId IS NULL OR coalesce(end.id, end.candidateClusterId) = $endId)
+RETURN count(*) AS candidatePaths,
+  sum(CASE WHEN all(node IN nodes(p) WHERE ${nodePublished})
+       AND all(edge IN relationships(p) WHERE ${edgePublished})
+    THEN 0 ELSE 1 END) AS filteredPaths,
+  sum(size([node IN nodes(p) WHERE NOT (${nodePublished})])) AS unpublishedNodes,
+  sum(size([edge IN relationships(p) WHERE NOT (${edgePublished})])) AS unpublishedEdges`;
+}
+
+interface PublicationDiagnostics {
+  readonly candidatePaths: number;
+  readonly filteredPaths: number;
+  readonly unpublishedNodes: number;
+  readonly unpublishedEdges: number;
+}
+
+async function readPublicationDiagnostics(
+  client: Neo4jClient,
+  branches: readonly DirectedPatternBranch[],
+): Promise<PublicationDiagnostics> {
+  const results = await client.run(
+    branches.map((branch) => ({
+      statement: diagnosticStatement(branch.directions),
+      parameters: branch.parameters,
+    })),
+  );
+
+  const total = {
+    candidatePaths: 0,
+    filteredPaths: 0,
+    unpublishedNodes: 0,
+    unpublishedEdges: 0,
+  };
+  for (const result of results) {
+    for (const row of result.rows) {
+      total.candidatePaths += nonNegativeInteger(row.candidatePaths);
+      total.filteredPaths += nonNegativeInteger(row.filteredPaths);
+      total.unpublishedNodes += nonNegativeInteger(row.unpublishedNodes);
+      total.unpublishedEdges += nonNegativeInteger(row.unpublishedEdges);
+    }
+  }
+  return total;
+}
+
+function nonNegativeInteger(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function publicationReasonCodes(
+  filteredPaths: number,
+  skippedPatterns: number,
+): GraphReasoningPathDiagnostics["reasonCodes"] {
+  const codes: ("filtered_by_publication_gate" | "edge_type_not_allowed")[] = [];
+  if (filteredPaths > 0) codes.push("filtered_by_publication_gate");
+  if (skippedPatterns > 0) codes.push("edge_type_not_allowed");
+  return codes;
+}
+
+function parseReasoningPath(
+  value: unknown,
+  directions: readonly GraphPathDirection[],
+  hopTypes: readonly (readonly GraphEdgeType[])[],
+  startId: string,
+  endId: string | null,
+): { readonly path: ReasoningGraphPath; readonly provenance: GraphPathProvenance } | null {
+  if (!isRecord(value) || !Array.isArray(value.nodes) || !Array.isArray(value.relationships)) {
+    return null;
+  }
+  if (value.nodes.length !== directions.length + 1) return null;
+  if (value.relationships.length !== directions.length) return null;
+
+  const nodes: GraphNode[] = [];
+  for (const rawNode of value.nodes) {
+    const node = parseReasoningNode(rawNode);
+    if (!node) return null;
+    nodes.push(node);
+  }
+  if (nodes[0]?.id !== startId) return null;
+  if (endId !== null && nodes.at(-1)?.id !== endId) return null;
+
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+  const edges: GraphEdge[] = [];
+  for (const [index, rawEdge] of value.relationships.entries()) {
+    const parsed = parseReasoningEdge(rawEdge);
+    if (!parsed) return null;
+    const current = nodes[index]!;
+    const next = nodes[index + 1]!;
+    const direction = directions[index]!;
+    const connected =
+      direction === "forward"
+        ? parsed.from === current.id && parsed.to === next.id
+        : parsed.from === next.id && parsed.to === current.id;
+    if (!connected) return null;
+    if (!hopTypes[index]!.includes(parsed.type)) return null;
+
+    const from = nodeById.get(parsed.from);
+    const to = nodeById.get(parsed.to);
+    if (!from || !to) return null;
+    edges.push({
+      type: parsed.type,
+      from: parsed.from,
+      to: parsed.to,
+      fromLabel: from.label,
+      toLabel: to.label,
+      properties: parsed.properties,
+    });
+  }
+
+  const path = { nodes, edges };
+  return {
+    path,
+    provenance: aggregatePathProvenance(value.nodes, value.relationships, reasoningPathKey(path)),
+  };
+}
+
+/** Writer-reserved properties are rejected by the build validator. */
+const WRITER_RESERVED_PROPERTIES: ReadonlySet<string> = new Set(["id", "buildId", "updatedAt"]);
+
+function validatorProperties(
+  properties: Readonly<Record<string, unknown>>,
+): GraphNode["properties"] {
+  const sanitized = { ...properties };
+  for (const key of WRITER_RESERVED_PROPERTIES) delete sanitized[key];
+  return sanitized as GraphNode["properties"];
+}
+
+function parseReasoningNode(value: unknown, requirePublished = true): GraphNode | null {
+  if (!isRecord(value) || !isRecord(value.properties)) return null;
+  const id = nonEmptyString(value.id);
+  if (!id) return null;
+  if (!Array.isArray(value.labels)) return null;
+  if (!value.labels.every((label) => typeof label === "string" && label.length > 0)) return null;
+  if (requirePublished && !isPublishedGraphRecord(value.properties)) return null;
+
+  const knownTypes = (value.labels as string[]).filter(isGraphNodeLabel).sort(compareText);
+  const label = knownTypes[0];
+  if (!label) return null;
+
+  return {
+    id,
+    label,
+    properties: validatorProperties(value.properties),
+  };
+}
+
+function parseReasoningEdge(
+  value: unknown,
+  requirePublished = true,
+): {
+  readonly type: GraphEdgeType;
+  readonly from: string;
+  readonly to: string;
+  readonly properties: GraphEdge["properties"];
+} | null {
+  if (!isRecord(value) || !isRecord(value.properties)) return null;
+  const type = nonEmptyString(value.type);
+  const from = nonEmptyString(value.startNodeId);
+  const to = nonEmptyString(value.endNodeId);
+  if (!type || !isGraphEdgeType(type) || !from || !to) return null;
+  if (requirePublished && !isPublishedGraphRecord(value.properties)) return null;
+  return {
+    type,
+    from,
+    to,
+    properties: validatorProperties(value.properties),
+  };
+}
+
+function aggregatePathProvenance(
+  rawNodes: readonly unknown[],
+  rawEdges: readonly unknown[],
+  pathKey: string,
+): GraphPathProvenance {
+  const buildIds = new Set<string>();
+  const updatedAts = new Set<string>();
+  const sourceIds = new Set<string>();
+  const artifactIds = new Set<string>();
+
+  for (const record of [...rawNodes, ...rawEdges]) {
+    if (!isRecord(record) || !isRecord(record.properties)) continue;
+    addStringValues(buildIds, record.properties, "buildId", "buildIds");
+    addStringValues(updatedAts, record.properties, "updatedAt", "updatedAts");
+    addStringValues(sourceIds, record.properties, "sourceId", "sourceIds");
+    addStringValues(artifactIds, record.properties, "artifactId", "artifactIds");
+  }
+
+  return {
+    pathKey,
+    buildIds: [...buildIds].sort(compareText),
+    updatedAts: [...updatedAts].sort(compareText),
+    sourceIds: [...sourceIds].sort(compareText),
+    artifactIds: [...artifactIds].sort(compareText),
+  };
+}
+
+function addStringValues(
+  target: Set<string>,
+  properties: Readonly<Record<string, unknown>>,
+  singular: string,
+  plural: string,
+): void {
+  for (const key of [singular, plural]) {
+    const value = properties[key];
+    if (typeof value === "string" && value.trim()) target.add(value.trim());
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        if (typeof entry === "string" && entry.trim()) target.add(entry.trim());
+      }
+    }
+  }
+}
+
+function reasoningPathKey(path: ReasoningGraphPath): string {
+  const nodes = path.nodes.map((node) => node.id).join("\u0000");
+  const edges = path.edges
+    .map((edge) => `${edge.type}\u0000${edge.from}\u0000${edge.to}`)
+    .join("\u0001");
+  return `${nodes}\u0002${edges}`;
+}
+
+function compareReasoningPaths(left: ReasoningGraphPath, right: ReasoningGraphPath): number {
+  const depth = left.edges.length - right.edges.length;
+  if (depth !== 0) return depth;
+  const end = compareText(left.nodes.at(-1)!.id, right.nodes.at(-1)!.id);
+  if (end !== 0) return end;
+  const nodeOrder = compareStringLists(
+    left.nodes.map((node) => node.id),
+    right.nodes.map((node) => node.id),
+  );
+  if (nodeOrder !== 0) return nodeOrder;
+  return compareStringLists(
+    left.edges.map((edge) => `${edge.type}:${edge.from}>${edge.to}`),
+    right.edges.map((edge) => `${edge.type}:${edge.from}>${edge.to}`),
+  );
+}
+
+function compareStringLists(left: readonly string[], right: readonly string[]): number {
+  for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
+    const delta = compareText(left[index]!, right[index]!);
+    if (delta !== 0) return delta;
+  }
+  return left.length - right.length;
+}
+
+// ---------------------------------------------------------------------------
+// T3 — runtime evidence bundle (R-10)
+// ---------------------------------------------------------------------------
+
+export interface GraphReasoningBuildContext {
+  readonly buildId: string;
+  readonly artifactSha256: string;
+  readonly edgeCounts: Readonly<Partial<Record<GraphEdgeType, number>>>;
+}
+
+export interface GraphReasoningClaimRequest {
+  readonly claimId?: string;
+  readonly medicineId: string;
+  readonly sectionCode: string;
+  readonly field: string;
+  readonly value: string;
+  /** Optional source binding; the first published source in the chain is used otherwise. */
+  readonly sourceId?: string;
+  readonly rowId?: string;
+  readonly observedAt?: string;
+  readonly claimScope?: "clinical" | "registration";
+}
+
+export interface GraphReasoningEdgeReference {
+  readonly type: GraphEdgeType;
+  readonly from: string;
+  readonly to: string;
+  readonly direction: GraphPathDirection;
+}
+
+export interface GraphReasoningEvidenceItem {
+  readonly evidenceId: string;
+  readonly claimId: string;
+  readonly kind: "registry_fact";
+  readonly edgeReferences: readonly GraphReasoningEdgeReference[];
+}
+
+export interface GraphReasoningEvidenceBundle {
+  /** Exactly the input Person 1's deterministic conclusion engine consumes. */
+  readonly input: ReasoningConclusionInput;
+  /** Bundle-level ids and edge references required by R-10. */
+  readonly evidenceItems: readonly GraphReasoningEvidenceItem[];
+  readonly pathProvenance: GraphPathProvenance;
+}
+
+export interface GraphReasoningBundleAssemblerInput {
+  readonly question?: string;
+  readonly path: ReasoningGraphPath;
+  readonly pathProvenance?: GraphPathProvenance;
+  /** Must include the path and the registry chain the claim rests on. */
+  readonly graph: GraphBatch;
+  readonly build: GraphReasoningBuildContext;
+  readonly claim: GraphReasoningClaimRequest;
+  readonly absence?: {
+    readonly request: MissingEvidenceRequest;
+    readonly graph: GraphBatch;
+  };
+}
+
+export interface GraphReasoningBundleReadRequest {
+  readonly question?: string;
+  readonly startId: string;
+  readonly endId?: string;
+  readonly relationshipTypes: readonly GraphEdgeType[];
+  readonly minHops?: number;
+  readonly maxHops?: number;
+  readonly limit?: number;
+  readonly claim: GraphReasoningClaimRequest;
+  readonly absence?: MissingEvidenceRequest;
+}
+
+export interface GraphReasoningBundleReadResult {
+  readonly bundles: readonly GraphReasoningEvidenceBundle[];
+  readonly returned: number;
+  readonly total: number | null;
+  readonly truncated: boolean;
+  readonly cursor: string | null;
+  readonly diagnostics: GraphReasoningPathDiagnostics;
+}
+
+export interface GraphReasoningBundleReader {
+  readBundles(request: GraphReasoningBundleReadRequest): Promise<GraphReasoningBundleReadResult>;
+}
+
+export class GraphReasoningBundleError extends Error {
+  readonly code:
+    | "invalid_build_context"
+    | "absence_candidates_truncated"
+    | "registry_chain_truncated";
+
+  constructor(code: GraphReasoningBundleError["code"], message: string) {
+    super(message);
+    this.name = "GraphReasoningBundleError";
+    this.code = code;
+  }
+}
+
+const ABSENCE_CANDIDATE_LIMIT = 200;
+const REGISTRY_CHAIN_LIMIT = 200;
+const SHA256_HEX = /^[a-f0-9]{64}$/u;
+
+const REGISTRY_CHAIN_QUERY = `MATCH (product:MedicinalProduct)-[r:REGISTERED_IN]->(source:Source)
+WHERE coalesce(product.id, product.candidateClusterId) IN $productIds
+  AND product.publicationState = $published
+  AND product.reviewState = $approved
+  AND product.observationState = $promoted
+  AND r.publicationState = $published
+  AND r.reviewState = $approved
+  AND r.observationState = $promoted
+  AND source.publicationState = $published
+  AND source.reviewState = $approved
+  AND source.observationState = $promoted
+RETURN {
+  product: {
+    id: coalesce(product.id, product.candidateClusterId),
+    labels: labels(product),
+    properties: properties(product)
+  },
+  relationship: {
+    type: type(r),
+    startNodeId: coalesce(startNode(r).id, startNode(r).candidateClusterId),
+    endNodeId: coalesce(endNode(r).id, endNode(r).candidateClusterId),
+    properties: properties(r)
+  },
+  source: {
+    id: coalesce(source.id, source.candidateClusterId),
+    labels: labels(source),
+    properties: properties(source)
+  }
+} AS chain
+ORDER BY coalesce(product.id, product.candidateClusterId) ASC,
+  coalesce(source.sourceId, source.id, source.candidateClusterId) ASC
+LIMIT $limit`;
+
+const ABSENCE_CANDIDATE_QUERY = `MATCH (from:GraphEntity)-[r WHERE type(r) = $edgeType]->(to:GraphEntity)
+WHERE coalesce(from.id, from.candidateClusterId) = $fromId
+  AND ($toId IS NULL OR coalesce(to.id, to.candidateClusterId) = $toId)
+RETURN {
+  from: {
+    id: coalesce(from.id, from.candidateClusterId),
+    labels: labels(from),
+    properties: properties(from)
+  },
+  relationship: {
+    type: type(r),
+    startNodeId: coalesce(startNode(r).id, startNode(r).candidateClusterId),
+    endNodeId: coalesce(endNode(r).id, endNode(r).candidateClusterId),
+    properties: properties(r)
+  },
+  to: {
+    id: coalesce(to.id, to.candidateClusterId),
+    labels: labels(to),
+    properties: properties(to)
+  }
+} AS candidate
+ORDER BY coalesce(to.id, to.candidateClusterId) ASC
+LIMIT $limit`;
+
+/** Assemble a Person 1-compatible bundle from already-read graph records. */
+export function assembleGraphReasoningEvidenceBundle(
+  input: GraphReasoningBundleAssemblerInput,
+): GraphReasoningEvidenceBundle {
+  const build = normalizeBuildContext(input.build);
+  const claimRequest = normalizeClaimRequest(input.claim);
+  if (input.path.nodes.length === 0) {
+    throw new Error("Evidence bundle path must contain at least one node");
+  }
+  const pathKey = input.pathProvenance?.pathKey ?? reasoningPathKey(input.path);
+  const pathProvenance: GraphPathProvenance = input.pathProvenance ?? {
+    pathKey,
+    ...collectFlatProvenance(input.path),
+  };
+
+  const source = selectSource(input.graph, claimRequest.sourceId);
+  const product = input.graph.nodes.find((node) => node.label === "MedicinalProduct");
+  const sourceId = stringProperty(source?.properties, "sourceId");
+  const productKey = stringProperty(product?.properties, "productKey");
+  const claimId =
+    claimRequest.claimId ??
+    `reasoning-claim:${stableHash([
+      pathKey,
+      claimRequest.medicineId,
+      claimRequest.sectionCode,
+      claimRequest.field,
+      claimRequest.value,
+      sourceId ?? "",
+    ])}`;
+  const evidenceId = `reasoning-evidence:${stableHash([claimId, pathKey, "registry_fact"])}`;
+  const claimSource = sourceFields(source?.properties, claimRequest);
+  const evidenceSource = claimSource === undefined ? undefined : { ...claimSource };
+  const claimScope =
+    claimRequest.claimScope ?? (sourceId === undefined ? undefined : claimScopeForSource(sourceId));
+  const lifecycle = lifecycleOf(product ?? input.path.nodes[0]);
+
+  const claim: EvidenceClaimInput = {
+    claimId,
+    medicineId: claimRequest.medicineId,
+    sectionCode: claimRequest.sectionCode,
+    field: claimRequest.field,
+    value: claimRequest.value,
+    ...(claimScope === undefined ? {} : { claimScope }),
+    ...(claimSource === undefined ? {} : { source: claimSource }),
+    ...(lifecycle === undefined ? {} : { lifecycle }),
+    evidence: [
+      {
+        evidenceId,
+        ...(evidenceSource === undefined ? {} : { source: evidenceSource }),
+        evidence: {
+          kind: "registry_fact",
+          graph: input.graph,
+          build: { buildId: build.buildId, artifactSha256: build.artifactSha256 },
+          ...(sourceId === undefined ? {} : { sourceId }),
+          ...(productKey === undefined ? {} : { productKey }),
+        },
+      },
+    ],
+  };
+
+  const edgeReferences = collectEdgeReferences(input.path, input.graph);
+  const evidenceItems: GraphReasoningEvidenceItem[] = [
+    { evidenceId, claimId, kind: "registry_fact", edgeReferences },
+  ];
+
+  const absence =
+    input.absence === undefined
+      ? undefined
+      : ({
+          request: input.absence.request,
+          graph: input.absence.graph,
+          buildEdgeCounts: build.edgeCounts,
+          build: { buildId: build.buildId, artifactSha256: build.artifactSha256 },
+        } satisfies MissingEvidenceDetectionInput);
+
+  return {
+    input: {
+      ...(input.question === undefined ? {} : { question: input.question }),
+      path: input.path,
+      claims: [claim],
+      ...(absence === undefined ? {} : { absence }),
+    },
+    evidenceItems,
+    pathProvenance,
+  };
+}
+
+export function createNeo4jGraphReasoningBundleReader(
+  client: Neo4jClient,
+  options: { readonly build: GraphReasoningBuildContext },
+): GraphReasoningBundleReader {
+  const build = normalizeBuildContext(options.build);
+  const pathReader = createNeo4jGraphPathReader(client);
+
+  return {
+    async readBundles(request) {
+      const paths = await pathReader.findPaths({
+        startId: request.startId,
+        ...(request.endId === undefined ? {} : { endId: request.endId }),
+        relationshipTypes: request.relationshipTypes,
+        ...(request.minHops === undefined ? {} : { minHops: request.minHops }),
+        ...(request.maxHops === undefined ? {} : { maxHops: request.maxHops }),
+        ...(request.limit === undefined ? {} : { limit: request.limit }),
+      });
+      if (paths.paths.length === 0) {
+        return {
+          bundles: [],
+          returned: paths.returned,
+          total: paths.total,
+          truncated: paths.truncated,
+          cursor: paths.cursor,
+          diagnostics: paths.diagnostics,
+        };
+      }
+
+      const absenceGraph =
+        request.absence === undefined ? undefined : await loadAbsenceGraph(client, request.absence);
+      const chainGraphs = await Promise.all(
+        paths.paths.map((path) => loadRegistryChain(client, path)),
+      );
+
+      const bundles = paths.paths.map((path, index) =>
+        assembleGraphReasoningEvidenceBundle({
+          ...(request.question === undefined ? {} : { question: request.question }),
+          path,
+          pathProvenance: paths.provenance[index],
+          graph: mergeGraphBatches(graphFromPath(path), chainGraphs[index]!),
+          build,
+          claim: request.claim,
+          ...(absenceGraph === undefined || request.absence === undefined
+            ? {}
+            : { absence: { request: request.absence, graph: absenceGraph } }),
+        }),
+      );
+
+      return {
+        bundles,
+        returned: paths.returned,
+        total: paths.total,
+        truncated: paths.truncated,
+        cursor: paths.cursor,
+        diagnostics: paths.diagnostics,
+      };
+    },
+  };
+}
+
+function normalizeBuildContext(build: GraphReasoningBuildContext): GraphReasoningBuildContext {
+  const buildId = nonEmptyString(build?.buildId);
+  const artifactSha256 = nonEmptyString(build?.artifactSha256);
+  if (!buildId || !artifactSha256 || !SHA256_HEX.test(artifactSha256)) {
+    throw new GraphReasoningBundleError(
+      "invalid_build_context",
+      "Reasoning bundles require a non-empty buildId and a lowercase SHA-256 artifact hash",
+    );
+  }
+  const edgeCounts = build.edgeCounts;
+  if (!isRecord(edgeCounts)) {
+    throw new GraphReasoningBundleError(
+      "invalid_build_context",
+      "Reasoning bundles require build edge counts",
+    );
+  }
+  return { buildId, artifactSha256, edgeCounts };
+}
+
+function normalizeClaimRequest(claim: GraphReasoningClaimRequest): GraphReasoningClaimRequest {
+  const medicineId = nonEmptyString(claim?.medicineId);
+  const sectionCode = nonEmptyString(claim?.sectionCode);
+  const field = nonEmptyString(claim?.field);
+  const value = nonEmptyString(claim?.value);
+  if (!medicineId || !sectionCode || !field || !value) {
+    throw new Error("Reasoning claim requires non-empty medicineId, sectionCode, field and value");
+  }
+  if (
+    claim.claimScope !== undefined &&
+    claim.claimScope !== "clinical" &&
+    claim.claimScope !== "registration"
+  ) {
+    throw new Error('Reasoning claim claimScope must be "clinical" or "registration"');
+  }
+  return {
+    ...(claim.claimId === undefined ? {} : { claimId: requiredPathId(claim.claimId, "claimId") }),
+    medicineId,
+    sectionCode,
+    field,
+    value,
+    ...(claim.sourceId === undefined
+      ? {}
+      : { sourceId: requiredPathId(claim.sourceId, "sourceId") }),
+    ...(claim.rowId === undefined ? {} : { rowId: requiredPathId(claim.rowId, "rowId") }),
+    ...(claim.observedAt === undefined
+      ? {}
+      : { observedAt: requiredPathId(claim.observedAt, "observedAt") }),
+    ...(claim.claimScope === undefined ? {} : { claimScope: claim.claimScope }),
+  };
+}
+
+function selectSource(
+  graph: GraphBatch,
+  requestedSourceId: string | undefined,
+): GraphNode | undefined {
+  const sources = graph.nodes
+    .filter((node) => node.label === "Source")
+    .sort((left, right) =>
+      compareText(
+        stringProperty(left.properties, "sourceId") ?? left.id,
+        stringProperty(right.properties, "sourceId") ?? right.id,
+      ),
+    );
+  if (requestedSourceId === undefined) return sources[0];
+  return sources.find(
+    (source) => stringProperty(source.properties, "sourceId") === requestedSourceId,
+  );
+}
+
+function sourceFields(
+  properties: Readonly<Record<string, unknown>> | undefined,
+  claim: GraphReasoningClaimRequest,
+): EvidenceSourceFields | undefined {
+  if (properties === undefined) {
+    if (
+      claim.sourceId === undefined &&
+      claim.rowId === undefined &&
+      claim.observedAt === undefined
+    ) {
+      return undefined;
+    }
+    return {
+      ...(claim.sourceId === undefined ? {} : { sourceId: claim.sourceId }),
+      ...(claim.rowId === undefined ? {} : { rowId: claim.rowId }),
+      ...(claim.observedAt === undefined ? {} : { observedAt: claim.observedAt }),
+    };
+  }
+
+  const sourceId = stringProperty(properties, "sourceId") ?? claim.sourceId;
+  const sourceName = stringProperty(properties, "name");
+  const rawLevel = properties.authorityLevel;
+  const authorityLevel =
+    typeof rawLevel === "number" && Number.isFinite(rawLevel) ? rawLevel : undefined;
+  return {
+    ...(sourceId === undefined ? {} : { sourceId }),
+    ...(sourceName === undefined ? {} : { sourceName }),
+    ...(authorityLevel === undefined ? {} : { authorityLevel }),
+    ...(claim.rowId === undefined ? {} : { rowId: claim.rowId }),
+    ...(claim.observedAt === undefined ? {} : { observedAt: claim.observedAt }),
+  };
+}
+
+function lifecycleOf(node: GraphNode | undefined): Readonly<Record<string, string>> | undefined {
+  if (node === undefined) return undefined;
+  const publicationState = stringProperty(node.properties, "publicationState");
+  const reviewState = stringProperty(node.properties, "reviewState");
+  const observationState = stringProperty(node.properties, "observationState");
+  if (!publicationState || !reviewState || !observationState) return undefined;
+  return { publicationState, reviewState, observationState };
+}
+
+function collectEdgeReferences(
+  path: ReasoningGraphPath,
+  graph: GraphBatch,
+): readonly GraphReasoningEdgeReference[] {
+  const byKey = new Map<string, GraphReasoningEdgeReference>();
+  for (const [index, edge] of path.edges.entries()) {
+    const current = path.nodes[index]!.id;
+    const next = path.nodes[index + 1]!.id;
+    if (
+      (edge.from !== current || edge.to !== next) &&
+      (edge.from !== next || edge.to !== current)
+    ) {
+      throw new Error(`Evidence bundle path edge ${edge.type} is not connected`);
+    }
+    const direction: GraphPathDirection =
+      edge.from === current && edge.to === next ? "forward" : "reverse";
+    const reference = { type: edge.type, from: edge.from, to: edge.to, direction };
+    byKey.set(edgeReferenceKey(reference), reference);
+  }
+  for (const edge of graph.edges) {
+    const reference: GraphReasoningEdgeReference = {
+      type: edge.type,
+      from: edge.from,
+      to: edge.to,
+      direction: "forward",
+    };
+    const key = edgeReferenceKey(reference);
+    if (!byKey.has(key)) byKey.set(key, reference);
+  }
+  return [...byKey.values()].sort((left, right) =>
+    compareText(edgeReferenceKey(left), edgeReferenceKey(right)),
+  );
+}
+
+function edgeReferenceKey(reference: GraphReasoningEdgeReference): string {
+  return `${reference.type}\u0000${reference.from}\u0000${reference.to}\u0000${reference.direction}`;
+}
+
+function collectFlatProvenance(path: ReasoningGraphPath): Omit<GraphPathProvenance, "pathKey"> {
+  const buildIds = new Set<string>();
+  const updatedAts = new Set<string>();
+  const sourceIds = new Set<string>();
+  const artifactIds = new Set<string>();
+  for (const properties of [
+    ...path.nodes.map((node) => node.properties),
+    ...path.edges.map((edge) => edge.properties),
+  ]) {
+    addStringValues(buildIds, properties, "buildId", "buildIds");
+    addStringValues(updatedAts, properties, "updatedAt", "updatedAts");
+    addStringValues(sourceIds, properties, "sourceId", "sourceIds");
+    addStringValues(artifactIds, properties, "artifactId", "artifactIds");
+  }
+  return {
+    buildIds: [...buildIds].sort(compareText),
+    updatedAts: [...updatedAts].sort(compareText),
+    sourceIds: [...sourceIds].sort(compareText),
+    artifactIds: [...artifactIds].sort(compareText),
+  };
+}
+
+function graphFromPath(path: ReasoningGraphPath): GraphBatch {
+  return { nodes: [...path.nodes], edges: [...path.edges] };
+}
+
+function mergeGraphBatches(...batches: readonly GraphBatch[]): GraphBatch {
+  const nodes = new Map<string, GraphNode>();
+  const edges = new Map<string, GraphEdge>();
+  for (const batch of batches) {
+    for (const node of batch.nodes) if (!nodes.has(node.id)) nodes.set(node.id, node);
+    for (const edge of batch.edges) {
+      const key = `${edge.type}|${edge.from}|${edge.to}`;
+      if (!edges.has(key)) edges.set(key, edge);
+    }
+  }
+  return { nodes: [...nodes.values()], edges: [...edges.values()] };
+}
+
+async function loadRegistryChain(
+  client: Neo4jClient,
+  path: ReasoningGraphPath,
+): Promise<GraphBatch> {
+  const productIds = path.nodes
+    .filter((node) => node.label === "MedicinalProduct")
+    .map((node) => node.id)
+    .sort(compareText);
+  if (productIds.length === 0) return { nodes: [], edges: [] };
+
+  const rows = await client.query(REGISTRY_CHAIN_QUERY, {
+    productIds,
+    limit: REGISTRY_CHAIN_LIMIT + 1,
+    ...publishedParameters(),
+  });
+  if (rows.length > REGISTRY_CHAIN_LIMIT) {
+    throw new GraphReasoningBundleError(
+      "registry_chain_truncated",
+      "Registry evidence chain exceeded its bounded read",
+    );
+  }
+
+  const nodes = new Map<string, GraphNode>();
+  const edges = new Map<string, GraphEdge>();
+  for (const row of rows) {
+    if (!isRecord(row.chain)) continue;
+    const product = parseReasoningNode(row.chain.product);
+    const relationship = parseReasoningEdge(row.chain.relationship);
+    const source = parseReasoningNode(row.chain.source);
+    if (!product || !relationship || !source) continue;
+    nodes.set(product.id, product);
+    nodes.set(source.id, source);
+    edges.set(`${relationship.type}|${relationship.from}|${relationship.to}`, {
+      type: relationship.type,
+      from: relationship.from,
+      to: relationship.to,
+      fromLabel: product.label,
+      toLabel: source.label,
+      properties: relationship.properties,
+    });
+  }
+  return { nodes: [...nodes.values()], edges: [...edges.values()] };
+}
+
+async function loadAbsenceGraph(
+  client: Neo4jClient,
+  request: MissingEvidenceRequest,
+): Promise<GraphBatch> {
+  const edgeType = request.edgeType;
+  if (!isGraphEdgeType(edgeType)) {
+    throw new Error(`Unknown kg-v1 relationship type: ${String(edgeType)}`);
+  }
+  const fromId = requiredPathId(request.from, "absence.from");
+  const toId = request.to === undefined ? null : requiredPathId(request.to, "absence.to");
+
+  const rows = await client.query(ABSENCE_CANDIDATE_QUERY, {
+    edgeType,
+    fromId,
+    toId,
+    limit: ABSENCE_CANDIDATE_LIMIT + 1,
+  });
+  if (rows.length > ABSENCE_CANDIDATE_LIMIT) {
+    throw new GraphReasoningBundleError(
+      "absence_candidates_truncated",
+      `Absence check for ${edgeType} exceeded ${ABSENCE_CANDIDATE_LIMIT} candidates`,
+    );
+  }
+
+  const nodes = new Map<string, GraphNode>();
+  const edges = new Map<string, GraphEdge>();
+  for (const row of rows) {
+    if (!isRecord(row.candidate)) continue;
+    const from = parseReasoningNode(row.candidate.from, false);
+    const relationship = parseReasoningEdge(row.candidate.relationship, false);
+    const to = parseReasoningNode(row.candidate.to, false);
+    if (!from || !relationship || !to) continue;
+    nodes.set(from.id, from);
+    nodes.set(to.id, to);
+    edges.set(`${relationship.type}|${relationship.from}|${relationship.to}`, {
+      type: relationship.type,
+      from: relationship.from,
+      to: relationship.to,
+      fromLabel: from.label,
+      toLabel: to.label,
+      properties: relationship.properties,
+    });
+  }
+  return { nodes: [...nodes.values()], edges: [...edges.values()] };
+}
+
+function stringProperty(
+  properties: Readonly<Record<string, unknown>> | undefined,
+  key: string,
+): string | undefined {
+  if (!properties) return undefined;
+  const value = properties[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function stableHash(parts: readonly string[]): string {
+  return createHash("sha256").update(parts.join("\u0000"), "utf8").digest("hex");
+}
