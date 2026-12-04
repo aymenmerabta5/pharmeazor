@@ -42,10 +42,7 @@
     "retrieval_config_hash": "e55cd0434a82fea18ee67e0dde9d69264c3af9c0fad36ef038dd9d982fa09692",
     "retrieval_trace_hash": "9fc3535b7ff9f2104fd9712bad50b43f3f9a3e5519c3b87def2a81a169951bfc"
   },
-  "superseded_runs": [
-    "raw-20261122-161936-esgy4s",
-    "oracle-20261122-162607-ergtb5"
-  ],
+  "superseded_runs": ["raw-20261122-161936-esgy4s", "oracle-20261122-162607-ergtb5"],
   "runs": {
     "raw": {
       "run_id": "raw-20261123-174647-amkm5t",
