@@ -364,8 +364,17 @@ export interface GraphPathReadResult {
   readonly paths: readonly ReasoningGraphPath[];
   /** Build identity and source provenance for each returned path. */
   readonly provenance: readonly GraphPathProvenance[];
+  /** Number of paths returned in this page. */
+  readonly returned: number;
+  /**
+   * Exact number of valid matching paths when the read is complete.
+   * Null when the read is truncated: a bounded read never claims a total.
+   */
+  readonly total: number | null;
   /** True when another path may exist beyond the requested limit. */
   readonly truncated: boolean;
+  /** Deterministic continuation key (the last returned path key), or null. */
+  readonly cursor: string | null;
 }
 
 /**
@@ -476,10 +485,18 @@ export function createNeo4jGraphPathReader(client: Neo4jClient): GraphPathReader
       const entries = [...byKey.values()].sort((left, right) =>
         compareReasoningPaths(left.path, right.path),
       );
+      const truncated = anyBranchMore || entries.length > limit;
+      const selected = entries.slice(0, limit);
       return {
-        paths: entries.slice(0, limit).map((entry) => entry.path),
-        provenance: entries.slice(0, limit).map((entry) => entry.provenance),
-        truncated: anyBranchMore || entries.length > limit,
+        paths: selected.map((entry) => entry.path),
+        provenance: selected.map((entry) => entry.provenance),
+        returned: selected.length,
+        total: truncated ? null : entries.length,
+        truncated,
+        cursor:
+          truncated && selected.length > 0
+            ? selected[selected.length - 1]!.provenance.pathKey
+            : null,
       };
     },
   };
@@ -903,7 +920,10 @@ export interface GraphReasoningBundleReadRequest {
 
 export interface GraphReasoningBundleReadResult {
   readonly bundles: readonly GraphReasoningEvidenceBundle[];
+  readonly returned: number;
+  readonly total: number | null;
   readonly truncated: boolean;
+  readonly cursor: string | null;
 }
 
 export interface GraphReasoningBundleReader {
@@ -1089,7 +1109,13 @@ export function createNeo4jGraphReasoningBundleReader(
         ...(request.limit === undefined ? {} : { limit: request.limit }),
       });
       if (paths.paths.length === 0) {
-        return { bundles: [], truncated: paths.truncated };
+        return {
+          bundles: [],
+          returned: paths.returned,
+          total: paths.total,
+          truncated: paths.truncated,
+          cursor: paths.cursor,
+        };
       }
 
       const absenceGraph =
@@ -1112,7 +1138,13 @@ export function createNeo4jGraphReasoningBundleReader(
         }),
       );
 
-      return { bundles, truncated: paths.truncated };
+      return {
+        bundles,
+        returned: paths.returned,
+        total: paths.total,
+        truncated: paths.truncated,
+        cursor: paths.cursor,
+      };
     },
   };
 }

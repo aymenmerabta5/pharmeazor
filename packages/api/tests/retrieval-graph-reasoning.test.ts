@@ -491,6 +491,9 @@ describe("graph reasoning path reader", () => {
 
     expect(client.calls[0]?.statements).toHaveLength(2);
     expect(result.truncated).toBe(false);
+    expect(result.returned).toBe(1);
+    expect(result.total).toBe(1);
+    expect(result.cursor).toBeNull();
     expect(result.paths).toHaveLength(1);
     expect(result.paths[0]?.nodes.map((node) => node.id)).toEqual([
       "product:1",
@@ -822,6 +825,52 @@ describe("graph reasoning path reader", () => {
 
     expect(result.paths).toHaveLength(2);
     expect(result.truncated).toBe(true);
+    expect(result.returned).toBe(2);
+    expect(result.total).toBeNull();
+    expect(typeof result.cursor).toBe("string");
+    expect(result.cursor?.length).toBeGreaterThan(0);
+  });
+
+  it("publishes a deterministic continuation cursor for a truncated read", async () => {
+    const substanceA = rawReasoningNode(
+      "substance:a",
+      "Substance",
+      substanceProperties("substance:a", "Acide"),
+    );
+    const substanceB = rawReasoningNode(
+      "substance:b",
+      "Substance",
+      substanceProperties("substance:b", "Base"),
+    );
+    const rows = [
+      pathRow(
+        [PRODUCT, substanceA],
+        [rawReasoningEdge("CONTAINS_SUBSTANCE", "product:1", "substance:a")],
+      ),
+      pathRow(
+        [PRODUCT, substanceB],
+        [rawReasoningEdge("CONTAINS_SUBSTANCE", "product:1", "substance:b")],
+      ),
+    ];
+    const request = {
+      startId: "product:1",
+      relationshipTypes: ["CONTAINS_SUBSTANCE"],
+      maxHops: 1,
+      limit: 1,
+    } as const;
+
+    const first = await findPaths(request, (statement) =>
+      statement.includes("<-[r1") ? [] : rows,
+    );
+    const second = await findPaths(request, (statement) =>
+      statement.includes("<-[r1") ? [] : rows,
+    );
+
+    expect(first.result.returned).toBe(1);
+    expect(first.result.total).toBeNull();
+    expect(first.result.truncated).toBe(true);
+    expect(second.result).toEqual(first.result);
+    expect(second.result.cursor).toBe(first.result.cursor);
   });
 
   it("preserves complete properties on every returned node and edge", async () => {
@@ -855,7 +904,14 @@ describe("graph reasoning path reader", () => {
       () => [],
     );
 
-    expect(result).toEqual({ paths: [], provenance: [], truncated: false });
+    expect(result).toEqual({
+      paths: [],
+      provenance: [],
+      returned: 0,
+      total: 0,
+      truncated: false,
+      cursor: null,
+    });
   });
 
   it("is deterministic across repeated reads", async () => {
@@ -1199,7 +1255,10 @@ describe("graph reasoning evidence bundle", () => {
     });
 
     expect(result.bundles).toHaveLength(1);
+    expect(result.returned).toBe(1);
+    expect(result.total).toBe(1);
     expect(result.truncated).toBe(false);
+    expect(result.cursor).toBeNull();
     const bundle = result.bundles[0]!;
     expect(bundle.input.claims[0]?.source).toMatchObject({
       sourceId: "SRC_ANPP_RCP",
@@ -1231,7 +1290,13 @@ describe("graph reasoning evidence bundle", () => {
       claim: CLAIM_REQUEST,
     });
 
-    expect(result).toEqual({ bundles: [], truncated: false });
+    expect(result).toEqual({
+      bundles: [],
+      returned: 0,
+      total: 0,
+      truncated: false,
+      cursor: null,
+    });
     expect(client.queries).toHaveLength(0);
   });
 
