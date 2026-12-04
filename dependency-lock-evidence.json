@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-03T16:46:48.457Z",
-  "lockSha256": "0cfa481cb0372a2b538459fee96e4d9084fda45bb2dc07691053578d889f5411",
+  "auditedAt": "2026-12-04T17:02:05.350Z",
+  "lockSha256": "d25bd206dc7005b783e7887a1af396d75e38696a97f4c4b4edc3459606ed242a",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -4651,9 +4651,9 @@
     },
     {
       "package": "dompurify",
-      "version": "3.4.18",
-      "publishedAt": "2026-11-14T14:18:25.242Z",
-      "integrity": "sha512-ofe3wI/uNm68HInABYFJYqQxRw1EaKAjNdrFVKqjUY+UZurvNd2L/HuQe097s/4RivWiZyP6tT7aoT8atjfhwg=="
+      "version": "3.5.0",
+      "publishedAt": "2026-11-22T14:32:04.961Z",
+      "integrity": "sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw=="
     },
     {
       "package": "domutils",

@@ -8,9 +8,8 @@ const policy = {
     { package: "image-size", id: "GHSA-w3rx-r6r6-pgpr" },
     { package: "image-size", id: "GHSA-5p2g-fcmc-qvqq" },
     { package: "braces", id: "GHSA-vfj7-8cjw-p6xm" },
-    { package: "node-forge", id: "GHSA-86w9-cpqp-85rv" },
   ],
-  protectedPackageVersions: { "image-size": "1.2.1", braces: "3.0.3", "node-forge": "1.4.0" },
+  protectedPackageVersions: { "image-size": "1.2.1", braces: "3.0.3" },
 };
 const usage =
   "Usage: bun scripts/security-dependencies.cjs <audit|fix|install> [--json] [--dry-run] [--bootstrap (install only)]";
