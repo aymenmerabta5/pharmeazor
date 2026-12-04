@@ -19,6 +19,7 @@ import {
   type ReasoningRegistryFactEvidence,
   type ReasoningTextSpanEvidence,
 } from "@repo/modules/retrieval";
+import { readSyntheticScenarioFixture } from "./reasoning-synthetic-fixtures";
 
 /**
  * The build identity recorded in the reasoning-scenario manifest
@@ -549,6 +550,55 @@ describe("auditReasoningEvidenceClaims — incomplete evidence (R-08)", () => {
 });
 
 describe("auditReasoningEvidenceClaims — conflicting evidence (R-12)", () => {
+  it("executes the RS-05 synthetic fixture without selecting a winner", async () => {
+    const fixture = await readSyntheticScenarioFixture("RS-05");
+    expect(fixture.synthetic).toBe(true);
+    expect(fixture.expected_verdict).toBe("conflict");
+    expect(fixture.claims).toHaveLength(2);
+    if (!fixture.claims) return;
+
+    const claims: EvidenceClaimInput[] = fixture.claims.map((claim) => ({
+      claimId: claim.claim_id,
+      medicineId: claim.subject,
+      sectionCode: "registration",
+      field: claim.field,
+      value: claim.value,
+      source: {
+        sourceId: claim.source_id,
+        sourceName: claim.source_id,
+        authorityLevel: claim.authority_level,
+        rowId: claim.row_reference,
+      },
+      lifecycle: {
+        publicationState: claim.gate.publicationState,
+        reviewState: claim.gate.reviewState,
+        observationState: claim.gate.observationState,
+      },
+      evidence: [
+        {
+          evidenceId: `ev:${claim.claim_id}`,
+          source: {
+            sourceId: claim.source_id,
+            authorityLevel: claim.authority_level,
+            rowId: claim.row_reference,
+          },
+          evidence: registryEvidence(claim.source_id, claim.authority_level),
+        },
+      ],
+    }));
+    const result = auditReasoningEvidenceClaims(claims);
+    const conflict = result.conflicts[0];
+
+    expect(result.valid).toBe(true);
+    expect(result.counts.conflicts).toBe(1);
+    expect(conflict?.values).toEqual(["registered", "withdrawn"]);
+    expect(conflict?.winner).toBeNull();
+    expect(conflict?.resolution).toBeNull();
+    expect(conflict?.claims.map((claim) => claim.claimId)).toEqual(
+      fixture.claims.map((claim) => claim.claim_id),
+    );
+  });
+
   it("reports the RS-05 disagreement as V-07 with both claims and no winner", () => {
     const registered = claimFixture();
     const withdrawn = conflictingClaim();

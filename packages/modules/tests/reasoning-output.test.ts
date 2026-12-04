@@ -9,6 +9,7 @@ import {
   validateReasoningOutput,
   type GraphNodeFact,
 } from "@repo/modules/retrieval";
+import { readSyntheticScenarioFixture } from "./reasoning-synthetic-fixtures";
 
 import {
   ALLOWED_URL,
@@ -26,6 +27,40 @@ import {
 const supported = validateEvidenceBundle(validBundle());
 
 describe("reasoning model output", () => {
+  it("executes the RS-12 synthetic output and rejects its real-but-unretrieved citation", async () => {
+    const fixture = await readSyntheticScenarioFixture("RS-12");
+    expect(fixture.synthetic).toBe(true);
+    expect(fixture.evidence_bundle?.map((item) => item.bundle_id)).toEqual([
+      "E1",
+      "E2",
+      "E3",
+      "E4",
+      "E5",
+      "E6",
+    ]);
+    expect(fixture.llm_output).toBeDefined();
+    expect(fixture.invalid_citations).toEqual(["class:N02BE01"]);
+    if (!fixture.llm_output) return;
+
+    const fixtureCitationMap = new Map([
+      ["E3", `node:${PRODUCT_ID}`],
+      ["E4", `edge:CONTAINS_SUBSTANCE:${PRODUCT_ID}:${SUBSTANCE_ID}`],
+      ["E5", `node:${SUBSTANCE_ID}`],
+    ]);
+    const citations = fixture.llm_output.citations.map(
+      (citation) => fixtureCitationMap.get(citation) ?? citation,
+    );
+    const result = validateReasoningOutput(
+      { ...validModelOutput(), answer: fixture.llm_output.text, citations },
+      supported,
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe(fixture.expected_fallback_reason);
+    expect(result.invalidCitations).toEqual(fixture.invalid_citations);
+  });
+
   it("accepts a complete structured answer whose citations are in the bundle", () => {
     const result = validateReasoningOutput(validModelOutput(), supported);
 

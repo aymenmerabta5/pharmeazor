@@ -708,7 +708,7 @@ function normalizeRelationshipTypes(values: readonly GraphEdgeType[]): readonly 
   const types = new Set<GraphEdgeType>();
   for (const value of values) {
     if (typeof value !== "string" || !KNOWN_EDGE_TYPE_SET.has(value) || !isGraphEdgeType(value)) {
-      throw new Error(`Unknown kg-v1 relationship type: ${String(value)}`);
+      throw new GraphReasoningPatternError(`Unknown kg-v1 relationship type: ${String(value)}`);
     }
     types.add(value);
   }

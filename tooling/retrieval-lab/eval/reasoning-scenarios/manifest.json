@@ -278,7 +278,42 @@
         }
       ],
       "pending_checks": [
-        "End-to-end scenario-level forbidden-behavior checks that consume the scenario records and synthetic-fixtures.json remain pending; component invariants are recorded separately in component_test_review."
+        "Full scenario-service forbidden-behavior checks remain pending; focused offline fixture-driven module and adapter checks cover RS-05, RS-06, and RS-12."
+      ]
+    },
+    "scenario_fixture_execution": {
+      "status": "executed_offline_mocked",
+      "scope": "Focused fixture-driven validation of the synthetic RS-05, RS-06, and RS-12 behaviors. No fixture is published or sent to a live graph.",
+      "test_runs": [
+        {
+          "files": [
+            "packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts",
+            "packages/modules/tests/retrieval-reasoning-path-validation.test.ts",
+            "packages/modules/tests/reasoning-output.test.ts"
+          ],
+          "command": "bun --conditions=react-server test packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts packages/modules/tests/retrieval-reasoning-path-validation.test.ts packages/modules/tests/reasoning-output.test.ts",
+          "result": "97 passed, 0 failed",
+          "fixtures": [
+            "RS-05 conflict retains both claims and selects no winner.",
+            "RS-06 unpublished CLASSIFIED_AS edge fails the publication gate.",
+            "RS-12 out-of-bundle citation is rejected."
+          ]
+        },
+        {
+          "files": [
+            "packages/api/tests/retrieval-graph-reasoning.test.ts",
+            "packages/api/src/adapters/retrieval/graph-reasoning.ts"
+          ],
+          "command": "Set-Location packages/api; bun --conditions=react-server test --preload ../../scripts/test-env.ts tests/retrieval-graph-reasoning.test.ts",
+          "result": "55 passed, 0 failed",
+          "fixtures": [
+            "RS-06 TREATS relationship returns edge_type_not_allowed without a Neo4j query."
+          ]
+        }
+      ],
+      "not_covered": [
+        "These checks do not run the full scenario service or model pipeline.",
+        "Live candidate-set completeness, pagination, and Neo4j behavior remain unverified."
       ]
     },
     "component_test_review": {
@@ -324,10 +359,10 @@
         "RS-12 component behavior: an out-of-bundle citation is rejected and deterministic fallback does not repeat the rejected model prose."
       ],
       "not_covered": [
-        "The synthetic-fixtures.json records are not loaded by these tests; scenario-level fixture execution and output assertions remain pending.",
+        "The focused scenario_fixture_execution checks do not cover every forbidden behavior or the end-to-end service path.",
         "RS-07 live Neo4j behavior and full scenario-pipeline integration remain unverified; the adapter test uses mocked rows.",
         "The API reasoning-service test was not part of a successful test run; service-level integration remains unverified.",
-        "The owner override promoted all scenario review_status fields despite the recorded peer-signoff, scenario-test, and latest-live-artifact gaps; those gaps remain unresolved."
+        "The owner override predates these focused fixture checks; peer sign-offs, full scenario-service tests, and latest-live-artifact verification remain unresolved."
       ]
     },
     "person_4_label_semantics_review": {
@@ -470,7 +505,7 @@
   "scoring_contract": {
     "status": "defined_not_enabled",
     "enabled": false,
-    "disable_reason": "Benchmark scoring remains disabled because source-derived scenario data is not live-verified and scenario-level fixture/integration checks remain outstanding. The separate owner-directed 1/1 mocked RS-07 diagnostic does not enable benchmark scoring.",
+    "disable_reason": "Benchmark scoring remains disabled because source-derived scenario data is not live-verified and full scenario-service/integration checks remain outstanding. The separate owner-directed 1/1 mocked RS-07 diagnostic does not enable benchmark scoring.",
     "label_source": "packages/contracts/src/reasoning.ts",
     "surfaces": {
       "verdict": "ReasoningConclusion.verdict from packages/modules/src/retrieval/reasoning/conclusion.ts",
@@ -724,10 +759,10 @@
     "The verifier checks artifact facts and label vocabulary; the owner override approves expected labels but does not establish that every runtime behavior was exercised or peer-reviewed.",
     "The local sample uses the nomenclature catalogue only. The pinned scenario artifact records 290 MED001 products; the separate 2026-12-04 live probe build records 307, so counts must remain tied to their build identities.",
     "The live graph has 343 Document nodes and 343 PUBLISHED_BY edges; MENTIONS remains 0 because extracted mentions are approval-gated.",
-    "The synthetic fixtures are descriptions, not executable fixtures.",
+    "Synthetic fixtures are executable in focused offline module/API tests, but not through the full scenario service or live graph.",
     "supported_truncated, ambiguous_entity, and multi_membership are implemented at the adapter-result surface; the deterministic conclusion engine does not assign V-02, V-04, or V-06. ambiguous_dossier, no_meaningful_path and unverified_evidence have no emitter and are not eligible for benchmark scoring.",
     "invalid_citation is a fallback reason, not a final verdict; the fallback verdict is evidence_only or insufficient_evidence.",
-    "Direction and depth decisions are recorded in decision_record; scenario-level behavior execution remains pending.",
+    "Direction and depth decisions are recorded in decision_record; full scenario-service execution remains pending.",
     "The benchmark scoring contract is defined but disabled; RS-07 has a separate owner-directed 1/1 mocked diagnostic pass, not a benchmark score. No aggregate scores, pass rates, or baselines are reported."
   ]
 }

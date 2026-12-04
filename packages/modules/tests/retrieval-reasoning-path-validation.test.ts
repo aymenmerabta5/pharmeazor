@@ -11,6 +11,7 @@ import {
   type GraphNodeLabel,
   type GraphPropertyValue,
 } from "@repo/modules/retrieval";
+import { readSyntheticScenarioFixture } from "./reasoning-synthetic-fixtures";
 
 function node(
   label: GraphNodeLabel,
@@ -97,6 +98,39 @@ const authorizationHolder = edge("AUTHORIZATION_HOLDER", product, organization);
 const publishedBy = edge("PUBLISHED_BY", document, source);
 
 describe("reasoning path validation", () => {
+  it("executes the RS-06 unpublished-edge fixture through the publication gate", async () => {
+    const fixture = await readSyntheticScenarioFixture("RS-06");
+    expect(fixture.synthetic).toBe(true);
+    expect(fixture.edges).toHaveLength(2);
+    if (!fixture.edges) return;
+
+    const unpublished = fixture.edges.find((candidate) => candidate.type === "CLASSIFIED_AS");
+    expect(unpublished).toBeDefined();
+    if (!unpublished) return;
+
+    const sourceProduct = node("MedicinalProduct", unpublished.from, {
+      productKey: "9dd946c406011ef80453dcbcbbedaec7",
+      registrationNumber: "112/22 A 001/98",
+      brand: "ACTIFED",
+      dosage: "2,5MG/50MG/300MG",
+      registrationStatus: "registered",
+      medicineIds: ["MED001"],
+    });
+    const targetClass = node("TherapeuticClass", unpublished.to, { code: "N02BE01" });
+    const classifiedAs = edge("CLASSIFIED_AS", sourceProduct, targetClass, {
+      ...unpublished.gate,
+    });
+    const result = validateReasoningPath({
+      nodes: [sourceProduct, targetClass],
+      edges: [classifiedAs],
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.failure?.code).toBe(unpublished.expected_gate_decision);
+    expect(result.failure?.verdict).toBe(fixture.expected_verdicts?.[0]);
+    expect(result.steps).toEqual([]);
+  });
+
   it("accepts a valid direct forward path and preserves the original graph records", () => {
     const path = { nodes: [product, substance], edges: [containsSubstance] };
     const result = validateReasoningPath(path);

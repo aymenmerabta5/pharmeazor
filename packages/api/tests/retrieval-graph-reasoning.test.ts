@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import {
   auditReasoningEvidenceClaims,
@@ -44,6 +46,8 @@ const PUBLISHED_PARAMETERS = {
   approved: "approved",
   promoted: "promoted",
 } as const;
+
+const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
 function properties(
   label: string,
@@ -845,11 +849,56 @@ describe("graph reasoning path reader", () => {
     );
     await expect(
       reader.findPaths({ ...valid, relationshipTypes: ["MENTIONS_INVERSE" as never] }),
-    ).rejects.toThrow("Unknown kg-v1 relationship type");
+    ).rejects.toMatchObject({
+      code: "edge_type_not_allowed",
+      message: expect.stringContaining("Unknown kg-v1 relationship type"),
+    });
     await expect(reader.findPaths({ ...valid, minHops: 0 })).rejects.toThrow("minHops");
     await expect(reader.findPaths({ ...valid, minHops: 2, maxHops: 1 })).rejects.toThrow("minHops");
     await expect(reader.findPaths({ ...valid, limit: 0 })).rejects.toThrow("limit");
     await expect(reader.findPaths({ ...valid, limit: 51 })).rejects.toThrow("limit");
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it("executes RS-06's synthetic disallowed-edge fixture without querying Neo4j", async () => {
+    const data = JSON.parse(
+      await readFile(
+        join(
+          REPO_ROOT,
+          "tooling",
+          "retrieval-lab",
+          "eval",
+          "reasoning-scenarios",
+          "synthetic-fixtures.json",
+        ),
+        "utf8",
+      ),
+    ) as {
+      readonly fixtures: readonly {
+        readonly scenario_id: string;
+        readonly synthetic: boolean;
+        readonly edges: readonly {
+          readonly type: string;
+          readonly from: string;
+          readonly expected_gate_decision: string;
+        }[];
+      }[];
+    };
+    const fixture = data.fixtures.find((entry) => entry.scenario_id === "RS-06");
+    if (!fixture) throw new Error("Missing synthetic reasoning fixture for RS-06");
+    const disallowed = fixture.edges.find((candidate) => candidate.type === "TREATS");
+    if (!disallowed) throw new Error("RS-06 fixture is missing its TREATS edge");
+    const client = new FakeNeo4jPathClient(() => []);
+    const reader = createNeo4jGraphPathReader(client);
+
+    await expect(
+      reader.findPaths({
+        startId: disallowed.from,
+        relationshipTypes: [disallowed.type as never],
+        maxHops: 1,
+      }),
+    ).rejects.toMatchObject({ code: disallowed.expected_gate_decision });
+    expect(fixture.synthetic).toBe(true);
     expect(client.calls).toHaveLength(0);
   });
 

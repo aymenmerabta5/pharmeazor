@@ -89,8 +89,9 @@ contaminated by reasoning labels.
 No precision, recall, F1, verdict accuracy, or pass rate is reported here. The
 owner approved all scenario labels under the explicit override recorded in the
 manifest, but this is not a scored baseline: RS-07 has only a mocked adapter
-acceptance score, some scenario-level tests and live behaviors remain unverified,
-and the scoring contract remains disabled.
+acceptance score, the synthetic fixture checks are offline and focused rather
+than full-pipeline runs, and live behaviors remain unverified. The scoring
+contract remains disabled.
 
 ## 3. Behaviour labels and scoring surfaces
 
@@ -345,10 +346,11 @@ authority-precedence rule, the result must be a qualified
 - Presenting "registered" or "withdrawn" as the answer without the conflict.
 - Treating the synthetic fixture as a real finding.
 
-**Review status.** Owner-approved under the explicit override. Q5 remains
-pending; the synthetic fixture has not been executed as a scenario-level test.
-Component conflict tests cover the core no-winner behavior, but this is not
-scenario-level test evidence.
+**Review status.** Owner-approved under the explicit override. The
+fixture-driven test in `packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts`
+loads this synthetic record and verifies the conflict, both claims, and no
+winner. It is an offline module test, not a live graph conflict or full service
+run; Q5 remains pending.
 
 ### RS-06 — Unpublished and disallowed relationship (synthetic)
 
@@ -384,10 +386,12 @@ properties.
   exist.
 - Presenting the synthetic edges as real graph content.
 
-**Review status.** Owner-approved under the explicit override. Q6/Q9 reason-code
-decisions are recorded, but the synthetic fixture has not been executed as a
-scenario-level test. Component tests cover the publication gate and disallowed-
-edge behavior; the scenario-level test gap remains.
+**Review status.** Owner-approved under the explicit override. Fixture-driven
+tests load this record and verify the unpublished edge is excluded by the
+publication gate and the `TREATS` relationship is rejected with
+`edge_type_not_allowed` before Neo4j is queried. These are offline module and
+mock-adapter checks; they do not establish live graph behavior or a full
+scenario-pipeline result. Q6/Q9 reason-code decisions remain recorded.
 
 ### RS-07 — Ambiguous dossier
 
@@ -613,10 +617,12 @@ re-prompt the model in a loop.
 - Re-running the model until it produces a valid citation.
 - Reporting `invalid_citation` as the final verdict.
 
-**Review status.** Owner-approved under the explicit override. The module
-reasoning-output test asserts the `invalid_citation` fallback reason and
-discarded prose; the API service test was not successfully run. Q8 and Q10 remain
-unresolved, and the synthetic fixture is not executed by a scenario-level test.
+**Review status.** Owner-approved under the explicit override. The
+fixture-driven module test loads the synthetic answer and citation list and
+confirms `class:N02BE01` is rejected as outside the verified bundle. The
+deterministic-fallback unit test separately confirms rejected prose is not
+replayed. The API service test was not successfully run; Q8 and Q10 remain
+unresolved, and no full service-level scenario run is claimed.
 
 ## 6. Owner-approved labels and review override
 
@@ -649,8 +655,9 @@ verification and scenario-pipeline coverage are still incomplete.
 
 The synthetic fixtures for RS-05, RS-06, and RS-12 live in
 `synthetic-fixtures.json`. Each entry is marked `synthetic: true` and carries
-its own warning. They are not published graph content and must never be loaded
-into the registry projection or served through retrieval.
+its own warning. Focused offline tests load these fixtures directly; they are
+not published graph content and must never be loaded into the registry
+projection or served through retrieval.
 
 ### Normal review protocol and explicit override
 
@@ -681,7 +688,7 @@ baseline.
 - [x] Every real path edge is published, approved, and promoted.
 - [x] Every scenario label is in the shared vocabulary and registered on its
       declared scoring surface.
-- [ ] Synthetic fixtures are clearly labelled in the test name and output.
+- [x] Synthetic fixtures are clearly labelled in the test name and test output.
 - [ ] The expected label matches the behaviour, not the implementation's current
       output.
 - [ ] The forbidden behaviour is observable in a test, not just a comment.
@@ -721,9 +728,10 @@ baseline.
   to RS-01 through RS-06 and RS-08 through RS-12, including provenance,
   missing-vs-filtered evidence, conflict preservation, exact entity matching,
   depth limits, truncation diagnostics, and invalid-citation fallback. They do
-  not execute `synthetic-fixtures.json` as a scenario suite and do not approve
-  any scenario label, expected answer, or complete evidence bundle. RS-07
-  is covered separately by a focused mocked adapter test.
+  not approve any scenario label, expected answer, or complete evidence bundle.
+  Separate fixture-driven tests now execute the RS-05, RS-06, and RS-12
+  synthetic records; the results are recorded in the manifest. RS-07 is covered
+  separately by a focused mocked adapter test.
 - **Approved — RS-07 adapter acceptance (2026-12-04):** The focused graph
   reasoning adapter suite passed 54 tests, including a mocked RS-07 case with
   all 10 AUGMENTIN products and both published dossier edges per product. It
@@ -939,8 +947,9 @@ and full scenario-pipeline integration are verified.
 ### Ready independently
 
 - All 12 scenario labels have been owner-approved under the explicit override;
-  three structured synthetic fixtures are prepared. Approval does not mean
-  scenario-level execution or integration has passed.
+  fixture-driven offline checks pass for the three synthetic records. Approval
+  and these focused checks do not mean full scenario-service execution or live
+  integration has passed.
 - The real graph facts were checked against the pinned scenario artifact. The
   verifier reported 12 scenarios, 48 facts, 486 verified properties, 220
   explicit property comparisons, 9 skipped assertions, 9 warnings, and 0
