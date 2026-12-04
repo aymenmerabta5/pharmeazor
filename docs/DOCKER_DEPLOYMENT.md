@@ -102,6 +102,21 @@ operation. Graph population remains approval-gated and is not run by Compose.
 contract. Point `NEO4J_HTTP_URL` at an externally managed Neo4j 5 instance in
 production.
 
+## Team database sync
+
+Local volumes are per-developer. To move the register, retrieval chunks, and
+embeddings between machines, use the snapshot workflow in `docs/DB_SYNC.md`:
+
+```bash
+bun run db:sync status
+bun run db:sync push --label register-2026-12-04
+bun run db:sync pull --yes
+```
+
+It shares PostgreSQL through the private R2 bucket and rebuilds Neo4j from the
+restored database. Neo4j Community has no replication and its volume is never
+copied. Extracted graph candidates remain approval-gated.
+
 ## Continuous integration environment
 
 The server environment schema fails closed for Redis and for the other

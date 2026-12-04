@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import {
   auditReasoningEvidenceClaims,
@@ -45,6 +47,8 @@ const PUBLISHED_PARAMETERS = {
   promoted: "promoted",
 } as const;
 
+const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
+
 function properties(
   label: string,
   aliases: readonly string[] = [],
@@ -70,13 +74,50 @@ function candidateRow(
   };
 }
 
+function membershipRow(
+  productId: string,
+  medicineId: string,
+  edgeOverrides: Readonly<Record<string, unknown>> = {},
+): Record<string, unknown> {
+  const dossierId = `med:${medicineId}`;
+  return {
+    membership: {
+      productId,
+      dossier: {
+        id: dossierId,
+        labels: ["GraphEntity", "MedicineGroup"],
+        properties: properties(`Dossier ${medicineId}`, [], {
+          candidateClusterId: dossierId,
+          medicineId,
+          medicineIds: [medicineId],
+          schemaVersion: "kg-v1",
+        }),
+      },
+      edge: {
+        type: "HAS_PRODUCT",
+        startNodeId: dossierId,
+        endNodeId: productId,
+        properties: {
+          ...PUBLISHED,
+          reviewMethod: "source_registry",
+          publicationMethod: "registry_build",
+          schemaVersion: "kg-v1",
+          ...edgeOverrides,
+        },
+      },
+    },
+  };
+}
+
 class FakeNeo4jClient implements Neo4jClient {
   readonly calls: Array<{
     readonly statement: string;
     readonly parameters: Readonly<Record<string, unknown>>;
   }> = [];
 
-  constructor(private readonly rows: ReadonlyArray<Readonly<Record<string, unknown>>>) {}
+  constructor(
+    private readonly responses: ReadonlyArray<ReadonlyArray<Readonly<Record<string, unknown>>>>,
+  ) {}
 
   async run(_statements: readonly Neo4jStatement[]): Promise<readonly Neo4jQueryResult[]> {
     return [];
@@ -87,15 +128,17 @@ class FakeNeo4jClient implements Neo4jClient {
     parameters: Readonly<Record<string, unknown>> = {},
   ): Promise<readonly Readonly<Record<string, unknown>>[]> {
     this.calls.push({ statement, parameters });
-    return this.rows;
+    return this.responses[this.calls.length - 1] ?? [];
   }
 }
 
 async function resolve(
   request: GraphEntityResolutionRequest,
   rows: ReadonlyArray<Readonly<Record<string, unknown>>>,
+  membershipRows?: ReadonlyArray<Readonly<Record<string, unknown>>>,
 ) {
-  const client = new FakeNeo4jClient(rows);
+  const responses = membershipRows === undefined ? [rows] : [rows, membershipRows];
+  const client = new FakeNeo4jClient(responses);
   const result = await createNeo4jGraphEntityResolver(client).resolve(request);
   return { client, result };
 }
@@ -336,6 +379,70 @@ describe("graph entity resolution", () => {
       buildId: "build-1",
       ...PUBLISHED,
     });
+  });
+
+  it("reports complete multi-dossier memberships for all AUGMENTIN products", async () => {
+    const productIds = [
+      "product:161c78d99d449153a5d0eaabddc78152",
+      "product:23e9619851772b1682933a101a4d3d99",
+      "product:679653135fd58e204b28d356e593829a",
+      "product:76355371bbe7523452e09b897b8c57c8",
+      "product:77af161163e8f72ad934b0c1b8669ccd",
+      "product:7bda301ba09496f6473042efe7cdbc21",
+      "product:ad8fb392bc4a984aefe75bcace89d5e0",
+      "product:bf4a683e7c1381830a108878624eab5f",
+      "product:f330a13dbc2a1c3f0d0b937a1c5b2820",
+      "product:f5b8d48d7393aebd8aed6ae9ec8c84ac",
+    ];
+    const productRows = productIds.map((id) =>
+      candidateRow(id, "AUGMENTIN", ["GraphEntity", "MedicinalProduct"], ["AUGMENTIN"], {
+        candidateClusterId: id,
+        medicineIds: ["MED013", "MED014"],
+      }),
+    );
+    const memberships = productIds.flatMap((productId) => [
+      membershipRow(productId, "MED013"),
+      membershipRow(productId, "MED014"),
+    ]);
+
+    const { client, result } = await resolve({ term: "AUGMENTIN" }, productRows, memberships);
+
+    expect(result.truncated).toBe(false);
+    expect(result.candidates.map((candidate) => candidate.id)).toEqual([...productIds].sort());
+    expect(result.multiMembership).toMatchObject({
+      label: "multi_membership",
+      productIds: [...productIds].sort(),
+      dossierIds: ["med:MED013", "med:MED014"],
+    });
+    expect(result.multiMembership?.memberships).toHaveLength(20);
+    expect(
+      result.multiMembership?.memberships.every(
+        ({ edge }) =>
+          edge.type === "HAS_PRODUCT" &&
+          edge.fromLabel === "MedicineGroup" &&
+          edge.toLabel === "MedicinalProduct",
+      ),
+    ).toBe(true);
+    expect(client.calls).toHaveLength(2);
+    expect(client.calls[1]?.parameters.productIds).toEqual([...productIds].sort());
+  });
+
+  it("does not report multi-membership when a membership edge is unpublished", async () => {
+    const productId = "product:augmentin";
+    const { result } = await resolve(
+      { term: "AUGMENTIN" },
+      [
+        candidateRow(productId, "AUGMENTIN", ["GraphEntity", "MedicinalProduct"], [], {
+          medicineIds: ["MED013", "MED014"],
+        }),
+      ],
+      [
+        membershipRow(productId, "MED013"),
+        membershipRow(productId, "MED014", { publicationState: "unpublished" }),
+      ],
+    );
+
+    expect(result.multiMembership).toBeUndefined();
   });
 
   it("is deterministic for the same input rows", async () => {
@@ -742,11 +849,56 @@ describe("graph reasoning path reader", () => {
     );
     await expect(
       reader.findPaths({ ...valid, relationshipTypes: ["MENTIONS_INVERSE" as never] }),
-    ).rejects.toThrow("Unknown kg-v1 relationship type");
+    ).rejects.toMatchObject({
+      code: "edge_type_not_allowed",
+      message: expect.stringContaining("Unknown kg-v1 relationship type"),
+    });
     await expect(reader.findPaths({ ...valid, minHops: 0 })).rejects.toThrow("minHops");
     await expect(reader.findPaths({ ...valid, minHops: 2, maxHops: 1 })).rejects.toThrow("minHops");
     await expect(reader.findPaths({ ...valid, limit: 0 })).rejects.toThrow("limit");
     await expect(reader.findPaths({ ...valid, limit: 51 })).rejects.toThrow("limit");
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it("executes RS-06's synthetic disallowed-edge fixture without querying Neo4j", async () => {
+    const data = JSON.parse(
+      await readFile(
+        join(
+          REPO_ROOT,
+          "tooling",
+          "retrieval-lab",
+          "eval",
+          "reasoning-scenarios",
+          "synthetic-fixtures.json",
+        ),
+        "utf8",
+      ),
+    ) as {
+      readonly fixtures: readonly {
+        readonly scenario_id: string;
+        readonly synthetic: boolean;
+        readonly edges: readonly {
+          readonly type: string;
+          readonly from: string;
+          readonly expected_gate_decision: string;
+        }[];
+      }[];
+    };
+    const fixture = data.fixtures.find((entry) => entry.scenario_id === "RS-06");
+    if (!fixture) throw new Error("Missing synthetic reasoning fixture for RS-06");
+    const disallowed = fixture.edges.find((candidate) => candidate.type === "TREATS");
+    if (!disallowed) throw new Error("RS-06 fixture is missing its TREATS edge");
+    const client = new FakeNeo4jPathClient(() => []);
+    const reader = createNeo4jGraphPathReader(client);
+
+    await expect(
+      reader.findPaths({
+        startId: disallowed.from,
+        relationshipTypes: [disallowed.type as never],
+        maxHops: 1,
+      }),
+    ).rejects.toMatchObject({ code: disallowed.expected_gate_decision });
+    expect(fixture.synthetic).toBe(true);
     expect(client.calls).toHaveLength(0);
   });
 

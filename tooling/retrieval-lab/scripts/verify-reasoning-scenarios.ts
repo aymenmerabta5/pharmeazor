@@ -9,7 +9,8 @@
  * The verifier never writes. It checks that every real node, edge, property,
  * build fact, membership, and structure claim in scenarios.jsonl resolves on
  * the supplied artifact, that synthetic fixtures have not leaked into the
- * published graph, and that the manifest identity agrees with the artifact.
+ * published graph, and that the manifest's scenario-artifact identity agrees
+ * with the artifact. The latest live-probe identity is recorded separately.
  *
  * It does not score answers, approve labels, or replace manual review.
  */
@@ -1154,6 +1155,21 @@ function verifyScenarioLabels(
   const registry = readLabelRegistry(checker, manifest);
   const scoring = manifest.scoring;
   const contract = isRecord(manifest.scoring_contract) ? manifest.scoring_contract : undefined;
+  const ownerOverride = isRecord(manifest.owner_approval_override)
+    ? manifest.owner_approval_override
+    : undefined;
+  const ownerOverrideScenarioIds = new Set(
+    ownerOverride && Array.isArray(ownerOverride.approved_scenarios)
+      ? ownerOverride.approved_scenarios.filter(
+          (scenarioId): scenarioId is string => typeof scenarioId === "string",
+        )
+      : [],
+  );
+  const permitsUnimplementedReview =
+    ownerOverride?.status === "approved" &&
+    ownerOverride.allow_review_of_unimplemented_labels === true &&
+    ownerOverride.scoring_enabled === false &&
+    contract?.enabled === false;
 
   if (!contract) {
     checker.fail("manifest.scoring_contract must be an object");
@@ -1238,12 +1254,19 @@ function verifyScenarioLabels(
         );
       }
       if (entry.status === "adopted_not_implemented") {
-        if (scenario.reviewStatus !== "candidate") {
+        if (
+          scenario.reviewStatus !== "candidate" &&
+          !(permitsUnimplementedReview && ownerOverrideScenarioIds.has(scenario.scenarioId))
+        ) {
           checker.fail(
             `scenario ${scenario.scenarioId}: label ${label} is adopted_not_implemented and cannot be reviewed`,
           );
         }
-        if (scoring !== "disabled_until_manual_review" && contract?.enabled !== false) {
+        if (permitsUnimplementedReview && contract?.enabled !== false) {
+          checker.fail(
+            `scenario ${scenario.scenarioId}: owner override cannot enable scoring for an unimplemented label`,
+          );
+        } else if (scoring !== "disabled_until_manual_review" && contract?.enabled !== false) {
           checker.fail(
             `scenario ${scenario.scenarioId}: label ${label} is adopted_not_implemented and cannot be scored`,
           );
@@ -1283,18 +1306,24 @@ function verifyManifest(
   const live = isRecord(manifest.live_graph_verification)
     ? manifest.live_graph_verification
     : undefined;
-  const recordedBuildId = live && typeof live.build_id === "string" ? live.build_id : undefined;
+  const scenarioArtifact = isRecord(manifest.scenario_artifact) ? manifest.scenario_artifact : live;
+  const recordedBuildId =
+    scenarioArtifact && typeof scenarioArtifact.build_id === "string"
+      ? scenarioArtifact.build_id
+      : undefined;
   const recordedSha =
-    live && typeof live.artifact_sha256 === "string" ? live.artifact_sha256 : undefined;
+    scenarioArtifact && typeof scenarioArtifact.artifact_sha256 === "string"
+      ? scenarioArtifact.artifact_sha256
+      : undefined;
 
   if (recordedBuildId && recordedBuildId !== artifact.buildId) {
     checker.fail(
-      `manifest build_id ${recordedBuildId} does not match artifact ${artifact.buildId}`,
+      `manifest scenario_artifact.build_id ${recordedBuildId} does not match artifact ${artifact.buildId}`,
     );
   }
   if (recordedSha && recordedSha !== artifact.sha256) {
     checker.fail(
-      `manifest artifact_sha256 ${recordedSha} does not match artifact ${artifact.sha256}`,
+      `manifest scenario_artifact.artifact_sha256 ${recordedSha} does not match artifact ${artifact.sha256}`,
     );
   }
   if (options.buildId && options.buildId !== artifact.buildId) {
@@ -1311,9 +1340,9 @@ function verifyManifest(
       checker.fail("manifest is manually_reviewed but annotators is empty");
     }
     for (const field of ["build_id", "artifact_sha256", "verified_at", "verified_by"] as const) {
-      const value = live?.[field];
+      const value = scenarioArtifact?.[field];
       if (typeof value !== "string" || value.length === 0) {
-        checker.fail(`manifest is manually_reviewed but live_graph_verification.${field} is empty`);
+        checker.fail(`manifest is manually_reviewed but scenario_artifact.${field} is empty`);
       }
     }
   } else {
@@ -1344,6 +1373,33 @@ function verifyManifest(
   }
 
   const partialReview = isRecord(manifest.partial_review) ? manifest.partial_review : undefined;
+  const ownerOverride = isRecord(manifest.owner_approval_override)
+    ? manifest.owner_approval_override
+    : undefined;
+  if (ownerOverride?.status === "approved") {
+    const approvedScenarioIds = new Set(
+      requireArray(
+        ownerOverride.approved_scenarios ?? [],
+        "manifest.owner_approval_override.approved_scenarios",
+      ).map((scenarioId, index) =>
+        requireString(scenarioId, `manifest.owner_approval_override.approved_scenarios[${index}]`),
+      ),
+    );
+    const scenarioIds = new Set(scenarios.map((scenario) => scenario.scenarioId));
+    for (const scenarioId of approvedScenarioIds) {
+      if (!scenarioIds.has(scenarioId)) {
+        checker.fail(`owner override references unknown scenario ${scenarioId}`);
+      }
+    }
+    for (const scenario of scenarios) {
+      if (scenario.reviewStatus === "reviewed" && !approvedScenarioIds.has(scenario.scenarioId)) {
+        checker.fail(`reviewed scenario ${scenario.scenarioId} is absent from the owner override`);
+      }
+    }
+    if (ownerOverride.scoring_enabled !== false) {
+      checker.fail("owner override must explicitly keep scoring disabled");
+    }
+  }
   const artifactEvidence =
     partialReview && isRecord(partialReview.artifact_evidence)
       ? partialReview.artifact_evidence
@@ -1417,7 +1473,7 @@ function verifyManifest(
 
   if (!recordedBuildId || !recordedSha) {
     checker.warnings.push(
-      "manifest live_graph_verification identity is empty; record the verified build id and artifact sha256 after review",
+      "manifest scenario_artifact identity is empty; record the verified build id and artifact sha256 after review",
     );
   }
 }
