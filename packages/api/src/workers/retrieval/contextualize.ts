@@ -31,6 +31,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
   chunkMarkdownDocument,
+  stripFrontMatter,
   type ChunkDraft,
   type ChunkSourceDocument,
 } from "@repo/modules/retrieval";
@@ -39,7 +40,60 @@ const DEFAULT_ROOT = "tooling/cleaning-lab/output";
 const DEFAULT_NOTES = "tooling/cleaning-lab/output/context/notes.jsonl";
 const DEFAULT_PACKETS = "tooling/cleaning-lab/output/context/packets";
 const DEFAULT_EMBED_INPUT = "tooling/cleaning-lab/output/context/embed-input.jsonl";
-const MAX_NOTE_CHARS = 3_000;
+const NOTE_PROMPT_VERSION = "context-note-v2.1";
+const NOTE_TARGET_MIN_TOKENS = 50;
+const NOTE_TARGET_MAX_TOKENS = 100;
+const MIN_NOTE_CHARS = 100;
+const WARN_NOTE_CHARS = 160;
+const MAX_NOTE_CHARS = 360;
+
+/**
+ * A note is indexed next to the chunk, so it must read as plain prose. These
+ * phrases make the note depend on context the retriever does not have, and the
+ * numbers rule stops the model from smuggling a dose or a section number that
+ * the document never states.
+ */
+const BANNED_NOTE_PHRASES = [
+  "this chunk",
+  "the chunk",
+  "this passage",
+  "the passage",
+  "this text",
+  "the text",
+  "this document",
+  "the document",
+  "ce fragment",
+  "ce passage",
+  "ce texte",
+  "ce document",
+  "cet extrait",
+  "هذا المقطع",
+  "هذه القطعة",
+  "هذا النص",
+  "هذه الوثيقة",
+  "هذا المستند",
+] as const;
+const NOTE_MARKDOWN = /[\n\r#*|]|(?:^|\s)[-•]\s/;
+const NUMBER_TOKEN = /\d+(?:[.,]\d+)*/g;
+const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const LATIN_SCRIPT = /[A-Za-zÀ-ÖØ-öø-ÿ]/;
+
+/**
+ * The exact prompt a model receives. It is stored with every note packet so a
+ * note can be reproduced without guessing which instructions produced it.
+ */
+const NOTE_PROMPT = `You are the contextualization model for a clinical retrieval corpus. Write one short factual note per chunk that situates the chunk inside its whole source document. The note is prepended to the chunk before embedding and before the BM25 index, so it must improve retrieval without adding facts.
+
+Read the whole document first. Then read the chunk. For each chunk, write a note in the document language (fr, en, or ar). The note must:
+1. Name the medicine or product, the document type (RCP/SmPC, notice, label), and the section number and title the chunk belongs to.
+2. Say in one sentence what this chunk covers, using only facts visible in the whole document.
+3. Be a standalone phrase a reader can understand without the chunk.
+4. Stay between ${NOTE_TARGET_MIN_TOKENS} and ${NOTE_TARGET_MAX_TOKENS} BGE-M3 tokens and never exceed ${MAX_NOTE_CHARS} characters.
+5. Use plain text: one or two sentences, no line breaks, no Markdown, no headings, no bullet points, no surrounding quotation marks.
+
+Do not add a number, dose, strength, indication, warning, contraindication, drug name, or company that is not in the whole document. Do not copy the chunk's first sentence or list its table rows. Do not write "this chunk", "the document", "the passage", or "the text". Do not translate the note. Do not use any previous note as a source. If a chunk is only a heading, a source line, or a table fragment, name the section and what the fragment is part of; do not invent content.
+
+Return one JSON object per chunk with exactly these keys: {"context_key":"...","chunk_id":"...","note":"..."}.`;
 
 interface ManifestRow {
   readonly artifact_id?: unknown;
@@ -108,8 +162,111 @@ interface NoteRow {
   readonly chunk_id?: string;
   readonly artifact_id?: string;
   readonly model?: string;
+  readonly prompt_version?: string;
+  readonly prompt_sha256?: string;
   readonly language?: string;
   readonly created_at?: string;
+}
+
+export interface ContextNoteValidationInput {
+  readonly note: string;
+  readonly documentMarkdown: string;
+  readonly chunkContent?: string | null;
+  readonly language?: string | null;
+  readonly rowLanguage?: string | null;
+  readonly model?: string | null;
+  readonly promptVersion?: string | null;
+  readonly promptSha256?: string | null;
+}
+
+export interface ContextNoteValidation {
+  readonly ok: boolean;
+  readonly errors: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+/**
+ * Validate one model-written note before it can enter the note store.
+ *
+ * The note is embedded and indexed, so a note that invents a number, names a
+ * different medicine, or repeats a previous note is a retrieval defect that no
+ * later stage can detect. Provenance is part of validity: a note without a
+ * model and a prompt version cannot be audited or reproduced.
+ */
+export function validateContextNote(input: ContextNoteValidationInput): ContextNoteValidation {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const note = collapse(input.note);
+
+  if (!input.model?.trim()) errors.push("note has no model provenance");
+  if (!input.promptVersion) errors.push("note has no prompt_version");
+  else if (input.promptVersion !== NOTE_PROMPT_VERSION) {
+    errors.push(
+      `note prompt_version ${input.promptVersion} is not ${NOTE_PROMPT_VERSION}`,
+    );
+  }
+  if (!input.promptSha256 || !/^[a-f0-9]{64}$/.test(input.promptSha256)) {
+    errors.push("note has no valid prompt_sha256");
+  }
+  if (input.language && input.rowLanguage && input.language !== input.rowLanguage) {
+    errors.push(`note language ${input.rowLanguage} is not ${input.language}`);
+  }
+
+  if (note.length < MIN_NOTE_CHARS) {
+    errors.push(`note is ${note.length} characters, minimum ${MIN_NOTE_CHARS}`);
+  } else if (note.length < WARN_NOTE_CHARS) {
+    warnings.push(`note is short (${note.length} characters)`);
+  }
+  if (note.length > MAX_NOTE_CHARS) {
+    errors.push(`note is ${note.length} characters, maximum ${MAX_NOTE_CHARS}`);
+  }
+  if (NOTE_MARKDOWN.test(input.note)) {
+    errors.push("note contains a newline or Markdown");
+  }
+
+  const lowered = note.toLowerCase();
+  for (const phrase of BANNED_NOTE_PHRASES) {
+    if (lowered.includes(phrase)) errors.push(`note contains banned phrase "${phrase}"`);
+  }
+
+  const normalizedNote = collapse(note.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " "));
+  const opening = collapse(
+    (input.chunkContent ?? "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " "),
+  )
+    .split(" ")
+    .slice(0, 12)
+    .join(" ");
+  if (opening.length >= 20 && normalizedNote.includes(opening)) {
+    errors.push("note copies the chunk opening");
+  }
+
+  const expectedScript = input.language === "ar" ? "ar" : "latin";
+  if (input.language && scriptOf(note) !== expectedScript) {
+    errors.push(`note script ${scriptOf(note)} is not ${expectedScript}`);
+  }
+
+  const documentNumbers = new Set(
+    (input.documentMarkdown.match(NUMBER_TOKEN) ?? []).map(normalizeNumber),
+  );
+  for (const number of note.match(NUMBER_TOKEN) ?? []) {
+    if (!documentNumbers.has(normalizeNumber(number))) {
+      errors.push(`number "${number}" is absent from the document`);
+    }
+  }
+
+  return { ok: errors.length === 0, errors, warnings };
+}
+
+function scriptOf(value: string): "ar" | "latin" | "other" {
+  const arabic = value.match(ARABIC_SCRIPT)?.length ?? 0;
+  const latin = value.match(LATIN_SCRIPT)?.length ?? 0;
+  if (arabic > 0 && arabic >= latin) return "ar";
+  if (latin > 0) return "latin";
+  return "other";
+}
+
+function normalizeNumber(value: string): string {
+  return value.replace(",", ".");
 }
 
 async function main(): Promise<void> {
@@ -122,6 +279,12 @@ async function main(): Promise<void> {
   const documents = await loadDocuments(options, notes);
   const allChunks = documents.flatMap((document) => document.chunks);
   const pending = allChunks.filter((chunk) => !notes.has(chunk.contextKey));
+  const chunkIndex = new Map<string, { chunk: ChunkDraft; document: LoadedDocument }>();
+  for (const document of documents) {
+    for (const chunk of document.chunks) {
+      chunkIndex.set(chunk.contextKey, { chunk, document });
+    }
+  }
 
   if (options.command === "status") {
     console.log(
@@ -227,13 +390,28 @@ async function main(): Promise<void> {
   if (options.command === "apply") {
     const file = options.notesFile;
     if (!file) throw new Error("apply requires a notes JSONL path");
-    const known = new Set(allChunks.map((chunk) => chunk.contextKey));
     const rows = await readNoteRows(file);
     const accepted: NoteRow[] = [];
     const unknown: NoteRow[] = [];
+    const rejected: Array<{ chunkId: string; errors: readonly string[] }> = [];
     for (const row of rows) {
-      if (!known.has(row.context_key)) {
+      const entry = chunkIndex.get(row.context_key);
+      if (!entry) {
         unknown.push(row);
+        continue;
+      }
+      const validation = validateContextNote({
+        note: row.note,
+        documentMarkdown: entry.document.markdown,
+        chunkContent: entry.chunk.content,
+        language: entry.document.source.language,
+        rowLanguage: row.language ?? null,
+        model: row.model ?? null,
+        promptVersion: row.prompt_version ?? null,
+        promptSha256: row.prompt_sha256 ?? null,
+      });
+      if (!validation.ok) {
+        rejected.push({ chunkId: row.chunk_id ?? entry.chunk.chunkId, errors: validation.errors });
         continue;
       }
       accepted.push(row);
@@ -243,6 +421,13 @@ async function main(): Promise<void> {
         `${unknown.length} note(s) reference a chunk that no longer exists; rerun prepare or pass --allow-unknown`,
       );
     }
+    if (rejected.length > 0) {
+      const detail = rejected
+        .slice(0, 10)
+        .map((entry) => `${entry.chunkId}: ${entry.errors.join("; ")}`)
+        .join("\n");
+      throw new Error(`${rejected.length} note(s) failed validation:\n${detail}`);
+    }
     await appendNotes(options.notes, accepted);
     console.log(
       JSON.stringify(
@@ -250,6 +435,8 @@ async function main(): Promise<void> {
           ok: true,
           applied: accepted.length,
           skippedUnknown: unknown.length,
+          rejected: rejected.length,
+          promptVersion: NOTE_PROMPT_VERSION,
           notesPath: options.notes,
         },
         null,
@@ -332,6 +519,15 @@ function buildPacket(document: LoadedDocument, missing: readonly ChunkDraft[]) {
     key_sections_missing: row.key_sections_missing ?? [],
     section_count: row.section_count ?? null,
     document_outline: row.sections ?? [],
+    prompt_version: NOTE_PROMPT_VERSION,
+    prompt: NOTE_PROMPT,
+    note_constraints: {
+      min_tokens: NOTE_TARGET_MIN_TOKENS,
+      max_tokens: NOTE_TARGET_MAX_TOKENS,
+      min_chars: MIN_NOTE_CHARS,
+      max_chars: MAX_NOTE_CHARS,
+    },
+    document_markdown: stripFrontMatter(document.markdown),
     total_chunks: document.chunks.length,
     pending_chunks: missing.length,
     chunks: missing.map((chunk) => ({
@@ -543,10 +739,8 @@ async function readNoteRows(path: string): Promise<NoteRow[]> {
       throw new Error(`${path} line ${index + 1} has no note`);
     }
     const note = row.note.trim();
-    if (note.length < 20 || note.length > MAX_NOTE_CHARS) {
-      throw new Error(
-        `${path} line ${index + 1} note must be 20-${MAX_NOTE_CHARS} characters (got ${note.length})`,
-      );
+    if (!note) {
+      throw new Error(`${path} line ${index + 1} has an empty note`);
     }
     rows.push({ ...row, context_key: row.context_key, note } as NoteRow);
   }
@@ -688,7 +882,7 @@ function helpText(): string {
     "  queue                  documents with pending chunks, fewest pending first",
     "  digest                 one compact line per chunk, for writing notes",
     "  prepare                write one work packet per document with pending chunks",
-    "  apply <notes.jsonl>    validate and merge notes into the store",
+    "  apply <notes.jsonl>    validate (length, grounding, provenance) and merge notes",
     "  export                 write the exact embedding input for every chunk",
     "",
     "  --root <path>          corpus root (default tooling/cleaning-lab/output)",
@@ -738,7 +932,9 @@ function stringArray(value: unknown): string[] {
     : [];
 }
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+if (import.meta.main) {
+  main().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
+}
