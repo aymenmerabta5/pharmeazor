@@ -1,10 +1,16 @@
 import { describe, expect, it } from "bun:test";
 
+import { foldKgText, validateReasoningPath } from "@repo/modules/retrieval";
+
 import {
   DEFAULT_ENTITY_CANDIDATE_LIMIT,
   MAX_ENTITY_CANDIDATE_LIMIT,
+  GraphReasoningDepthError,
+  GraphReasoningPatternError,
   createNeo4jGraphEntityResolver,
+  createNeo4jGraphPathReader,
   type GraphEntityResolutionRequest,
+  type GraphPathReadRequest,
 } from "../src/adapters/retrieval/graph-reasoning";
 import type {
   Neo4jClient,
@@ -319,6 +325,534 @@ describe("graph entity resolution", () => {
 
     const first = await resolve({ term: "doliprane" }, rows);
     const second = await resolve({ term: "doliprane" }, rows);
+
+    expect(second.result).toEqual(first.result);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T2 — bounded directed path reading
+// ---------------------------------------------------------------------------
+
+const EDGE_META = {
+  reviewMethod: "source_registry",
+  publicationMethod: "registry_build",
+  schemaVersion: "kg-v1",
+  ...PUBLISHED,
+} as const;
+
+function groupProperties(): Record<string, unknown> {
+  return {
+    candidateClusterId: "med:MED001",
+    label: "Paracétamol",
+    aliases: [],
+    medicineId: "MED001",
+    medicineIds: ["MED001"],
+    ...EDGE_META,
+  };
+}
+
+function productProperties(id = "product:1"): Record<string, unknown> {
+  return {
+    candidateClusterId: id,
+    label: "Doliprane",
+    aliases: ["DOLIPRANE"],
+    productKey: `doliprane-${id}`,
+    registrationNumber: "123/45 A 678/23",
+    brand: "Doliprane",
+    registrationStatus: "active",
+    sourceIds: ["SRC_ANPP_RCP"],
+    medicineIds: ["MED001"],
+    buildId: "build-1",
+    updatedAt: "2026-12-04T10:00:00.000Z",
+    ...EDGE_META,
+  };
+}
+
+function substanceProperties(id: string, dci: string): Record<string, unknown> {
+  return {
+    candidateClusterId: id,
+    label: dci,
+    aliases: [dci],
+    dci,
+    dciNorm: foldKgText(dci),
+    ...EDGE_META,
+  };
+}
+
+function rawReasoningNode(
+  id: string,
+  nodeLabel: string,
+  properties: Record<string, unknown>,
+): Record<string, unknown> {
+  return { id, labels: ["GraphEntity", nodeLabel], properties };
+}
+
+function rawReasoningEdge(
+  type: string,
+  from: string,
+  to: string,
+  overrides: Readonly<Record<string, unknown>> = {},
+): Record<string, unknown> {
+  return {
+    type,
+    startNodeId: from,
+    endNodeId: to,
+    properties: { ...EDGE_META, ...overrides },
+  };
+}
+
+function pathRow(
+  nodes: ReadonlyArray<Readonly<Record<string, unknown>>>,
+  relationships: ReadonlyArray<Readonly<Record<string, unknown>>>,
+): Record<string, unknown> {
+  return { path: { nodes: [...nodes], relationships: [...relationships] } };
+}
+
+const GROUP = rawReasoningNode("med:MED001", "MedicineGroup", groupProperties());
+const PRODUCT = rawReasoningNode("product:1", "MedicinalProduct", productProperties());
+const SUBSTANCE = rawReasoningNode(
+  "substance:paracetamol",
+  "Substance",
+  substanceProperties("substance:paracetamol", "Paracétamol"),
+);
+const HAS_PRODUCT = rawReasoningEdge("HAS_PRODUCT", "med:MED001", "product:1");
+const CONTAINS_SUBSTANCE = rawReasoningEdge(
+  "CONTAINS_SUBSTANCE",
+  "product:1",
+  "substance:paracetamol",
+);
+
+class FakeNeo4jPathClient implements Neo4jClient {
+  readonly calls: Array<{
+    readonly statements: readonly Neo4jStatement[];
+  }> = [];
+
+  constructor(
+    private readonly rowsFor: (
+      statement: string,
+      index: number,
+    ) => ReadonlyArray<Readonly<Record<string, unknown>>>,
+  ) {}
+
+  async run(statements: readonly Neo4jStatement[]): Promise<readonly Neo4jQueryResult[]> {
+    this.calls.push({ statements });
+    return statements.map((statement, index) => ({
+      columns: ["path"],
+      rows: this.rowsFor(statement.statement, index),
+    }));
+  }
+
+  async query(): Promise<readonly Readonly<Record<string, unknown>>[]> {
+    throw new Error("Path reader must not call query()");
+  }
+}
+
+async function findPaths(
+  request: GraphPathReadRequest,
+  rowsFor: (
+    statement: string,
+    index: number,
+  ) => ReadonlyArray<Readonly<Record<string, unknown>>> = () => [],
+) {
+  const client = new FakeNeo4jPathClient(rowsFor);
+  const result = await createNeo4jGraphPathReader(client).findPaths(request);
+  return { client, result };
+}
+
+describe("graph reasoning path reader", () => {
+  it("returns a complete one-hop forward path", async () => {
+    const { client, result } = await findPaths(
+      {
+        startId: "product:1",
+        endId: "substance:paracetamol",
+        relationshipTypes: ["CONTAINS_SUBSTANCE"],
+        minHops: 1,
+        maxHops: 1,
+      },
+      (statement) =>
+        statement.includes("<-[r1") ? [] : [pathRow([PRODUCT, SUBSTANCE], [CONTAINS_SUBSTANCE])],
+    );
+
+    expect(client.calls[0]?.statements).toHaveLength(2);
+    expect(result.truncated).toBe(false);
+    expect(result.paths).toHaveLength(1);
+    expect(result.paths[0]?.nodes.map((node) => node.id)).toEqual([
+      "product:1",
+      "substance:paracetamol",
+    ]);
+    expect(result.paths[0]?.edges).toEqual([
+      {
+        type: "CONTAINS_SUBSTANCE",
+        from: "product:1",
+        to: "substance:paracetamol",
+        fromLabel: "MedicinalProduct",
+        toLabel: "Substance",
+        properties: CONTAINS_SUBSTANCE.properties,
+      },
+    ]);
+  });
+
+  it("supports reverse traversal only through the adopted reverse allowlist", async () => {
+    const { client, result } = await findPaths(
+      {
+        startId: "product:1",
+        endId: "med:MED001",
+        relationshipTypes: ["HAS_PRODUCT"],
+        minHops: 1,
+        maxHops: 1,
+      },
+      (statement) =>
+        statement.includes("<-[r1") ? [pathRow([PRODUCT, GROUP], [HAS_PRODUCT])] : [],
+    );
+
+    expect(client.calls[0]?.statements).toHaveLength(2);
+    expect(client.calls[0]?.statements.some((entry) => entry.statement.includes("<-[r1"))).toBe(
+      true,
+    );
+    expect(result.paths[0]?.nodes.map((node) => node.id)).toEqual(["product:1", "med:MED001"]);
+    expect(result.paths[0]?.edges[0]).toMatchObject({
+      type: "HAS_PRODUCT",
+      from: "med:MED001",
+      to: "product:1",
+      fromLabel: "MedicineGroup",
+      toLabel: "MedicinalProduct",
+    });
+    expect(validateReasoningPath(result.paths[0]!).valid).toBe(true);
+  });
+
+  it("does not generate a reverse branch for a non-reversible edge type", async () => {
+    const { client } = await findPaths(
+      { startId: "product:1", relationshipTypes: ["HAS_DOSE_FORM"], maxHops: 1 },
+      () => [],
+    );
+
+    expect(client.calls[0]?.statements).toHaveLength(1);
+    expect(client.calls[0]?.statements[0]?.statement).not.toContain("<-[r1");
+  });
+
+  it("returns a complete two-hop path accepted by Person 1's validator", async () => {
+    const { client, result } = await findPaths(
+      {
+        startId: "med:MED001",
+        endId: "substance:paracetamol",
+        relationshipTypes: ["HAS_PRODUCT", "CONTAINS_SUBSTANCE"],
+        minHops: 2,
+        maxHops: 2,
+      },
+      (statement, index) =>
+        index === 0
+          ? [pathRow([GROUP, PRODUCT, SUBSTANCE], [HAS_PRODUCT, CONTAINS_SUBSTANCE])]
+          : [],
+    );
+
+    expect(client.calls[0]?.statements).toHaveLength(4);
+    expect(result.paths).toHaveLength(1);
+    expect(result.paths[0]?.nodes).toHaveLength(3);
+    expect(result.paths[0]?.edges).toHaveLength(2);
+    expect(result.paths[0]?.nodes[1]?.id).toBe("product:1");
+    const validation = validateReasoningPath(result.paths[0]!);
+    expect(validation.failure).toBeNull();
+    expect(validation.valid).toBe(true);
+    expect(validation.steps.map((step) => step.direction)).toEqual(["forward", "forward"]);
+  });
+
+  it("preserves reverse stored directions in a two-hop path", async () => {
+    const { result } = await findPaths(
+      {
+        startId: "substance:paracetamol",
+        endId: "med:MED001",
+        relationshipTypes: ["HAS_PRODUCT", "CONTAINS_SUBSTANCE"],
+        minHops: 2,
+        maxHops: 2,
+      },
+      (statement) =>
+        statement.includes("<-[r1") && statement.includes("<-[r2")
+          ? [pathRow([SUBSTANCE, PRODUCT, GROUP], [CONTAINS_SUBSTANCE, HAS_PRODUCT])]
+          : [],
+    );
+
+    expect(result.paths).toHaveLength(1);
+    expect(result.paths[0]?.nodes.map((node) => node.id)).toEqual([
+      "substance:paracetamol",
+      "product:1",
+      "med:MED001",
+    ]);
+    expect(result.paths[0]?.edges.map((edge) => [edge.type, edge.from, edge.to])).toEqual([
+      ["CONTAINS_SUBSTANCE", "product:1", "substance:paracetamol"],
+      ["HAS_PRODUCT", "med:MED001", "product:1"],
+    ]);
+    expect(validateReasoningPath(result.paths[0]!).valid).toBe(true);
+  });
+
+  it("excludes provenance-only edge types from non-terminal hops", async () => {
+    const { client } = await findPaths(
+      {
+        startId: "product:1",
+        relationshipTypes: ["AUTHORIZATION_HOLDER", "CONTAINS_SUBSTANCE"],
+        minHops: 2,
+        maxHops: 2,
+      },
+      () => [],
+    );
+
+    const statements = client.calls[0]?.statements ?? [];
+    expect(statements.length).toBeGreaterThan(0);
+    for (const entry of statements) {
+      expect(entry.parameters.types1).toEqual(["CONTAINS_SUBSTANCE"]);
+    }
+  });
+
+  it("refuses a request deeper than the adopted policy instead of shortening it", async () => {
+    const client = new FakeNeo4jPathClient(() => []);
+
+    await expect(
+      createNeo4jGraphPathReader(client).findPaths({
+        startId: "med:MED001",
+        relationshipTypes: ["HAS_PRODUCT"],
+        maxHops: 3,
+      }),
+    ).rejects.toBeInstanceOf(GraphReasoningDepthError);
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it("rejects a pattern with no legal first hop", async () => {
+    const client = new FakeNeo4jPathClient(() => []);
+
+    await expect(
+      createNeo4jGraphPathReader(client).findPaths({
+        startId: "product:1",
+        relationshipTypes: ["AUTHORIZATION_HOLDER"],
+        minHops: 2,
+        maxHops: 2,
+      }),
+    ).rejects.toBeInstanceOf(GraphReasoningPatternError);
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it("validates ids, types, depth and limits before transport", async () => {
+    const client = new FakeNeo4jPathClient(() => []);
+    const reader = createNeo4jGraphPathReader(client);
+    const valid = {
+      startId: "product:1",
+      relationshipTypes: ["CONTAINS_SUBSTANCE"],
+    } as const;
+
+    await expect(reader.findPaths({ ...valid, startId: "" })).rejects.toThrow("startId");
+    await expect(reader.findPaths({ ...valid, endId: " " })).rejects.toThrow("endId");
+    await expect(reader.findPaths({ ...valid, relationshipTypes: [] })).rejects.toThrow(
+      "relationshipTypes",
+    );
+    await expect(
+      reader.findPaths({ ...valid, relationshipTypes: ["MENTIONS_INVERSE" as never] }),
+    ).rejects.toThrow("Unknown kg-v1 relationship type");
+    await expect(reader.findPaths({ ...valid, minHops: 0 })).rejects.toThrow("minHops");
+    await expect(reader.findPaths({ ...valid, minHops: 2, maxHops: 1 })).rejects.toThrow("minHops");
+    await expect(reader.findPaths({ ...valid, limit: 0 })).rejects.toThrow("limit");
+    await expect(reader.findPaths({ ...valid, limit: 51 })).rejects.toThrow("limit");
+    expect(client.calls).toHaveLength(0);
+  });
+
+  it("filters unpublished nodes and edges in TypeScript", async () => {
+    const unpublishedNode = rawReasoningNode("product:bad", "MedicinalProduct", {
+      ...productProperties("product:bad"),
+      publicationState: undefined,
+      reviewState: "approved_candidate",
+      observationState: "quarantined",
+    });
+    const unpublishedEdge = rawReasoningEdge(
+      "CONTAINS_SUBSTANCE",
+      "product:1",
+      "substance:paracetamol",
+      {
+        publicationState: undefined,
+        reviewState: "approved_candidate",
+        observationState: "quarantined",
+      },
+    );
+
+    const { result } = await findPaths(
+      { startId: "product:1", relationshipTypes: ["CONTAINS_SUBSTANCE"], maxHops: 1 },
+      (statement) =>
+        statement.includes("<-[r1")
+          ? []
+          : [
+              pathRow([PRODUCT, unpublishedNode], [CONTAINS_SUBSTANCE]),
+              pathRow([PRODUCT, SUBSTANCE], [unpublishedEdge]),
+            ],
+    );
+
+    expect(result.paths).toEqual([]);
+  });
+
+  it("rejects malformed paths and mismatched stored directions", async () => {
+    const wrongDirection = rawReasoningEdge(
+      "CONTAINS_SUBSTANCE",
+      "substance:paracetamol",
+      "product:1",
+    );
+    const wrongType = rawReasoningEdge("MENTIONS", "product:1", "substance:paracetamol");
+    const missingEndpoint = rawReasoningEdge(
+      "CONTAINS_SUBSTANCE",
+      "product:1",
+      "substance:missing",
+    );
+
+    const { result } = await findPaths(
+      { startId: "product:1", relationshipTypes: ["CONTAINS_SUBSTANCE"], maxHops: 1 },
+      (statement) =>
+        statement.includes("<-[r1")
+          ? []
+          : [
+              pathRow([PRODUCT, SUBSTANCE], [wrongDirection]),
+              pathRow([PRODUCT, SUBSTANCE], [wrongType]),
+              pathRow([PRODUCT, SUBSTANCE], [missingEndpoint]),
+              pathRow([PRODUCT], []),
+            ],
+    );
+
+    expect(result.paths).toEqual([]);
+  });
+
+  it("filters by end id in the query and re-checks it in TypeScript", async () => {
+    const { client, result } = await findPaths(
+      {
+        startId: "product:1",
+        endId: "substance:other",
+        relationshipTypes: ["CONTAINS_SUBSTANCE"],
+        maxHops: 1,
+      },
+      () => [pathRow([PRODUCT, SUBSTANCE], [CONTAINS_SUBSTANCE])],
+    );
+
+    expect(client.calls[0]?.statements[0]?.parameters.endId).toBe("substance:other");
+    expect(result.paths).toEqual([]);
+  });
+
+  it("deduplicates repeated rows with the same path", async () => {
+    const row = pathRow([PRODUCT, SUBSTANCE], [CONTAINS_SUBSTANCE]);
+    const { result } = await findPaths(
+      { startId: "product:1", relationshipTypes: ["CONTAINS_SUBSTANCE"], maxHops: 1 },
+      (statement) => (statement.includes("<-[r1") ? [] : [row, row]),
+    );
+
+    expect(result.paths).toHaveLength(1);
+  });
+
+  it("returns paths in deterministic depth, end-id and node order", async () => {
+    const substanceA = rawReasoningNode(
+      "substance:a",
+      "Substance",
+      substanceProperties("substance:a", "Acide"),
+    );
+    const substanceB = rawReasoningNode(
+      "substance:b",
+      "Substance",
+      substanceProperties("substance:b", "Base"),
+    );
+    const edgeA = rawReasoningEdge("CONTAINS_SUBSTANCE", "product:1", "substance:a");
+    const edgeB = rawReasoningEdge("CONTAINS_SUBSTANCE", "product:1", "substance:b");
+
+    const { result } = await findPaths(
+      { startId: "product:1", relationshipTypes: ["CONTAINS_SUBSTANCE"], maxHops: 1 },
+      (statement) =>
+        statement.includes("<-[r1")
+          ? []
+          : [pathRow([PRODUCT, substanceB], [edgeB]), pathRow([PRODUCT, substanceA], [edgeA])],
+    );
+
+    expect(result.paths.map((path) => path.nodes.at(-1)?.id)).toEqual([
+      "substance:a",
+      "substance:b",
+    ]);
+  });
+
+  it("marks a truncated result when another path may exist", async () => {
+    const substanceA = rawReasoningNode(
+      "substance:a",
+      "Substance",
+      substanceProperties("substance:a", "Acide"),
+    );
+    const substanceB = rawReasoningNode(
+      "substance:b",
+      "Substance",
+      substanceProperties("substance:b", "Base"),
+    );
+    const substanceC = rawReasoningNode(
+      "substance:c",
+      "Substance",
+      substanceProperties("substance:c", "Citrate"),
+    );
+
+    const { result } = await findPaths(
+      { startId: "product:1", relationshipTypes: ["CONTAINS_SUBSTANCE"], maxHops: 1, limit: 2 },
+      (statement) =>
+        statement.includes("<-[r1")
+          ? []
+          : [
+              pathRow(
+                [PRODUCT, substanceA],
+                [rawReasoningEdge("CONTAINS_SUBSTANCE", "product:1", "substance:a")],
+              ),
+              pathRow(
+                [PRODUCT, substanceB],
+                [rawReasoningEdge("CONTAINS_SUBSTANCE", "product:1", "substance:b")],
+              ),
+              pathRow(
+                [PRODUCT, substanceC],
+                [rawReasoningEdge("CONTAINS_SUBSTANCE", "product:1", "substance:c")],
+              ),
+            ],
+    );
+
+    expect(result.paths).toHaveLength(2);
+    expect(result.truncated).toBe(true);
+  });
+
+  it("preserves complete properties on every returned node and edge", async () => {
+    const { result } = await findPaths(
+      { startId: "med:MED001", relationshipTypes: ["HAS_PRODUCT"], maxHops: 1 },
+      (statement) =>
+        statement.includes("<-[r1") ? [] : [pathRow([GROUP, PRODUCT], [HAS_PRODUCT])],
+    );
+
+    expect(result.paths[0]?.nodes[0]?.properties).toMatchObject(groupProperties());
+    expect(result.paths[0]?.nodes[1]?.properties).toMatchObject({
+      candidateClusterId: "product:1",
+      label: "Doliprane",
+      brand: "Doliprane",
+      sourceIds: ["SRC_ANPP_RCP"],
+      medicineIds: ["MED001"],
+    });
+    expect(result.paths[0]?.nodes[1]?.properties).not.toHaveProperty("buildId");
+    expect(result.paths[0]?.nodes[1]?.properties).not.toHaveProperty("updatedAt");
+    expect(result.paths[0]?.edges[0]?.properties).toMatchObject(EDGE_META);
+    expect(result.provenance[0]).toMatchObject({
+      buildIds: ["build-1"],
+      updatedAts: ["2026-12-04T10:00:00.000Z"],
+      sourceIds: ["SRC_ANPP_RCP"],
+    });
+  });
+
+  it("returns an empty result when no path exists", async () => {
+    const { result } = await findPaths(
+      { startId: "product:1", relationshipTypes: ["HAS_DOSE_FORM"], maxHops: 1 },
+      () => [],
+    );
+
+    expect(result).toEqual({ paths: [], provenance: [], truncated: false });
+  });
+
+  it("is deterministic across repeated reads", async () => {
+    const rows = [pathRow([PRODUCT, SUBSTANCE], [CONTAINS_SUBSTANCE])];
+    const first = await findPaths(
+      { startId: "product:1", relationshipTypes: ["CONTAINS_SUBSTANCE"], maxHops: 1 },
+      (statement) => (statement.includes("<-[r1") ? [] : rows),
+    );
+    const second = await findPaths(
+      { startId: "product:1", relationshipTypes: ["CONTAINS_SUBSTANCE"], maxHops: 1 },
+      (statement) => (statement.includes("<-[r1") ? [] : rows),
+    );
 
     expect(second.result).toEqual(first.result);
   });
