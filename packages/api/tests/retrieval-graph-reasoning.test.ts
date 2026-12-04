@@ -1,16 +1,31 @@
 import { describe, expect, it } from "bun:test";
 
-import { foldKgText, validateReasoningPath } from "@repo/modules/retrieval";
+import {
+  auditReasoningEvidenceClaims,
+  detectMissingReasoningEvidence,
+  evaluateReasoningConclusion,
+  foldKgText,
+  validateReasoningPath,
+  type GraphBatch,
+  type GraphEdge,
+  type GraphNode,
+  type ReasoningGraphPath,
+} from "@repo/modules/retrieval";
 
 import {
   DEFAULT_ENTITY_CANDIDATE_LIMIT,
   MAX_ENTITY_CANDIDATE_LIMIT,
+  GraphReasoningBundleError,
   GraphReasoningDepthError,
   GraphReasoningPatternError,
+  assembleGraphReasoningEvidenceBundle,
   createNeo4jGraphEntityResolver,
   createNeo4jGraphPathReader,
+  createNeo4jGraphReasoningBundleReader,
   type GraphEntityResolutionRequest,
   type GraphPathReadRequest,
+  type GraphReasoningBuildContext,
+  type GraphReasoningClaimRequest,
 } from "../src/adapters/retrieval/graph-reasoning";
 import type {
   Neo4jClient,
@@ -855,5 +870,378 @@ describe("graph reasoning path reader", () => {
     );
 
     expect(second.result).toEqual(first.result);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T3 — runtime evidence bundle
+// ---------------------------------------------------------------------------
+
+const BUILD_CONTEXT: GraphReasoningBuildContext = {
+  buildId: "build-1",
+  artifactSha256: "a".repeat(64),
+  edgeCounts: {
+    HAS_PRODUCT: 1,
+    CONTAINS_SUBSTANCE: 1,
+    REGISTERED_IN: 1,
+    HAS_ROUTE: 0,
+  },
+};
+
+const CLAIM_REQUEST: GraphReasoningClaimRequest = {
+  medicineId: "MED001",
+  sectionCode: "indications",
+  field: "indication",
+  value: "Traitement de la douleur",
+  rowId: "row-1",
+  observedAt: "2026-12-04T10:00:00.000Z",
+};
+
+function withoutWriterProperties(
+  properties: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const copy = { ...properties };
+  delete copy.id;
+  delete copy.buildId;
+  delete copy.updatedAt;
+  return copy;
+}
+
+function typedNode(
+  id: string,
+  label: GraphNode["label"],
+  properties: Record<string, unknown>,
+): GraphNode {
+  return {
+    id,
+    label,
+    properties: withoutWriterProperties(properties) as GraphNode["properties"],
+  };
+}
+
+function typedEdge(
+  type: GraphEdge["type"],
+  from: string,
+  to: string,
+  fromLabel: GraphNode["label"],
+  toLabel: GraphNode["label"],
+): GraphEdge {
+  return {
+    type,
+    from,
+    to,
+    fromLabel,
+    toLabel,
+    properties: { ...EDGE_META },
+  };
+}
+
+const TYPED_GROUP = typedNode("med:MED001", "MedicineGroup", groupProperties());
+const TYPED_PRODUCT = typedNode("product:1", "MedicinalProduct", productProperties());
+const TYPED_SUBSTANCE = typedNode(
+  "substance:paracetamol",
+  "Substance",
+  substanceProperties("substance:paracetamol", "Paracétamol"),
+);
+const TYPED_PATH: ReasoningGraphPath = {
+  nodes: [TYPED_GROUP, TYPED_PRODUCT, TYPED_SUBSTANCE],
+  edges: [
+    typedEdge("HAS_PRODUCT", "med:MED001", "product:1", "MedicineGroup", "MedicinalProduct"),
+    typedEdge(
+      "CONTAINS_SUBSTANCE",
+      "product:1",
+      "substance:paracetamol",
+      "MedicinalProduct",
+      "Substance",
+    ),
+  ],
+};
+
+const SOURCE_PROPERTIES: Record<string, unknown> = {
+  candidateClusterId: "source:SRC_ANPP_RCP",
+  label: "ANPP",
+  aliases: ["ANPP"],
+  sourceId: "SRC_ANPP_RCP",
+  name: "ANPP",
+  authorityLevel: 1,
+  ...EDGE_META,
+};
+const TYPED_SOURCE = typedNode("source:SRC_ANPP_RCP", "Source", SOURCE_PROPERTIES);
+const TYPED_REGISTERED_IN = typedEdge(
+  "REGISTERED_IN",
+  "product:1",
+  "source:SRC_ANPP_RCP",
+  "MedicinalProduct",
+  "Source",
+);
+const TYPED_GRAPH: GraphBatch = {
+  nodes: [TYPED_GROUP, TYPED_PRODUCT, TYPED_SUBSTANCE, TYPED_SOURCE],
+  edges: [...TYPED_PATH.edges, TYPED_REGISTERED_IN],
+};
+
+function chainRow(): Record<string, unknown> {
+  return {
+    chain: {
+      product: PRODUCT,
+      relationship: rawReasoningEdge("REGISTERED_IN", "product:1", "source:SRC_ANPP_RCP"),
+      source: rawReasoningNode("source:SRC_ANPP_RCP", "Source", SOURCE_PROPERTIES),
+    },
+  };
+}
+
+class FakeBundleClient implements Neo4jClient {
+  readonly runs: Array<readonly Neo4jStatement[]> = [];
+  readonly queries: Array<{
+    readonly statement: string;
+    readonly parameters: Readonly<Record<string, unknown>>;
+  }> = [];
+
+  constructor(
+    private readonly pathRows: ReadonlyArray<Readonly<Record<string, unknown>>>,
+    private readonly chainRows: ReadonlyArray<Readonly<Record<string, unknown>>> = [chainRow()],
+    private readonly absenceRows: ReadonlyArray<Readonly<Record<string, unknown>>> = [],
+  ) {}
+
+  async run(statements: readonly Neo4jStatement[]): Promise<readonly Neo4jQueryResult[]> {
+    this.runs.push(statements);
+    return statements.map((_statement, index) => ({
+      columns: ["path"],
+      rows: index === 0 ? this.pathRows : [],
+    }));
+  }
+
+  async query(
+    statement: string,
+    parameters: Readonly<Record<string, unknown>> = {},
+  ): Promise<readonly Readonly<Record<string, unknown>>[]> {
+    this.queries.push({ statement, parameters });
+    if (statement.includes("REGISTERED_IN")) return this.chainRows;
+    if (statement.includes("type(r) = $edgeType")) return this.absenceRows;
+    throw new Error(`Unexpected query in bundle test: ${statement.slice(0, 40)}`);
+  }
+}
+
+describe("graph reasoning evidence bundle", () => {
+  it("builds claims, stable evidence ids and edge references", () => {
+    const bundle = assembleGraphReasoningEvidenceBundle({
+      question: "Which fact is supported?",
+      path: TYPED_PATH,
+      graph: TYPED_GRAPH,
+      build: BUILD_CONTEXT,
+      claim: CLAIM_REQUEST,
+    });
+
+    expect(bundle.input.question).toBe("Which fact is supported?");
+    expect(bundle.input.path).toBe(TYPED_PATH);
+    expect(bundle.input.claims).toHaveLength(1);
+    const claim = bundle.input.claims[0]!;
+    expect(claim).toMatchObject({
+      medicineId: "MED001",
+      sectionCode: "indications",
+      field: "indication",
+      value: "Traitement de la douleur",
+      claimScope: "clinical",
+      source: {
+        sourceId: "SRC_ANPP_RCP",
+        sourceName: "ANPP",
+        authorityLevel: 1,
+        rowId: "row-1",
+        observedAt: "2026-12-04T10:00:00.000Z",
+      },
+    });
+    expect(claim.claimId).toMatch(/^reasoning-claim:/);
+
+    const evidence = claim.evidence[0]!;
+    expect(evidence.evidenceId).toMatch(/^reasoning-evidence:/);
+    expect(evidence.evidence).toMatchObject({
+      kind: "registry_fact",
+      sourceId: "SRC_ANPP_RCP",
+      productKey: "doliprane-product:1",
+      build: { buildId: "build-1", artifactSha256: "a".repeat(64) },
+    });
+    expect(bundle.evidenceItems).toEqual([
+      {
+        evidenceId: evidence.evidenceId,
+        claimId: claim.claimId,
+        kind: "registry_fact",
+        edgeReferences: [
+          {
+            type: "CONTAINS_SUBSTANCE",
+            from: "product:1",
+            to: "substance:paracetamol",
+            direction: "forward",
+          },
+          {
+            type: "HAS_PRODUCT",
+            from: "med:MED001",
+            to: "product:1",
+            direction: "forward",
+          },
+          {
+            type: "REGISTERED_IN",
+            from: "product:1",
+            to: "source:SRC_ANPP_RCP",
+            direction: "forward",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("produces evidence complete enough for Person 1 to conclude supported", () => {
+    const bundle = assembleGraphReasoningEvidenceBundle({
+      path: TYPED_PATH,
+      graph: TYPED_GRAPH,
+      build: BUILD_CONTEXT,
+      claim: CLAIM_REQUEST,
+    });
+
+    const audit = auditReasoningEvidenceClaims(bundle.input.claims);
+    expect(audit.claims[0]?.status).toBe("complete");
+    expect(audit.conflicts).toEqual([]);
+
+    const conclusion = evaluateReasoningConclusion(bundle.input);
+    expect(conclusion.verdict).toBe("supported");
+    expect(conclusion.verdictId).toBe("V-01");
+    expect(conclusion.pathValidation?.valid).toBe(true);
+  });
+
+  it("keeps claim and evidence ids deterministic", () => {
+    const first = assembleGraphReasoningEvidenceBundle({
+      path: TYPED_PATH,
+      graph: TYPED_GRAPH,
+      build: BUILD_CONTEXT,
+      claim: CLAIM_REQUEST,
+    });
+    const second = assembleGraphReasoningEvidenceBundle({
+      path: TYPED_PATH,
+      graph: TYPED_GRAPH,
+      build: BUILD_CONTEXT,
+      claim: CLAIM_REQUEST,
+    });
+
+    expect(second.input.claims[0]?.claimId).toBe(first.input.claims[0]?.claimId);
+    expect(second.evidenceItems[0]?.evidenceId).toBe(first.evidenceItems[0]?.evidenceId);
+  });
+
+  it("retains an absence proof with the build identity and edge counts", () => {
+    const bundle = assembleGraphReasoningEvidenceBundle({
+      path: TYPED_PATH,
+      graph: TYPED_GRAPH,
+      build: BUILD_CONTEXT,
+      claim: CLAIM_REQUEST,
+      absence: {
+        request: { edgeType: "HAS_ROUTE", from: "product:1" },
+        graph: { nodes: [TYPED_PRODUCT], edges: [] },
+      },
+    });
+
+    expect(bundle.input.absence).toMatchObject({
+      request: { edgeType: "HAS_ROUTE", from: "product:1" },
+      buildEdgeCounts: { HAS_ROUTE: 0 },
+      build: { buildId: "build-1", artifactSha256: "a".repeat(64) },
+    });
+    const absence = detectMissingReasoningEvidence(bundle.input.absence!);
+    expect(absence.verdict).toBe("not_recorded");
+    expect(absence.reasonCode).toBe("edge_type_unpopulated");
+  });
+
+  it("does not claim registry evidence is complete without the source chain", () => {
+    const bundle = assembleGraphReasoningEvidenceBundle({
+      path: TYPED_PATH,
+      graph: {
+        nodes: TYPED_PATH.nodes,
+        edges: TYPED_PATH.edges,
+      },
+      build: BUILD_CONTEXT,
+      claim: CLAIM_REQUEST,
+    });
+
+    const audit = auditReasoningEvidenceClaims(bundle.input.claims);
+    expect(audit.claims[0]?.status).not.toBe("complete");
+    expect(audit.issues.map((issue) => issue.code)).toContain("missing_registered_in_chain");
+  });
+
+  it("rejects an invalid build context or incomplete claim", () => {
+    expect(() =>
+      assembleGraphReasoningEvidenceBundle({
+        path: TYPED_PATH,
+        graph: TYPED_GRAPH,
+        build: { ...BUILD_CONTEXT, artifactSha256: "not-a-hash" },
+        claim: CLAIM_REQUEST,
+      }),
+    ).toThrow(GraphReasoningBundleError);
+
+    expect(() =>
+      assembleGraphReasoningEvidenceBundle({
+        path: TYPED_PATH,
+        graph: TYPED_GRAPH,
+        build: BUILD_CONTEXT,
+        claim: { ...CLAIM_REQUEST, value: " " },
+      }),
+    ).toThrow("non-empty");
+  });
+
+  it("loads path, registry chain and absence from Neo4j", async () => {
+    const client = new FakeBundleClient([
+      pathRow([GROUP, PRODUCT, SUBSTANCE], [HAS_PRODUCT, CONTAINS_SUBSTANCE]),
+    ]);
+    const reader = createNeo4jGraphReasoningBundleReader(client, { build: BUILD_CONTEXT });
+
+    const result = await reader.readBundles({
+      startId: "med:MED001",
+      relationshipTypes: ["HAS_PRODUCT", "CONTAINS_SUBSTANCE"],
+      minHops: 2,
+      maxHops: 2,
+      question: "Which fact is supported?",
+      claim: CLAIM_REQUEST,
+      absence: { edgeType: "HAS_ROUTE", from: "product:1" },
+    });
+
+    expect(result.bundles).toHaveLength(1);
+    expect(result.truncated).toBe(false);
+    const bundle = result.bundles[0]!;
+    expect(bundle.input.claims[0]?.source).toMatchObject({
+      sourceId: "SRC_ANPP_RCP",
+      sourceName: "ANPP",
+      authorityLevel: 1,
+    });
+    expect(bundle.evidenceItems[0]?.edgeReferences.map((reference) => reference.type)).toEqual([
+      "CONTAINS_SUBSTANCE",
+      "HAS_PRODUCT",
+      "REGISTERED_IN",
+    ]);
+    expect(bundle.input.absence?.buildEdgeCounts).toEqual(BUILD_CONTEXT.edgeCounts);
+    expect(client.queries.map((query) => query.statement.includes("REGISTERED_IN"))).toContain(
+      true,
+    );
+    expect(client.queries.some((query) => query.statement.includes("type(r) = $edgeType"))).toBe(
+      true,
+    );
+  });
+
+  it("returns no bundles and runs no evidence query when the path is absent", async () => {
+    const client = new FakeBundleClient([]);
+    const reader = createNeo4jGraphReasoningBundleReader(client, { build: BUILD_CONTEXT });
+
+    const result = await reader.readBundles({
+      startId: "med:MED001",
+      relationshipTypes: ["HAS_PRODUCT"],
+      maxHops: 1,
+      claim: CLAIM_REQUEST,
+    });
+
+    expect(result).toEqual({ bundles: [], truncated: false });
+    expect(client.queries).toHaveLength(0);
+  });
+
+  it("rejects an invalid build context before reading the graph", () => {
+    const client = new FakeBundleClient([]);
+    expect(() =>
+      createNeo4jGraphReasoningBundleReader(client, {
+        build: { ...BUILD_CONTEXT, artifactSha256: "invalid" },
+      }),
+    ).toThrow(GraphReasoningBundleError);
+    expect(client.runs).toHaveLength(0);
   });
 });
