@@ -322,3 +322,19 @@ currently errors).
   artifacts. No failing test belongs to this workstream.
 - **Blocked:** the UNDEFINED register U-01…U-09; joint sign-offs; live
   `kg-v1` verification; scenario promotion.
+
+## 6. Addendum — 2026-12-04 (Q4, U-04, U-09 decisions)
+
+After the audit commits and the separate supply-chain repair (`0c26034`),
+the project owner (Person 1) countersigned Q4 and U-09 and decided U-04:
+general insufficiency is not a verdict — no insufficiency label is adopted,
+and abstention keeps `verdict: null` with the blocking reasons retained.
+The implemented behaviour was re-verified against fresh test runs before
+the decisions were recorded (CHK-115 to CHK-117): the graph entity
+resolver never substring-matches and returns every exact candidate with
+match basis and truncation; the conclusion engine abstains with
+`verdict: null` on insufficient evidence; the evidence validator gates the
+attached published `GraphEntity` and never fabricates attachment
+lifecycle. The register's remaining open items are U-03, U-05, U-06, U-07
+and the Person 3 agreements of U-08. No scenario label was promoted: the
+manifest stays `awaiting_manual_review` with scoring disabled.

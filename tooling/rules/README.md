@@ -301,11 +301,12 @@ in advance.
 Each item begins only on project-owner approval:
 
 - Remaining decisions: structured-output schema (Q10, Person 3 with Person 4),
-  graph-read failure behaviour (U-03), general insufficiency (U-04), search
-  budget numbers (U-06), and the Q3/Q5/Q8 sign-offs with Person 3. Q7, Q4, Q9,
-  Q11 and U-09 now have graph-adapter decision records; Q4 and U-09 await the
-  rule-engine owner’s
-  countersignature.
+  graph-read failure behaviour (U-03), search budget numbers (U-06), and the
+  Q3/Q5/Q8 sign-offs with Person 3. Q7, Q4, Q9, Q11 and U-09 have
+  graph-adapter decision records, and Person 1 countersigned Q4 and U-09 and
+  decided U-04 — insufficiency is not a verdict, abstention keeps
+  `verdict: null` with the blocking reasons — on 2026-12-04
+  ([`REASONING-RULES.md`](./REASONING-RULES.md) §5.1).
 - Project-owner review approval of the remaining REASONING-RULES.md register.
 - An adapter that selects the full R-08 text-span fields
   (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`) from
@@ -313,20 +314,27 @@ Each item begins only on project-owner approval:
   `artifactId`, `quote` and `entityId`.
 - Person 3’s structured-output/citation contract, the LLM explanation of an
   assigned verdict, and the final two-reviewer scenario evaluation.
+- The offline `registry-graph.json` artifact and the graph builder’s CSV
+  inputs (`tooling/retrieval-lab/data/metadata/name_map.csv`,
+  `sources.csv`) are no longer on disk and were never committed, so
+  `retrieval:graph:build` and `reasoning:scenarios:verify` cannot run on
+  this machine until the collection metadata is restored (CHK-118). The
+  committed code, lockfile and manifest records are unaffected; the last
+  recorded verify run passed against the artifact identity in the
+  manifest.
 - `MENTIONS` population once the extraction/approval artifact is recorded; the
   current live graph has 0 `MENTIONS` edges by design, so do not fabricate one.
 
 ## 7. Blocked work
 
-| Work                               | Blocked by                                                                                                                                     | Evidence                                                      |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Approving RS-09 and RS-10          | Rule-engine owner countersignature on Q4/U-09 and manual scenario review; the graph adapter has accepted Q1/Q2 and live-verified 1–4-hop paths | `REASONING-RULES.md` §5.1; `manifest.json` `decision_record`  |
-| Any scenario label promotion       | manual review protocol; live graph is available but scenario labels remain unapproved                                                          | `manifest.json` (`live_graph_verification`, `partial_review`) |
-| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6 |
-| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43` |
-| Document `MENTIONS` evidence       | 343 Document nodes and 343 PUBLISHED_BY edges are live-verified; MENTIONS stays 0 because extracted mentions need a recorded approval artifact | `retrieval:graph:verify`; `retrieval:graph:reasoning:probe`   |
-| Formal U-09 countersignature       | The graph adapter recorded the attachment-lifecycle decision; the rule-engine owner’s countersignature is pending                              | `REASONING-RULES.md` §5.1; `graph-import.ts:441-495`          |
-| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-04/U-06                                                                                            | `tooling/rules/REASONING-RULES.md` §5                         |
+| Work                               | Blocked by                                                                                                                                                       | Evidence                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Approving RS-09 and RS-10          | Manual scenario review only; the rule-engine owner countersigned Q4/U-09 on 2026-12-04, and the graph adapter has accepted Q1/Q2 and live-verified 1–4-hop paths | `REASONING-RULES.md` §5.1/§6; `manifest.json` `decision_record` |
+| Any scenario label promotion       | manual review protocol; live graph is available but scenario labels remain unapproved                                                                            | `manifest.json` (`live_graph_verification`, `partial_review`)   |
+| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                   | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6   |
+| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                                | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`   |
+| Document `MENTIONS` evidence       | 343 Document nodes and 343 PUBLISHED_BY edges are live-verified; MENTIONS stays 0 because extracted mentions need a recorded approval artifact                   | `retrieval:graph:verify`; `retrieval:graph:reasoning:probe`     |
+| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-06; U-04 is decided and Q4/U-09 are countersigned                                                                    | `tooling/rules/REASONING-RULES.md` §5                           |
 
 ## 8. Files created or modified
 

@@ -31,7 +31,7 @@ query-pattern classification layer is not implemented; V-12 because
 citation validation (R-09/R-10) is not implemented. An abstention is
 required behaviour (`AGENTS.md:71`) and is represented as `verdict: null`
 with the reasons retained, because no abstention label was adopted
-(U-04).
+(U-04; decided, §5.1).
 
 | Id   | Label                     | Adopted definition                                                                                            | Must not be used for                                                                 |
 | ---- | ------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -436,8 +436,10 @@ retrieval code covers part of the rule).
   list.
 - **Source:** `AGENTS.md:70` and `:289`; V-12 adopted definition (`:107`).
   The exact fallback form after rejection (evidence-only answer or
-  abstention) is described only by the candidate scenario RS-12 and stays
-  open (§5, U-04).
+  abstention) is described only by the candidate scenario RS-12. General
+  insufficiency is decided (U-04, §5.1: not a verdict, abstain with
+  `verdict: null`); the RS-12 scenario review itself remains part of the
+  U-07 review protocol.
 - **Implementation status:** NOT IMPLEMENTED at runtime. The deterministic
   mechanics exist only in the offline benchmark
   (`packages/benchmark/src/evaluation/grounding.ts:42-60`), which validates
@@ -594,23 +596,26 @@ retrieval code covers part of the rule).
 No rule was invented to fill these; each entry names the missing decision
 and its owner per `manifest.json` `open_questions`.
 
-| Id   | Missing definition                                                                                                                        | Blocking decision (owner)                                | Note                                                                                                                                                                                                                                                                                                                                                                      |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| U-01 | Truncation contract (`returned`, `total`, `truncated`, cursor) behind V-02                                                                | Q7 (Person 2)                                            | V-02 is adopted; the contract fields are not                                                                                                                                                                                                                                                                                                                              |
-| U-02 | Ambiguity behaviour: return all candidates, ask a clarification, or intent-ranking; the exact/substring match-basis rule behind V-04/V-05 | Q4 (Person 2 with Person 1)                              | Labels adopted; resolution behaviour is not                                                                                                                                                                                                                                                                                                                               |
-| U-03 | Engine behaviour when the graph read fails                                                                                                | none recorded                                            | Retrieval fails open to the hybrid result (`docs/KG.md` invariant 6); no verdict for an unreadable graph is defined anywhere                                                                                                                                                                                                                                              |
-| U-04 | Verdict/behaviour when evidence is insufficient in general (beyond V-03)                                                                  | scenario review (RS-12 candidate)                        | Abstention itself is required (`AGENTS.md:71`); the 12 adopted labels contain no general insufficiency label                                                                                                                                                                                                                                                              |
-| U-05 | Structured output schema ownership                                                                                                        | Q10 (Person 3 with Person 4)                             |                                                                                                                                                                                                                                                                                                                                                                           |
-| U-06 | Concrete reformulation/search budget numbers behind R-06                                                                                  | none recorded                                            | `AGENTS.md:69` defines the rule, not the numbers. The graph-reader side is measured (32 queries targeted 4-hop, 60 unbounded 1–4-hop) and is not the generation-side budget.                                                                                                                                                                                              |
-| U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol              | `manifest.json` now records the live build, artifact hash and probe results; `reasoning:scenarios:verify` passes. Labels remain candidates because the review protocol is not signed off.                                                                                                                                                                                 |
-| U-08 | Joint sign-offs on the adopted Q1/Q2/Q6/Q11 (with Person 2) and Q3/Q5/Q8 (with Person 3)                                                  | the named persons                                        | Recorded as Person 1 decisions on 2026-12-04 (§6)                                                                                                                                                                                                                                                                                                                         |
-| U-09 | Lifecycle status of `:Evidence` nodes and `HAS_EVIDENCE` edges                                                                            | joint review (Person 2 with Person 1), no owner recorded | `HAS_EVIDENCE` is not one of the nine `kg-v1` edge types, and the candidate importer writes no `publicationState`/`reviewState`/`observationState` on either element (`graph-import.ts:441-495`). G-01 therefore cannot be applied to the attachment itself; the validator gates the attached `GraphEntity`, matching the implemented reader (`graph-evidence.ts:26-105`) |
+| Id   | Missing definition                                                                                                                        | Blocking decision (owner)                                | Note                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| U-01 | Truncation contract (`returned`, `total`, `truncated`, cursor) behind V-02                                                                | Q7 (Person 2)                                            | V-02 is adopted; the contract fields are not                                                                                                                                                                                                                                                                                                                                                                                              |
+| U-02 | Ambiguity behaviour: return all candidates, ask a clarification, or intent-ranking; the exact/substring match-basis rule behind V-04/V-05 | Q4 (Person 2 with Person 1)                              | Labels adopted; resolution behaviour decided by Person 2 and countersigned by Person 1 on 2026-12-04 (§5.1)                                                                                                                                                                                                                                                                                                                               |
+| U-03 | Engine behaviour when the graph read fails                                                                                                | none recorded                                            | Retrieval fails open to the hybrid result (`docs/KG.md` invariant 6); no verdict for an unreadable graph is defined anywhere                                                                                                                                                                                                                                                                                                              |
+| U-04 | Verdict/behaviour when evidence is insufficient in general (beyond V-03)                                                                  | scenario review (RS-12 candidate)                        | Decided by Person 1 on 2026-12-04 (§5.1): insufficiency is not a verdict. No insufficiency label is adopted; the engine abstains with `verdict: null` and retains the blocking reasons. The RS-12 scenario review itself stays under U-07                                                                                                                                                                                                 |
+| U-05 | Structured output schema ownership                                                                                                        | Q10 (Person 3 with Person 4)                             |                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| U-06 | Concrete reformulation/search budget numbers behind R-06                                                                                  | none recorded                                            | `AGENTS.md:69` defines the rule, not the numbers. The graph-reader side is measured (32 queries targeted 4-hop, 60 unbounded 1–4-hop) and is not the generation-side budget.                                                                                                                                                                                                                                                              |
+| U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol              | `manifest.json` now records the live build, artifact hash and probe results; `reasoning:scenarios:verify` passes. Labels remain candidates because the review protocol is not signed off.                                                                                                                                                                                                                                                 |
+| U-08 | Joint sign-offs on the adopted Q1/Q2/Q6/Q11 (with Person 2) and Q3/Q5/Q8 (with Person 3)                                                  | the named persons                                        | Recorded as Person 1 decisions on 2026-12-04 (§6)                                                                                                                                                                                                                                                                                                                                                                                         |
+| U-09 | Lifecycle status of `:Evidence` nodes and `HAS_EVIDENCE` edges                                                                            | joint review (Person 2 with Person 1), no owner recorded | `HAS_EVIDENCE` is not one of the nine `kg-v1` edge types, and the candidate importer writes no `publicationState`/`reviewState`/`observationState` on either element (`graph-import.ts:441-495`). G-01 therefore cannot be applied to the attachment itself; the validator gates the attached `GraphEntity`, matching the implemented reader (`graph-evidence.ts:26-105`). Joint behaviour countersigned by Person 1 on 2026-12-04 (§5.1) |
 
 **Status update 2026-12-04.** U-01 (Q7), U-02 (Q4), U-08 and U-09 are no
-longer undefined at the Person 2 boundary. The recorded decisions are in §5.1.
-The historical ids stay in this table so implementation logs and scenario
-manifest references remain stable. U-02 and U-09 still need Person 1’s
-countersignature; U-08 still needs the Q3/Q5/Q8 agreement with Person 3.
+longer undefined at the Person 2 boundary, and Person 1 countersigned Q4 and
+U-09 on 2026-12-04 (§5.1). U-04 is decided the same day: general
+insufficiency is not a verdict — no label is adopted, and abstention keeps
+`verdict: null` with the blocking reasons retained. The historical ids stay
+in this table so implementation logs and scenario manifest references
+remain stable. The register's remaining open items are U-03, U-05, U-06,
+U-07 and the Person 3 agreements of U-08.
 
 ### 5.1 Person 2 decision record — 2026-12-04
 
@@ -622,18 +627,20 @@ scores.
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | Q1 direction              | Forward traversal plus reverse only for `HAS_PRODUCT`, `CONTAINS_SUBSTANCE`, `CLASSIFIED_AS`; `REGISTERED_IN`, `PUBLISHED_BY`, `AUTHORIZATION_HOLDER` are terminal-only.       | Accepted from Person 1’s adoption; Person 2 signature recorded.                                           |
 | Q2 depth                  | Maximum four hops; every hop still obeys Q1 and the provenance-only terminal rule; depth 5+ returns `unsupported_depth`.                                                       | Person 2 accepts and implements the owner’s raised depth.                                                 |
-| Q4 ambiguity              | Resolve by exact canonical id, folded label, or folded alias; return every exact candidate with match basis and truncation; never substring-match or silently rank.            | Person 2 decision recorded; Person 1 countersign pending.                                                 |
+| Q4 ambiguity              | Resolve by exact canonical id, folded label, or folded alias; return every exact candidate with match basis and truncation; never substring-match or silently rank.            | Person 2 decision recorded; Person 1 countersigned 2026-12-04.                                            |
 | Q6 reason codes           | RC-01 `edge_type_unpopulated`, RC-02 `edge_not_present`, RC-03 `filtered_by_publication_gate`, RC-04 `edge_type_not_allowed`; filtered counts are reported without properties. | Accepted from Person 1; adapter emits RC-03/RC-04 diagnostics and RC-01/RC-02 through the absence bundle. |
 | Q7 truncation             | `returned`, `total`, `truncated`, deterministic `cursor`; `total` is null when truncated.                                                                                      | Resolved by Person 2; implemented and tested.                                                             |
 | Q9 observability          | Counts and reason codes only; candidate/filtered paths, unpublished nodes/edges, evaluated and skipped patterns; no unpublished content.                                       | Resolved by Person 2; implemented and tested.                                                             |
 | Q11 multi-dossier         | Multiple dossier memberships are valid multi-membership, never a conflict and never collapsed.                                                                                 | Accepted from Person 1; path/bundle readers preserve all memberships.                                     |
-| U-09 attachment lifecycle | `:Evidence` and `HAS_EVIDENCE` carry no lifecycle triple; gate the attached published `GraphEntity` and never fabricate or mutate attachment properties.                       | Joint behavior already matches both readers; Person 1 countersign pending.                                |
+| U-09 attachment lifecycle | `:Evidence` and `HAS_EVIDENCE` carry no lifecycle triple; gate the attached published `GraphEntity` and never fabricate or mutate attachment properties.                       | Joint behavior already matches both readers; Person 1 countersigned 2026-12-04.                           |
 
 Signatures:
 
 ```text
 Person 2 (Chaima): 2026-12-04 — decisions recorded above
-Person 1 (adem):   pending countersignature for Q4 and U-09
+Person 1 (adem):   2026-12-04 — countersigned Q4 and U-09; decided U-04
+                   (insufficiency is not a verdict; abstention keeps
+                   `verdict: null` with the blocking reasons)
 Person 3:          Q3/Q5/Q8 remain outside this record
 ```
 
@@ -676,6 +683,35 @@ checker forbids the `@repo/modules` retrieval capability from importing the
 barrel is `server-only`. The vocabulary is now defined once and re-exported
 by `authority.ts`, so the service's public surface is unchanged. No other
 rule was implemented.
+
+**Person 1 decision addendum, 2026-12-04 (Q4, U-04, U-09).** Recorded by
+Person 1 (adem) after re-verifying the implemented behaviour against fresh
+test runs on the current tree:
+
+9. Q4/U-02 ambiguity behaviour — Person 1 countersigns Person 2's
+   recorded decision: resolve by exact canonical id, folded label or
+   folded alias; return every exact candidate with its match basis and
+   the truncation flag; never substring-match; never silently rank.
+   Verified against `packages/api/src/adapters/retrieval/graph-reasoning.ts`
+   (52 passing tests, including "never accepts a substring match" and
+   "returns every exact candidate so ambiguity remains visible").
+10. U-04 general insufficiency — decided: insufficiency is not a verdict.
+    No insufficiency label is adopted; the engine abstains with
+    `verdict: null` and retains the blocking reasons
+    (`conclusion.ts` precedence step 8; tested by "abstains on incomplete
+    evidence and keeps the issues in the trace").
+11. U-09 evidence-attachment lifecycle — Person 1 countersigns the joint
+    behaviour: `:Evidence` nodes and `HAS_EVIDENCE` edges carry no
+    lifecycle triple; the gate is the attached published `GraphEntity`;
+    attachment properties are never fabricated or mutated. Verified against
+    `packages/modules/src/retrieval/reasoning/evidence-provenance.ts` and
+    the published reader `graph-evidence.ts` (tested by "rejects a text
+    span attached to an unpublished entity").
+
+With these three records the register's open items are U-03, U-05, U-06,
+U-07 and the Person 3 agreements of U-08. No scenario label was promoted
+by this addendum: the manifest stays `awaiting_manual_review` with scoring
+disabled.
 
 ## 7. Implementation status summary
 

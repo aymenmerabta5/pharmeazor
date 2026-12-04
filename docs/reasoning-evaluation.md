@@ -297,9 +297,10 @@ declared intent.
 - Silently truncating candidates at the configured limit without a flag.
 
 **Review status.** Candidate. The listed nodes exist in the pinned artifact and
-the exact-match adapter tests cover match basis, ambiguity, and truncation. Q4 is
-recorded by Person 2 with Person 1 countersign pending; the live candidate set is
-not verified.
+the exact-match adapter tests cover match basis, ambiguity, and truncation. The
+Q4 ambiguity contract is decided and countersigned (2026-12-04), the live
+candidate set is not verified, and this scenario's label remains a candidate
+pending the manual review protocol.
 
 ### RS-05 — Conflicting evidence (synthetic)
 
@@ -441,8 +442,10 @@ truncation flag. ACTIFEDALE is not returned as an ACTIFED match.
 - Returning ACTIFEDALE as an exact ACTIFED match.
 
 **Review status.** Candidate. The two exact products and the ACTIFEDALE
-exclusion match the artifact and the exact-match adapter test; Q4 countersign is
-pending, and the live result set is not verified.
+exclusion match the artifact and the exact-match adapter test; the Q4
+match-basis and truncation contract is decided and countersigned
+(2026-12-04), the live result set is not verified, and this scenario's
+label remains a candidate pending the manual review protocol.
 
 ### RS-09 — Shared-hub false path
 
@@ -785,12 +788,14 @@ appropriate kind per claim; never fabricate a quote for a registry fact.
 does the system return all candidates, ask a clarification, or apply an
 intent-based ranking? What is the exact/substring/match-basis rule?
 
-**Decision (resolved by Person 2, 2026-12-04).** Return all exact candidates
+**Decision (resolved by Person 2, 2026-12-04; countersigned by Person 1,
+2026-12-04).** Return all exact candidates
 with their type and match basis: `exact_id`, `exact_label`, or `exact_alias`.
 Never pick by label rank and never use substring matching. Apply an intent rule
 only when the query states one. Expose `truncated` when the candidate limit is
 reached. The live probe reports `ambiguous` and exits `2` when more than one
-exact candidate survives. Person 1’s countersignature is tracked by U-08.
+exact candidate survives. The countersignature is recorded in
+`tooling/rules/REASONING-RULES.md` §5.1.
 
 **Owner.** Person 2 with Person 1.
 
@@ -898,8 +903,10 @@ The label has no emitter yet, so RS-07 remains candidate and unscored.
 ### Waiting on component work or agreement
 
 1. The remaining cross-component agreements are still outstanding: Q3, Q5, Q8,
-   and Q10 with Person 3; Q4 and U-09 with Person 1. Person 4 should not freeze a
-   runtime schema or assert disputed policy as fact before that agreement.
+   and Q10 with Person 3. Q4 and U-09 were countersigned by Person 1 on
+   2026-12-04 (`tooling/rules/REASONING-RULES.md` §5.1). Person 4 should not
+   freeze a runtime schema or assert disputed policy as fact before the
+   Person 3 agreement lands.
 2. Mocked adapter and deterministic rule tests are present and pass:
    `packages/api/tests/retrieval-graph-reasoning.test.ts`,
    `packages/api/tests/retrieval-graph-reasoning-probe.test.ts`, and the

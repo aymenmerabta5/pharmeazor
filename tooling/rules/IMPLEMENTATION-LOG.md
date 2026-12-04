@@ -458,6 +458,36 @@ committed after the audit with the supply-chain failure and the owner's
 staged benchmark work explicitly excluded and reported. Checks: CHK-103
 to CHK-114.
 
+## Entry 12 — Person 1 decisions on Q4, U-04 and U-09
+
+The project owner (Person 1, adem) countersigned the Person 2 decision on
+Q4/U-02 (ambiguity behaviour), countersigned the joint U-09 behaviour
+(evidence-attachment lifecycle), and decided U-04: general insufficiency
+is not a verdict — no insufficiency label is adopted, and the engine
+abstains with `verdict: null` while retaining the blocking reasons.
+
+No code was changed. The decisions were recorded only after the
+implemented behaviour was re-verified against fresh runs:
+
+- the local `node_modules` had lost the `packages/modules` `zod` junction
+  (a leftover of the earlier security-repair installs; the committed
+  lockfile is healthy and CI installs it cleanly), so the tree was
+  repaired with `bun install --frozen-lockfile` before any test ran;
+- the four reasoning suites pass fresh: 103 pass, 458 assertions,
+  including "abstains on incomplete evidence and keeps the issues in the
+  trace" and "rejects a text span attached to an unpublished entity";
+- the graph reasoning adapter suite passes fresh: 52 pass, 167
+  assertions, including "never accepts a substring match" and "returns
+  every exact candidate so ambiguity remains visible".
+
+The decisions are recorded in `REASONING-RULES.md` §5/§5.1/§6, README §6/§7,
+`VALIDATION-REPORT.md` §6, `docs/reasoning-evaluation.md`, and the scenario
+manifest's `decision_record` (Q4 and U-09 now `accepted`;
+`signatures.person_1` recorded; `person_1_pending` removed). The manifest's
+scenario `status` stays `awaiting_manual_review` and scoring stays
+disabled: contract decisions are not scenario-label approval. Checks:
+CHK-115 to CHK-118.
+
 ## Not started
 
 The remaining reasoning engine is not implemented: query-pattern
@@ -465,5 +495,7 @@ classification, the runtime evidence-bundle contract and its citation
 validation, the LLM explanation of an assigned verdict, and adapter
 integration (the traversal and claim feeds that would drive the R-11
 detector, the R-12 audit and the R-13 engine with live graph rows and
-build counts). The rules specification is still IN PROGRESS
-because its UNDEFINED register remains open (U-01…U-09).
+build counts). The rules specification is still IN PROGRESS; after the
+2026-12-04 Person 1 decisions its open register items are U-03, U-05,
+U-06, U-07 and the Person 3 agreements of U-08 (Q4, U-04 and U-09 are
+decided — REASONING-RULES.md §5.1/§6).

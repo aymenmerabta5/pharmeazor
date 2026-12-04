@@ -229,7 +229,7 @@
     "scope": "Contract decisions only; scenario labels and scoring remain unapproved.",
     "signatures": {
       "person_2": "2026-12-04",
-      "person_1_pending": ["Q4", "U-09"],
+      "person_1": "2026-12-04",
       "person_3_pending": ["Q3", "Q5", "Q8"]
     },
     "decisions": [
@@ -248,7 +248,7 @@
       {
         "id": "Q4",
         "topic": "Ambiguity behaviour",
-        "status": "person_2_decision_recorded_person_1_countersign_pending",
+        "status": "accepted",
         "behavior": "Return all exact id/label/alias candidates with match basis and truncation; no substring match; no silent ranking."
       },
       {
@@ -278,7 +278,7 @@
       {
         "id": "U-09",
         "topic": "Evidence and HAS_EVIDENCE lifecycle",
-        "status": "joint_behaviour_recorded_person_1_countersign_pending",
+        "status": "accepted",
         "behavior": "Gate the attached published GraphEntity; the attachment carries no lifecycle triple and is never fabricated or mutated."
       }
     ]
@@ -483,7 +483,7 @@
       "id": "Q4",
       "topic": "Ambiguity behaviour",
       "owner": "Person 2 with Person 1",
-      "status": "person_2_decision_recorded_person_1_countersign_pending",
+      "status": "accepted",
       "resolution": "decision_record:Q4",
       "blocks": ["RS-04", "RS-08"]
     },
