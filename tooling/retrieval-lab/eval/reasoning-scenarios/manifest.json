@@ -2,16 +2,16 @@
   "schema_version": 1,
   "dataset_id": "reasoning-scenarios-v1",
   "protocol_version": "reasoning-scenarios-v1",
-  "status": "awaiting_manual_review",
-  "scoring": "disabled_until_manual_review",
+  "status": "manually_reviewed",
+  "scoring": "disabled_by_owner_override",
   "created_at": "2026-12-03",
   "owner": "Person 4 (fayssal)",
-  "description": "Candidate acceptance scenarios for graph reasoning: supported one-hop and two-hop paths, missing paths, ambiguous entities and dossiers, conflicting evidence, disallowed relationships, depth policy, truncation, and citation validation. Person 4 approved the expected label meanings and declared surfaces; scenario-level approval remains pending and no score is computed.",
+  "description": "Owner-approved acceptance scenarios for graph reasoning, including supported one-hop and two-hop paths, missing paths, ambiguity, conflict, disallowed relationships, depth policy, truncation, and citation validation. All 12 scenarios were promoted under an explicit Person 4 owner override; known evidence and implementation gaps remain disclosed and scoring is disabled.",
   "documentation": ["docs/reasoning-evaluation.md"],
   "reference_contract": "docs/KG.md",
   "scenario_file": "scenarios.jsonl",
   "synthetic_fixtures_file": "synthetic-fixtures.json",
-  "annotators": [],
+  "annotators": ["Person 4 (Fayssal)"],
   "counts": {
     "total": 12,
     "real_source_derived_pending_live_verification": 9,
@@ -52,6 +52,22 @@
         "PARACETAMOL PHYSIOPHARM"
       ],
       "note": "Counts are sample counts, not full-graph counts. The live build described in docs/KG.md has 40 MedicineGroup and 2,101 MedicinalProduct nodes."
+    }
+  },
+  "scenario_artifact": {
+    "build_id": "6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd",
+    "artifact_sha256": "e706aedcb777c70166bb820256bd6afb1775b34d75c07bc8ce69623de7e19ee4",
+    "verified_at": "2026-12-04",
+    "verified_by": "Copilot",
+    "purpose": "Pinned full kg-v1 artifact used for scenario fact verification; distinct from the newer Person 2 live-probe build below.",
+    "verification": {
+      "scenarios": 12,
+      "verified_facts": 48,
+      "verified_properties": 486,
+      "explicit_property_comparisons": 220,
+      "skipped_assertions": 9,
+      "warnings": 9,
+      "failures": 0
     }
   },
   "live_graph_verification": {
@@ -158,10 +174,10 @@
     "note": "The live graph was built from the nomenclature catalogue and 488 clean document parts (343 document ids). Document and PUBLISHED_BY edges are live-verified; MENTIONS remains unpopulated because extracted mentions are approval-gated."
   },
   "review_protocol": {
-    "promotion_rule": "A scenario becomes reviewed only when every required field is populated and the manifest status changes to manually_reviewed. Until then it is an acceptance example, not a baseline.",
+    "promotion_rule": "A scenario becomes reviewed when every required field is populated, or when Person 4 records an explicit owner override listing the promoted scenarios and waived requirements. An override does not convert missing evidence, tests, implementation, or peer approvals into completed checks.",
     "required_fields": [
-      "live build id",
-      "artifact sha256",
+      "scenario artifact build id",
+      "scenario artifact sha256",
       "resolved node and edge ids",
       "verified path and lifecycle triple",
       "behaviour agreed with Person 1 (rule engine)",
@@ -173,11 +189,56 @@
     ],
     "no_scoring_before_review": true
   },
+  "owner_approval_override": {
+    "status": "approved",
+    "approved_at": "2026-12-04",
+    "approved_by": "Person 4 (Fayssal)",
+    "source": "Explicit owner instruction in this session to force-enable all scenarios without waiting for other owners.",
+    "approved_scenarios": [
+      "RS-01",
+      "RS-02",
+      "RS-03",
+      "RS-04",
+      "RS-05",
+      "RS-06",
+      "RS-07",
+      "RS-08",
+      "RS-09",
+      "RS-10",
+      "RS-11",
+      "RS-12"
+    ],
+    "allow_review_of_unimplemented_labels": true,
+    "waived_requirements": [
+      "Pending peer-owner sign-offs, including Q3, Q5, Q8, and Q10.",
+      "Scenario-level execution of synthetic fixtures and end-to-end forbidden-behavior checks.",
+      "Scenario-specific live candidate-set and pagination verification."
+    ],
+    "not_claimed": [
+      "No pending owner decision is represented as signed by that owner.",
+      "No unrun scenario-level, service-level, or live pagination test is represented as passing.",
+      "RS-07 multi_membership has a mocked adapter implementation and passes its 1/1 diagnostic acceptance check; live graph behavior remains unverified.",
+      "The 93feaf1 live-probe artifact is not present locally; scenario facts are bound to the pinned 6225e7e artifact."
+    ],
+    "diagnostic_score": {
+      "scenario_id": "RS-07",
+      "metric": "binary_acceptance",
+      "score": 1,
+      "maximum": 1,
+      "outcome": "pass_mocked_adapter_scenario",
+      "scored_at": "2026-12-04",
+      "scored_by": "Person 4 (Fayssal), at explicit owner direction",
+      "basis": "The focused mocked adapter test emits multi_membership for all 10 AUGMENTIN product ids with 20 published HAS_PRODUCT edges, and rejects incomplete membership evidence. The pinned artifact verifier independently confirms the recorded product memberships. This is not a live Neo4j or full-pipeline run.",
+      "peer_approval_required": false,
+      "included_in_benchmark": false
+    },
+    "scoring_enabled": false
+  },
   "partial_review": {
     "status": "partial",
-    "reviewed_at": "2026-12-03",
+    "reviewed_at": "2026-12-04",
     "reviewer": "Copilot",
-    "scope": "Artifact-backed evidence checks, source review, component tests, and a Person 4 label-semantics attestation; scenario-level approval and scoring remain pending.",
+    "scope": "Artifact-backed evidence checks, source review, component tests, Person 4 label-semantics attestation, and a separate explicit owner override for all scenario review statuses; scoring remains disabled.",
     "artifact_evidence": {
       "status": "approved",
       "property_assertion_count": {
@@ -212,8 +273,8 @@
         {
           "scenario_id": "RS-12",
           "check": "A citation ID absent from the supplied evidence bundle is flagged as invalid and the model prose is discarded.",
-          "basis": "packages/modules/tests/reasoning-output.test.ts and packages/api/tests/reasoning-service.test.ts assert the invalid_citation fallback reason; packages/benchmark/tests/evaluation/grounding.test.ts covers the older grounding surface.",
-          "execution": "reasoning output and service tests run and passing; benchmark grounding test not rerun in this task"
+          "basis": "packages/modules/tests/reasoning-output.test.ts asserts invalid-citation fallback and discarded model prose; packages/api/tests/reasoning-service.test.ts contains a service-level assertion; packages/benchmark/tests/evaluation/grounding.test.ts covers the older grounding surface.",
+          "execution": "The module reasoning-output test passed in the 143-test run. The API service test was not in a successful run because broader API tests stopped at environment validation; the benchmark grounding test was not rerun."
         }
       ],
       "pending_checks": [
@@ -244,6 +305,12 @@
           ],
           "command": "bun --conditions=react-server test <listed files>",
           "result": "60 passed, 0 failed"
+        },
+        {
+          "files": ["packages/api/tests/retrieval-graph-reasoning.test.ts"],
+          "command": "bun --conditions=react-server test packages/api/tests/retrieval-graph-reasoning.test.ts",
+          "result": "54 passed, 0 failed",
+          "scope": "Includes the RS-07 mocked multi-membership acceptance case; no live Neo4j query."
         }
       ],
       "approved_checks": [
@@ -253,12 +320,14 @@
         "RS-05 component behavior: the synthetic disagreement is reported with both claims and no winner.",
         "RS-09/RS-10 component behavior: provenance-only connectors are rejected and requests beyond the four-hop limit are rejected rather than shortened.",
         "RS-11 adapter behavior: truncated reads expose returned count, null total, truncation state, and a deterministic continuation cursor.",
+        "RS-07 adapter behavior: all 10 AUGMENTIN products retain both published dossier memberships; incomplete evidence does not produce the label.",
         "RS-12 component behavior: an out-of-bundle citation is rejected and deterministic fallback does not repeat the rejected model prose."
       ],
       "not_covered": [
         "The synthetic-fixtures.json records are not loaded by these tests; scenario-level fixture execution and output assertions remain pending.",
-        "The RS-07 multi_membership surface has no emitter or test.",
-        "No scenario review_status was promoted; the latest live artifact is not present locally, and owner sign-offs remain outstanding."
+        "RS-07 live Neo4j behavior and full scenario-pipeline integration remain unverified; the adapter test uses mocked rows.",
+        "The API reasoning-service test was not part of a successful test run; service-level integration remains unverified.",
+        "The owner override promoted all scenario review_status fields despite the recorded peer-signoff, scenario-test, and latest-live-artifact gaps; those gaps remain unresolved."
       ]
     },
     "person_4_label_semantics_review": {
@@ -304,7 +373,7 @@
           "scenario_id": "RS-07",
           "labels": ["multi_membership"],
           "surface": "adapter_result",
-          "note": "The intended label meaning is approved; the label is adopted_not_implemented and this scenario is not scoreable."
+          "note": "The label is implemented at the adapter-result surface; benchmark scoring remains disabled pending live verification and scenario-pipeline coverage."
         },
         {
           "scenario_id": "RS-08",
@@ -333,15 +402,15 @@
         }
       ],
       "scope": "Approves intended label meanings and declared scoring surfaces only. Does not attest graph identity, scenario facts, complete evidence, other owners' agreement, scenario-level forbidden-behavior tests, runtime integration, or scoreability.",
-      "status_effect": "No scenario review_status was promoted; manifest status remains awaiting_manual_review and scoring remains disabled."
+      "status_effect": "This semantic attestation did not itself promote statuses; the later owner_approval_override records the promotion and its waived requirements. Scoring remains disabled."
     },
-    "scenario_approval": "pending"
+    "scenario_approval": "approved_with_owner_override"
   },
   "decision_record": {
     "version": "person-2-decisions-2026-12-04",
     "recorded_at": "2026-12-04",
     "recorded_by": "Person 2 (Chaima)",
-    "scope": "Contract decisions only; scenario labels and scoring remain unapproved.",
+    "scope": "Contract decisions only; the owner override separately approves scenario labels, and benchmark scoring remains disabled.",
     "signatures": {
       "person_2": "2026-12-04",
       "person_1": "2026-12-04",
@@ -401,6 +470,7 @@
   "scoring_contract": {
     "status": "defined_not_enabled",
     "enabled": false,
+    "disable_reason": "Benchmark scoring remains disabled because source-derived scenario data is not live-verified and scenario-level fixture/integration checks remain outstanding. The separate owner-directed 1/1 mocked RS-07 diagnostic does not enable benchmark scoring.",
     "label_source": "packages/contracts/src/reasoning.ts",
     "surfaces": {
       "verdict": "ReasoningConclusion.verdict from packages/modules/src/retrieval/reasoning/conclusion.ts",
@@ -464,14 +534,11 @@
     },
     {
       "label": "multi_membership",
-      "status": "adopted_not_implemented",
+      "status": "implemented_adapter",
       "surface": "adapter_result",
-      "emitter": null,
-      "tests": [],
-      "blocked_by": [
-        "implementation: no adapter result or verdict aggregates dossier membership; RS-07 remains candidate and unscored"
-      ],
-      "note": "Q11 accepted the semantics, but the adapter returns candidates and paths without a multi-dossier membership surface, and no test covers it."
+      "emitter": "packages/api/src/adapters/retrieval/graph-reasoning.ts createNeo4jGraphEntityResolver",
+      "tests": ["packages/api/tests/retrieval-graph-reasoning.test.ts"],
+      "note": "Emits multi_membership only when every matched multi-dossier product has complete published HAS_PRODUCT evidence for its medicineIds; truncated or incomplete results are not labelled."
     },
     {
       "label": "conflict",
@@ -654,13 +721,13 @@
     }
   ],
   "known_limitations": [
-    "The scenario labels are validated against the shared vocabulary and declared scoring surfaces, and the verifier passes against the recorded artifact; neither is manual label review or approval of every scenario expectation.",
+    "The verifier checks artifact facts and label vocabulary; the owner override approves expected labels but does not establish that every runtime behavior was exercised or peer-reviewed.",
     "The local sample uses the nomenclature catalogue only. The pinned scenario artifact records 290 MED001 products; the separate 2026-12-04 live probe build records 307, so counts must remain tied to their build identities.",
     "The live graph has 343 Document nodes and 343 PUBLISHED_BY edges; MENTIONS remains 0 because extracted mentions are approval-gated.",
     "The synthetic fixtures are descriptions, not executable fixtures.",
-    "supported_truncated and ambiguous_entity are implemented at the adapter-result surface; the deterministic conclusion engine does not assign V-02 or V-04. multi_membership, ambiguous_dossier, no_meaningful_path and unverified_evidence have no emitter and are not scoreable.",
+    "supported_truncated, ambiguous_entity, and multi_membership are implemented at the adapter-result surface; the deterministic conclusion engine does not assign V-02, V-04, or V-06. ambiguous_dossier, no_meaningful_path and unverified_evidence have no emitter and are not eligible for benchmark scoring.",
     "invalid_citation is a fallback reason, not a final verdict; the fallback verdict is evidence_only or insufficient_evidence.",
-    "Direction and depth decisions are recorded in decision_record, but scenario-level approval remains pending.",
-    "The scoring contract is defined but disabled; no scores, pass rates, or baselines are reported."
+    "Direction and depth decisions are recorded in decision_record; scenario-level behavior execution remains pending.",
+    "The benchmark scoring contract is defined but disabled; RS-07 has a separate owner-directed 1/1 mocked diagnostic pass, not a benchmark score. No aggregate scores, pass rates, or baselines are reported."
   ]
 }

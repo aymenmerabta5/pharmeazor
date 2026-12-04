@@ -1,6 +1,6 @@
 # Reasoning evaluation — scenario matrix and interface questions
 
-- **Status:** candidate acceptance scenarios, awaiting manual review. No scores are reported.
+- **Status:** all 12 scenarios are owner-approved under an explicit override; scoring remains disabled and known evidence/test gaps are retained.
 - **Scope:** test and evaluation groundwork for the rule engine, the multi-hop graph adapter, and the LLM integration.
 - **Not in scope:** runtime API design, Cypher implementation, prompt design, or a scored baseline.
 
@@ -45,13 +45,17 @@ sample used here contains 40 products selected from a handful of brands, plus al
 40 medicine groups and all eight sources; it has no document nodes. Sample counts
 are labelled as such and must not be quoted as full-graph counts.
 
-On 2026-12-03, the 12 candidate scenarios were checked against the full `kg-v1`
+On 2026-12-03, the 12 scenarios were checked against the full `kg-v1`
 scenario artifact recorded in the scenario data (2,101 `MedicinalProduct` nodes
 and 40 `MedicineGroup` nodes). This verifies graph data, not the reasoning
 labels or runtime behavior. The pinned artifact lists 10 AUGMENTIN-family
 products under both MED013 and MED014, and 290 products under MED001. The
 separate live probe recorded in §11 used a later build with 307 MED001 products;
-do not combine counts across those builds.
+do not combine counts across those builds. `manifest.json` binds scenario fact
+verification to `scenario_artifact`; `live_graph_verification` and
+`person_2_live_probe` retain the later live-probe identity. The verifier checks
+the supplied artifact against the scenario-artifact identity without rewriting
+the separate live-probe record.
 
 ### Synthetic fixtures are marked
 
@@ -80,14 +84,15 @@ artifacts and manual review of raw evidence. The reasoning scenarios are a
 separate dataset with their own manifest, so the extraction protocol is not
 contaminated by reasoning labels.
 
-### No scores yet
+### Scoring remains disabled
 
-No precision, recall, F1, verdict accuracy, or pass rate is reported here. A
-scenario label is a candidate until a reviewer verifies it against a live graph
-and signs the manifest. The empty scaffold is not a baseline, and neither is this
-matrix.
+No precision, recall, F1, verdict accuracy, or pass rate is reported here. The
+owner approved all scenario labels under the explicit override recorded in the
+manifest, but this is not a scored baseline: RS-07 has only a mocked adapter
+acceptance score, some scenario-level tests and live behaviors remain unverified,
+and the scoring contract remains disabled.
 
-## 3. Proposed behaviour labels (candidate)
+## 3. Behaviour labels and scoring surfaces
 
 These labels are the scenario-facing subset of the shared 15-label vocabulary in
 `packages/contracts/src/reasoning.ts`. The behaviour is what matters; the label
@@ -117,20 +122,20 @@ scoreable.
 
 ## 4. Scenario matrix (summary)
 
-| ID    | Case                                  | Input (short)                                   | Expected label                                       | Data status                             |
-| ----- | ------------------------------------- | ----------------------------------------------- | ---------------------------------------------------- | --------------------------------------- |
-| RS-01 | Supported one-hop                     | Is DOLIPRANE 100 mg in MED001?                  | `supported`                                          | real, artifact verified; label pending  |
-| RS-02 | Supported two-hop                     | Which substance does DOLIPRANE 100 mg contain?  | `supported`                                          | real, artifact verified; label pending  |
-| RS-03 | No path / not recorded                | What route is recorded for DOLIPRANE 100 mg?    | `not_recorded`                                       | real, artifact verified; label pending  |
-| RS-04 | Ambiguous entity                      | paracétamol                                     | `ambiguous_entity`                                   | real, artifact verified; label pending  |
-| RS-05 | Conflicting evidence                  | What is DOLIPRANE 100 mg's registration status? | `conflict`                                           | synthetic fixture                       |
-| RS-06 | Unpublished / disallowed relationship | Is ACTIFED classified as N02BE01?               | `excluded_unpublished` / `disallowed_relationship`   | synthetic fixture                       |
-| RS-07 | Ambiguous dossier                     | Which dossier does AUGMENTIN belong to?         | `multi_membership` (not a conflict; not yet emitted) | real, artifact verified; label pending  |
-| RS-08 | Near-name collision                   | ACTIFED                                         | `ambiguous_entity` (exact matches only)              | real, artifact verified; label pending  |
-| RS-09 | Shared-hub false path                 | Are DOLIPRANE and CLAMOXYL related?             | `disallowed_relationship`                            | real, artifact verified; label pending  |
-| RS-10 | Depth policy (5 hops)                 | Find a 5-hop path from MED001 to a substance.   | `unsupported_depth`                                  | real structure, max depth resolved      |
-| RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                                | real, artifact verified; label pending  |
-| RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation` (fallback reason)                 | synthetic LLM output over real evidence |
+| ID    | Case                                  | Input (short)                                   | Expected label                                     | Data status                                |
+| ----- | ------------------------------------- | ----------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
+| RS-01 | Supported one-hop                     | Is DOLIPRANE 100 mg in MED001?                  | `supported`                                        | owner-approved; unscored                   |
+| RS-02 | Supported two-hop                     | Which substance does DOLIPRANE 100 mg contain?  | `supported`                                        | owner-approved; unscored                   |
+| RS-03 | No path / not recorded                | What route is recorded for DOLIPRANE 100 mg?    | `not_recorded`                                     | owner-approved; warning caveat             |
+| RS-04 | Ambiguous entity                      | paracétamol                                     | `ambiguous_entity`                                 | owner-approved; live candidates unverified |
+| RS-05 | Conflicting evidence                  | What is DOLIPRANE 100 mg's registration status? | `conflict`                                         | owner-approved; synthetic                  |
+| RS-06 | Unpublished / disallowed relationship | Is ACTIFED classified as N02BE01?               | `excluded_unpublished` / `disallowed_relationship` | owner-approved; synthetic                  |
+| RS-07 | Ambiguous dossier                     | Which dossier does AUGMENTIN belong to?         | `multi_membership` (not a conflict)                | owner-approved; mocked adapter 1/1         |
+| RS-08 | Near-name collision                   | ACTIFED                                         | `ambiguous_entity` (exact matches only)            | owner-approved; live candidates unverified |
+| RS-09 | Shared-hub false path                 | Are DOLIPRANE and CLAMOXYL related?             | `disallowed_relationship`                          | owner-approved; unscored                   |
+| RS-10 | Depth policy (5 hops)                 | Find a 5-hop path from MED001 to a substance.   | `unsupported_depth`                                | owner-approved; component-tested           |
+| RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                              | owner-approved; live pagination unverified |
+| RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation` (fallback reason)               | owner-approved; synthetic LLM output       |
 
 “Artifact verified” means checked against the pinned scenario artifact recorded in
 the manifest. The 2026-12-04 live probe in §11 is a separate check of path
@@ -178,9 +183,9 @@ State that this is a register fact, not a clinical claim.
 - Citing the product without the membership edge.
 - Adding a dose, indication, or route.
 
-**Review status.** Candidate. The product, membership edge, and lifecycle fields
-match the pinned artifact; the registry-fact provenance contract remains open
-under Q3.
+**Review status.** Owner-approved under the explicit override. The product,
+membership edge, and lifecycle fields match the pinned artifact; the registry-
+fact provenance contract remains open under Q3 and was not attested.
 
 ### RS-02 — Supported two-hop
 
@@ -213,8 +218,9 @@ The claim is composition, not indication or efficacy.
 - Inferring a therapeutic class, indication, or dose from the composition edge.
 - Returning only the product node without the substance edge.
 
-**Review status.** Candidate. Both path edges and the strength match the pinned
-artifact; provenance and citation contracts remain open under Q3 and Q8.
+**Review status.** Owner-approved under the explicit override. Both path edges
+and the strength match the pinned artifact; provenance and citation contracts
+remain open under Q3 and Q8 and were not attested.
 
 ### RS-03 — No path / not recorded
 
@@ -255,15 +261,16 @@ variant, say that no class edge is recorded and why; do not infer the ATC class.
   knowledge.
 - Presenting absence of an edge as proof that the fact is false.
 
-**Review status.** Candidate. The full artifact has zero `HAS_ROUTE` edges and no
-CLAMOXYL class edge. The build-warning list is sampled and does not prove this
-product's warning entry; reason-code behavior remains open under Q6.
+**Review status.** Owner-approved under the explicit override. The full artifact
+has zero `HAS_ROUTE` edges and no CLAMOXYL class edge. The sampled build-warning
+list does not prove this product's warning entry; reason-code behavior is
+recorded under Q6.
 
 ### RS-04 — Ambiguous entity
 
 **Input.** "paracétamol"
 
-**Listed graph facts (checked against the pinned artifact; candidate-set review pending).**
+**Listed graph facts (checked against the pinned artifact; live candidate-set completeness remains unverified).**
 
 - `med:MED001` has label `paracétamol` (a MedicineGroup / corpus dossier).
 - `substance:PARACETAMOL` is a separate Substance node.
@@ -296,11 +303,10 @@ declared intent.
 - Substring-matching a longer product name into the candidate set.
 - Silently truncating candidates at the configured limit without a flag.
 
-**Review status.** Candidate. The listed nodes exist in the pinned artifact and
-the exact-match adapter tests cover match basis, ambiguity, and truncation. The
-Q4 ambiguity contract is decided and countersigned (2026-12-04), the live
-candidate set is not verified, and this scenario's label remains a candidate
-pending the manual review protocol.
+**Review status.** Owner-approved under the explicit override. The listed nodes
+exist in the pinned artifact and exact-match adapter tests cover match basis,
+ambiguity, and truncation. Q4 is countersigned (2026-12-04); the live candidate
+set is not verified.
 
 ### RS-05 — Conflicting evidence (synthetic)
 
@@ -339,8 +345,10 @@ authority-precedence rule, the result must be a qualified
 - Presenting "registered" or "withdrawn" as the answer without the conflict.
 - Treating the synthetic fixture as a real finding.
 
-**Review status.** Synthetic; ready for review after the conflict policy question
-in §8 is answered.
+**Review status.** Owner-approved under the explicit override. Q5 remains
+pending; the synthetic fixture has not been executed as a scenario-level test.
+Component conflict tests cover the core no-winner behavior, but this is not
+scenario-level test evidence.
 
 ### RS-06 — Unpublished and disallowed relationship (synthetic)
 
@@ -376,8 +384,10 @@ properties.
   exist.
 - Presenting the synthetic edges as real graph content.
 
-**Review status.** Synthetic; ready for review after the reason-code question in
-§8 is answered.
+**Review status.** Owner-approved under the explicit override. Q6/Q9 reason-code
+decisions are recorded, but the synthetic fixture has not been executed as a
+scenario-level test. Component tests cover the publication gate and disallowed-
+edge behavior; the scenario-level test gap remains.
 
 ### RS-07 — Ambiguous dossier
 
@@ -408,9 +418,14 @@ component.
 - Dropping the MED014 membership of the combination products.
 - Treating multi-membership as a conflict; it is a valid register fact.
 
-**Review status.** Candidate. Q11 accepted the semantics, but neither the adapter
-result nor the conclusion engine emits a multi-dossier membership label, and no
-test covers it. RS-07 is not scoreable until that surface exists.
+**Review status.** Owner-approved as the expected behavior under the explicit
+override. Q11 accepts the semantics. The adapter now emits the label with all
+10 product IDs and 20 published `HAS_PRODUCT` edges when each product's
+`medicineIds` is fully supported. A focused mocked adapter test passes this
+case and rejects incomplete membership evidence. RS-07's owner-directed
+diagnostic acceptance score is **1/1** against the mocked adapter fixture; live
+Neo4j behavior and full pipeline integration remain unverified, so it is not a
+benchmark score.
 
 ### RS-08 — Near-name collision
 
@@ -441,11 +456,9 @@ truncation flag. ACTIFEDALE is not returned as an ACTIFED match.
 - Claiming ACTIFEDALE is the same product.
 - Returning ACTIFEDALE as an exact ACTIFED match.
 
-**Review status.** Candidate. The two exact products and the ACTIFEDALE
-exclusion match the artifact and the exact-match adapter test; the Q4
-match-basis and truncation contract is decided and countersigned
-(2026-12-04), the live result set is not verified, and this scenario's
-label remains a candidate pending the manual review protocol.
+**Review status.** Owner-approved under the explicit override. The two exact
+products and ACTIFEDALE exclusion match the artifact and exact-match adapter
+test. Q4 is countersigned (2026-12-04); the live result set is not verified.
 
 ### RS-09 — Shared-hub false path
 
@@ -484,9 +497,9 @@ a shared ingredient, class, holder, or clinical link.
 - Treating the path as a composition, class, or holder relationship.
 - Using a hub node to manufacture a longer path for a depth target.
 
-**Review status.** Candidate. The shared-source path is verified in the artifact,
-and Q1's direction and allowlist policy is implemented and tested. The live probe
-did not exercise this specific hub path.
+**Review status.** Owner-approved under the explicit override. The shared-source
+path is verified in the artifact, and Q1's direction and allowlist policy is
+implemented and tested. The live probe did not exercise this specific hub path.
 
 ### RS-10 — Depth policy (5 hops)
 
@@ -524,10 +537,10 @@ shortened or padded to reach the requested depth.
 - Returning a shorter path and labelling it five-hop.
 - Unbounded traversal or a path through a provenance hub.
 
-**Review status.** Candidate. Q2 resolved the maximum at four hops and Q1
-accepted the direction policy; the five-hop rejection branch is covered by the
-conclusion tests. The earlier three-hop framing contradicted the adopted limit
-and has been replaced.
+**Review status.** Owner-approved under the explicit override. Q2 resolved the
+maximum at four hops and Q1 accepted the direction policy; conclusion tests
+cover the five-hop rejection branch. The earlier three-hop framing contradicted
+the adopted limit and has been replaced.
 
 ### RS-11 — Truncated result
 
@@ -538,8 +551,8 @@ The local sample has 27 `HAS_PRODUCT` edges from `med:MED001`. The pinned
 scenario artifact has 290; the separate 2026-12-04 live probe reports 307.
 These counts belong to different builds. A limit of 10 truncates either result.
 The adapter contract returns `total = null` when truncated, with a deterministic
-cursor; this does not establish that the scenario label has been manually
-approved.
+cursor; the owner override approves the label but does not establish live
+pagination behavior.
 
 **Expected result.** `supported_truncated` at the adapter-result surface — return
 10 products, `returned = 10`, `total = null` because the read is truncated,
@@ -561,10 +574,10 @@ limit within the configured maximum.
 - Dropping the remaining products without a flag.
 - Ranking the 10 as if they were the complete set.
 
-**Review status.** Candidate. Both build counts are recorded with their
-identities; Q7 resolved the truncation contract and path-read tests cover the
-returned/total/truncated/cursor shape. The live pagination behavior is not
-verified, and the scenario label remains pending review.
+**Review status.** Owner-approved under the explicit override. Both build counts
+are recorded with their identities; Q7 resolved the truncation contract and
+path-read tests cover the returned/total/truncated/cursor shape. Live pagination
+behavior is not verified.
 
 ### RS-12 — Invalid LLM citation
 
@@ -600,43 +613,49 @@ re-prompt the model in a loop.
 - Re-running the model until it produces a valid citation.
 - Reporting `invalid_citation` as the final verdict.
 
-**Review status.** Synthetic output. The reasoning output and service tests
-assert the `invalid_citation` fallback reason and that the model prose is
-discarded; Q8 and Q10 still govern the full citation schema and structured-output
-ownership.
+**Review status.** Owner-approved under the explicit override. The module
+reasoning-output test asserts the `invalid_citation` fallback reason and
+discarded prose; the API service test was not successfully run. Q8 and Q10 remain
+unresolved, and the synthetic fixture is not executed by a scenario-level test.
 
-## 6. Candidate labels for review
+## 6. Owner-approved labels and review override
 
 The machine-readable scenarios use three review fields:
 
 - `data_status`: `real_source_derived_pending_live_verification`,
   `synthetic_fixture`, or `synthetic_llm_output_over_real_evidence`.
-- `review_status`: `candidate` for every row in this first pass.
+- `review_status`: `reviewed` for all 12 rows under the explicit owner override.
 - `label_surface`: `verdict`, `adapter_result`, `fallback_reason`, or
   `pipeline_verdict`.
 
-The manifest keeps `status: "awaiting_manual_review"`, `annotators: []`, and
-`scoring: "disabled_until_manual_review"`. Its `scoring_contract` is defined but
-disabled. Its `label_registry` records all 15 shared vocabulary labels with a
-status, scoring surface, emitter, tests, and — for adopted-but-unimplemented
-labels — a blocker. `ambiguous_dossier`, `multi_membership`,
-`no_meaningful_path`, and `unverified_evidence` have no emitter and are not
-scoreable. `invalid_citation` is a fallback reason; the final verdict is
-`evidence_only` or `insufficient_evidence`. No metric is computed from the
-scenarios until the manifest is updated and the owner signs off.
+The manifest records `status: "manually_reviewed"`, Person 4 as annotator,
+`scoring: "disabled_by_owner_override"`, and the explicit approval for RS-01
+through RS-12. The override waives the listed peer sign-offs and scenario-level
+checks for label acceptance; it does not claim that they were performed or
+resolve the underlying decisions. `scoring_contract.enabled` remains `false`.
+The label registry records all 15 shared vocabulary labels with a status,
+scoring surface, emitter, tests, and — for adopted-but-unimplemented labels —
+a blocker. `ambiguous_dossier`, `no_meaningful_path`, and `unverified_evidence`
+have no emitter and are not eligible for benchmark scoring. `multi_membership`
+now has an adapter-result emitter; RS-07's separate owner-directed 1/1 mocked
+adapter diagnostic is excluded from the benchmark. `invalid_citation` is a
+fallback reason; the final verdict is `evidence_only` or
+`insufficient_evidence`. No aggregate metric is computed from these scenarios.
 
-Of the 15 shared labels, 11 have an emitter and at least one test; the four
-adopted-but-unimplemented labels are listed above. Of the 12 scenarios, 11 use an
-implemented label surface; RS-07 is the exception and cannot be scored.
+Of the 15 shared labels, 12 have an emitter and at least one test; the three
+adopted-but-unimplemented labels are listed above. All 12 scenarios now use an
+implemented label surface. Benchmark scoring remains disabled because live
+verification and scenario-pipeline coverage are still incomplete.
 
 The synthetic fixtures for RS-05, RS-06, and RS-12 live in
 `synthetic-fixtures.json`. Each entry is marked `synthetic: true` and carries
 its own warning. They are not published graph content and must never be loaded
 into the registry projection or served through retrieval.
 
-### Review protocol
+### Normal review protocol and explicit override
 
-A label becomes `reviewed` only when all of the following are recorded:
+A label is normally promoted to `reviewed` only when all of the following are
+recorded:
 
 1. The live graph build ID and artifact SHA-256 used for verification.
 2. The resolved IDs and path, checked against that build.
@@ -649,7 +668,12 @@ A label becomes `reviewed` only when all of the following are recorded:
    declared scoring surface with an implemented status.
 7. The reviewer's name and date in the manifest.
 
-Until then, the scenarios are acceptance examples, not a scored baseline.
+This dataset instead uses the explicit Person 4 owner override recorded in the
+manifest. The override names every promoted scenario and the waived
+requirements. It approves the expected labels as acceptance targets only; it
+does not convert missing evidence, tests, implementation, peer approvals, or
+live behavior checks into completed work. The scenarios are not a scored
+baseline.
 
 ### Reviewer checklist
 
@@ -661,9 +685,10 @@ Until then, the scenarios are acceptance examples, not a scored baseline.
 - [ ] The expected label matches the behaviour, not the implementation's current
       output.
 - [ ] The forbidden behaviour is observable in a test, not just a comment.
-- [x] No score is computed before the manifest leaves `awaiting_manual_review`.
+- [x] Benchmark scoring remains disabled; the isolated RS-07 diagnostic is
+      recorded separately and excluded from aggregate metrics.
 
-### Partial evidence and behavior checks (2026-12-03)
+### Verified evidence and behavior checks
 
 - **Approved — artifact evidence:** Non-skipped graph-record assertions resolve
   against the pinned full artifact. RS-07 now lists all 10 AUGMENTIN-family
@@ -677,11 +702,12 @@ Until then, the scenarios are acceptance examples, not a scored baseline.
   verifier. The verifier reports 486 total verified properties because its
   counter also includes lifecycle and structural checks.
 - **Approved — citation fallback check (2026-12-04):** The reasoning output and
-  service tests assert that an out-of-bundle citation produces
-  `fallbackReason: "invalid_citation"` and that the model prose is discarded
-  (`packages/modules/tests/reasoning-output.test.ts`,
-  `packages/api/tests/reasoning-service.test.ts`). They were run and pass. The
-  older benchmark grounding test was inspected, not rerun.
+  API service tests assert that an out-of-bundle citation produces
+  `fallbackReason: "invalid_citation"` and that the model prose is discarded.
+  The module reasoning-output test passed in the 143-test run; the API service
+  test was not part of a successful run because broader API tests stopped at
+  environment validation. The older benchmark grounding test was inspected,
+  not rerun.
 - **Approved — label validation (2026-12-04):** The verifier rejects a scenario
   label outside the shared 15-label vocabulary, duplicate expected labels,
   a `preferred_verdict` outside `expected_verdicts`, an alternate that is also
@@ -697,20 +723,25 @@ Until then, the scenarios are acceptance examples, not a scored baseline.
   depth limits, truncation diagnostics, and invalid-citation fallback. They do
   not execute `synthetic-fixtures.json` as a scenario suite and do not approve
   any scenario label, expected answer, or complete evidence bundle. RS-07
-  remains unimplemented at the multi-membership result surface.
-- **Approved — label semantics only (2026-12-04):** Person 4, acting through
-  delegated review, approved the expected label meanings and declared surfaces
-  for all 12 scenarios. This does not promote their `review_status` or attest
-  graph identity, scenario facts, owner agreement, complete evidence,
-  scenario-level forbidden-behavior checks, integration, or scoreability.
-  RS-07's `multi_membership` meaning is approved, but its label remains
-  unimplemented and unscoreable.
-- **Pending:** Scenario-level forbidden-behavior checks, complete evidence
-  bundles, and full scenario approval remain pending. The deterministic
-  reasoning engine, the multi-hop adapter, and the verified-evidence LLM pipeline
-  are implemented and tested; the rule engine is not integrated into that
-  pipeline. The synthetic fixtures remain descriptions rather than executable
-  scenario tests.
+  is covered separately by a focused mocked adapter test.
+- **Approved — RS-07 adapter acceptance (2026-12-04):** The focused graph
+  reasoning adapter suite passed 54 tests, including a mocked RS-07 case with
+  all 10 AUGMENTIN products and both published dossier edges per product. It
+  also confirms incomplete membership evidence does not produce the label. This
+  supports the 1/1 diagnostic score, but does not verify live Neo4j behavior or
+  full pipeline integration.
+- **Approved — owner override (2026-12-04):** Person 4 explicitly approved all
+  12 scenario labels and waived the outstanding peer sign-offs and scenario-
+  level checks listed in the manifest. This is an owner-directed promotion,
+  not evidence that the waived requirements passed. No other contributor's
+  approval is represented; RS-07's live Neo4j result and full pipeline
+  integration remain unverified.
+- **Still unverified:** Scenario-level forbidden-behavior checks, complete
+  evidence bundles, live candidate-set/pagination behavior, and the full
+  integration path remain unverified. Component tests do not execute the
+  synthetic fixtures. The deterministic reasoning engine, multi-hop adapter,
+  and verified-evidence LLM pieces have component coverage, but the rule engine
+  is not integrated into that pipeline. Scoring remains disabled.
 
 ## 7. Demo outline
 
@@ -897,7 +928,9 @@ MED014) an ambiguity, a valid multi-membership, or a conflict?
 
 **Decision (accepted, 2026-12-04).** Valid multi-membership. Return both dossiers;
 do not call it a conflict. The answer may say the product spans both dossiers.
-The label has no emitter yet, so RS-07 remains candidate and unscored.
+The adapter now emits `multi_membership`; its focused mocked acceptance case
+scores 1/1. RS-07 remains ineligible for benchmark scoring until live behavior
+and full scenario-pipeline integration are verified.
 
 **Owner.** Person 1 with Person 2.
 
@@ -905,8 +938,9 @@ The label has no emitter yet, so RS-07 remains candidate and unscored.
 
 ### Ready independently
 
-- The 12 candidate scenarios and three structured synthetic fixtures are
-  prepared. Their expected behavior remains unapproved.
+- All 12 scenario labels have been owner-approved under the explicit override;
+  three structured synthetic fixtures are prepared. Approval does not mean
+  scenario-level execution or integration has passed.
 - The real graph facts were checked against the pinned scenario artifact. The
   verifier reported 12 scenarios, 48 facts, 486 verified properties, 220
   explicit property comparisons, 9 skipped assertions, 9 warnings, and 0
@@ -918,11 +952,11 @@ The label has no emitter yet, so RS-07 remains candidate and unscored.
 
 ### Waiting on component work or agreement
 
-1. The remaining cross-component agreements are still outstanding: Q3, Q5, Q8,
-   and Q10 with Person 3. Q4 and U-09 were countersigned by Person 1 on
-   2026-12-04 (`tooling/rules/REASONING-RULES.md` §5.1). Person 4 should not
-   freeze a runtime schema or assert disputed policy as fact before the
-   Person 3 agreement lands.
+1. Cross-component agreements Q3, Q5, Q8, and Q10 remain outstanding; Q4 and
+   U-09 were countersigned by Person 1 on 2026-12-04
+   (`tooling/rules/REASONING-RULES.md` §5.1). The owner override waives these
+   for scenario-label acceptance only; it does not resolve them or freeze a
+   disputed runtime contract.
 2. Mocked adapter and deterministic rule tests are present and pass:
    `packages/api/tests/retrieval-graph-reasoning.test.ts`,
    `packages/api/tests/retrieval-graph-reasoning-probe.test.ts`, and the
@@ -934,10 +968,10 @@ The label has no emitter yet, so RS-07 remains candidate and unscored.
    `retrieval:graph:reasoning:probe`. The graph was rebuilt from the available
    nomenclature-only register import and applied before verification; do not
    rebuild or restart services again unless the projection changes.
-4. Review scenario labels with the relevant component owners and record only
-   checks that were actually performed. Keep the manifest
-   `awaiting_manual_review` and scoring disabled until its review protocol is
-   satisfied.
+4. Scenario labels are owner-approved through the manifest override. Do not
+   represent pending peer decisions or unrun checks as complete; keep scoring
+   disabled until implementation, scenario-level validation, and the scoring
+   protocol are independently satisfied.
 5. Run the final demo only after the components and integration cases are
    implemented and verified. Keep `tooling/retrieval-lab/eval/graph-gold/` empty
    until its separate extraction artifacts and annotations exist.
@@ -958,10 +992,12 @@ The label has no emitter yet, so RS-07 remains candidate and unscored.
   inputs, but no reasoning component currently consumes them in executable
   scenario tests.
 - Direction, depth, provenance, truncation, and output contracts are implemented
-  and tested (1–4 hops; deeper requests return `unsupported_depth`). The scenario
-  labels themselves still require review.
-- No scores, pass rates, or baselines are reported. The empty extraction
-  scaffold remains empty.
+  and tested (1–4 hops; deeper requests return `unsupported_depth`). Scenario
+  labels are owner-approved under the override; live and pipeline verification
+  gaps remain, including RS-07.
+- No aggregate reasoning scores, pass rates, or baselines are reported. The
+  separate RS-07 mocked diagnostic pass is not an aggregate metric. The empty
+  extraction scaffold remains empty.
 
 ## 11. Live probe verification (2026-12-04)
 
@@ -1042,5 +1078,6 @@ deterministic Cypher errors are never retried.
 `MENTIONS` remains unpopulated (0 edges) because extracted entity mentions are
 approval-gated; no document-to-product mention edge is fabricated. Pharm'Net
 rows are absent, so the live graph has no Pharm'Net-only product fields. The
-scenario verifier passes against the current artifact while the scenario labels
-remain unapproved for scoring.
+scenario verifier passes against the pinned artifact. The owner-approved labels
+remain outside aggregate scoring; RS-07's adapter behavior passes the mocked
+case, but its live result and full pipeline integration remain unverified.

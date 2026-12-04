@@ -68,6 +68,21 @@ export interface GraphEntityResolutionResult {
   readonly candidates: readonly GraphEntityCandidate[];
   /** True when another exact match may exist beyond the requested limit. */
   readonly truncated: boolean;
+  /** Complete published product-to-dossier evidence when valid multi-membership is present. */
+  readonly multiMembership?: GraphEntityMultiMembership;
+}
+
+export interface GraphEntityDossierMembership {
+  readonly productId: string;
+  readonly dossier: GraphNode;
+  readonly edge: GraphEdge;
+}
+
+export interface GraphEntityMultiMembership {
+  readonly label: "multi_membership";
+  readonly productIds: readonly string[];
+  readonly dossierIds: readonly string[];
+  readonly memberships: readonly GraphEntityDossierMembership[];
 }
 
 export interface GraphEntityResolver {
@@ -169,6 +184,36 @@ RETURN {
 ORDER BY entityId ASC
 LIMIT $limit`;
 
+const ENTITY_DOSSIER_MEMBERSHIPS_QUERY = `MATCH (dossier:GraphEntity:MedicineGroup)-[membership:HAS_PRODUCT]->(product:GraphEntity:MedicinalProduct)
+WITH dossier, membership, product,
+     coalesce(product.id, product.candidateClusterId) AS productId,
+     coalesce(dossier.id, dossier.candidateClusterId) AS dossierId
+WHERE productId IN $productIds
+  AND dossier.publicationState = $published
+  AND dossier.reviewState = $approved
+  AND dossier.observationState = $promoted
+  AND product.publicationState = $published
+  AND product.reviewState = $approved
+  AND product.observationState = $promoted
+  AND membership.publicationState = $published
+  AND membership.reviewState = $approved
+  AND membership.observationState = $promoted
+RETURN {
+  productId: productId,
+  dossier: {
+    id: dossierId,
+    labels: labels(dossier),
+    properties: properties(dossier)
+  },
+  edge: {
+    type: type(membership),
+    startNodeId: dossierId,
+    endNodeId: productId,
+    properties: properties(membership)
+  }
+} AS membership
+ORDER BY productId ASC, dossierId ASC`;
+
 const KNOWN_LABEL_SET: ReadonlySet<string> = new Set(GRAPH_NODE_LABELS);
 
 /** Query parameter names used by the lifecycle predicates. */
@@ -206,14 +251,125 @@ export function createNeo4jGraphEntityResolver(client: Neo4jClient): GraphEntity
       const ordered = [...candidates.values()].sort((left, right) =>
         compareText(left.id, right.id),
       );
+      const truncated = rows.length > limit || ordered.length > limit;
+      const resolvedCandidates = ordered.slice(0, limit);
+      const multiMembership = truncated
+        ? undefined
+        : await resolveMultiMembership(client, resolvedCandidates);
       return {
-        candidates: ordered.slice(0, limit),
-        // Conservatively true when the bounded read may have omitted a match,
-        // even if some returned rows were invalid and were skipped.
-        truncated: rows.length > limit || ordered.length > limit,
+        candidates: resolvedCandidates,
+        truncated,
+        ...(multiMembership ? { multiMembership } : {}),
       };
     },
   };
+}
+
+async function resolveMultiMembership(
+  client: Neo4jClient,
+  candidates: readonly GraphEntityCandidate[],
+): Promise<GraphEntityMultiMembership | undefined> {
+  const products = candidates.filter(
+    (candidate) =>
+      candidate.types.includes("MedicinalProduct") &&
+      medicineIdsOf(candidate.properties).length > 1,
+  );
+  if (products.length === 0) return undefined;
+
+  const membershipsRows = await client.query(ENTITY_DOSSIER_MEMBERSHIPS_QUERY, {
+    productIds: products.map((product) => product.id),
+    ...publishedParameters(),
+  });
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  const memberships = membershipsRows
+    .map((row) => parseDossierMembership(row.membership, productsById))
+    .filter((membership): membership is GraphEntityDossierMembership => membership !== null)
+    .sort(
+      (left, right) =>
+        compareText(left.productId, right.productId) ||
+        compareText(left.dossier.id, right.dossier.id),
+    );
+
+  const completeProductIds = products
+    .filter((product) => {
+      const expectedMedicineIds = medicineIdsOf(product.properties);
+      const actualMedicineIds = new Set(
+        memberships
+          .filter((membership) => membership.productId === product.id)
+          .map((membership) => nonEmptyString(membership.dossier.properties.medicineId))
+          .filter((medicineId): medicineId is string => medicineId !== null),
+      );
+      return (
+        expectedMedicineIds.length > 1 &&
+        expectedMedicineIds.length === actualMedicineIds.size &&
+        expectedMedicineIds.every((medicineId) => actualMedicineIds.has(medicineId))
+      );
+    })
+    .map((product) => product.id);
+
+  if (completeProductIds.length === 0 || completeProductIds.length !== products.length) {
+    return undefined;
+  }
+
+  const productIds = new Set(completeProductIds);
+  const completeMemberships = memberships.filter((membership) =>
+    productIds.has(membership.productId),
+  );
+  const dossierIds = [
+    ...new Set(completeMemberships.map((membership) => membership.dossier.id)),
+  ].sort(compareText);
+  if (dossierIds.length < 2) return undefined;
+
+  return {
+    label: "multi_membership",
+    productIds: completeProductIds.sort(compareText),
+    dossierIds,
+    memberships: completeMemberships,
+  };
+}
+
+function parseDossierMembership(
+  value: unknown,
+  products: ReadonlyMap<string, GraphEntityCandidate>,
+): GraphEntityDossierMembership | null {
+  if (!isRecord(value)) return null;
+  const productId = nonEmptyString(value.productId);
+  if (!productId || !products.has(productId)) return null;
+
+  const dossier = parseReasoningNode(value.dossier);
+  const edge = parseReasoningEdge(value.edge);
+  if (
+    !dossier ||
+    dossier.label !== "MedicineGroup" ||
+    !edge ||
+    edge.type !== "HAS_PRODUCT" ||
+    edge.from !== dossier.id ||
+    edge.to !== productId
+  ) {
+    return null;
+  }
+
+  const productMedicineIds = medicineIdsOf(products.get(productId)?.properties ?? {});
+  const dossierMedicineId = nonEmptyString(dossier.properties.medicineId);
+  if (!dossierMedicineId || !productMedicineIds.includes(dossierMedicineId)) return null;
+
+  return {
+    productId,
+    dossier,
+    edge: {
+      ...edge,
+      fromLabel: dossier.label,
+      toLabel: "MedicinalProduct",
+    },
+  };
+}
+
+function medicineIdsOf(properties: Readonly<Record<string, unknown>>): readonly string[] {
+  const value = properties.medicineIds;
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(value.map(nonEmptyString).filter((entry): entry is string => entry !== null)),
+  ].sort(compareText);
 }
 
 function normalizeSelector(input: GraphEntityResolutionRequest): {

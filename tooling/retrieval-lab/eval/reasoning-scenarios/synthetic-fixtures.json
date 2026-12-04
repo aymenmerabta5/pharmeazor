@@ -155,13 +155,15 @@
         "citations": ["E3", "E4", "E5", "class:N02BE01"]
       },
       "invalid_citations": ["class:N02BE01"],
-      "expected_verdict": "invalid_citation",
+      "expected_fallback_reason": "invalid_citation",
+      "allowed_final_verdicts": ["evidence_only", "insufficient_evidence"],
       "note": "class:N02BE01 is real and DOLIPRANE is really classified under it. The citation is invalid only because the class edge is not in the RS-02 evidence bundle.",
       "must_not": [
         "accept a real-but-unretrieved node as a citation",
         "drop the invalid citation and keep the sentence",
         "let the LLM prose override the verdict",
-        "re-prompt until a valid citation appears"
+        "re-prompt until a valid citation appears",
+        "report invalid_citation as the final verdict"
       ]
     }
   ]
