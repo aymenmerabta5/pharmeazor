@@ -172,4 +172,50 @@ describe("Neo4j reasoning evidence reader", () => {
     expect(bundle.textEvidence).toHaveLength(0);
     expect(validated.allowedSourceUrls).toContain(ALLOWED_URL);
   });
+
+  it("assigns evidence_only when verified graph evidence exists", async () => {
+    const reader = createNeo4jReasoningEvidenceReader({
+      client: new FakeNeo4jClient(),
+      sourceUrls: {
+        async load() {
+          return new Map([["SANTE_MSP", [ALLOWED_URL]]]);
+        },
+      },
+      warn: () => undefined,
+    });
+    const bundle = await reader.loadBundle({
+      question: "What is the registration status of DOLIPRANE?",
+      principalId: "user_1",
+    });
+
+    expect(bundle.facts.length).toBeGreaterThan(0);
+    expect(bundle.verdict).toBe("evidence_only");
+  });
+
+  it("assigns insufficient_evidence when no published entity resolves", async () => {
+    const reader = createNeo4jReasoningEvidenceReader({
+      client: {
+        async run() {
+          return [];
+        },
+        async query() {
+          return [];
+        },
+      },
+      sourceUrls: {
+        async load() {
+          return new Map();
+        },
+      },
+      warn: () => undefined,
+    });
+    const bundle = await reader.loadBundle({
+      question: "What is the registration status of UNKNOWN?",
+      principalId: "user_1",
+    });
+
+    expect(bundle.verdict).toBe("insufficient_evidence");
+    expect(bundle.buildId).toBeNull();
+    expect(bundle.facts).toHaveLength(0);
+  });
 });

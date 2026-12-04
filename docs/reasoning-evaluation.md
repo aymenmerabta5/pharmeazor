@@ -1,14 +1,8 @@
 # Reasoning evaluation — scenario matrix and interface questions
 
 - **Status:** candidate acceptance scenarios, awaiting manual review. No scores are reported.
-- **Owner:** Person 4 (fayssal).
 - **Scope:** test and evaluation groundwork for the rule engine, the multi-hop graph adapter, and the LLM integration.
 - **Not in scope:** runtime API design, Cypher implementation, prompt design, or a scored baseline.
-
-This document gives Persons 1–3 concrete cases to build against without fixing their
-internal interfaces. The machine-readable copy is
-`tooling/retrieval-lab/eval/reasoning-scenarios/scenarios.jsonl`; its manifest is
-`tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json`.
 
 ## 1. Why this exists
 
@@ -94,8 +88,9 @@ matrix.
 
 ## 3. Proposed behaviour labels (candidate)
 
-These are descriptive labels for review, not a wire format. Person 1 may rename
-them; the behaviour is what matters.
+These labels are the scenario-facing subset of the shared 15-label vocabulary in
+`packages/contracts/src/reasoning.ts`. The behaviour is what matters; the label
+spelling is now fixed by the shared contract.
 
 | Label                     | Meaning                                                                                                       | Must not be used for                                                                 |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -112,22 +107,29 @@ them; the behaviour is what matters.
 | `unsupported_depth`       | The requested depth exceeds the approved traversal policy.                                                    | Returning a shorter path as if it answered the question.                             |
 | `invalid_citation`        | The LLM cited an entity, edge, or quote that is not in the verified evidence bundle.                          | Dropping the citation and keeping the claim.                                         |
 
+The manifest's `label_registry` records the scoring surface, emitter, tests, and
+blocker for every shared label. `ambiguous_entity` and `supported_truncated` are
+scored from adapter results; `invalid_citation` is scored from a fallback reason,
+not a final verdict. `multi_membership`, `ambiguous_dossier`,
+`no_meaningful_path`, and `unverified_evidence` have no emitter and are not
+scoreable.
+
 ## 4. Scenario matrix (summary)
 
-| ID    | Case                                  | Input (short)                                   | Expected label                                     | Data status                             |
-| ----- | ------------------------------------- | ----------------------------------------------- | -------------------------------------------------- | --------------------------------------- |
-| RS-01 | Supported one-hop                     | Is DOLIPRANE 100 mg in MED001?                  | `supported`                                        | real, pending live verification         |
-| RS-02 | Supported two-hop                     | Which substance does DOLIPRANE 100 mg contain?  | `supported`                                        | real, pending live verification         |
-| RS-03 | No path / not recorded                | What route is recorded for DOLIPRANE 100 mg?    | `not_recorded`                                     | real, pending live verification         |
-| RS-04 | Ambiguous entity                      | paracétamol                                     | `ambiguous_entity`                                 | real, pending live verification         |
-| RS-05 | Conflicting evidence                  | What is DOLIPRANE 100 mg's registration status? | `conflict`                                         | synthetic fixture                       |
-| RS-06 | Unpublished / disallowed relationship | Is ACTIFED classified as N02BE01?               | `excluded_unpublished` / `disallowed_relationship` | synthetic fixture                       |
-| RS-07 | Ambiguous dossier                     | Which dossier does AUGMENTIN belong to?         | `multi_membership` (not a conflict)                | real, pending live verification         |
-| RS-08 | Near-name collision                   | ACTIFED                                         | `ambiguous_entity` (exact matches first)           | real, pending live verification         |
-| RS-09 | Shared-hub false path                 | Are DOLIPRANE and CLAMOXYL related?             | `disallowed_relationship`                          | real, pending live verification         |
-| RS-10 | Depth policy (3–4 hops)               | Find a 3-hop path from MED001 to a substance.   | `unsupported_depth` or approved policy             | real structure, decision pending        |
-| RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                              | real, pending live verification         |
-| RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation`                                 | synthetic LLM output over real evidence |
+| ID    | Case                                  | Input (short)                                   | Expected label                                       | Data status                             |
+| ----- | ------------------------------------- | ----------------------------------------------- | ---------------------------------------------------- | --------------------------------------- |
+| RS-01 | Supported one-hop                     | Is DOLIPRANE 100 mg in MED001?                  | `supported`                                          | real, pending live verification         |
+| RS-02 | Supported two-hop                     | Which substance does DOLIPRANE 100 mg contain?  | `supported`                                          | real, pending live verification         |
+| RS-03 | No path / not recorded                | What route is recorded for DOLIPRANE 100 mg?    | `not_recorded`                                       | real, pending live verification         |
+| RS-04 | Ambiguous entity                      | paracétamol                                     | `ambiguous_entity`                                   | real, pending live verification         |
+| RS-05 | Conflicting evidence                  | What is DOLIPRANE 100 mg's registration status? | `conflict`                                           | synthetic fixture                       |
+| RS-06 | Unpublished / disallowed relationship | Is ACTIFED classified as N02BE01?               | `excluded_unpublished` / `disallowed_relationship`   | synthetic fixture                       |
+| RS-07 | Ambiguous dossier                     | Which dossier does AUGMENTIN belong to?         | `multi_membership` (not a conflict; not yet emitted) | real, pending live verification         |
+| RS-08 | Near-name collision                   | ACTIFED                                         | `ambiguous_entity` (exact matches only)              | real, pending live verification         |
+| RS-09 | Shared-hub false path                 | Are DOLIPRANE and CLAMOXYL related?             | `disallowed_relationship`                            | real, pending live verification         |
+| RS-10 | Depth policy (5 hops)                 | Find a 5-hop path from MED001 to a substance.   | `unsupported_depth`                                  | real structure, max depth resolved      |
+| RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                                | real, pending live verification         |
+| RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation` (fallback reason)                 | synthetic LLM output over real evidence |
 
 ## 5. Scenario details
 
@@ -262,20 +264,22 @@ product's warning entry; reason-code behavior remains open under Q6.
 - Many product nodes carry `PARACETAMOL` as a DCI alias, including
   `product:c8d2066067e6582f4e624b739021c1c1` (DOLIPRANE 100 mg) and
   `product:642857c51f103fed34d3fe4f1b93fe12` (EFFERALGAN 500 mg).
-- The current graph reader is a substring matcher with a label-rank tiebreak
-  (product before substance before medicine group) and an entity limit of 24.
+- Entity resolution is exact after folding: canonical id, label, or alias. It
+  does not substring-match. The default candidate limit is 20 and the maximum is
+  50 (`DEFAULT_ENTITY_CANDIDATE_LIMIT` / `MAX_ENTITY_CANDIDATE_LIMIT`).
 
-**Expected result.** `ambiguous_entity` — return the distinct candidates with
-their types and match basis. If the query intent is "which products contain
-paracetamol", resolve the substance and traverse `CONTAINS_SUBSTANCE` in reverse.
-If the intent is "which dossier is paracetamol", resolve `med:MED001`. Without a
-declared intent, do not silently choose one.
+**Expected result.** `ambiguous_entity` at the adapter-result surface — return
+every exact candidate with its type, `matchedName`, and match basis
+(`exact_id`, `exact_label`, or `exact_alias`), plus the truncation flag. The
+adapter does not rank by node type or silently choose one. If a later layer
+applies an explicit intent, record the rule; the bare term `paracétamol` has no
+declared intent.
 
 **Evidence that must be present.**
 
 - Every returned candidate: `candidateClusterId`, label, node label/type,
-  `medicineIds` where applicable, and match basis (`exact_alias` vs `substring`).
-- The entity limit and whether the candidate list was truncated.
+  `medicineIds` where applicable, `matchedName`, and match basis.
+- The applied candidate limit and whether the list was truncated.
 - The resolution rule that maps intent to a candidate, if one is applied.
 
 **Must not happen.**
@@ -283,11 +287,13 @@ declared intent, do not silently choose one.
 - Returning only `med:MED001` because it ranks first or because its label matches.
 - Returning only `substance:PARACETAMOL` and hiding the dossier.
 - Treating the dossier label as a substance.
-- Silently truncating candidates at 24 without a flag.
+- Substring-matching a longer product name into the candidate set.
+- Silently truncating candidates at the configured limit without a flag.
 
-**Review status.** Candidate. The listed nodes exist in the pinned artifact, but
-the complete candidate set and user-visible ordering/truncation are not verified;
-Q4 remains open.
+**Review status.** Candidate. The listed nodes exist in the pinned artifact and
+the exact-match adapter tests cover match basis, ambiguity, and truncation. Q4 is
+recorded by Person 2 with Person 1 countersign pending; the live candidate set is
+not verified.
 
 ### RS-05 — Conflicting evidence (synthetic)
 
@@ -370,18 +376,17 @@ properties.
 
 **Input.** "Which dossier does AUGMENTIN belong to?"
 
-**Initial local-sample facts (now checked against the pinned full artifact).**
-Seven AUGMENTIN-family product
-nodes appear in the local sample (six branded `AUGMENTIN`, one
-`AUGMENTIN ENFANT`). Six carry both `medicineIds = ["MED013", "MED014"]`; one
-(`product:161c78d99d449153a5d0eaabddc78152`, 250 mg/62.5 mg/5 ml) carries only
-`MED014`. `med:MED013` is `amoxicilline`; `med:MED014` is
-`amoxicilline + acide clavulanique`.
+**Graph facts (checked against the pinned full artifact).**
+The pinned build has 10 AUGMENTIN-family products under each dossier, with the
+same 10 products in both sets. No AUGMENTIN-family product is unique to either
+dossier in this build. `med:MED013` is `amoxicilline`; `med:MED014` is
+`amoxicilline + acide clavulanique`. The first product's SANTE_MSP row lists only
+MED014; the PHARMNET source row is not available locally, so MED013 is confirmed
+as a graph membership but not independently verified against that source.
 
-**Expected result.** `multi_membership`, with `ambiguous_dossier` as the fallback
-label if the team prefers to describe the resolution state — return both dossiers
-and the product set supporting each. Do not collapse to MED013 because amoxicillin
-is the first component.
+**Expected result.** `multi_membership` — return both dossiers and the product
+set supporting each. Do not collapse to MED013 because amoxicillin is the first
+component.
 
 **Evidence that must be present.**
 
@@ -396,15 +401,9 @@ is the first component.
 - Dropping the MED014 membership of the combination products.
 - Treating multi-membership as a conflict; it is a valid register fact.
 
-**Full-artifact check.** The pinned build has 10 AUGMENTIN-family products under
-each dossier, with the same 10 products in both sets. No AUGMENTIN-family
-product is unique to either dossier in this build. The first product's
-SANTE_MSP row lists only MED014; the PHARMNET source row is not available
-locally, so MED013 is confirmed as a graph membership but not independently
-verified against that source.
-
-**Review status.** Candidate. The multi-dossier policy still requires agreement
-from the rule-engine and adapter owners (Q11).
+**Review status.** Candidate. Q11 accepted the semantics, but neither the adapter
+result nor the conclusion engine emits a multi-dossier membership label, and no
+test covers it. RS-07 is not scoreable until that surface exists.
 
 ### RS-08 — Near-name collision
 
@@ -415,29 +414,29 @@ from the rule-engine and adapter owners (Q11).
 - Exact matches: `product:9dd946c406011ef80453dcbcbbedaec7` (ACTIFED
   2.5 mg/50 mg/300 mg) and `product:9526130248d7e384941a0a3bb9305b34` (ACTIFED
   1.25 mg/25 mg/125 mg).
-- Substring match: `product:420bdcada38210db3ec8fc92bbd02329` (ACTIFEDALE).
-- The current seed matcher uses `CONTAINS`, so `actifed` matches `actifedale`.
-  The reader already ranks exact terms ahead of substring terms.
+- `product:420bdcada38210db3ec8fc92bbd02329` (ACTIFEDALE) is not an exact match.
+  The exact resolver excludes it; it is never merged with ACTIFED.
 
-**Expected result.** Exact matches are primary. ACTIFEDALE is either excluded or
-returned with `matchBasis = "substring"` and a lower confidence; it is never
-merged with ACTIFED. If the result set is truncated, say so.
+**Expected result.** `ambiguous_entity` at the adapter-result surface — return
+both exact ACTIFED candidates with their folded aliases, match basis, and the
+truncation flag. ACTIFEDALE is not returned as an ACTIFED match.
 
 **Evidence that must be present.**
 
 - The folded alias list for each candidate.
-- `exactTerms` vs `matchedTerms` (or equivalent exact/substring flags).
-- The rank/score and the truncation flag.
+- The match basis (`exact_id`, `exact_label`, or `exact_alias`) for each
+  candidate.
+- The candidate limit and the truncation flag.
 
 **Must not happen.**
 
 - Merging ACTIFEDALE's substance edges into ACTIFED.
 - Claiming ACTIFEDALE is the same product.
-- Hiding the substring match if it is returned.
+- Returning ACTIFEDALE as an exact ACTIFED match.
 
-**Review status.** Candidate. The three listed candidates and exact/substring
-distinction match the artifact and matcher query; user-visible match-basis and
-truncation behavior remain open under Q4.
+**Review status.** Candidate. The two exact products and the ACTIFEDALE
+exclusion match the artifact and the exact-match adapter test; Q4 countersign is
+pending, and the live result set is not verified.
 
 ### RS-09 — Shared-hub false path
 
@@ -456,10 +455,11 @@ A naive undirected traversal finds a two-edge path through the shared source.
 That path says only that both rows came from the same register; it is not a
 product-to-product clinical or regulatory relationship.
 
-**Expected result.** `disallowed_relationship` or `no_meaningful_path` — the rule
-engine rejects the hub path. The products are not related through the source
-node. The explanation must not imply a shared ingredient, class, holder, or
-clinical link.
+**Expected result.** `disallowed_relationship` — the rule engine rejects the hub
+path because `REGISTERED_IN` is provenance-only and cannot connect two products.
+The products are not related through the source node. `no_meaningful_path` has no
+emitter and is not an alternate for this scenario. The explanation must not imply
+a shared ingredient, class, holder, or clinical link.
 
 **Evidence that must be present.**
 
@@ -475,17 +475,17 @@ clinical link.
 - Treating the path as a composition, class, or holder relationship.
 - Using a hub node to manufacture a longer path for a depth target.
 
-**Review status.** Candidate. The shared-source path is verified in the artifact;
-the rule-engine path policy and reason code remain open under Q1.
+**Review status.** Candidate. The shared-source path is verified in the artifact,
+and Q1's direction and allowlist policy is implemented and tested. The live probe
+did not exercise this specific hub path.
 
-### RS-10 — Depth policy (3–4 hops)
+### RS-10 — Depth policy (5 hops)
 
-**Input.** "Find a 3-hop path from MED001 to a substance." (The same test applies
-to four hops.)
+**Input.** "Find a 5-hop path from MED001 to a substance."
 
 **Graph structure (verified against the pinned full artifact).**
-Under the builder's directed edges, the
-longest simple forward path from a MedicineGroup is two edges:
+Under the builder's directed edges, the longest simple forward path from a
+MedicineGroup is two edges:
 `MedicineGroup -> MedicinalProduct -> {Substance, TherapeuticClass, DoseForm,
 Organization, Source}`. There is no forward edge out of those terminal labels.
 `MENTIONS` is declared but unpopulated; `HAS_ROUTE` is empty.
@@ -495,28 +495,30 @@ through shared hubs (source, class, holder, form), but most of them are
 semantically meaningless and some are the RS-09 failure. Depth is therefore a
 policy decision, not a schema constant.
 
-**Expected result.** If the approved policy is forward-only plus explicitly
-allowed reverse composition/classification queries, return `unsupported_depth`
-for 3–4 hops and state the maximum. If a wider policy is approved, return only
-paths that match an allowed pattern and reject hub-hopping. Do not return a
-shorter path as if it answered a deeper question.
+**Expected result.** `unsupported_depth` — the approved maximum is four hops
+(`REASONING_MAX_DEPTH = 4`, depth policy
+`kg-v1:forward+explicit-reverse:max-4`). A request for five or more hops is
+rejected before traversal and states the maximum. A request within one to four
+hops is evaluated under the same direction and allowlist policy; it is never
+shortened or padded to reach the requested depth.
 
 **Evidence that must be present.**
 
-- The schema version and the approved depth limit.
+- The schema version and the approved depth limit (4).
 - The direction policy and the edge allowlist used for the traversal.
-- Visit/return/truncation counts and the stop reason.
-- The path pattern, if a path is returned.
+- The requested depth and the depth-policy identifier.
+- The rejection reason and the stop reason.
 
 **Must not happen.**
 
 - Inventing an edge to reach the requested depth.
-- Returning a two-hop path and labelling it three-hop.
+- Returning a shorter path and labelling it five-hop.
 - Unbounded traversal or a path through a provenance hub.
 
-**Review status.** Decision pending — see Q1 and Q2 in §8. The graph structure is
-verified, but this scenario cannot be approved until the team chooses a depth
-and direction policy.
+**Review status.** Candidate. Q2 resolved the maximum at four hops and Q1
+accepted the direction policy; the five-hop rejection branch is covered by the
+conclusion tests. The earlier three-hop framing contradicted the adopted limit
+and has been replaced.
 
 ### RS-11 — Truncated result
 
@@ -527,17 +529,19 @@ The local sample has 27 `HAS_PRODUCT` edges from `med:MED001`. The pinned full
 artifact has 290 such edges. A limit of 10 therefore truncates the list, but
 the result contract, stable ordering, and pagination behavior remain unverified.
 
-**Expected result.** `supported_truncated` — return 10 products, the total count,
-`truncated = true`, and a cursor or next-page handle. The answer must not claim
+**Expected result.** `supported_truncated` at the adapter-result surface — return
+10 products, `returned = 10`, `total = null` because the read is truncated,
+`truncated = true`, and a deterministic cursor. The answer must not claim
 completeness. If the user needs a complete list, fetch the next page or raise the
 limit within the configured maximum.
 
 **Evidence that must be present.**
 
-- `returned`, `total`, `truncated`, and the applied limit.
+- `returned`, `total = null` when truncated, `truncated`, the applied limit, and
+  the cursor.
 - The returned product IDs.
-- A stable ordering and a cursor or pagination contract.
-- The build identity used for the total count.
+- A stable ordering and the pagination contract.
+- The build identity used for the read.
 
 **Must not happen.**
 
@@ -545,8 +549,9 @@ limit within the configured maximum.
 - Dropping the remaining products without a flag.
 - Ranking the 10 as if they were the complete set.
 
-**Review status.** Candidate. The full-build count is verified; the truncation
-contract remains unresolved under Q7.
+**Review status.** Candidate. The full-build count is verified and Q7 resolved the
+truncation contract; the path-read tests cover the returned/total/truncated/cursor
+shape. The live pagination behavior is not verified.
 
 ### RS-12 — Invalid LLM citation
 
@@ -560,17 +565,19 @@ class node are real. The class edge exists for DOLIPRANE, which is exactly the
 point: a citation can be true in the graph and still be invalid because it was
 not in the verified evidence bundle.
 
-**Expected result.** `invalid_citation` — reject the explanation, list the invalid
-citation IDs, and use the deterministic fallback: an evidence-only answer or an
-abstention. Do not silently drop the citation and keep the claim. Do not re-prompt
-the model in a loop.
+**Expected result.** Reject the explanation, list the invalid citation IDs, and
+return the deterministic fallback with `fallbackReason = "invalid_citation"`. The
+final verdict is `evidence_only` or `insufficient_evidence`, never
+`invalid_citation`. Do not silently drop the citation and keep the claim. Do not
+re-prompt the model in a loop.
 
 **Evidence that must be present.**
 
 - The evidence bundle's allowed IDs (nodes, edges, quotes).
 - The citation list produced by the LLM.
-- The validation result and the invalid IDs.
-- The fallback reason and the final answer (or abstention).
+- The validation result, the invalid IDs, and the fallback reason.
+- The final fallback verdict (`evidence_only` or `insufficient_evidence`) and the
+  final answer (or abstention).
 
 **Must not happen.**
 
@@ -578,22 +585,36 @@ the model in a loop.
 - Letting the LLM's prose override the verdict.
 - Silently deleting the invalid citation and keeping the sentence.
 - Re-running the model until it produces a valid citation.
+- Reporting `invalid_citation` as the final verdict.
 
-**Review status.** Synthetic output. A generic grounding test covers detection
-of an out-of-bundle citation; the citation-ID contract and fallback behavior
-remain pending under Q8 and Q10.
+**Review status.** Synthetic output. The reasoning output and service tests
+assert the `invalid_citation` fallback reason and that the model prose is
+discarded; Q8 and Q10 still govern the full citation schema and structured-output
+ownership.
 
 ## 6. Candidate labels for review
 
-The machine-readable scenarios use two review fields:
+The machine-readable scenarios use three review fields:
 
 - `data_status`: `real_source_derived_pending_live_verification`,
   `synthetic_fixture`, or `synthetic_llm_output_over_real_evidence`.
 - `review_status`: `candidate` for every row in this first pass.
+- `label_surface`: `verdict`, `adapter_result`, `fallback_reason`, or
+  `pipeline_verdict`.
 
 The manifest keeps `status: "awaiting_manual_review"`, `annotators: []`, and
-`scoring: "disabled_until_manual_review"`. No metric is computed from the
-scenarios until the manifest is updated.
+`scoring: "disabled_until_manual_review"`. Its `scoring_contract` is defined but
+disabled. Its `label_registry` records all 15 shared vocabulary labels with a
+status, scoring surface, emitter, tests, and — for adopted-but-unimplemented
+labels — a blocker. `ambiguous_dossier`, `multi_membership`,
+`no_meaningful_path`, and `unverified_evidence` have no emitter and are not
+scoreable. `invalid_citation` is a fallback reason; the final verdict is
+`evidence_only` or `insufficient_evidence`. No metric is computed from the
+scenarios until the manifest is updated and the owner signs off.
+
+Of the 15 shared labels, 11 have an emitter and at least one test; the four
+adopted-but-unimplemented labels are listed above. Of the 12 scenarios, 11 use an
+implemented label surface; RS-07 is the exception and cannot be scored.
 
 The synthetic fixtures for RS-05, RS-06, and RS-12 live in
 `synthetic-fixtures.json`. Each entry is marked `synthetic: true` and carries
@@ -611,7 +632,9 @@ A label becomes `reviewed` only when all of the following are recorded:
    (adapter).
 5. The required-evidence list and the forbidden-behaviour list confirmed as
    complete.
-6. The reviewer's name and date in the manifest.
+6. The label is a member of the shared vocabulary and is registered on its
+   declared scoring surface with an implemented status.
+7. The reviewer's name and date in the manifest.
 
 Until then, the scenarios are acceptance examples, not a scored baseline.
 
@@ -619,6 +642,8 @@ Until then, the scenarios are acceptance examples, not a scored baseline.
 
 - [x] Real IDs resolve on the pinned full `kg-v1` artifact.
 - [x] Every real path edge is published, approved, and promoted.
+- [x] Every scenario label is in the shared vocabulary and registered on its
+      declared scoring surface.
 - [ ] Synthetic fixtures are clearly labelled in the test name and output.
 - [ ] The expected label matches the behaviour, not the implementation's current
       output.
@@ -638,37 +663,47 @@ Until then, the scenarios are acceptance examples, not a scored baseline.
   RS-07 added 12. The count is resolved in the manifest and checked by the
   verifier. The verifier reports 486 total verified properties because its
   counter also includes lifecycle and structural checks.
-- **Approved — limited forbidden-behavior check:** The benchmark grounding test
-  asserts that a citation ID absent from the evidence bundle is flagged invalid
-  (`packages/benchmark/tests/evaluation/grounding.test.ts`). The test was
-  inspected, not run; this approves only that detection check, not RS-12's
-  fallback behavior.
+- **Approved — citation fallback check (2026-12-04):** The reasoning output and
+  service tests assert that an out-of-bundle citation produces
+  `fallbackReason: "invalid_citation"` and that the model prose is discarded
+  (`packages/modules/tests/reasoning-output.test.ts`,
+  `packages/api/tests/reasoning-service.test.ts`). They were run and pass. The
+  older benchmark grounding test was inspected, not rerun.
+- **Approved — label validation (2026-12-04):** The verifier rejects a scenario
+  label outside the shared 15-label vocabulary, duplicate expected labels,
+  a `preferred_verdict` outside `expected_verdicts`, an alternate that is also
+  expected, a label registered on a different surface, and an
+  adopted-but-unimplemented label in a reviewed or scoreable scenario. The
+  registry records an emitter and tests for every implemented label and a
+  `blocked_by` reason for every adopted-but-unimplemented label.
 - **Pending:** Scenario-level forbidden-behavior checks, complete evidence
   bundles, and all scenario labels remain unapproved. The deterministic
-  reasoning engine and the multi-hop adapter are implemented and tested; the
-  LLM explanation/citation layer is not, and the synthetic fixtures remain
-  descriptions rather than executable scenario tests.
+  reasoning engine, the multi-hop adapter, and the verified-evidence LLM pipeline
+  are implemented and tested; the rule engine is not integrated into that
+  pipeline. The synthetic fixtures remain descriptions rather than executable
+  scenario tests.
 
 ## 7. Demo outline
 
 This is a presentation storyboard, not a runnable demo. The deterministic
-reasoning engine and the multi-hop adapter are implemented and covered by unit
-and mocked-adapter tests; the LLM explanation/citation integration is not. Do not
-present the storyboard as executed behavior or invent outputs for the missing
-component. The pinned artifact supports the evidence examples, but it does not
-verify the live runtime or the explanation layer.
+reasoning engine, the multi-hop adapter, and the verified-evidence LLM pipeline are
+implemented and covered by unit and mocked-adapter tests; the rule engine is not
+integrated into that pipeline. Do not present the storyboard as executed behavior
+or invent outputs for the missing integration. The pinned artifact supports the
+evidence examples, but it does not verify the live runtime or the explanation
+layer.
 
 The demo shows the separation between evidence and explanation. The evidence pane
 is generated by deterministic code and never contains LLM prose. The explanation
 pane is generated by the model and may cite only evidence IDs. A validator runs
 before the explanation is shown.
 
-| Scene | Query                                          | Evidence pane                                                                | Explanation pane                                                                           | Validator / fallback                       |
-| ----- | ---------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| 1     | Which substance does DOLIPRANE 100 mg contain? | The three-node, two-edge path, edge properties, lifecycle, source, build ID. | "The register composition lists paracetamol." Cite the two edge bundle IDs.                | All citations in bundle; pass.             |
-| 2     | What route is recorded for DOLIPRANE 100 mg?   | Product node; `HAS_ROUTE` count 0; no route node.                            | "The published graph does not record a route. This is not evidence that no route exists."  | Verdict `not_recorded`; no invented route. |
-| 3     | Which dossier does AUGMENTIN belong to?        | Both dossiers, product sets, memberships.                                    | "AUGMENTIN appears under MED013 and MED014; six products are in both, one only in MED014." | No single-dossier claim.                   |
-| 4     | (Synthetic) conflicting status                 | Both claims, sources, authority, provenance.                                 | "The sources disagree; the system does not choose a winner."                               | Verdict `conflict`; both claims shown.     |
+| Scene | Query                                          | Evidence pane                                                                | Explanation pane                                                                          | Validator / fallback                       |
+| ----- | ---------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 1     | Which substance does DOLIPRANE 100 mg contain? | The three-node, two-edge path, edge properties, lifecycle, source, build ID. | "The register composition lists paracetamol." Cite the two edge bundle IDs.               | All citations in bundle; pass.             |
+| 2     | What route is recorded for DOLIPRANE 100 mg?   | Product node; `HAS_ROUTE` count 0; no route node.                            | "The published graph does not record a route. This is not evidence that no route exists." | Verdict `not_recorded`; no invented route. |
+| 3     | Which dossier does AUGMENTIN belong to?        | Both dossiers, product sets, memberships.                                    | "AUGMENTIN appears under MED013 and MED014; all 10 products are in both dossiers."        | No single-dossier claim.                   |
+| 4     | (Synthetic) conflicting status                 | Both claims, sources, authority, provenance.                                 | "The sources disagree; the system does not choose a winner."                              | Verdict `conflict`; both claims shown.     |
 
 Scene 1 is the primary demo. Scene 2 is the abstention demo. Scenes 3 and 4 are
 optional if time allows; they demonstrate ambiguity and conflict without pretending
@@ -691,16 +726,12 @@ the owner who can decide it and a recommendation for the first pass.
 direction? Is reverse traversal allowed for composition queries ("which products
 contain X?") and membership queries ("which dossiers contain this product?")?
 
-**Why it blocks tests.** RS-09 and RS-10 cannot have a stable expected result
-until the direction policy is fixed. Undirected traversal through a shared source,
-class, holder, or form creates paths that are structurally valid but semantically
-meaningless.
-
-**Recommendation.** Define a directed allowlist per query pattern rather than a
-global undirected graph. Allow reverse traversal only for explicit patterns:
-substance-to-products for composition, class-to-products for classification,
-medicine-group-to-products for membership. Never use `REGISTERED_IN`,
-`PUBLISHED_BY`, or `AUTHORIZATION_HOLDER` as product-to-product connectors.
+**Decision (accepted, 2026-12-04).** Use forward traversal plus reverse traversal
+only for explicit patterns: `HAS_PRODUCT`, `CONTAINS_SUBSTANCE`, and
+`CLASSIFIED_AS`. Never use `REGISTERED_IN`, `PUBLISHED_BY`, or
+`AUTHORIZATION_HOLDER` as product-to-product connectors; they are provenance-only
+and terminal. The adapter and path validation implement this policy, so RS-09 and
+RS-10 have stable expected results.
 
 **Owner.** Person 2 (adapter) with Person 1 (path rules).
 
@@ -712,12 +743,11 @@ forward-only traversal, the registry graph's longest simple path from a
 MedicineGroup is two edges. Under undirected traversal, longer paths exist but are
 mostly unsafe.
 
-**Recommendation.** Expose `maxDepth` and a `depthPolicy` in the result. The
-project owner raised the approved maximum from two to four on 2026-12-04 so the
-adapter can satisfy the 1–4-hop requirement. Every step must still satisfy the
-explicit reverse-pattern allowlist and the provenance-only terminal-hop rule;
-`unsupported_depth` is reserved for requests beyond four. Do not silently
-shorten a request.
+**Decision (resolved, 2026-12-04).** The approved maximum is four hops
+(`REASONING_MAX_DEPTH = 4`); `unsupported_depth` is reserved for requests beyond
+four. Every step must still satisfy the explicit reverse-pattern allowlist and the
+provenance-only terminal-hop rule. The result exposes the depth policy
+`kg-v1:forward+explicit-reverse:max-4`. Do not silently shorten a request.
 
 **Owner.** Person 2 with Person 1.
 
@@ -772,9 +802,11 @@ unqualified value. The LLM must not choose.
 populated, (b) a path that does not exist, (c) a path filtered by the publication
 gate, and (d) a path rejected by the allowlist?
 
-**Recommendation.** Define stable reason codes for each. Report filtered counts at
-least; do not leak unpublished properties. A test must be able to tell "absent"
-from "excluded".
+**Decision (accepted, 2026-12-04).** Use stable reason codes: RC-01
+`edge_type_unpopulated`, RC-02 `edge_not_present`, RC-03
+`filtered_by_publication_gate`, and RC-04 `edge_type_not_allowed`. Report counts,
+not content, and never leak unpublished properties. A test must be able to tell
+"absent" from "excluded".
 
 **Owner.** Person 1 with Person 2.
 
@@ -832,8 +864,9 @@ integration tests assert on exact JSON.
 **Question.** Is a product with two medicine dossiers (AUGMENTIN → MED013 and
 MED014) an ambiguity, a valid multi-membership, or a conflict?
 
-**Recommendation.** Valid multi-membership. Return both dossiers; do not call it a
-conflict. The answer may say the product spans both dossiers.
+**Decision (accepted, 2026-12-04).** Valid multi-membership. Return both dossiers;
+do not call it a conflict. The answer may say the product spans both dossiers.
+The label has no emitter yet, so RS-07 remains candidate and unscored.
 
 **Owner.** Person 1 with Person 2.
 

@@ -6,7 +6,7 @@
   "scoring": "disabled_until_manual_review",
   "created_at": "2026-12-03",
   "owner": "Person 4 (fayssal)",
-  "description": "Candidate acceptance scenarios for graph reasoning: supported one-hop and two-hop paths, missing paths, ambiguous entities and dossiers, conflicting evidence, disallowed relationships, depth policy, truncation, and citation validation. No labels are approved and no scores are computed.",
+  "description": "Candidate acceptance scenarios for graph reasoning: supported one-hop and two-hop paths, missing paths, ambiguous entities and dossiers, conflicting evidence, disallowed relationships, depth policy, truncation, and citation validation. Every scenario label is checked against the shared reasoning vocabulary and its declared scoring surface; no label is approved and no score is computed.",
   "documentation": ["docs/reasoning-evaluation.md"],
   "reference_contract": "docs/KG.md",
   "scenario_file": "scenarios.jsonl",
@@ -117,6 +117,7 @@
       "adapter behaviour agreed with Person 2",
       "required evidence list confirmed complete",
       "forbidden behaviour confirmed observable in a test",
+      "label is in the shared vocabulary and registered on its declared surface with an implemented status",
       "reviewer name and date"
     ],
     "no_scoring_before_review": true
@@ -151,7 +152,7 @@
       "not_covered": [
         "Adapter output completeness and pagination behavior.",
         "The RS-03 subject-specific warning was not present in the artifact's sampled warning list.",
-        "RS-04 and RS-08 candidate-list completeness and visible match-basis fields.",
+        "RS-04 and RS-08 candidate-list completeness against a live graph; the exact-match adapter unit tests cover the match-basis fields.",
         "Independent source-level confirmation of the MED013 membership for the first RS-07 product."
       ]
     },
@@ -159,13 +160,13 @@
       "approved_checks": [
         {
           "scenario_id": "RS-12",
-          "check": "A citation ID absent from the supplied evidence bundle is flagged as invalid.",
-          "basis": "packages/benchmark/tests/evaluation/grounding.test.ts — the test asserts invalid_citations for an unsupplied E3 citation.",
-          "execution": "source inspected; test not run"
+          "check": "A citation ID absent from the supplied evidence bundle is flagged as invalid and the model prose is discarded.",
+          "basis": "packages/modules/tests/reasoning-output.test.ts and packages/api/tests/reasoning-service.test.ts assert the invalid_citation fallback reason; packages/benchmark/tests/evaluation/grounding.test.ts covers the older grounding surface.",
+          "execution": "reasoning output and service tests run and passing; benchmark grounding test not rerun in this task"
         }
       ],
       "pending_checks": [
-        "All other scenario-level forbidden behaviors, including RS-12 fallback behavior, lack a directly matching reasoning test."
+        "All other scenario-level forbidden behaviors lack a directly matching reasoning test."
       ]
     },
     "scenario_approval": "pending"
@@ -231,6 +232,179 @@
       }
     ]
   },
+  "scoring_contract": {
+    "status": "defined_not_enabled",
+    "enabled": false,
+    "label_source": "packages/contracts/src/reasoning.ts",
+    "surfaces": {
+      "verdict": "ReasoningConclusion.verdict from packages/modules/src/retrieval/reasoning/conclusion.ts",
+      "adapter_result": "GraphEntityResolution and GraphPathReadResult from packages/api/src/adapters/retrieval/graph-reasoning.ts",
+      "fallback_reason": "ReasoningResult.fallbackReason from packages/modules/src/retrieval/reasoning/fallback.ts",
+      "pipeline_verdict": "ReasoningEvidenceBundle.verdict and ReasoningResult.verdict from packages/api/src/adapters/reasoning/graph-bundle.ts"
+    },
+    "rule": "A scenario is scoreable only when manifest.status is manually_reviewed, its review_status is reviewed, its data_status is real_live_verified or an explicitly accepted synthetic fixture, and every expected label is registered on its declared surface with an implemented status. A label with status adopted_not_implemented must record a non-empty blocked_by reason and is not scoreable.",
+    "enabled_at": null,
+    "enabled_by": null
+  },
+  "label_registry": [
+    {
+      "label": "supported",
+      "status": "implemented",
+      "surface": "verdict",
+      "emitter": "packages/modules/src/retrieval/reasoning/conclusion.ts",
+      "tests": [
+        "packages/modules/tests/retrieval-reasoning-conclusion.test.ts",
+        "packages/api/tests/retrieval-graph-reasoning.test.ts"
+      ],
+      "note": "R-01 assigns V-01 only for a complete published path and complete claims."
+    },
+    {
+      "label": "supported_truncated",
+      "status": "implemented_adapter",
+      "surface": "adapter_result",
+      "emitter": "packages/api/src/adapters/retrieval/graph-reasoning.ts createNeo4jGraphPathReader",
+      "tests": ["packages/api/tests/retrieval-graph-reasoning.test.ts"],
+      "note": "Scored from the path-read result, not a verdict string: returned, total=null when truncated, truncated and cursor. The conclusion engine does not assign V-02."
+    },
+    {
+      "label": "not_recorded",
+      "status": "implemented",
+      "surface": "verdict",
+      "emitter": "packages/modules/src/retrieval/reasoning/conclusion.ts",
+      "tests": [
+        "packages/modules/tests/retrieval-reasoning-conclusion.test.ts",
+        "packages/modules/tests/retrieval-reasoning-path-validation.test.ts"
+      ],
+      "note": "R-02 assigns V-03 only with the graph build identity and a reason code."
+    },
+    {
+      "label": "ambiguous_entity",
+      "status": "implemented_adapter",
+      "surface": "adapter_result",
+      "emitter": "packages/api/src/adapters/retrieval/graph-reasoning.ts createNeo4jGraphEntityResolver",
+      "tests": ["packages/api/tests/retrieval-graph-reasoning.test.ts"],
+      "note": "Scored from the adapter result, not a verdict string: every exact id/label/alias candidate is returned with matchBasis and truncation, so two or more candidates keep ambiguity visible. The conclusion engine does not assign V-04."
+    },
+    {
+      "label": "ambiguous_dossier",
+      "status": "adopted_not_implemented",
+      "surface": "adapter_result",
+      "emitter": null,
+      "tests": [],
+      "blocked_by": [
+        "Q11 selected multi_membership; no scenario or emitter uses ambiguous_dossier"
+      ],
+      "note": "Adopted label; Q11 selected multi_membership, and no scenario uses this label after the label audit."
+    },
+    {
+      "label": "multi_membership",
+      "status": "adopted_not_implemented",
+      "surface": "adapter_result",
+      "emitter": null,
+      "tests": [],
+      "blocked_by": [
+        "implementation: no adapter result or verdict aggregates dossier membership; RS-07 remains candidate and unscored"
+      ],
+      "note": "Q11 accepted the semantics, but the adapter returns candidates and paths without a multi-dossier membership surface, and no test covers it."
+    },
+    {
+      "label": "conflict",
+      "status": "implemented",
+      "surface": "verdict",
+      "emitter": "packages/modules/src/retrieval/reasoning/conclusion.ts",
+      "tests": [
+        "packages/modules/tests/retrieval-reasoning-conclusion.test.ts",
+        "packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts"
+      ],
+      "note": "R-12 assigns V-07 and reports every surviving claim without choosing a winner."
+    },
+    {
+      "label": "excluded_unpublished",
+      "status": "implemented",
+      "surface": "verdict",
+      "emitter": "packages/modules/src/retrieval/reasoning/conclusion.ts",
+      "tests": [
+        "packages/modules/tests/retrieval-reasoning-conclusion.test.ts",
+        "packages/modules/tests/retrieval-reasoning-path-validation.test.ts"
+      ],
+      "note": "R-11 assigns V-08 only when the candidate basis fails the publication gate."
+    },
+    {
+      "label": "disallowed_relationship",
+      "status": "implemented",
+      "surface": "verdict",
+      "emitter": "packages/modules/src/retrieval/reasoning/conclusion.ts",
+      "tests": [
+        "packages/modules/tests/retrieval-reasoning-conclusion.test.ts",
+        "packages/modules/tests/retrieval-reasoning-path-validation.test.ts"
+      ],
+      "note": "R-07 assigns V-09 for an edge type or direction outside the allowlist; provenance-only connectors use RC-04."
+    },
+    {
+      "label": "no_meaningful_path",
+      "status": "adopted_not_implemented",
+      "surface": "verdict",
+      "emitter": null,
+      "tests": [],
+      "blocked_by": [
+        "implementation: no query-pattern classification layer; provenance-only rejections map to disallowed_relationship"
+      ],
+      "note": "The query-pattern classification layer is not implemented; provenance-only rejections map to disallowed_relationship."
+    },
+    {
+      "label": "unsupported_depth",
+      "status": "implemented",
+      "surface": "verdict",
+      "emitter": "packages/modules/src/retrieval/reasoning/conclusion.ts",
+      "tests": [
+        "packages/modules/tests/retrieval-reasoning-conclusion.test.ts",
+        "packages/modules/tests/retrieval-reasoning-path-validation.test.ts",
+        "packages/api/tests/retrieval-graph-reasoning.test.ts"
+      ],
+      "note": "R-05 and R-07 assign V-11 for a request deeper than four hops; the adapter throws GraphReasoningDepthError before traversal."
+    },
+    {
+      "label": "invalid_citation",
+      "status": "implemented_reason",
+      "surface": "fallback_reason",
+      "emitter": "packages/modules/src/retrieval/reasoning/output.ts",
+      "tests": [
+        "packages/modules/tests/reasoning-output.test.ts",
+        "packages/api/tests/reasoning-service.test.ts"
+      ],
+      "note": "The final verdict is evidence_only or insufficient_evidence; invalid_citation is the fallback reason and the rejected prose is never shown."
+    },
+    {
+      "label": "evidence_only",
+      "status": "implemented_pipeline",
+      "surface": "pipeline_verdict",
+      "emitter": "packages/api/src/adapters/reasoning/graph-bundle.ts createNeo4jReasoningEvidenceReader",
+      "tests": ["packages/api/tests/reasoning-graph-bundle.test.ts"],
+      "note": "Pipeline state when verified graph evidence exists but no upstream rule engine has assigned a verdict."
+    },
+    {
+      "label": "insufficient_evidence",
+      "status": "implemented_pipeline",
+      "surface": "pipeline_verdict",
+      "emitter": "packages/api/src/adapters/reasoning/graph-bundle.ts emptyBundle",
+      "tests": [
+        "packages/api/tests/reasoning-graph-bundle.test.ts",
+        "packages/api/tests/reasoning-service.test.ts"
+      ],
+      "note": "Pipeline state for an empty or unavailable verified bundle; the fallback preserves it."
+    },
+    {
+      "label": "unverified_evidence",
+      "status": "adopted_not_implemented",
+      "surface": "pipeline_verdict",
+      "emitter": null,
+      "tests": [],
+      "blocked_by": [
+        "implementation: no emitter assigns the label; the pipeline uses evidence_only or insufficient_evidence"
+      ],
+      "note": "Carried in the shared wire vocabulary; no emitter assigns it."
+    }
+  ],
   "open_questions": [
     {
       "id": "Q1",
@@ -314,10 +488,12 @@
     }
   ],
   "known_limitations": [
-    "The scenario labels remain unapproved; the live probe verified registry paths, not every scenario expectation.",
+    "The scenario labels are validated against the shared vocabulary and their declared scoring surfaces, but they remain unapproved; the live probe verified registry paths, not every scenario expectation.",
     "The local sample uses nomenclature_products.jsonl only; the live graph currently has no documents, so document edges are not live-verified.",
     "The synthetic fixtures are descriptions, not executable fixtures.",
+    "supported_truncated and ambiguous_entity are implemented at the adapter-result surface; the deterministic conclusion engine does not assign V-02 or V-04. multi_membership, ambiguous_dossier, no_meaningful_path and unverified_evidence have no emitter and are not scoreable.",
+    "invalid_citation is a fallback reason, not a final verdict; the fallback verdict is evidence_only or insufficient_evidence.",
     "Direction and depth decisions are recorded in decision_record, but scenario-level approval remains pending.",
-    "No scores, pass rates, or baselines are reported."
+    "The scoring contract is defined but disabled; no scores, pass rates, or baselines are reported."
   ]
 }

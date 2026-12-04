@@ -18,6 +18,8 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
+import { REASONING_VERDICTS } from "@repo/contracts";
+
 const DEFAULT_ARTIFACT = "tooling/cleaning-lab/output/registry-graph/registry-graph.json";
 const DEFAULT_SCENARIOS = "tooling/retrieval-lab/eval/reasoning-scenarios/scenarios.jsonl";
 const DEFAULT_MANIFEST = "tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json";
@@ -31,6 +33,26 @@ const SYNTHETIC_STATUSES = new Set([
   "synthetic_fixture",
   "synthetic_llm_output_over_real_evidence",
 ]);
+
+/** The surfaces a scenario label can be scored against. */
+const LABEL_SURFACES = new Set([
+  "verdict",
+  "adapter_result",
+  "fallback_reason",
+  "pipeline_verdict",
+]);
+
+/** Registry statuses that mean an emitter exists for the label. */
+const IMPLEMENTED_LABEL_STATUSES = new Set([
+  "implemented",
+  "implemented_adapter",
+  "implemented_reason",
+  "implemented_pipeline",
+]);
+
+const LABEL_STATUSES = new Set([...IMPLEMENTED_LABEL_STATUSES, "adopted_not_implemented"]);
+
+const REASONING_VERDICT_SET = new Set<string>(REASONING_VERDICTS);
 
 type JsonRecord = Record<string, unknown>;
 
@@ -92,6 +114,10 @@ interface Scenario {
   readonly scenarioId: string;
   readonly dataStatus: string;
   readonly reviewStatus: string;
+  readonly labelSurface: string;
+  readonly expectedVerdicts: readonly string[];
+  readonly preferredVerdict?: string;
+  readonly alternateVerdicts: readonly string[];
   readonly synthetic: boolean;
   readonly syntheticFixtureRef?: string;
   readonly blockedBy: readonly string[];
@@ -339,6 +365,26 @@ function loadScenarios(text: string): readonly Scenario[] {
     if (reviewStatus !== "candidate" && reviewStatus !== "reviewed") {
       throw new Error(`${scenarioId} has unknown review_status: ${reviewStatus}`);
     }
+    const labelSurface = requireString(record.label_surface, `${scenarioId}.label_surface`);
+    if (!LABEL_SURFACES.has(labelSurface)) {
+      throw new Error(`${scenarioId} has unknown label_surface: ${labelSurface}`);
+    }
+    const expectedVerdicts = requireArray(
+      record.expected_verdicts,
+      `${scenarioId}.expected_verdicts`,
+    ).map((label, labelIndex) =>
+      requireString(label, `${scenarioId}.expected_verdicts[${labelIndex}]`),
+    );
+    const preferredVerdict =
+      record.preferred_verdict === undefined
+        ? undefined
+        : requireString(record.preferred_verdict, `${scenarioId}.preferred_verdict`);
+    const alternateVerdicts = requireArray(
+      record.alternate_verdicts ?? [],
+      `${scenarioId}.alternate_verdicts`,
+    ).map((label, labelIndex) =>
+      requireString(label, `${scenarioId}.alternate_verdicts[${labelIndex}]`),
+    );
     const synthetic = SYNTHETIC_STATUSES.has(dataStatus);
     if (record.synthetic !== undefined && record.synthetic !== synthetic) {
       throw new Error(`${scenarioId}.synthetic must be ${synthetic} for data_status ${dataStatus}`);
@@ -360,6 +406,10 @@ function loadScenarios(text: string): readonly Scenario[] {
       scenarioId,
       dataStatus,
       reviewStatus,
+      labelSurface,
+      expectedVerdicts,
+      preferredVerdict,
+      alternateVerdicts,
       synthetic,
       syntheticFixtureRef,
       blockedBy,
@@ -986,6 +1036,239 @@ function verifyFixtures(
   }
 }
 
+interface LabelRegistryEntry {
+  readonly label: string;
+  readonly status: string;
+  readonly surface: string;
+  readonly emitter: string | null;
+  readonly tests: readonly string[];
+  readonly blockedBy: readonly string[];
+  readonly note?: string;
+}
+
+interface LabelSummary {
+  readonly registered: number;
+  readonly vocabulary: number;
+  readonly implemented: number;
+  readonly adoptedNotImplemented: readonly string[];
+  readonly scenarioSurfaces: Readonly<Record<string, number>>;
+}
+
+function readLabelRegistry(
+  checker: Checker,
+  manifest: JsonRecord,
+): ReadonlyMap<string, LabelRegistryEntry> {
+  const registryValue = manifest.label_registry;
+  if (!Array.isArray(registryValue)) {
+    checker.fail("manifest.label_registry must be an array");
+    return new Map();
+  }
+  const registry = new Map<string, LabelRegistryEntry>();
+  for (const [index, entryValue] of registryValue.entries()) {
+    const entry = requireRecord(entryValue, `manifest.label_registry[${index}]`);
+    const label = requireString(entry.label, `manifest.label_registry[${index}].label`);
+    if (!REASONING_VERDICT_SET.has(label)) {
+      checker.fail(`manifest.label_registry[${index}]: unknown label ${label}`);
+      continue;
+    }
+    if (registry.has(label)) {
+      checker.fail(`manifest.label_registry: duplicate label ${label}`);
+      continue;
+    }
+    const status = requireString(entry.status, `manifest.label_registry[${index}].status`);
+    if (!LABEL_STATUSES.has(status)) {
+      checker.fail(`manifest.label_registry[${index}]: unknown status ${status}`);
+      continue;
+    }
+    const surface = requireString(entry.surface, `manifest.label_registry[${index}].surface`);
+    if (!LABEL_SURFACES.has(surface)) {
+      checker.fail(`manifest.label_registry[${index}]: unknown surface ${surface}`);
+      continue;
+    }
+    const emitter =
+      entry.emitter === null || entry.emitter === undefined
+        ? null
+        : requireString(entry.emitter, `manifest.label_registry[${index}].emitter`);
+    const tests = requireArray(entry.tests ?? [], `manifest.label_registry[${index}].tests`).map(
+      (test, testIndex) =>
+        requireString(test, `manifest.label_registry[${index}].tests[${testIndex}]`),
+    );
+    const blockedBy = requireArray(
+      entry.blocked_by ?? [],
+      `manifest.label_registry[${index}].blocked_by`,
+    ).map((reason, reasonIndex) =>
+      requireString(reason, `manifest.label_registry[${index}].blocked_by[${reasonIndex}]`),
+    );
+    if (IMPLEMENTED_LABEL_STATUSES.has(status)) {
+      if (emitter === null) {
+        checker.fail(`manifest.label_registry[${index}]: ${label} is ${status} but has no emitter`);
+      }
+      if (tests.length === 0) {
+        checker.fail(`manifest.label_registry[${index}]: ${label} is ${status} but has no test`);
+      }
+      if (blockedBy.length > 0) {
+        checker.fail(
+          `manifest.label_registry[${index}]: ${label} is ${status} but records blocked_by`,
+        );
+      }
+    } else {
+      if (emitter !== null) {
+        checker.fail(
+          `manifest.label_registry[${index}]: ${label} is adopted_not_implemented but has an emitter`,
+        );
+      }
+      if (tests.length > 0) {
+        checker.fail(
+          `manifest.label_registry[${index}]: ${label} is adopted_not_implemented but lists tests`,
+        );
+      }
+      if (blockedBy.length === 0) {
+        checker.fail(
+          `manifest.label_registry[${index}]: ${label} is adopted_not_implemented but has no blocked_by reason`,
+        );
+      }
+    }
+    registry.set(label, {
+      label,
+      status,
+      surface,
+      emitter,
+      tests,
+      blockedBy,
+      note: typeof entry.note === "string" ? entry.note : undefined,
+    });
+  }
+  for (const label of REASONING_VERDICTS) {
+    if (!registry.has(label)) {
+      checker.fail(`manifest.label_registry is missing the shared label ${label}`);
+    }
+  }
+  return registry;
+}
+
+function verifyScenarioLabels(
+  checker: Checker,
+  manifest: JsonRecord,
+  scenarios: readonly Scenario[],
+): LabelSummary {
+  const registry = readLabelRegistry(checker, manifest);
+  const scoring = manifest.scoring;
+  const contract = isRecord(manifest.scoring_contract) ? manifest.scoring_contract : undefined;
+
+  if (!contract) {
+    checker.fail("manifest.scoring_contract must be an object");
+  } else {
+    if (typeof contract.enabled !== "boolean") {
+      checker.fail("manifest.scoring_contract.enabled must be a boolean");
+    }
+    const contractStatus = typeof contract.status === "string" ? contract.status : undefined;
+    if (!contractStatus) {
+      checker.fail("manifest.scoring_contract.status must be a non-empty string");
+    }
+    if (manifest.status !== "manually_reviewed" && contract.enabled !== false) {
+      checker.fail(
+        "manifest.scoring_contract.enabled must be false while status is not manually_reviewed",
+      );
+    }
+    if (manifest.status !== "manually_reviewed" && contractStatus !== "defined_not_enabled") {
+      checker.fail(
+        `manifest.scoring_contract.status must be defined_not_enabled while status is ${stable(manifest.status)}`,
+      );
+    }
+    const surfaces = isRecord(contract.surfaces) ? contract.surfaces : undefined;
+    if (!surfaces) {
+      checker.fail("manifest.scoring_contract.surfaces must be an object");
+    } else {
+      for (const surface of LABEL_SURFACES) {
+        if (typeof surfaces[surface] !== "string" || surfaces[surface].length === 0) {
+          checker.fail(`manifest.scoring_contract.surfaces.${surface} must be a non-empty string`);
+        }
+      }
+    }
+    if (typeof contract.rule !== "string" || contract.rule.length === 0) {
+      checker.fail("manifest.scoring_contract.rule must be a non-empty string");
+    }
+  }
+
+  for (const scenario of scenarios) {
+    if (scenario.expectedVerdicts.length === 0) {
+      checker.fail(`scenario ${scenario.scenarioId}: expected_verdicts must not be empty`);
+    }
+    if (new Set(scenario.expectedVerdicts).size !== scenario.expectedVerdicts.length) {
+      checker.fail(`scenario ${scenario.scenarioId}: expected_verdicts contains duplicates`);
+    }
+    if (
+      scenario.preferredVerdict &&
+      !scenario.expectedVerdicts.includes(scenario.preferredVerdict)
+    ) {
+      checker.fail(
+        `scenario ${scenario.scenarioId}: preferred_verdict ${scenario.preferredVerdict} is not in expected_verdicts`,
+      );
+    }
+    for (const alternate of scenario.alternateVerdicts) {
+      if (scenario.expectedVerdicts.includes(alternate)) {
+        checker.fail(
+          `scenario ${scenario.scenarioId}: alternate ${alternate} is also an expected verdict`,
+        );
+      }
+    }
+
+    const labels = new Set([
+      ...scenario.expectedVerdicts,
+      ...(scenario.preferredVerdict ? [scenario.preferredVerdict] : []),
+      ...scenario.alternateVerdicts,
+    ]);
+    for (const label of labels) {
+      if (!REASONING_VERDICT_SET.has(label)) {
+        checker.fail(
+          `scenario ${scenario.scenarioId}: label ${label} is not in the shared reasoning vocabulary`,
+        );
+        continue;
+      }
+      const entry = registry.get(label);
+      if (!entry) {
+        checker.fail(
+          `scenario ${scenario.scenarioId}: label ${label} is not registered in manifest.label_registry`,
+        );
+        continue;
+      }
+      if (entry.surface !== scenario.labelSurface) {
+        checker.fail(
+          `scenario ${scenario.scenarioId}: label ${label} is registered on ${entry.surface}, but the scenario declares ${scenario.labelSurface}`,
+        );
+      }
+      if (entry.status === "adopted_not_implemented") {
+        if (scenario.reviewStatus !== "candidate") {
+          checker.fail(
+            `scenario ${scenario.scenarioId}: label ${label} is adopted_not_implemented and cannot be reviewed`,
+          );
+        }
+        if (scoring !== "disabled_until_manual_review" && contract?.enabled !== false) {
+          checker.fail(
+            `scenario ${scenario.scenarioId}: label ${label} is adopted_not_implemented and cannot be scored`,
+          );
+        }
+      }
+    }
+  }
+
+  const entries = [...registry.values()];
+  const scenarioSurfaces: Record<string, number> = {};
+  for (const scenario of scenarios) {
+    scenarioSurfaces[scenario.labelSurface] = (scenarioSurfaces[scenario.labelSurface] ?? 0) + 1;
+  }
+  return {
+    registered: registry.size,
+    vocabulary: REASONING_VERDICTS.length,
+    implemented: entries.filter((entry) => IMPLEMENTED_LABEL_STATUSES.has(entry.status)).length,
+    adoptedNotImplemented: entries
+      .filter((entry) => entry.status === "adopted_not_implemented")
+      .map((entry) => entry.label)
+      .sort(),
+    scenarioSurfaces,
+  };
+}
+
 function verifyManifest(
   checker: Checker,
   manifestValue: unknown,
@@ -1173,6 +1456,7 @@ async function main(): Promise<void> {
       if (result.ok && !result.skipped) checker.pass();
     }
   }
+  const labels = verifyScenarioLabels(checker, requireRecord(manifest, "manifest"), scenarios);
   verifyFixtures(checker, fixtures, scenarios, artifact);
   verifyManifest(checker, manifest, scenarios, artifact, options);
 
@@ -1194,6 +1478,7 @@ async function main(): Promise<void> {
       explicitPropertyComparisons: checker.explicitPropertyComparisons,
       skippedFacts: checker.skippedFacts,
     },
+    labels,
     failures: checker.failures,
     warnings: checker.warnings,
   };
