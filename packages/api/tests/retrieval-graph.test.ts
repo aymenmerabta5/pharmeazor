@@ -69,6 +69,14 @@ function evidenceRow(
     quote,
     kind: "text_span",
     ...PUBLISHED,
+    evidencePublicationState: PUBLISHED.publicationState,
+    evidenceReviewState: PUBLISHED.reviewState,
+    evidenceObservationState: PUBLISHED.observationState,
+    evidenceSchemaVersion: "kg-v1",
+    relationshipPublicationState: PUBLISHED.publicationState,
+    relationshipReviewState: PUBLISHED.reviewState,
+    relationshipObservationState: PUBLISHED.observationState,
+    relationshipSchemaVersion: "kg-v1",
     ...overrides,
   };
 }
@@ -125,6 +133,27 @@ describe("published graph evidence reader", () => {
     expect(evidence[0]?.score).toBe(1);
     expect(client.calls).toHaveLength(2);
     expect(client.calls[1]?.parameters.entityIds).toEqual(["e1"]);
+  });
+
+  it("drops evidence whose Evidence node or HAS_EVIDENCE edge is not published", async () => {
+    const client = new FakeNeo4jClient(
+      [entityRow("e1", "Paracétamol", true)],
+      [
+        evidenceRow("e1", "ev1", "art1", "Published evidence.", {
+          evidencePublicationState: "candidate",
+          evidenceReviewState: "unreviewed",
+          evidenceObservationState: "candidate",
+        }),
+        evidenceRow("e1", "ev2", "art1", "Published evidence with a candidate edge.", {
+          relationshipReviewState: "approved_candidate",
+        }),
+        evidenceRow("e1", "ev3", "art1", "Published evidence."),
+      ],
+    );
+
+    const evidence = await readPublishedGraphEvidence(client, { terms: ["paracetamol"] });
+
+    expect(evidence.map((entry) => entry.evidenceId)).toEqual(["ev3"]);
   });
 
   it("expands one hop through a published relationship and halves the neighbour score", async () => {

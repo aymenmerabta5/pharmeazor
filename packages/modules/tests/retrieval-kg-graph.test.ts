@@ -198,6 +198,23 @@ describe("graph validation", () => {
     expect(result.errors.some((error) => error.code === "invalid-endpoint")).toBe(true);
   });
 
+  it("rejects a node with a mismatched schema version", () => {
+    const [node] = buildRegistryGraph(input()).nodes;
+    const batch: GraphBatch = {
+      nodes: [
+        {
+          ...node!,
+          properties: { ...node!.properties, schemaVersion: "kg-v2" },
+        },
+      ],
+      edges: [],
+    };
+    const result = validateGraphBatch(batch);
+
+    expect(result.ok).toBe(false);
+    expect(result.errors.some((error) => error.code === "schema-version-mismatch")).toBe(true);
+  });
+
   it("rejects a node missing a required property", () => {
     const batch: GraphBatch = {
       nodes: [{ id: "product:one", label: "MedicinalProduct", properties: { productKey: "one" } }],

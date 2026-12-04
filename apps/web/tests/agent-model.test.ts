@@ -1,12 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import {
   answerDisplayText,
+  conversationDisplayText,
   extractSources,
   fallbackConversationTitle,
   groupAgentConversations,
   isAdminAccount,
   messageAttachments,
+  messageText,
   messageTrace,
+  reasoningTurnText,
   planDisplayName,
   type AgentMessageLike,
 } from "../src/features/agent/model";
@@ -164,6 +167,24 @@ describe("agent turn trace", () => {
     });
   });
 
+  it("hides model reasoning on a turn that used the verified reasoning tool", () => {
+    const trace = messageTrace(
+      message([
+        { type: "reasoning", id: "r0", state: "done", text: "Unvalidated reasoning" },
+        {
+          type: "tool",
+          callId: "c0",
+          kind: "tool",
+          name: "reason_with_verified_evidence",
+          state: "completed",
+        },
+      ]),
+    );
+
+    expect(trace.some((entry) => entry.type === "reasoning")).toBe(false);
+    expect(trace.some((entry) => entry.type === "call")).toBe(true);
+  });
+
   it("marks the reasoning block still arriving", () => {
     const trace = messageTrace(
       message([{ type: "reasoning", id: "r0", state: "streaming", text: "Thinking" }]),
@@ -174,6 +195,166 @@ describe("agent turn trace", () => {
       text: "Thinking",
       streaming: true,
     });
+  });
+});
+
+describe("validated reasoning display", () => {
+  const assistant = (parts: AgentMessageLike["parts"]): AgentMessageLike => ({
+    id: "m1",
+    role: "assistant",
+    parts,
+  });
+
+  it("renders only the validated tool output for a reasoning turn", () => {
+    const text = messageText(
+      assistant([
+        { type: "text", text: "Unvalidated model prose" },
+        {
+          type: "tool",
+          name: "reason_with_verified_evidence",
+          state: "completed",
+          output: {
+            ok: true,
+            wireVersion: 1,
+            validated: true,
+            bundleId: "bundle:test",
+            verdict: "supported",
+            answer: "DOLIPRANE contains PARACETAMOL.",
+            explanation: "The verified composition edge supports it.",
+            citations: [],
+            sourceUrls: ["https://example.test/source"],
+            limitations: [],
+            conflict: null,
+            confidence: "high",
+            source: "model",
+            fallbackReason: null,
+            truncated: false,
+            diagnostics: {
+              verifiedFacts: 1,
+              unverifiedFacts: 0,
+              verifiedTextEvidence: 0,
+              unverifiedTextEvidence: 0,
+              verifiedClaims: 0,
+              unverifiedClaims: 0,
+              blockers: [],
+              invalidCitations: [],
+              invalidSourceUrls: [],
+              invalidRelationships: [],
+            },
+          },
+        },
+      ]),
+    );
+
+    expect(text).toBe(
+      "DOLIPRANE contains PARACETAMOL.\n\nThe verified composition edge supports it.\n\nhttps://example.test/source",
+    );
+    expect(text).not.toContain("Unvalidated model prose");
+  });
+
+  it("hides model prose while the reasoning call is still running", () => {
+    const text = messageText(
+      assistant([
+        { type: "text", text: "Unvalidated model prose" },
+        {
+          type: "tool",
+          name: "reason_with_verified_evidence",
+          state: "running",
+        },
+      ]),
+    );
+
+    expect(text).toBe("");
+  });
+
+  it("does not fall back to model prose when the reasoning call failed", () => {
+    const text = messageText(
+      assistant([
+        { type: "text", text: "Unvalidated model prose" },
+        {
+          type: "tool",
+          name: "reason_with_verified_evidence",
+          state: "failed",
+        },
+      ]),
+    );
+
+    expect(text).toBe("");
+  });
+
+  it("does not display malformed tool output even when it claims validation", () => {
+    const text = messageText(
+      assistant([
+        {
+          type: "tool",
+          name: "reason_with_verified_evidence",
+          state: "completed",
+          output: { validated: true, answer: "Malformed but displayed" },
+        },
+      ]),
+    );
+
+    expect(text).toBe("");
+  });
+
+  it("uses validated text across a split Eve turn", () => {
+    const turnId = "turn-1";
+    const first = assistant([{ type: "text", text: "Unvalidated prose before the tool" }]);
+    const second = assistant([
+      {
+        type: "tool",
+        name: "reason_with_verified_evidence",
+        state: "completed",
+        output: {
+          ok: true,
+          wireVersion: 1,
+          validated: true,
+          bundleId: "bundle:test",
+          verdict: "supported",
+          answer: "DOLIPRANE contains PARACETAMOL.",
+          explanation: "The verified composition edge supports it.",
+          citations: [],
+          sourceUrls: [],
+          limitations: [],
+          conflict: null,
+          confidence: "high",
+          source: "model",
+          fallbackReason: null,
+          truncated: false,
+          diagnostics: {
+            verifiedFacts: 1,
+            unverifiedFacts: 0,
+            verifiedTextEvidence: 0,
+            unverifiedTextEvidence: 0,
+            verifiedClaims: 0,
+            unverifiedClaims: 0,
+            blockers: [],
+            invalidCitations: [],
+            invalidSourceUrls: [],
+            invalidRelationships: [],
+          },
+        },
+      },
+    ]);
+
+    const messages = [
+      { ...first, id: "m1", metadata: { turnId } },
+      { ...second, id: "m2", metadata: { turnId } },
+    ];
+    expect(reasoningTurnText(messages)).toBe(
+      "DOLIPRANE contains PARACETAMOL.\n\nThe verified composition edge supports it.",
+    );
+
+    const display = conversationDisplayText(messages);
+    expect(display.texts.get("m1")).toBe("");
+    expect(display.texts.get("m2")).toContain("DOLIPRANE contains PARACETAMOL.");
+    expect(display.reasoningTurnIds.has(turnId)).toBe(true);
+  });
+
+  it("does not hide ordinary answers that never used the reasoning tool", () => {
+    expect(messageText(assistant([{ type: "text", text: "Ordinary answer" }]))).toBe(
+      "Ordinary answer",
+    );
   });
 });
 

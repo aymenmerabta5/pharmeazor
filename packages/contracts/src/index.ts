@@ -20,6 +20,20 @@ export type { BillingPlanId } from "./billing";
 export { NON_CLAIM_SECTIONS, claimScopeForSource } from "./retrieval-claim-scope";
 export type { ClaimScope } from "./retrieval-claim-scope";
 export {
+  REASONING_VERDICTS,
+  REASONING_WIRE_VERSION,
+  parseReasoningResponse,
+  type ReasoningCitation,
+  type ReasoningCitationKind,
+  type ReasoningConflict,
+  type ReasoningConflictClaim,
+  type ReasoningDiagnostics,
+  type ReasoningPayload,
+  type ReasoningVerdict,
+  type ReasoningWireError,
+  type ReasoningWireResponse,
+} from "./reasoning";
+export {
   RETRIEVAL_WIRE_VERSION,
   buildCitationStamp,
   formatRetrievalDate,

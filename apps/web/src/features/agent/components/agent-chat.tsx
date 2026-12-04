@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/chat";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
-import { messageText, messageTrace } from "../model";
+import { conversationDisplayText, messageText, messageTrace } from "../model";
 import { AgentBrandMark } from "./agent-brand-mark";
 import { AgentComposer } from "./agent-composer";
 import { AgentDropZone } from "./agent-drop-zone";
@@ -27,16 +27,8 @@ export function AgentChat({
   conversation: ReturnType<typeof useAgentConversation>;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
-  let lastAssistantId: string | null = null;
-  let streamingTrace = false;
-  for (const message of conversation.messages) {
-    if (message.role === "assistant" && messageText(message)) lastAssistantId = message.id;
-    // A live trace already shows the turn working; a second marker would only
-    // repeat it.
-    if (message.metadata?.status === "streaming" && messageTrace(message).length > 0) {
-      streamingTrace = true;
-    }
-  }
+  const display = conversationDisplayText(conversation.messages);
+  const { texts, lastAssistantId, streamingTrace, reasoningTurnIds } = display;
   return (
     <section className="flex min-h-0 flex-1 flex-col px-4 sm:px-6">
       <AgentDropZone
@@ -71,11 +63,13 @@ export function AgentChat({
                 className="gap-10 p-0 pb-8"
               >
                 {conversation.messages.map((message) => {
-                  const text = messageText(message);
+                  const text = texts.get(message.id) ?? messageText(message);
                   if (message.role === "user") {
                     return <AgentUserMessage key={message.id} message={message} />;
                   }
-                  const trace = messageTrace(message);
+                  const trace = reasoningTurnIds.has(message.metadata?.turnId ?? "")
+                    ? messageTrace(message).filter((entry) => entry.type !== "reasoning")
+                    : messageTrace(message);
                   if (!text && trace.length === 0) return null;
                   return (
                     <MessageScrollerItem key={message.id} id={message.id} messageId={message.id}>

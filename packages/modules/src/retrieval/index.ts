@@ -43,6 +43,26 @@ export {
 } from "./graph-chunk-types";
 export { chunkGraphMarkdownDocument, graphChunkingConfig, graphDocumentBody } from "./graph-chunk";
 export { assertValidGraphChunkingResult, graphEvidenceSpan } from "./graph-chunk-validation";
+export { graphDocumentSnapshotId, graphScopedTextUnitId } from "./graph-identity";
+export {
+  GRAPH_EDGE_ENDPOINTS,
+  GRAPH_EDGE_TYPES,
+  GRAPH_NODE_LABELS,
+  GRAPH_SCHEMA_VERSION,
+  graphDocumentId,
+  graphDoseFormId,
+  graphMedicineId,
+  graphOrganizationId,
+  graphProductId,
+  graphRouteId,
+  graphSourceId,
+  graphSubstanceId,
+  graphTherapeuticClassId,
+  isGraphEdgeType,
+  isGraphNodeLabel,
+  type GraphEdgeType,
+  type GraphNodeLabel,
+} from "./kg/graph/graph-schema";
 export {
   CLINICAL_LEXICON_VERSION,
   ENTITY_LINK_TAXONOMY_VERSION,
