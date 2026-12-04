@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-04T17:02:05.350Z",
-  "lockSha256": "d25bd206dc7005b783e7887a1af396d75e38696a97f4c4b4edc3459606ed242a",
+  "auditedAt": "2026-12-04T17:11:11.035Z",
+  "lockSha256": "fb1d86a889b1c2108e14a841bbcde2c7b35b7e6dd598368697bda8b656c0b6d9",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -6721,9 +6721,9 @@
     },
     {
       "package": "node-forge",
-      "version": "1.4.3",
-      "publishedAt": "2026-11-04T01:06:47.014Z",
-      "integrity": "sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g=="
+      "version": "1.4.4",
+      "publishedAt": "2026-11-23T05:37:27.574Z",
+      "integrity": "sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg=="
     },
     {
       "package": "node-int64",
@@ -8125,9 +8125,9 @@
     },
     {
       "package": "terser",
-      "version": "5.51.2",
-      "publishedAt": "2026-08-27T11:31:25.786Z",
-      "integrity": "sha512-bWnjSNscmuI+GJze6ZupnHP8G/cTcsJF+bXCeQknk2SHQsgbNJnLrqiH9jZ2W4STPVXH2mDKKRX3iwPhc9Cn/Q=="
+      "version": "5.51.3",
+      "publishedAt": "2026-11-20T08:40:45.672Z",
+      "integrity": "sha512-j5jPZZ6Sz0Eg2unusKhdRzUhUlHXJ3Bw2AkIXyJ6AqajWwihUlZOdJS+KSnZzmtVk6mFGdm3hHg0+M2sgyEz5Q=="
     },
     {
       "package": "throat",

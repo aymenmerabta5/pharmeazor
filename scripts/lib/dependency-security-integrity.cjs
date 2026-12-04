@@ -4,8 +4,8 @@ const { createHash } = require("node:crypto");
 const { createRequire, isBuiltin } = require("node:module");
 const { Script } = require("node:vm");
 
-const EXPECTED_SHA256 = "2116f9b7c0c7a39833788f8b55227982e7c6b4dcb34e9015b8f520253843a55d";
-const EXPECTED_BYTES = 1198915;
+const EXPECTED_SHA256 = "aa888d6809319751bebda516b429e049659df32806248626943081d829236066";
+const EXPECTED_BYTES = 1202318;
 const ROOT = path.resolve(__dirname, "../..");
 const FILE = path.join(ROOT, "scripts/lib/dependency-security.cjs");
 
