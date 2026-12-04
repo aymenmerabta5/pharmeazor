@@ -16,7 +16,8 @@
   "dependencies": {
     "@repo/contracts": "workspace:*",
     "@repo/kernel": "workspace:*",
-    "@repo/services": "workspace:*"
+    "@repo/services": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "bun-types": "1.4.5",

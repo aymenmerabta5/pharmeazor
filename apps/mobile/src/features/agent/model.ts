@@ -1,3 +1,4 @@
+import { parseReasoningResponse } from "@repo/contracts";
 import type { EveTraceEntry } from "@/lib/eve-protocol";
 
 export type AgentCallKind = "tool" | "agent" | "skill";
@@ -20,6 +21,7 @@ export interface AgentTraceCall {
   readonly type: "call";
   readonly id: string;
   readonly kind: AgentCallKind;
+  readonly name: string;
   readonly label: string;
   readonly state: AgentCallState;
   readonly details: readonly AgentCallDetail[];
@@ -180,17 +182,87 @@ export function agentTrace(entries: readonly EveTraceEntry[]): AgentTraceStep[] 
       type: "call",
       id: entry.id,
       kind: entry.kind,
+      name: entry.name,
       label: entry.label?.trim() || humaniseCallName(entry.name),
       state: entry.state,
       details: callDetails(entry),
       error: entry.error?.trim() || null,
     });
   }
-  return steps;
+  return steps.some((entry) => entry.type === "call" && entry.name === REASONING_TOOL_NAME)
+    ? steps.filter((entry) => entry.type !== "reasoning")
+    : steps;
 }
 
 export function isRunningCall(state: AgentCallState): boolean {
   return state === "requested" || state === "running";
+}
+
+// Keep this name in sync with `apps/harness/agent/tools/reason_with_verified_evidence.ts`.
+const REASONING_TOOL_NAME = "reason_with_verified_evidence";
+
+function reasoningOutput(value: unknown): Record<string, unknown> | null {
+  const direct = asRecord(value);
+  if (direct) return direct;
+  if (typeof value !== "string") return null;
+  try {
+    return asRecord(JSON.parse(value));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The text a reader may see for a turn that used the verified reasoning tool.
+ *
+ * The tool output is the only validated graph reasoning surface. While the call
+ * is running there is no validated text yet, so the transcript shows the trace
+ * without the model's streamed prose. A failed call leaves the trace error and
+ * no unvalidated answer text.
+ */
+export function agentDisplayText(entries: readonly EveTraceEntry[], fallbackText: string): string {
+  const usedReasoning = entries.some(
+    (entry) => entry.type === "call" && entry.name === REASONING_TOOL_NAME,
+  );
+  if (!usedReasoning) return fallbackText;
+  for (const entry of entries) {
+    if (entry.type !== "call" || entry.name !== REASONING_TOOL_NAME) continue;
+    if (entry.state !== "completed") continue;
+    const output = reasoningOutput(entry.output);
+    if (!output) continue;
+    let validated;
+    try {
+      validated = parseReasoningResponse(output);
+    } catch {
+      continue;
+    }
+    const answer = validated.answer.trim();
+    const explanation = validated.explanation.trim();
+    if (!answer) continue;
+    const limitations = validated.limitations;
+    const sourceUrls = validated.sourceUrls;
+    const citationLines = validated.citations.map(
+      (citation) => `[${citation.bundleId}] ${citation.label}`,
+    );
+    const conflictLines = validated.conflict
+      ? validated.conflict.claims.map(
+          (claim) => `- ${claim.sourceId}: ${claim.value} (${claim.rowReference})`,
+        )
+      : [];
+    const truncatedLines = validated.truncated ? ["The evidence list was truncated."] : [];
+    return [
+      answer,
+      explanation !== answer ? explanation : "",
+      ...limitations,
+      ...sourceUrls,
+      ...conflictLines,
+      ...citationLines,
+      ...truncatedLines,
+    ]
+      .filter((entry, index, all) => entry && all.indexOf(entry) === index)
+      .join("\n\n");
+  }
+  return "";
 }
 
 export function isStoppedCall(state: AgentCallState): boolean {

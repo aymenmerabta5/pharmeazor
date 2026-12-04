@@ -118,6 +118,7 @@ export const GRAPH_COMMON_PROPERTIES = [
   "publicationState",
   "reviewState",
   "observationState",
+  "schemaVersion",
 ] as const;
 
 export const GRAPH_ID_PREFIX: Readonly<Record<GraphNodeLabel, string>> = {
@@ -331,6 +332,13 @@ export function validateGraphBatch(batch: GraphBatch): GraphValidationResult {
           subject: node.id,
         });
       }
+    }
+    if (node.properties.schemaVersion !== GRAPH_SCHEMA_VERSION) {
+      errors.push({
+        code: "schema-version-mismatch",
+        message: `${node.label} ${node.id} must use schemaVersion ${GRAPH_SCHEMA_VERSION}`,
+        subject: node.id,
+      });
     }
     if (node.properties.candidateClusterId !== node.id) {
       errors.push({

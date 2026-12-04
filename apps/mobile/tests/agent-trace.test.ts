@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { agentTrace, conversationReducer } from "../src/features/agent/model";
+import { agentDisplayText, agentTrace, conversationReducer } from "../src/features/agent/model";
 import type { EveTraceEntry } from "../src/lib/eve-protocol";
 
 describe("agent trace", () => {
@@ -72,6 +72,7 @@ describe("agent trace", () => {
       type: "call",
       id: "c1",
       kind: "tool",
+      name: "search_medical_corpus",
       label: "Search medical corpus",
       state: "completed",
       details: [
@@ -86,6 +87,28 @@ describe("agent trace", () => {
       state: "failed",
       error: "The file is not a PDF.",
     });
+  });
+
+  test("hides model reasoning on a turn that used the verified reasoning tool", () => {
+    const steps = agentTrace([
+      { type: "reasoning", id: "r0", text: "Unvalidated reasoning", streaming: false },
+      {
+        type: "call",
+        id: "c0",
+        kind: "tool",
+        name: "reason_with_verified_evidence",
+        label: null,
+        state: "completed",
+        hidden: false,
+        input: null,
+        inputText: "",
+        output: null,
+        error: null,
+      },
+    ]);
+
+    expect(steps.some((step) => step.type === "reasoning")).toBe(false);
+    expect(steps.some((step) => step.type === "call")).toBe(true);
   });
 
   test("reads the query from the streamed input preview when the request omits it", () => {
@@ -105,6 +128,122 @@ describe("agent trace", () => {
       },
     ]);
     expect(steps[0]).toMatchObject({ details: [{ kind: "query", text: "amoxicilline" }] });
+  });
+});
+
+describe("validated reasoning display", () => {
+  test("uses the validated tool output instead of model prose", () => {
+    const entries: EveTraceEntry[] = [
+      {
+        type: "call",
+        id: "c0",
+        kind: "tool",
+        name: "reason_with_verified_evidence",
+        label: null,
+        state: "completed",
+        hidden: false,
+        input: null,
+        inputText: "",
+        output: {
+          ok: true,
+          wireVersion: 1,
+          validated: true,
+          bundleId: "bundle:test",
+          verdict: "supported",
+          answer: "DOLIPRANE contains PARACETAMOL.",
+          explanation: "The verified composition edge supports it.",
+          citations: [],
+          sourceUrls: ["https://example.test/source"],
+          limitations: [],
+          conflict: null,
+          confidence: "high",
+          source: "model",
+          fallbackReason: null,
+          truncated: false,
+          diagnostics: {
+            verifiedFacts: 1,
+            unverifiedFacts: 0,
+            verifiedTextEvidence: 0,
+            unverifiedTextEvidence: 0,
+            verifiedClaims: 0,
+            unverifiedClaims: 0,
+            blockers: [],
+            invalidCitations: [],
+            invalidSourceUrls: [],
+            invalidRelationships: [],
+          },
+        },
+        error: null,
+      },
+    ];
+
+    expect(agentDisplayText(entries, "Unvalidated model prose")).toBe(
+      "DOLIPRANE contains PARACETAMOL.\n\nThe verified composition edge supports it.\n\nhttps://example.test/source",
+    );
+  });
+
+  test("hides model prose while the reasoning call is running", () => {
+    const entries: EveTraceEntry[] = [
+      {
+        type: "call",
+        id: "c0",
+        kind: "tool",
+        name: "reason_with_verified_evidence",
+        label: null,
+        state: "running",
+        hidden: false,
+        input: null,
+        inputText: "",
+        output: null,
+        error: null,
+      },
+    ];
+
+    expect(agentDisplayText(entries, "Unvalidated model prose")).toBe("");
+  });
+
+  test("does not fall back to model prose when the reasoning call failed", () => {
+    const entries: EveTraceEntry[] = [
+      {
+        type: "call",
+        id: "c0",
+        kind: "tool",
+        name: "reason_with_verified_evidence",
+        label: null,
+        state: "failed",
+        hidden: false,
+        input: null,
+        inputText: "",
+        output: null,
+        error: "reasoning failed",
+      },
+    ];
+
+    expect(agentDisplayText(entries, "Unvalidated model prose")).toBe("");
+  });
+
+  test("does not display malformed tool output even when it claims validation", () => {
+    const entries: EveTraceEntry[] = [
+      {
+        type: "call",
+        id: "c0",
+        kind: "tool",
+        name: "reason_with_verified_evidence",
+        label: null,
+        state: "completed",
+        hidden: false,
+        input: null,
+        inputText: "",
+        output: { validated: true, answer: "Malformed but displayed" },
+        error: null,
+      },
+    ];
+
+    expect(agentDisplayText(entries, "Unvalidated model prose")).toBe("");
+  });
+
+  test("keeps ordinary answers that never used the reasoning tool", () => {
+    expect(agentDisplayText([], "Ordinary answer")).toBe("Ordinary answer");
   });
 });
 

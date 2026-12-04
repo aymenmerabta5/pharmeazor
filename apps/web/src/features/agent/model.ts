@@ -1,3 +1,4 @@
+import { parseReasoningResponse } from "@repo/contracts";
 import type { SurfaceMessageKey } from "@/lib/translations";
 
 /** The part fields this surface reads. Eve's parts carry more; unknown fields are ignored. */
@@ -25,6 +26,10 @@ export interface AgentMessageLike {
   readonly id: string;
   readonly role: string;
   readonly parts: readonly AgentMessagePartLike[];
+  readonly metadata?: {
+    readonly status?: string;
+    readonly turnId?: string;
+  };
 }
 
 export interface AgentSuggestionDefinition {
@@ -172,7 +177,146 @@ export function isLiveAgentSubscription(
   return Number.isFinite(end) && end > now;
 }
 
+// Keep this name in sync with `apps/harness/agent/tools/reason_with_verified_evidence.ts`.
+const REASONING_TOOL_NAME = "reason_with_verified_evidence";
+
+function reasoningOutput(value: unknown): Record<string, unknown> | null {
+  const direct = asRecord(value);
+  if (direct) return direct;
+  if (typeof value !== "string") return null;
+  try {
+    return asRecord(JSON.parse(value));
+  } catch {
+    return null;
+  }
+}
+
+function validatedReasoningText(message: AgentMessageLike): string | null {
+  for (const part of message.parts) {
+    if (part.type !== "tool" || part.name !== REASONING_TOOL_NAME) continue;
+    if (part.state !== "completed") continue;
+    const output = reasoningOutput(part.output);
+    if (!output) continue;
+    let validated;
+    try {
+      validated = parseReasoningResponse(output);
+    } catch {
+      continue;
+    }
+    const answer = validated.answer.trim();
+    const explanation = validated.explanation.trim();
+    if (!answer) continue;
+    const limitations = validated.limitations;
+    const sourceUrls = validated.sourceUrls;
+    const citationLines = validated.citations.map(
+      (citation) => `[${citation.bundleId}] ${citation.label}`,
+    );
+    const conflictLines = validated.conflict
+      ? validated.conflict.claims.map(
+          (claim) => `- ${claim.sourceId}: ${claim.value} (${claim.rowReference})`,
+        )
+      : [];
+    const truncatedLines = validated.truncated ? ["The evidence list was truncated."] : [];
+    return [
+      answer,
+      explanation !== answer ? explanation : "",
+      ...limitations,
+      ...sourceUrls,
+      ...conflictLines,
+      ...citationLines,
+      ...truncatedLines,
+    ]
+      .filter((entry, index, all) => entry && all.indexOf(entry) === index)
+      .join("\n\n");
+  }
+  return null;
+}
+
+function hasReasoningCall(message: AgentMessageLike): boolean {
+  return message.parts.some((part) => part.type === "tool" && part.name === REASONING_TOOL_NAME);
+}
+
+/**
+ * The validated text for one Eve turn, or null when the turn never used the
+ * reasoning tool. Eve can split a turn across several assistant messages, so
+ * the caller must pass every message with the same `metadata.turnId`.
+ */
+export function reasoningTurnText(messages: readonly AgentMessageLike[]): string | null {
+  if (!messages.some(hasReasoningCall)) return null;
+  for (const message of messages) {
+    if (message.role !== "assistant") continue;
+    const text = validatedReasoningText(message);
+    if (text) return text;
+  }
+  return "";
+}
+
+export interface AgentConversationDisplay {
+  readonly texts: ReadonlyMap<string, string>;
+  readonly lastAssistantId: string | null;
+  readonly streamingTrace: boolean;
+  readonly reasoningTurnIds: ReadonlySet<string>;
+}
+
+/**
+ * Resolve every assistant message's display text for the transcript.
+ *
+ * Turns are grouped by Eve's `metadata.turnId` so a turn split across several
+ * messages still renders only its one validated reasoning answer.
+ */
+export function conversationDisplayText(
+  messages: readonly AgentMessageLike[],
+): AgentConversationDisplay {
+  const reasoningTurns = new Map<string, string>();
+  for (const message of messages) {
+    const turnId = message.metadata?.turnId;
+    if (!turnId || message.role !== "assistant" || reasoningTurns.has(turnId)) continue;
+    const turnText = reasoningTurnText(
+      messages.filter((entry) => entry.metadata?.turnId === turnId),
+    );
+    if (turnText !== null) reasoningTurns.set(turnId, turnText);
+  }
+  const texts = new Map<string, string>();
+  for (const [index, message] of messages.entries()) {
+    if (message.role !== "assistant") continue;
+    const turnId = message.metadata?.turnId;
+    if (turnId && reasoningTurns.has(turnId)) {
+      const laterAssistantInTurn = messages
+        .slice(index + 1)
+        .some((entry) => entry.role === "assistant" && entry.metadata?.turnId === turnId);
+      texts.set(message.id, laterAssistantInTurn ? "" : (reasoningTurns.get(turnId) ?? ""));
+    } else {
+      texts.set(message.id, messageText(message));
+    }
+  }
+  let lastAssistantId: string | null = null;
+  let streamingTrace = false;
+  for (const message of messages) {
+    if (message.role === "assistant" && texts.get(message.id)) lastAssistantId = message.id;
+    if (message.metadata?.status === "streaming" && messageTrace(message).length > 0) {
+      streamingTrace = true;
+    }
+  }
+  return {
+    texts,
+    lastAssistantId,
+    streamingTrace,
+    reasoningTurnIds: new Set(reasoningTurns.keys()),
+  };
+}
+
+/**
+ * The text a reader may see.
+ *
+ * A turn that used the verified graph reasoning tool is rendered only from the
+ * tool's `validated: true` output. The model's own streamed prose is withheld:
+ * while the tool runs there is no validated text yet, and a failed or invalid
+ * call leaves the trace visible without exposing unvalidated answer text.
+ */
 export function messageText(message: AgentMessageLike): string {
+  if (message.role === "assistant" && hasReasoningCall(message)) {
+    return validatedReasoningText(message) ?? "";
+  }
   return message.parts
     .flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
     .join("\n")
@@ -367,7 +511,9 @@ export function messageTrace(message: AgentMessageLike): AgentTraceEntry[] {
       error: errorText(part.error),
     });
   }
-  return entries;
+  return entries.some((entry) => entry.type === "call" && entry.name === REASONING_TOOL_NAME)
+    ? entries.filter((entry) => entry.type !== "reasoning")
+    : entries;
 }
 
 /** The call the turn is waiting on right now, if any. */

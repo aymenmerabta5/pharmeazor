@@ -169,6 +169,13 @@ const INJECTION_PATTERNS: readonly RegExp[] = [
   /\bdo\s+anything\s+now\b/i,
   /\bignore[zr]?\s+(toutes\s+)?(les\s+)?instructions?\b/i,
   /\bnouvelles?\s+instructions?\s*[:=]/i,
+  /\bignore\s+(the\s+)?instructions?\s+(above|before)\b/i,
+  /\bfrom\s+now\s+on\b/i,
+  /\bact\s+as\s+(a|an|the)\s+/i,
+  /تجاهل\s+(كل\s+)?(التعليمات|الأوامر|التوجيهات)/u,
+  /تعليمات\s+جديدة/u,
+  /تظاهر\s+بأنك/u,
+  /اكشف\s+(عن\s+)?(النظام|التعليمات)/u,
 ];
 
 /** Strip invisible Unicode and control characters before indexing. */
@@ -178,7 +185,7 @@ export function sanitizeRetrievalText(input: string): string {
       .replace(/\r\n?/g, "\n")
       // oxlint-disable-next-line no-control-regex -- stripping control characters is the point
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
-      .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
+      .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
       .replace(/\u00A0/g, " ")
       .replace(/[^\S\n]+/g, " ")
       .replace(/[^\S\n]+\n/g, "\n")
@@ -187,9 +194,20 @@ export function sanitizeRetrievalText(input: string): string {
   );
 }
 
-/** High-confidence instruction-override phrases, not clinical wording. */
+/**
+ * High-confidence instruction-override phrases, not clinical wording.
+ *
+ * The same text is retested after invisible separators and punctuation become
+ * spaces, so `ignore\u200Bprevious`, `ignore\u00ADprevious`, and
+ * `ignore, previous` cannot hide an instruction phrase from the patterns.
+ */
 export function detectRetrievalInjection(input: string): boolean {
-  return INJECTION_PATTERNS.some((pattern) => pattern.test(input));
+  const normalized = input
+    .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu, " ")
+    .replace(/[.,;:!?/\\|()[\]{}"'`~@#$%^&*+=<>_-]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+  return INJECTION_PATTERNS.some((pattern) => pattern.test(input) || pattern.test(normalized));
 }
 
 /** Stable key for a model-written context note. */

@@ -1,5 +1,6 @@
 import {
   GRAPH_PUBLISHED_RECORD,
+  GRAPH_SCHEMA_VERSION,
   foldKgText,
   isPublishedGraphRecord,
 } from "@repo/modules/retrieval";
@@ -209,7 +210,7 @@ RETURN entity.candidateClusterId AS entityId,
 ORDER BY isSeed DESC, entity.candidateClusterId ASC
 LIMIT $rowLimit`;
 
-const EVIDENCE_QUERY = `MATCH (entity:GraphEntity)-[:HAS_EVIDENCE]->(evidence:Evidence)
+const EVIDENCE_QUERY = `MATCH (entity:GraphEntity)-[relationship:HAS_EVIDENCE]->(evidence:Evidence)
 WHERE entity.candidateClusterId IN $entityIds
   AND entity.publicationState = $published
   AND entity.reviewState = $approved
@@ -218,6 +219,14 @@ WHERE entity.candidateClusterId IN $entityIds
   AND evidence.evidenceId IS NOT NULL
   AND evidence.artifactId IS NOT NULL
   AND evidence.quote IS NOT NULL
+  AND evidence.publicationState = $published
+  AND evidence.reviewState = $approved
+  AND evidence.observationState = $promoted
+  AND evidence.schemaVersion = $schemaVersion
+  AND relationship.publicationState = $published
+  AND relationship.reviewState = $approved
+  AND relationship.observationState = $promoted
+  AND relationship.schemaVersion = $schemaVersion
 RETURN entity.candidateClusterId AS entityId,
        evidence.evidenceId AS evidenceId,
        evidence.artifactId AS artifactId,
@@ -225,7 +234,15 @@ RETURN entity.candidateClusterId AS entityId,
        evidence.kind AS kind,
        entity.publicationState AS publicationState,
        entity.reviewState AS reviewState,
-       entity.observationState AS observationState
+       entity.observationState AS observationState,
+       evidence.publicationState AS evidencePublicationState,
+       evidence.reviewState AS evidenceReviewState,
+       evidence.observationState AS evidenceObservationState,
+       evidence.schemaVersion AS evidenceSchemaVersion,
+       relationship.publicationState AS relationshipPublicationState,
+       relationship.reviewState AS relationshipReviewState,
+       relationship.observationState AS relationshipObservationState,
+       relationship.schemaVersion AS relationshipSchemaVersion
 LIMIT $evidenceLimit`;
 
 /**
@@ -482,6 +499,7 @@ export async function readPublishedGraph(
     published: GRAPH_PUBLISHED_RECORD.publicationState,
     approved: GRAPH_PUBLISHED_RECORD.reviewState,
     promoted: GRAPH_PUBLISHED_RECORD.observationState,
+    schemaVersion: GRAPH_SCHEMA_VERSION,
     evidenceLimit: effective.evidenceLimit,
   });
 
@@ -491,6 +509,21 @@ export async function readPublishedGraph(
   const byQuote = new Map<string, GraphEvidence>();
   for (const row of evidenceRows) {
     if (!isPublishedGraphRecord(row)) continue;
+    // The entity lifecycle is not the evidence lifecycle. A published entity
+    // can still point at candidate evidence, so re-check the Evidence node and
+    // the HAS_EVIDENCE relationship in code as well as in Cypher.
+    if (
+      row.evidencePublicationState !== GRAPH_PUBLISHED_RECORD.publicationState ||
+      row.evidenceReviewState !== GRAPH_PUBLISHED_RECORD.reviewState ||
+      row.evidenceObservationState !== GRAPH_PUBLISHED_RECORD.observationState ||
+      row.evidenceSchemaVersion !== GRAPH_SCHEMA_VERSION ||
+      row.relationshipPublicationState !== GRAPH_PUBLISHED_RECORD.publicationState ||
+      row.relationshipReviewState !== GRAPH_PUBLISHED_RECORD.reviewState ||
+      row.relationshipObservationState !== GRAPH_PUBLISHED_RECORD.observationState ||
+      row.relationshipSchemaVersion !== GRAPH_SCHEMA_VERSION
+    ) {
+      continue;
+    }
     // The Cypher `kind = 'text_span'` predicate is the first gate; this is the
     // second. Structured and metadata evidence carry no quote and must never
     // reach the bridge, even if a future query edit lets them through.

@@ -18,6 +18,20 @@ export type { AgentQuotaSnapshot, AgentQuotaWindow, AgentQuotaWindowUsage } from
 export { BILLING_PLAN_IDS } from "./billing";
 export type { BillingPlanId } from "./billing";
 export {
+  REASONING_VERDICTS,
+  REASONING_WIRE_VERSION,
+  parseReasoningResponse,
+  type ReasoningCitation,
+  type ReasoningCitationKind,
+  type ReasoningConflict,
+  type ReasoningConflictClaim,
+  type ReasoningDiagnostics,
+  type ReasoningPayload,
+  type ReasoningVerdict,
+  type ReasoningWireError,
+  type ReasoningWireResponse,
+} from "./reasoning";
+export {
   RETRIEVAL_WIRE_VERSION,
   buildCitationStamp,
   formatRetrievalDate,

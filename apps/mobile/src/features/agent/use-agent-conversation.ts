@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from "react";
 import { useAuthOwnedMutation } from "@/hooks/use-auth-owned-mutation";
 import { invokeAgent, type EveSessionCursor } from "./mutations";
-import { agentTrace, conversationReducer } from "./model";
+import { agentDisplayText, agentTrace, conversationReducer } from "./model";
 
 /** A turn that settled, either because Eve finished it or because the person stopped it. */
 export interface AgentSendOutcome {
@@ -29,7 +29,7 @@ export function useAgentConversation(waitingMessage: string, errorMessage: strin
               dispatch({
                 kind: "assistant",
                 id: assistantId,
-                text: snapshot.message,
+                text: agentDisplayText(snapshot.trace, snapshot.message),
                 trace: agentTrace(snapshot.trace),
               });
           },
@@ -41,7 +41,7 @@ export function useAgentConversation(waitingMessage: string, errorMessage: strin
         dispatch({
           kind: "assistant",
           id: assistantId,
-          text: result.message || waitingMessage,
+          text: agentDisplayText(result.trace, result.message || waitingMessage),
           trace: agentTrace(result.trace),
         });
         return { stopped: false };

@@ -1,0 +1,175 @@
+import { describe, expect, it } from "bun:test";
+
+import { validateEvidenceBundle } from "@repo/modules/retrieval";
+
+import { createNeo4jReasoningEvidenceReader } from "../src/adapters/reasoning/graph-bundle";
+import type {
+  Neo4jClient,
+  Neo4jQueryResult,
+  Neo4jStatement,
+} from "../src/adapters/retrieval/neo4j-http";
+
+const PUBLISHED = {
+  publicationState: "published",
+  reviewState: "approved",
+  observationState: "promoted",
+  schemaVersion: "kg-v1",
+} as const;
+
+const BUILD_ID = "kg-build-graph-bundle-test";
+const PRODUCT_ID = "product:c8d2066067e6582f4e624b739021c1c1";
+const SOURCE_ID = "source:SANTE_MSP";
+const ALLOWED_URL = "https://example.test/sources/anpp";
+
+class FakeNeo4jClient implements Neo4jClient {
+  readonly statements: string[] = [];
+
+  async run(_statements: readonly Neo4jStatement[]): Promise<readonly Neo4jQueryResult[]> {
+    return [];
+  }
+
+  async query(
+    statement: string,
+    _parameters: Readonly<Record<string, unknown>> = {},
+  ): Promise<readonly Readonly<Record<string, unknown>>[]> {
+    this.statements.push(statement);
+    if (statement.includes("evidence.evidenceId IN $evidenceIds")) {
+      return [
+        {
+          entityId: PRODUCT_ID,
+          entityBuildId: BUILD_ID,
+          evidenceId: "ev_fixture",
+          sourceId: "SANTE_MSP",
+          artifactId: "ART_1",
+          quote: "PARACETAMOL",
+          documentSnapshotId: "snapshot_aaaaaaaaaaaaaaaaaaaaaaaa",
+          offsetEncoding: "utf16-code-unit",
+          localStart: 0,
+          localEnd: 11,
+          documentStart: 0,
+          documentEnd: 11,
+          rawContentSha256: "a".repeat(64),
+          quoteSha256: "b".repeat(64),
+          ...PUBLISHED,
+          entityPublicationState: PUBLISHED.publicationState,
+          entityReviewState: PUBLISHED.reviewState,
+          entityObservationState: PUBLISHED.observationState,
+          entitySchemaVersion: PUBLISHED.schemaVersion,
+          relationshipPublicationState: PUBLISHED.publicationState,
+          relationshipReviewState: PUBLISHED.reviewState,
+          relationshipObservationState: PUBLISHED.observationState,
+          relationshipSchemaVersion: PUBLISHED.schemaVersion,
+          evidencePublicationState: undefined,
+          evidenceReviewState: undefined,
+          evidenceObservationState: undefined,
+          evidenceSchemaVersion: undefined,
+        },
+      ];
+    }
+    if (statement.includes("MATCH (seed:GraphEntity)")) {
+      return [
+        {
+          entityId: PRODUCT_ID,
+          label: "MedicinalProduct",
+          aliases: ["DOLIPRANE"],
+          medicineIds: ["MED001"],
+          sourceIds: [],
+          isSeed: true,
+          ...PUBLISHED,
+        },
+      ];
+    }
+    if (statement.includes("MATCH (n:GraphEntity)")) {
+      return [
+        {
+          graphId: PRODUCT_ID,
+          labels: ["GraphEntity", "MedicinalProduct"],
+          // The human `label` property can collide with a schema label. The
+          // reader must resolve the node from `labels(n)`, not this text.
+          label: "Substance",
+          properties: {
+            brand: "DOLIPRANE",
+            registrationNumber: "201/03 B 007/00/24",
+            registrationStatus: "registered",
+            medicineIds: ["MED001"],
+          },
+          buildId: BUILD_ID,
+          ...PUBLISHED,
+        },
+        {
+          graphId: SOURCE_ID,
+          labels: ["GraphEntity", "Source"],
+          label: "Source",
+          properties: {
+            sourceId: "SANTE_MSP",
+            name: "Ministere de la Sante",
+            authorityLevel: 2,
+          },
+          buildId: BUILD_ID,
+          ...PUBLISHED,
+        },
+      ];
+    }
+    if (statement.includes("MATCH (p:MedicinalProduct)-[r:REGISTERED_IN]->(s:Source)")) {
+      return [
+        {
+          type: "REGISTERED_IN",
+          from: PRODUCT_ID,
+          to: SOURCE_ID,
+          fromLabel: "MedicinalProduct",
+          toLabel: "Source",
+          properties: {},
+          buildId: BUILD_ID,
+          ...PUBLISHED,
+        },
+      ];
+    }
+    if (statement.includes("MATCH (a:GraphEntity)-[r]->(b:GraphEntity)")) {
+      return [];
+    }
+    if (statement.includes("HAS_EVIDENCE")) {
+      return [
+        {
+          entityId: PRODUCT_ID,
+          evidenceId: "ev_fixture",
+          artifactId: "ART_1",
+          quote: "PARACETAMOL",
+          kind: "text_span",
+          ...PUBLISHED,
+        },
+      ];
+    }
+    return [];
+  }
+}
+
+describe("Neo4j reasoning evidence reader", () => {
+  it("drops text evidence when the graph contract omits evidence lifecycle", async () => {
+    const client = new FakeNeo4jClient();
+    const reader = createNeo4jReasoningEvidenceReader({
+      client,
+      sourceUrls: {
+        async load() {
+          return new Map([["SANTE_MSP", [ALLOWED_URL]]]);
+        },
+      },
+      warn: () => undefined,
+    });
+    const bundle = await reader.loadBundle({
+      question: "What is the registration status of DOLIPRANE?",
+      principalId: "user_1",
+    });
+    const validated = validateEvidenceBundle(bundle);
+
+    expect(bundle.facts.length).toBeGreaterThan(0);
+    expect(bundle.claims).toHaveLength(1);
+    expect(
+      client.statements.some(
+        (statement) => statement.includes("labels(a)") && statement.includes("$nodeLabels"),
+      ),
+    ).toBe(true);
+    expect(validated.claims[0]?.status).toBe("verified");
+    expect(bundle.textEvidence).toHaveLength(0);
+    expect(validated.allowedSourceUrls).toContain(ALLOWED_URL);
+  });
+});
