@@ -270,49 +270,52 @@ in advance.
   assertions), the contracts and services gates, the root gates, and the
   runnable CI stages (retrieval gate, `db:verify`, `audit:lock`). Full
   per-item evidence in [`VALIDATION-REPORT.md`](./VALIDATION-REPORT.md).
-  Three findings, all resolved or reported without touching code: the
-  Entry-10 assertion count was wrong (161 recorded; 130 actual —
-  corrected); five workspace markdown documents failed the CI root
-  formatter (`oxfmt --check .` covers this folder) — formatted and now
-  passing; and the CI supply-chain stage fails on a pre-existing
-  unreviewed HIGH advisory (`dompurify:GHSA-hrxw-jjj6-2g2j`) that this
-  workstream did not cause and cannot clear without owner-approved
-  dependency maintenance. Checks: CHK-103 to CHK-114.
+  Three findings: the Entry-10 assertion count was wrong (161 recorded; 130
+  actual — corrected); five workspace markdown documents failed the CI root
+  formatter (`oxfmt --check .` covers this folder) — formatted and passing;
+  and the CI supply-chain stage failed on the pre-existing HIGH advisory
+  `dompurify:GHSA-hrxw-jjj6-2g2j`. That advisory was subsequently cleared by
+  the root `dompurify@3.5.0` override and lock re-attestation; `audit:lock`
+  and `audit:dependencies` now pass. Checks: CHK-103 to CHK-114.
+
+- **2026-12-04 — Person 2 adapter, bundle and live probe (VERIFIED).**
+  Entity resolution, directed 1–4-hop Cypher, complete path/provenance
+  preservation, truncation, publication diagnostics, evidence bundles and a
+  read-only live probe are implemented. Mocked suites pass and live 1-, 2-, 3-
+  and 4-hop paths were validated against the applied registry graph. Decision
+  records are in [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the
+  scenario manifest.
 
 ## 6. Pending work (NOT STARTED)
 
 Each item begins only on project-owner approval:
 
-- Closing the UNDEFINED register of REASONING-RULES.md (§5, U-01…U-09):
-  the truncation contract (Q7, Person 2), ambiguity behaviour (Q4, Person 2
-  with Person 1), the structured-output schema (Q10, Person 3 with
-  Person 4), joint sign-offs on the adopted decisions, the
-  engine-behaviour-on-graph-failure rule, and the evidence-attachment
-  lifecycle (U-09).
-- Project-owner review approval of the remaining REASONING-RULES.md
-  register before implementing the remaining rules.
+- Remaining decisions: structured-output schema (Q10, Person 3 with Person 4),
+  graph-read failure behaviour (U-03), general insufficiency (U-04), search
+  budget numbers (U-06), and the Q3/Q5/Q8 sign-offs with Person 3. Q7, Q4, Q9,
+  Q11 and U-09 now have Person 2 decision records; Q4 and U-09 await Person 1’s
+  countersignature.
+- Project-owner review approval of the remaining REASONING-RULES.md register.
 - An adapter that selects the full R-08 text-span fields
-  (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`)
-  from the live graph; the current published reader returns only
-  `evidenceId`, `artifactId`, `quote` and `entityId`.
-- Remaining reasoning-engine implementation: query-pattern classification,
-  the runtime evidence-bundle contract, citation validation, the LLM
-  explanation of an assigned verdict, and adapter integration (the
-  traversal and claim feeds that would drive the R-11 detector, the R-12
-  audit and the R-13 engine with live graph rows and build counts).
-- Tests for the above.
+  (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`) from
+  the live graph; the published reader still returns only `evidenceId`,
+  `artifactId`, `quote` and `entityId`.
+- Person 3’s structured-output/citation contract, the LLM explanation of an
+  assigned verdict, and the final two-reviewer scenario evaluation.
+- Live verification of document-backed edges once clean documents are imported;
+  the current live graph has registry edges only.
 
 ## 7. Blocked work
 
-| Work                                               | Blocked by                                                                                                                        | Evidence                                                                                   |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Approving RS-09 and RS-10                          | joint sign-off with Person 2 on the adopted Q1/Q2 policies (Person 1 adopted them 2026-12-04) and live verification               | `docs/reasoning-evaluation.md:499-500`; REASONING-RULES.md §6                              |
-| Any scenario label promotion                       | live `kg-v1` build verification; `build_id`, `artifact_sha256`, `verified_at`, `verified_by` are all null                         | `manifest.json` (`live_graph_verification`)                                                |
-| Review of RS-12                                    | joint sign-off with Person 3 on the adopted Q8 contract (Person 1 adopted it 2026-12-04) and live verification                    | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6                              |
-| Validating live text-span evidence                 | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`                              |
-| Detecting live conflicts and live missing evidence | no adapter feeds claim rows, graph rows or build edge counts to the audit; scenario labels also await live verification           | `reasoning/evidence-audit.ts` is a pure model; `manifest.json` (`live_graph_verification`) |
-| Gating `:Evidence`/`HAS_EVIDENCE` publication      | no approved lifecycle contract for evidence attachments (U-09)                                                                    | `graph-import.ts:441-495`; REASONING-RULES.md §5                                           |
-| Completing the rules specification                 | U-01…U-09 in REASONING-RULES.md §5 (Q4/Q7/Q10 decisions, joint sign-offs, undefined behaviours)                                   | `tooling/rules/REASONING-RULES.md` §5                                                      |
+| Work                               | Blocked by                                                                                                                        | Evidence                                                          |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Approving RS-09 and RS-10          | Person 1 countersignature on Q4/U-09 and manual scenario review; Person 2 has accepted Q1/Q2 and live-verified 1–4-hop paths      | `REASONING-RULES.md` §5.1; `manifest.json` `decision_record`      |
+| Any scenario label promotion       | manual review protocol; live graph is available but scenario labels remain unapproved                                             | `manifest.json` (`live_graph_verification`, `partial_review`)     |
+| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                    | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6     |
+| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`     |
+| Document-backed live evidence      | the applied graph currently has 0 Document nodes and 0 MENTIONS/PUBLISHED_BY edges; clean documents are not imported              | `retrieval:graph:verify`; live probe verifies registry edges only |
+| Formal U-09 countersignature       | Person 2 recorded the attachment-lifecycle decision, Person 1’s countersignature is pending                                       | `REASONING-RULES.md` §5.1; `graph-import.ts:441-495`              |
+| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-04/U-06                                                                               | `tooling/rules/REASONING-RULES.md` §5                             |
 
 ## 8. Files created or modified
 
