@@ -442,19 +442,28 @@ class FakeNeo4jPathClient implements Neo4jClient {
   readonly calls: Array<{
     readonly statements: readonly Neo4jStatement[];
   }> = [];
+  private runCount = 0;
 
   constructor(
     private readonly rowsFor: (
       statement: string,
       index: number,
     ) => ReadonlyArray<Readonly<Record<string, unknown>>>,
+    private readonly diagnosticRowsFor: (
+      statement: string,
+      index: number,
+    ) => ReadonlyArray<Readonly<Record<string, unknown>>> = () => [],
   ) {}
 
   async run(statements: readonly Neo4jStatement[]): Promise<readonly Neo4jQueryResult[]> {
     this.calls.push({ statements });
+    const diagnostics = this.runCount > 0;
+    this.runCount += 1;
     return statements.map((statement, index) => ({
-      columns: ["path"],
-      rows: this.rowsFor(statement.statement, index),
+      columns: [diagnostics ? "diagnostics" : "path"],
+      rows: diagnostics
+        ? this.diagnosticRowsFor(statement.statement, index)
+        : this.rowsFor(statement.statement, index),
     }));
   }
 
@@ -469,8 +478,12 @@ async function findPaths(
     statement: string,
     index: number,
   ) => ReadonlyArray<Readonly<Record<string, unknown>>> = () => [],
+  diagnosticRowsFor: (
+    statement: string,
+    index: number,
+  ) => ReadonlyArray<Readonly<Record<string, unknown>>> = () => [],
 ) {
-  const client = new FakeNeo4jPathClient(rowsFor);
+  const client = new FakeNeo4jPathClient(rowsFor, diagnosticRowsFor);
   const result = await createNeo4jGraphPathReader(client).findPaths(request);
   return { client, result };
 }
@@ -911,7 +924,57 @@ describe("graph reasoning path reader", () => {
       total: 0,
       truncated: false,
       cursor: null,
+      diagnostics: {
+        candidatePaths: 0,
+        evaluatedPatterns: 1,
+        filteredByPublication: { paths: 0, nodes: 0, edges: 0 },
+        allowlistSkippedPatterns: 1,
+        reasonCodes: ["edge_type_not_allowed"],
+      },
     });
+  });
+
+  it("reports publication-filter counts and reason codes without content", async () => {
+    const { result } = await findPaths(
+      { startId: "product:1", relationshipTypes: ["HAS_DOSE_FORM"], maxHops: 1 },
+      () => [],
+      () => [
+        {
+          candidatePaths: 4,
+          filteredPaths: 3,
+          unpublishedNodes: 2,
+          unpublishedEdges: 1,
+        },
+      ],
+    );
+
+    expect(result.diagnostics).toEqual({
+      candidatePaths: 4,
+      evaluatedPatterns: 1,
+      filteredByPublication: { paths: 3, nodes: 2, edges: 1 },
+      allowlistSkippedPatterns: 1,
+      reasonCodes: ["filtered_by_publication_gate", "edge_type_not_allowed"],
+    });
+    expect(Object.keys(result.diagnostics).sort()).toEqual([
+      "allowlistSkippedPatterns",
+      "candidatePaths",
+      "evaluatedPatterns",
+      "filteredByPublication",
+      "reasonCodes",
+    ]);
+  });
+
+  it("counts direction and allowlist patterns skipped by policy", async () => {
+    const { result } = await findPaths({
+      startId: "product:1",
+      relationshipTypes: ["AUTHORIZATION_HOLDER", "HAS_DOSE_FORM"],
+      minHops: 2,
+      maxHops: 2,
+    });
+
+    expect(result.diagnostics.evaluatedPatterns).toBe(1);
+    expect(result.diagnostics.allowlistSkippedPatterns).toBe(3);
+    expect(result.diagnostics.reasonCodes).toEqual(["edge_type_not_allowed"]);
   });
 
   it("is deterministic across repeated reads", async () => {
@@ -1296,6 +1359,13 @@ describe("graph reasoning evidence bundle", () => {
       total: 0,
       truncated: false,
       cursor: null,
+      diagnostics: {
+        candidatePaths: 0,
+        evaluatedPatterns: 2,
+        filteredByPublication: { paths: 0, nodes: 0, edges: 0 },
+        allowlistSkippedPatterns: 0,
+        reasonCodes: [],
+      },
     });
     expect(client.queries).toHaveLength(0);
   });

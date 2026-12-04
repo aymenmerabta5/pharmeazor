@@ -375,6 +375,22 @@ export interface GraphPathReadResult {
   readonly truncated: boolean;
   /** Deterministic continuation key (the last returned path key), or null. */
   readonly cursor: string | null;
+  /** Counts and reason codes only; unpublished content is never returned. */
+  readonly diagnostics: GraphReasoningPathDiagnostics;
+}
+
+export interface GraphReasoningPathDiagnostics {
+  /** Structural candidates matched before the published gate. */
+  readonly candidatePaths: number;
+  readonly evaluatedPatterns: number;
+  readonly filteredByPublication: {
+    readonly paths: number;
+    readonly nodes: number;
+    readonly edges: number;
+  };
+  /** Direction/type patterns not generated because the allowlist forbids them. */
+  readonly allowlistSkippedPatterns: number;
+  readonly reasonCodes: readonly ("filtered_by_publication_gate" | "edge_type_not_allowed")[];
 }
 
 /**
@@ -438,7 +454,7 @@ export function createNeo4jGraphPathReader(client: Neo4jClient): GraphPathReader
       const relationshipTypes = normalizeRelationshipTypes(input.relationshipTypes);
       const { minHops, maxHops } = normalizePathDepth(input.minHops, input.maxHops);
       const limit = normalizePathLimit(input.limit);
-      const branches = buildPatternBranches(
+      const { branches, skippedPatterns } = buildPatternBranches(
         startId,
         endId,
         relationshipTypes,
@@ -458,6 +474,7 @@ export function createNeo4jGraphPathReader(client: Neo4jClient): GraphPathReader
           parameters: branch.parameters,
         })),
       );
+      const publication = await readPublicationDiagnostics(client, branches);
 
       const byKey = new Map<
         string,
@@ -497,6 +514,17 @@ export function createNeo4jGraphPathReader(client: Neo4jClient): GraphPathReader
           truncated && selected.length > 0
             ? selected[selected.length - 1]!.provenance.pathKey
             : null,
+        diagnostics: {
+          candidatePaths: publication.candidatePaths,
+          evaluatedPatterns: branches.length,
+          filteredByPublication: {
+            paths: publication.filteredPaths,
+            nodes: publication.unpublishedNodes,
+            edges: publication.unpublishedEdges,
+          },
+          allowlistSkippedPatterns: skippedPatterns,
+          reasonCodes: publicationReasonCodes(publication.filteredPaths, skippedPatterns),
+        },
       };
     },
   };
@@ -556,13 +584,20 @@ function buildPatternBranches(
   minHops: number,
   maxHops: number,
   limit: number,
-): readonly DirectedPatternBranch[] {
+): {
+  readonly branches: readonly DirectedPatternBranch[];
+  readonly skippedPatterns: number;
+} {
   const branches: DirectedPatternBranch[] = [];
+  let skippedPatterns = 0;
   for (let depth = minHops; depth <= maxHops; depth += 1) {
     const directionTuples = DIRECTED_PATTERN_TUPLES[depth as 1 | 2];
     for (const directions of directionTuples) {
       const hopTypes = hopTypesForDirections(relationshipTypes, directions, depth);
-      if (hopTypes.some((types) => types.length === 0)) continue;
+      if (hopTypes.some((types) => types.length === 0)) {
+        skippedPatterns += 1;
+        continue;
+      }
       branches.push({
         depth: depth as 1 | 2,
         directions,
@@ -579,7 +614,7 @@ function buildPatternBranches(
       });
     }
   }
-  return branches;
+  return { branches, skippedPatterns };
 }
 
 function hopTypesForDirections(
@@ -651,14 +686,94 @@ function relationshipPattern(
   variable: string,
   index: number,
   direction: GraphPathDirection,
+  includePublication = true,
 ): string {
-  const predicate = `type(${variable}) IN $types${index + 1}
+  const lifecycle = includePublication
+    ? `
     AND ${variable}.publicationState = $published
     AND ${variable}.reviewState = $approved
-    AND ${variable}.observationState = $promoted`;
+    AND ${variable}.observationState = $promoted`
+    : "";
+  const predicate = `type(${variable}) IN $types${index + 1}${lifecycle}`;
   return direction === "forward"
     ? `-[${variable} WHERE ${predicate}]->`
     : `<-[${variable} WHERE ${predicate}]-`;
+}
+
+function diagnosticStatement(directions: readonly GraphPathDirection[]): string {
+  let pattern = "(start:GraphEntity)";
+  for (const [index, direction] of directions.entries()) {
+    const variable = `r${index + 1}`;
+    const node = index === directions.length - 1 ? "end" : `n${index + 1}`;
+    pattern += `${relationshipPattern(variable, index, direction, false)}(${node}:GraphEntity)`;
+  }
+
+  const nodePublished = `node.publicationState = $published
+      AND node.reviewState = $approved
+      AND node.observationState = $promoted`;
+  const edgePublished = `edge.publicationState = $published
+      AND edge.reviewState = $approved
+      AND edge.observationState = $promoted`;
+
+  return `MATCH (start:GraphEntity)
+WHERE coalesce(start.id, start.candidateClusterId) = $startId
+MATCH p = ${pattern}
+WHERE ($endId IS NULL OR coalesce(end.id, end.candidateClusterId) = $endId)
+RETURN count(*) AS candidatePaths,
+  sum(CASE WHEN all(node IN nodes(p) WHERE ${nodePublished})
+       AND all(edge IN relationships(p) WHERE ${edgePublished})
+    THEN 0 ELSE 1 END) AS filteredPaths,
+  sum(size([node IN nodes(p) WHERE NOT (${nodePublished})])) AS unpublishedNodes,
+  sum(size([edge IN relationships(p) WHERE NOT (${edgePublished})])) AS unpublishedEdges`;
+}
+
+interface PublicationDiagnostics {
+  readonly candidatePaths: number;
+  readonly filteredPaths: number;
+  readonly unpublishedNodes: number;
+  readonly unpublishedEdges: number;
+}
+
+async function readPublicationDiagnostics(
+  client: Neo4jClient,
+  branches: readonly DirectedPatternBranch[],
+): Promise<PublicationDiagnostics> {
+  const results = await client.run(
+    branches.map((branch) => ({
+      statement: diagnosticStatement(branch.directions),
+      parameters: branch.parameters,
+    })),
+  );
+
+  const total = {
+    candidatePaths: 0,
+    filteredPaths: 0,
+    unpublishedNodes: 0,
+    unpublishedEdges: 0,
+  };
+  for (const result of results) {
+    for (const row of result.rows) {
+      total.candidatePaths += nonNegativeInteger(row.candidatePaths);
+      total.filteredPaths += nonNegativeInteger(row.filteredPaths);
+      total.unpublishedNodes += nonNegativeInteger(row.unpublishedNodes);
+      total.unpublishedEdges += nonNegativeInteger(row.unpublishedEdges);
+    }
+  }
+  return total;
+}
+
+function nonNegativeInteger(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+function publicationReasonCodes(
+  filteredPaths: number,
+  skippedPatterns: number,
+): GraphReasoningPathDiagnostics["reasonCodes"] {
+  const codes: ("filtered_by_publication_gate" | "edge_type_not_allowed")[] = [];
+  if (filteredPaths > 0) codes.push("filtered_by_publication_gate");
+  if (skippedPatterns > 0) codes.push("edge_type_not_allowed");
+  return codes;
 }
 
 function parseReasoningPath(
@@ -924,6 +1039,7 @@ export interface GraphReasoningBundleReadResult {
   readonly total: number | null;
   readonly truncated: boolean;
   readonly cursor: string | null;
+  readonly diagnostics: GraphReasoningPathDiagnostics;
 }
 
 export interface GraphReasoningBundleReader {
@@ -1115,6 +1231,7 @@ export function createNeo4jGraphReasoningBundleReader(
           total: paths.total,
           truncated: paths.truncated,
           cursor: paths.cursor,
+          diagnostics: paths.diagnostics,
         };
       }
 
@@ -1144,6 +1261,7 @@ export function createNeo4jGraphReasoningBundleReader(
         total: paths.total,
         truncated: paths.truncated,
         cursor: paths.cursor,
+        diagnostics: paths.diagnostics,
       };
     },
   };
