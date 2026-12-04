@@ -62,6 +62,50 @@
     "neo4j_url": null,
     "required_before_review": ["build_id", "artifact_sha256", "verified_at", "verified_by"]
   },
+  "person_2_live_probe": {
+    "build_id": "a68799b020bfbc67297eddb4b989b6f09f9969e6b37c7b5a68f0ddaf927ebfab",
+    "artifact_sha256": "000374bae0a73eff4b12aadb67d17ffdf7f53f3a7780230fad64ed0e5d393c29",
+    "verified_at": "2026-12-04",
+    "verified_by": "Person 2 (Chaima)",
+    "neo4j_url": "http://localhost:7475",
+    "graph": {
+      "nodes": 2773,
+      "edges": 12297,
+      "lifecycle_violations": 0,
+      "documents": 0
+    },
+    "paths": [
+      {
+        "depth": 1,
+        "start_id": "med:MED013",
+        "end_id": "product:63aef65a893d542ecae75ddb51e5274d",
+        "steps": ["forward"],
+        "valid": true
+      },
+      {
+        "depth": 2,
+        "start_id": "med:MED013",
+        "end_id": "substance:AMOXICILLINE",
+        "steps": ["forward", "forward"],
+        "valid": true
+      },
+      {
+        "depth": 3,
+        "start_id": "med:MED013",
+        "end_id": "product:bf4a683e7c1381830a108878624eab5f",
+        "steps": ["forward", "forward", "reverse"],
+        "valid": true
+      },
+      {
+        "depth": 4,
+        "start_id": "med:MED013",
+        "end_id": "substance:1",
+        "steps": ["forward", "forward", "reverse", "forward"],
+        "valid": true
+      }
+    ],
+    "note": "The live graph was built from the nomenclature catalogue only. It does not replace the older scenario derivation artifact; document edges remain unverified."
+  },
   "review_protocol": {
     "promotion_rule": "A scenario becomes reviewed only when every required field is populated and the manifest status changes to manually_reviewed. Until then it is an acceptance example, not a baseline.",
     "required_fields": [
@@ -120,17 +164,82 @@
     },
     "scenario_approval": "pending"
   },
+  "decision_record": {
+    "version": "person-2-decisions-2026-12-04",
+    "recorded_at": "2026-12-04",
+    "recorded_by": "Person 2 (Chaima)",
+    "scope": "Contract decisions only; scenario labels and scoring remain unapproved.",
+    "signatures": {
+      "person_2": "2026-12-04",
+      "person_1_pending": ["Q4", "U-09"],
+      "person_3_pending": ["Q3", "Q5", "Q8"]
+    },
+    "decisions": [
+      {
+        "id": "Q1",
+        "topic": "Direction and relationship allowlist",
+        "status": "accepted",
+        "behavior": "Forward plus reverse only for HAS_PRODUCT, CONTAINS_SUBSTANCE, CLASSIFIED_AS; provenance-only edges terminal-only."
+      },
+      {
+        "id": "Q2",
+        "topic": "Maximum depth and depth semantics",
+        "status": "resolved",
+        "behavior": "Maximum four hops; requests beyond four return unsupported_depth."
+      },
+      {
+        "id": "Q4",
+        "topic": "Ambiguity behaviour",
+        "status": "person_2_decision_recorded_person_1_countersign_pending",
+        "behavior": "Return all exact id/label/alias candidates with match basis and truncation; no substring match; no silent ranking."
+      },
+      {
+        "id": "Q6",
+        "topic": "Missing, filtered, and absent reason codes",
+        "status": "accepted",
+        "behavior": "RC-01 edge_type_unpopulated, RC-02 edge_not_present, RC-03 filtered_by_publication_gate, RC-04 edge_type_not_allowed; counts only."
+      },
+      {
+        "id": "Q7",
+        "topic": "Truncation contract",
+        "status": "resolved",
+        "behavior": "returned, total, truncated, deterministic cursor; total is null when truncated."
+      },
+      {
+        "id": "Q9",
+        "topic": "Published-gate observability",
+        "status": "resolved",
+        "behavior": "Candidate/filtered path, node and edge counts, evaluated/skipped patterns, RC-03/RC-04 codes; no unpublished content."
+      },
+      {
+        "id": "Q11",
+        "topic": "Multi-dossier semantics",
+        "status": "accepted",
+        "behavior": "Valid multi-membership; both dossiers preserved; never a conflict."
+      },
+      {
+        "id": "U-09",
+        "topic": "Evidence and HAS_EVIDENCE lifecycle",
+        "status": "joint_behaviour_recorded_person_1_countersign_pending",
+        "behavior": "Gate the attached published GraphEntity; the attachment carries no lifecycle triple and is never fabricated or mutated."
+      }
+    ]
+  },
   "open_questions": [
     {
       "id": "Q1",
       "topic": "Direction and relationship allowlist",
       "owner": "Person 2 with Person 1",
+      "status": "accepted",
+      "resolution": "decision_record:Q1",
       "blocks": ["RS-09", "RS-10"]
     },
     {
       "id": "Q2",
       "topic": "Maximum depth and depth semantics",
       "owner": "Person 2 with Person 1",
+      "status": "resolved",
+      "resolution": "decision_record:Q2",
       "blocks": ["RS-10"]
     },
     {
@@ -143,6 +252,8 @@
       "id": "Q4",
       "topic": "Ambiguity behaviour",
       "owner": "Person 2 with Person 1",
+      "status": "person_2_decision_recorded_person_1_countersign_pending",
+      "resolution": "decision_record:Q4",
       "blocks": ["RS-04", "RS-08"]
     },
     {
@@ -155,12 +266,16 @@
       "id": "Q6",
       "topic": "Missing, filtered, and absent reason codes",
       "owner": "Person 1 with Person 2",
+      "status": "accepted",
+      "resolution": "decision_record:Q6",
       "blocks": ["RS-03", "RS-06"]
     },
     {
       "id": "Q7",
       "topic": "Truncation contract",
       "owner": "Person 2",
+      "status": "resolved",
+      "resolution": "decision_record:Q7",
       "blocks": ["RS-11"]
     },
     {
@@ -173,6 +288,8 @@
       "id": "Q9",
       "topic": "Published-gate observability",
       "owner": "Person 2",
+      "status": "resolved",
+      "resolution": "decision_record:Q9",
       "blocks": ["RS-06"]
     },
     {
@@ -185,14 +302,16 @@
       "id": "Q11",
       "topic": "Multi-dossier semantics",
       "owner": "Person 1 with Person 2",
+      "status": "accepted",
+      "resolution": "decision_record:Q11",
       "blocks": ["RS-07"]
     }
   ],
   "known_limitations": [
-    "No live kg-v1 graph was reachable, so every real id is source-derived and pending live verification.",
-    "The local sample uses nomenclature_products.jsonl only; the live register may include Pharm'Net-derived fields and documents.",
+    "The scenario labels remain unapproved; the live probe verified registry paths, not every scenario expectation.",
+    "The local sample uses nomenclature_products.jsonl only; the live graph currently has no documents, so document edges are not live-verified.",
     "The synthetic fixtures are descriptions, not executable fixtures.",
-    "Depth and direction questions are unresolved; RS-09 and RS-10 are acceptance cases, not approved behaviour.",
+    "Direction and depth decisions are recorded in decision_record, but scenario-level approval remains pending.",
     "No scores, pass rates, or baselines are reported."
   ]
 }

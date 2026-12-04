@@ -1,6 +1,6 @@
-# Person 1 workspace — Rule-Based Reasoning Engine
+# Rule-Based Reasoning Engine workspace
 
-- **Owner:** Person 1 — Rule-Based Reasoning Engine (adem). The name "adem"
+- **Owner:** Rule-Based Reasoning Engine workstream (adem). The name "adem"
   was supplied by the project owner; the repository itself names only
   Person 4 ("fayssal", `docs/reasoning-evaluation.md:4`).
 - **Created:** 2026-12-03, after project-owner approval of the location
@@ -12,17 +12,19 @@
   never by person. The folder name `rules` was chosen by the project owner;
   it deviates from the `*-lab` naming of the other tooling folders and is
   recorded here as an owner decision, not a repository convention.
-- **Scope:** this workspace tracks Person 1's work. As of 2026-12-04 four
-  scoped modules exist in
+- **Scope:** this workspace tracks the rule-engine workstream. As of 2026-12-04
+  the four scoped modules exist in
   `packages/modules/src/retrieval/reasoning/` (see §5): graph-path
   validation (R-04/R-05/R-07), publication-status plus
   evidence-provenance validation (G-01/R-08), missing/incomplete/
   conflicting evidence detection (R-11/R-12), and the deterministic
   conclusion engine (R-13 with R-01/R-02), with the shared claim-scope
   vocabulary in `packages/contracts/src/retrieval-claim-scope.ts`. The
-  query-pattern classification layer, the runtime evidence-bundle
-  contract, citation validation, the LLM explanation step and adapter
-  integration do not exist.
+  graph adapter, runtime evidence bundle, live probe, truncation and
+  publication diagnostics are implemented in
+  `packages/api/src/adapters/retrieval/graph-reasoning.ts` and
+  `packages/api/src/workers/retrieval/probe-graph-reasoning.ts`. Named
+  query-pattern classification and citation validation remain open.
 
 ## 1. Status vocabulary
 
@@ -38,29 +40,29 @@
 Nothing is marked TESTED or VERIFIED unless the check actually ran and its
 actual result is recorded in [`TEST-RESULTS.md`](./TEST-RESULTS.md).
 
-## 2. Scope of Person 1's responsibility
+## 2. Scope of the rule-engine workstream
 
 Defined by the repository in `docs/reasoning-evaluation.md` and
 `tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json`:
 
-- **Path rules.** RS-09 is "a direct test of Person 1's path rules"
+- **Path rules.** RS-09 is "a direct test of the rule engine's path rules"
   (`docs/reasoning-evaluation.md:461`).
-- **Interface questions owned or co-owned by Person 1**
+- **Interface questions owned or co-owned by the rule-engine workstream**
   (`manifest.json` `open_questions`, `docs/reasoning-evaluation.md` §8):
-  - Q1 direction and relationship allowlist (Person 2 with Person 1)
-  - Q3 provenance shape for registry facts (Person 1 with Person 3)
-  - Q5 conflict policy (Person 1 with Person 3)
-  - Q6 missing, filtered and absent reason codes (Person 1 with Person 2)
-  - Q8 citation and evidence ids (Person 1 with Person 3)
-  - Q11 multi-dossier semantics (Person 1 with Person 2)
+  - Q1 direction and relationship allowlist (graph adapter with rule engine)
+  - Q3 provenance shape for registry facts (rule engine with Person 3)
+  - Q5 conflict policy (rule engine with Person 3)
+  - Q6 missing, filtered and absent reason codes (rule engine with graph adapter)
+  - Q8 citation and evidence ids (rule engine with Person 3)
+  - Q11 multi-dossier semantics (rule engine with graph adapter)
 - **Verdict labels.** The candidate behaviour labels of
-  `docs/reasoning-evaluation.md` §3 are descriptive; "Person 1 may rename
-  them" (`:91`).
+  `docs/reasoning-evaluation.md` §3 are descriptive; "the rule-engine owner
+  may rename them" (`:91`).
 - **Scenario promotion.** A scenario becomes reviewed only when "the
-  expected behaviour agreed with Person 1 (rule engine)" is recorded
+  expected behaviour agreed with the rule engine" is recorded
   (`docs/reasoning-evaluation.md:592`, `manifest.json:72`).
 
-Not Person 1's responsibility: the graph adapter (Person 2), the LLM
+Not this workstream's responsibility: the graph adapter, the LLM
 output schema (Person 3), the scenario matrix (Person 4).
 
 ## 3. Workspace structure
@@ -68,7 +70,7 @@ output schema (Person 3), the scenario matrix (Person 4).
 ```text
 tooling/rules/
   README.md               main tracking document (this file)
-  IMPLEMENTATION-LOG.md   chronological record of the Person 1 workstream
+  IMPLEMENTATION-LOG.md   chronological record of the rule-engine workstream
   TEST-RESULTS.md         every executed check and its actual result
   ARCHITECTURE-ANALYSIS.md repository analysis with file/line evidence
   REASONING-RULES.md      approved rules plus the UNDEFINED register
@@ -152,7 +154,7 @@ in advance.
 - **2026-12-04 — reasoning rules specification (IN PROGRESS).** Rules
   defined in [`REASONING-RULES.md`](./REASONING-RULES.md) from normative
   sources (`AGENTS.md`, `docs/KG.md`, implemented code) plus eight
-  decisions adopted by Person 1 in this session: the 12-label verdict
+  decisions adopted by the rule-engine owner in this session: the 12-label verdict
   vocabulary (V-01…V-12), the traversal allowlist and direction rule (Q1),
   the depth policy (Q2), the provenance kinds (Q3), the conflict policy
   (Q5), the reason codes (Q6), the citation contract (Q8) and the
@@ -270,49 +272,53 @@ in advance.
   assertions), the contracts and services gates, the root gates, and the
   runnable CI stages (retrieval gate, `db:verify`, `audit:lock`). Full
   per-item evidence in [`VALIDATION-REPORT.md`](./VALIDATION-REPORT.md).
-  Three findings, all resolved or reported without touching code: the
-  Entry-10 assertion count was wrong (161 recorded; 130 actual —
-  corrected); five workspace markdown documents failed the CI root
-  formatter (`oxfmt --check .` covers this folder) — formatted and now
-  passing; and the CI supply-chain stage fails on a pre-existing
-  unreviewed HIGH advisory (`dompurify:GHSA-hrxw-jjj6-2g2j`) that this
-  workstream did not cause and cannot clear without owner-approved
-  dependency maintenance. Checks: CHK-103 to CHK-114.
+  Three findings: the Entry-10 assertion count was wrong (161 recorded; 130
+  actual — corrected); five workspace markdown documents failed the CI root
+  formatter (`oxfmt --check .` covers this folder) — formatted and passing;
+  and the CI supply-chain stage failed on the pre-existing HIGH advisory
+  `dompurify:GHSA-hrxw-jjj6-2g2j`. That advisory was subsequently cleared by
+  the root `dompurify@3.5.0` override and lock re-attestation; `audit:lock`
+  and `audit:dependencies` now pass. Checks: CHK-103 to CHK-114.
+
+- **2026-12-04 — Graph adapter, bundle and live probe (VERIFIED).**
+  Entity resolution, directed 1–4-hop Cypher, complete path/provenance
+  preservation, truncation, publication diagnostics, evidence bundles and a
+  read-only live probe are implemented. Mocked suites pass and live 1-, 2-, 3-
+  and 4-hop paths were validated against the applied registry graph. Decision
+  records are in [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the
+  scenario manifest.
 
 ## 6. Pending work (NOT STARTED)
 
 Each item begins only on project-owner approval:
 
-- Closing the UNDEFINED register of REASONING-RULES.md (§5, U-01…U-09):
-  the truncation contract (Q7, Person 2), ambiguity behaviour (Q4, Person 2
-  with Person 1), the structured-output schema (Q10, Person 3 with
-  Person 4), joint sign-offs on the adopted decisions, the
-  engine-behaviour-on-graph-failure rule, and the evidence-attachment
-  lifecycle (U-09).
-- Project-owner review approval of the remaining REASONING-RULES.md
-  register before implementing the remaining rules.
+- Remaining decisions: structured-output schema (Q10, Person 3 with Person 4),
+  graph-read failure behaviour (U-03), general insufficiency (U-04), search
+  budget numbers (U-06), and the Q3/Q5/Q8 sign-offs with Person 3. Q7, Q4, Q9,
+  Q11 and U-09 now have graph-adapter decision records; Q4 and U-09 await the
+  rule-engine owner’s
+  countersignature.
+- Project-owner review approval of the remaining REASONING-RULES.md register.
 - An adapter that selects the full R-08 text-span fields
-  (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`)
-  from the live graph; the current published reader returns only
-  `evidenceId`, `artifactId`, `quote` and `entityId`.
-- Remaining reasoning-engine implementation: query-pattern classification,
-  the runtime evidence-bundle contract, citation validation, the LLM
-  explanation of an assigned verdict, and adapter integration (the
-  traversal and claim feeds that would drive the R-11 detector, the R-12
-  audit and the R-13 engine with live graph rows and build counts).
-- Tests for the above.
+  (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`) from
+  the live graph; the published reader still returns only `evidenceId`,
+  `artifactId`, `quote` and `entityId`.
+- Person 3’s structured-output/citation contract, the LLM explanation of an
+  assigned verdict, and the final two-reviewer scenario evaluation.
+- Live verification of document-backed edges once clean documents are imported;
+  the current live graph has registry edges only.
 
 ## 7. Blocked work
 
-| Work                                               | Blocked by                                                                                                                        | Evidence                                                                                   |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Approving RS-09 and RS-10                          | joint sign-off with Person 2 on the adopted Q1/Q2 policies (Person 1 adopted them 2026-12-04) and live verification               | `docs/reasoning-evaluation.md:499-500`; REASONING-RULES.md §6                              |
-| Any scenario label promotion                       | live `kg-v1` build verification; `build_id`, `artifact_sha256`, `verified_at`, `verified_by` are all null                         | `manifest.json` (`live_graph_verification`)                                                |
-| Review of RS-12                                    | joint sign-off with Person 3 on the adopted Q8 contract (Person 1 adopted it 2026-12-04) and live verification                    | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6                              |
-| Validating live text-span evidence                 | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`                              |
-| Detecting live conflicts and live missing evidence | no adapter feeds claim rows, graph rows or build edge counts to the audit; scenario labels also await live verification           | `reasoning/evidence-audit.ts` is a pure model; `manifest.json` (`live_graph_verification`) |
-| Gating `:Evidence`/`HAS_EVIDENCE` publication      | no approved lifecycle contract for evidence attachments (U-09)                                                                    | `graph-import.ts:441-495`; REASONING-RULES.md §5                                           |
-| Completing the rules specification                 | U-01…U-09 in REASONING-RULES.md §5 (Q4/Q7/Q10 decisions, joint sign-offs, undefined behaviours)                                   | `tooling/rules/REASONING-RULES.md` §5                                                      |
+| Work                               | Blocked by                                                                                                                                     | Evidence                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Approving RS-09 and RS-10          | Rule-engine owner countersignature on Q4/U-09 and manual scenario review; the graph adapter has accepted Q1/Q2 and live-verified 1–4-hop paths | `REASONING-RULES.md` §5.1; `manifest.json` `decision_record`      |
+| Any scenario label promotion       | manual review protocol; live graph is available but scenario labels remain unapproved                                                          | `manifest.json` (`live_graph_verification`, `partial_review`)     |
+| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6     |
+| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`     |
+| Document-backed live evidence      | the applied graph currently has 0 Document nodes and 0 MENTIONS/PUBLISHED_BY edges; clean documents are not imported                           | `retrieval:graph:verify`; live probe verifies registry edges only |
+| Formal U-09 countersignature       | The graph adapter recorded the attachment-lifecycle decision; the rule-engine owner’s countersignature is pending                              | `REASONING-RULES.md` §5.1; `graph-import.ts:441-495`              |
+| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-04/U-06                                                                                            | `tooling/rules/REASONING-RULES.md` §5                             |
 
 ## 8. Files created or modified
 
@@ -683,7 +689,7 @@ Independent final audit (2026-12-04):
   and is a separate approval decision.
 - "adem" is not verifiable from the repository; only Person 4 is named
   (CHK-002, CHK-003).
-- Person 1's brief is not in the repository. "Person 2's brief" is
+- The rule-engine brief is not in the repository. The graph-adapter brief is
   referenced at `docs/reasoning-evaluation.md:660`, but no brief document
   is committed.
 - Only the scoped path, publication/provenance, evidence-audit validators

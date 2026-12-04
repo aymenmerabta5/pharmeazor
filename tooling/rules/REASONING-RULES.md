@@ -233,10 +233,11 @@ retrieval code covers part of the rule).
   conflict and no gate-excluded claim in the basis; the conclusion keeps
   the validated path, the audited claims and the original input. Tests:
   `packages/modules/tests/retrieval-reasoning-conclusion.test.ts`,
-  including byte-reproducibility across repeated runs. Adapter integration
-  (a live traversal feeding the path) is not implemented, and no
-  association check between the path and the claims exists because the
-  bundle contract (R-10) that would define it is not implemented.
+  including byte-reproducibility across repeated runs. Adapter integration is
+  implemented in `packages/api/src/adapters/retrieval/graph-reasoning.ts`, and
+  the runtime bundle assembler supplies the path and its registry-chain
+  evidence. A separate invariant that the validated path is a subset of the
+  claim-evidence graph is still an integration-test responsibility.
 
 ### R-02 Direct reasoning — not recorded (responsibility 1, 6)
 
@@ -479,8 +480,8 @@ retrieval code covers part of the rule).
   unpublished property is returned; only counts are. Absence is never
   presented as a negative fact. Tests:
   `packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts`.
-  Adapter integration (a traversal that feeds real build counts and graph
-  rows) is not implemented.
+  Adapter integration is implemented: the Neo4j bundle loader supplies live
+  paths, registry chains, build identity and build edge counts.
 
 ### R-12 Conflicting-evidence representation (responsibility 7)
 
@@ -553,7 +554,9 @@ retrieval code covers part of the rule).
   V-10 and V-12 are never emitted because their derivation paths are
   UNDEFINED or unimplemented. Tests:
   `packages/modules/tests/retrieval-reasoning-conclusion.test.ts` (27
-  pass). Adapter integration is not implemented.
+  pass). Adapter integration and the runtime evidence bundle are implemented;
+  V-02, V-04, V-05, V-06, V-10 and V-12 remain unassigned because their
+  derivation paths are still undefined or belong to Person 3/4.
 
 ### R-14 Multi-dossier semantics (responsibility 8)
 
@@ -588,6 +591,37 @@ and its owner per `manifest.json` `open_questions`.
 | U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol              | `manifest.json` `live_graph_verification` fields are all null; scenarios stay candidates                                                                                                                                                                                                                                                                                  |
 | U-08 | Joint sign-offs on the adopted Q1/Q2/Q6/Q11 (with Person 2) and Q3/Q5/Q8 (with Person 3)                                                  | the named persons                                        | Recorded as Person 1 decisions on 2026-12-04 (§6)                                                                                                                                                                                                                                                                                                                         |
 | U-09 | Lifecycle status of `:Evidence` nodes and `HAS_EVIDENCE` edges                                                                            | joint review (Person 2 with Person 1), no owner recorded | `HAS_EVIDENCE` is not one of the nine `kg-v1` edge types, and the candidate importer writes no `publicationState`/`reviewState`/`observationState` on either element (`graph-import.ts:441-495`). G-01 therefore cannot be applied to the attachment itself; the validator gates the attached `GraphEntity`, matching the implemented reader (`graph-evidence.ts:26-105`) |
+
+**Status update 2026-12-04.** U-01 (Q7), U-02 (Q4), U-08 and U-09 are no
+longer undefined at the Person 2 boundary. The recorded decisions are in §5.1.
+The historical ids stay in this table so implementation logs and scenario
+manifest references remain stable. U-02 and U-09 still need Person 1’s
+countersignature; U-08 still needs the Q3/Q5/Q8 agreement with Person 3.
+
+### 5.1 Person 2 decision record — 2026-12-04
+
+Recorded by Person 2 (Chaima) against the implemented adapter and live probe.
+These records adopt the contract; they do not approve scenario labels or
+scores.
+
+| Decision                  | Recorded behavior                                                                                                                                                              | Status                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Q1 direction              | Forward traversal plus reverse only for `HAS_PRODUCT`, `CONTAINS_SUBSTANCE`, `CLASSIFIED_AS`; `REGISTERED_IN`, `PUBLISHED_BY`, `AUTHORIZATION_HOLDER` are terminal-only.       | Accepted from Person 1’s adoption; Person 2 signature recorded.                                           |
+| Q2 depth                  | Maximum four hops; every hop still obeys Q1 and the provenance-only terminal rule; depth 5+ returns `unsupported_depth`.                                                       | Person 2 accepts and implements the owner’s raised depth.                                                 |
+| Q4 ambiguity              | Resolve by exact canonical id, folded label, or folded alias; return every exact candidate with match basis and truncation; never substring-match or silently rank.            | Person 2 decision recorded; Person 1 countersign pending.                                                 |
+| Q6 reason codes           | RC-01 `edge_type_unpopulated`, RC-02 `edge_not_present`, RC-03 `filtered_by_publication_gate`, RC-04 `edge_type_not_allowed`; filtered counts are reported without properties. | Accepted from Person 1; adapter emits RC-03/RC-04 diagnostics and RC-01/RC-02 through the absence bundle. |
+| Q7 truncation             | `returned`, `total`, `truncated`, deterministic `cursor`; `total` is null when truncated.                                                                                      | Resolved by Person 2; implemented and tested.                                                             |
+| Q9 observability          | Counts and reason codes only; candidate/filtered paths, unpublished nodes/edges, evaluated and skipped patterns; no unpublished content.                                       | Resolved by Person 2; implemented and tested.                                                             |
+| Q11 multi-dossier         | Multiple dossier memberships are valid multi-membership, never a conflict and never collapsed.                                                                                 | Accepted from Person 1; path/bundle readers preserve all memberships.                                     |
+| U-09 attachment lifecycle | `:Evidence` and `HAS_EVIDENCE` carry no lifecycle triple; gate the attached published `GraphEntity` and never fabricate or mutate attachment properties.                       | Joint behavior already matches both readers; Person 1 countersign pending.                                |
+
+Signatures:
+
+```text
+Person 2 (Chaima): 2026-12-04 — decisions recorded above
+Person 1 (adem):   pending countersignature for Q4 and U-09
+Person 3:          Q3/Q5/Q8 remain outside this record
+```
 
 No confidence threshold is defined anywhere in the repository; none is
 introduced here. Extraction artifacts carry numeric confidence values
@@ -659,13 +693,12 @@ vocabulary exist.
   vocabulary shared by the retrieval authority policy and the audit, so no
   rule exists in two versions.
 
-R-04 remains PARTIALLY IMPLEMENTED because the query-pattern
-classification layer is not implemented, which is also why V-10 is never
-assigned. The R-08/R-12 audit and the R-13 engine are validators over
-submitted inputs, not the runtime evidence-bundle contract (R-10), and no
-adapter feeds live graph rows or build counts to R-11 or the engine yet;
-V-12 therefore cannot be assigned and the LLM explanation of an assigned
-verdict is out of scope. Every other rule in §4 remains NOT IMPLEMENTED
-unless marked PARTIALLY IMPLEMENTED there. The governing constraints in §3
-are in force today through the retrieval code and the scoped validators
-that implement them.
+R-04 has the implemented edge-level direction/allowlist policy and fixed
+directed query generation for 1–4 hops; the named semantic query-pattern
+classification layer remains unimplemented, which is why V-10 is never
+assigned. The R-08/R-12 audit and the R-13 engine are fed by the implemented
+runtime evidence bundle (R-10), including live graph rows, registry chains and
+build edge counts. V-12 still requires Person 3’s citation contract and
+validation. Every other rule in §4 remains NOT IMPLEMENTED unless marked
+otherwise. The governing constraints in §3 are in force through the retrieval
+code, the adapter and the scoped validators that implement them.

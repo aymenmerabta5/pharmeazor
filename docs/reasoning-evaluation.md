@@ -740,9 +740,12 @@ appropriate kind per claim; never fabricate a quote for a registry fact.
 does the system return all candidates, ask a clarification, or apply an
 intent-based ranking? What is the exact/substring/match-basis rule?
 
-**Recommendation.** Return all candidates with type and match basis; apply an
-intent rule only when the query states one; never silently pick by label rank.
-Expose truncation when the candidate limit is reached.
+**Decision (resolved by Person 2, 2026-12-04).** Return all exact candidates
+with their type and match basis: `exact_id`, `exact_label`, or `exact_alias`.
+Never pick by label rank and never use substring matching. Apply an intent rule
+only when the query states one. Expose `truncated` when the candidate limit is
+reached. The live probe reports `ambiguous` and exits `2` when more than one
+exact candidate survives. Person 1’s countersignature is tracked by U-08.
 
 **Owner.** Person 2 with Person 1.
 
@@ -775,9 +778,11 @@ from "excluded".
 **Question.** Does a truncated traversal return `truncated = true` plus a cursor,
 or fail? Can a conclusion be drawn from a truncated list?
 
-**Recommendation.** Return `returned`, `total`, `truncated`, and a cursor. A
-truncated list never supports a completeness claim. The rule engine must qualify
-or abstain if completeness is required.
+**Decision (resolved by Person 2, 2026-12-04).** Return `returned`, `total`,
+`truncated`, and a deterministic `cursor`. `total` is the exact valid count only
+when the read is complete and is `null` when truncated; a truncated list never
+supports a completeness claim. `cursor` is the last returned path key when
+truncated and `null` otherwise. The bundle result propagates the same contract.
 
 **Owner.** Person 2.
 
@@ -798,8 +803,11 @@ IDs. Code validates every citation against the bundle before display.
 **Question.** Should the adapter report how many candidate nodes/edges it filtered
 for publication state or allowlist violations? Or should filtering be invisible?
 
-**Recommendation.** Report counts and reason codes, not content. This is what
-lets RS-06 distinguish "filtered" from "absent" without leaking unpublished data.
+**Decision (resolved by Person 2, 2026-12-04).** Report counts and reason codes,
+not content. The adapter returns `candidatePaths`, publication-filtered
+path/node/edge counts, evaluated patterns, skipped patterns, and the applicable
+RC-03/RC-04 codes. This lets RS-06 distinguish “filtered” from “absent” without
+leaking unpublished data.
 
 **Owner.** Person 2.
 
