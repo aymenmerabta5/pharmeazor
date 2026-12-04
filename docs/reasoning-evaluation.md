@@ -631,10 +631,13 @@ Until then, the scenarios are acceptance examples, not a scored baseline.
   against the pinned full artifact. RS-07 now lists all 10 AUGMENTIN-family
   products and their memberships; RS-11 records the full MED001 count of 290.
   This does not certify output completeness for scenarios whose runtime contract
-  is still undefined. The full scenario set now has 220 explicit property
-  comparisons, not the earlier target of 207; the verifier reports 486 total
-  verified properties because its counter also includes lifecycle and structural
-  checks.
+  is still undefined. The full scenario set has 220 explicit property
+  comparisons: 171 node properties, 9 edge properties, and 40 product
+  properties. The earlier target of 207 was a planning estimate recorded before
+  the dataset was counted; the initial commit already had 208, and completing
+  RS-07 added 12. The count is resolved in the manifest and checked by the
+  verifier. The verifier reports 486 total verified properties because its
+  counter also includes lifecycle and structural checks.
 - **Approved — limited forbidden-behavior check:** The benchmark grounding test
   asserts that a citation ID absent from the evidence bundle is flagged invalid
   (`packages/benchmark/tests/evaluation/grounding.test.ts`). The test was
@@ -840,9 +843,10 @@ conflict. The answer may say the product spans both dossiers.
   prepared. Their expected behavior remains unapproved.
 - The real graph facts were checked against the pinned full artifact recorded in
   the manifest. The verifier reported 12 scenarios, 48 facts, 486 verified
-  properties, 8 skipped assertions, 8 warnings, and 0 failures. The 220
-  explicit property comparisons still differ from the earlier target of 207;
-  that discrepancy is recorded, not resolved by deleting assertions.
+  properties, 220 explicit property comparisons, 8 skipped assertions, 8
+  warnings, and 0 failures. The earlier 207 target was one below the initial
+  measured count of 208; completing RS-07 added 12, for 220. The manifest
+  records the resolution and the verifier checks the count.
 - The demo storyboard and its evidence-first presentation rules are prepared.
 
 ### Waiting on component work or agreement

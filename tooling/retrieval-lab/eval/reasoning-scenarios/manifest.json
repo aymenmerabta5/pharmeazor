@@ -129,13 +129,19 @@
     "artifact_evidence": {
       "status": "approved",
       "property_assertion_count": {
-        "expected": 207,
-        "previous_observed": 208,
+        "planning_target": 207,
+        "initial_observed": 208,
         "added_for_full_graph": 12,
         "observed": 220,
         "verifier_total": 486,
-        "status": "discrepancy",
-        "reason": "The prior file already exceeded the target by one; completing RS-07 added three products with four explicit properties each."
+        "breakdown": {
+          "node_properties": 171,
+          "edge_properties": 9,
+          "product_properties": 40
+        },
+        "status": "resolved",
+        "resolved_at": "2026-12-04",
+        "resolution": "The 207 figure was a planning estimate recorded before the dataset was counted. The initial committed dataset already contained 208 explicit comparisons (180 node/edge plus 28 product properties), so the target was one below the measured count. Completing RS-07 added 12 product properties (3 products x 4 properties). The measured total is 220; no assertion was removed. The planning target is superseded, and the verifier now checks this count against the dataset."
       },
       "approved_checks": [
         "All non-skipped node, edge, property, lifecycle-gate, and fixture-basis assertions resolve against the pinned full artifact.",

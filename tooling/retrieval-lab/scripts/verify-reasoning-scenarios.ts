@@ -104,6 +104,7 @@ class Checker {
   readonly warnings: string[] = [];
   verifiedFacts = 0;
   verifiedProperties = 0;
+  explicitPropertyComparisons = 0;
   skippedFacts = 0;
 
   fail(message: string): void {
@@ -379,6 +380,7 @@ function checkProperty(
   expected: unknown,
 ): boolean {
   if (key.endsWith("PropertyPresent") && typeof expected === "boolean") {
+    checker.explicitPropertyComparisons += 1;
     const propertyName = key.slice(0, -"PropertyPresent".length);
     const present = properties[propertyName] !== undefined && properties[propertyName] !== null;
     if (present !== expected) {
@@ -391,6 +393,7 @@ function checkProperty(
     return true;
   }
 
+  checker.explicitPropertyComparisons += 1;
   if (!(key in properties)) {
     checker.fail(`${context}: missing property ${key}`);
     return false;
@@ -1057,6 +1060,40 @@ function verifyManifest(
     }
   }
 
+  const partialReview = isRecord(manifest.partial_review) ? manifest.partial_review : undefined;
+  const artifactEvidence =
+    partialReview && isRecord(partialReview.artifact_evidence)
+      ? partialReview.artifact_evidence
+      : undefined;
+  const assertionCount =
+    artifactEvidence && isRecord(artifactEvidence.property_assertion_count)
+      ? artifactEvidence.property_assertion_count
+      : undefined;
+  if (assertionCount) {
+    const observed = assertionCount.observed;
+    if (typeof observed !== "number") {
+      checker.fail("manifest property_assertion_count.observed must be a number");
+    } else if (observed !== checker.explicitPropertyComparisons) {
+      checker.fail(
+        `manifest property_assertion_count.observed expected ${checker.explicitPropertyComparisons}, got ${observed}`,
+      );
+    }
+    const initial = assertionCount.initial_observed;
+    const added = assertionCount.added_for_full_graph;
+    if (typeof initial === "number" && typeof added === "number" && initial + added !== observed) {
+      checker.fail(
+        `manifest property_assertion_count arithmetic is inconsistent: ${initial} + ${added} != ${stable(observed)}`,
+      );
+    }
+    if (assertionCount.status !== "resolved") {
+      checker.fail(
+        `manifest property_assertion_count.status must be resolved, got ${stable(assertionCount.status)}`,
+      );
+    }
+  } else {
+    checker.warnings.push("manifest has no property_assertion_count record");
+  }
+
   const questions = requireArray(manifest.open_questions ?? [], "manifest.open_questions");
   const questionBlocks = new Map<string, Set<string>>();
   for (const [index, questionValue] of questions.entries()) {
@@ -1154,6 +1191,7 @@ async function main(): Promise<void> {
       counts: countByStatus(scenarios),
       verifiedFacts: checker.verifiedFacts,
       verifiedProperties: checker.verifiedProperties,
+      explicitPropertyComparisons: checker.explicitPropertyComparisons,
       skippedFacts: checker.skippedFacts,
     },
     failures: checker.failures,
@@ -1176,6 +1214,7 @@ async function main(): Promise<void> {
     console.log(
       `  verified:  ${checker.verifiedFacts} facts, ${checker.verifiedProperties} properties`,
     );
+    console.log(`  explicit:  ${checker.explicitPropertyComparisons} property comparisons`);
     console.log(`  skipped:   ${checker.skippedFacts} non-graph assertions`);
     if (checker.warnings.length > 0) {
       console.log("");
