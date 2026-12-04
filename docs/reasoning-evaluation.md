@@ -689,8 +689,24 @@ Until then, the scenarios are acceptance examples, not a scored baseline.
   adopted-but-unimplemented label in a reviewed or scoreable scenario. The
   registry records an emitter and tests for every implemented label and a
   `blocked_by` reason for every adopted-but-unimplemented label.
+- **Approved — component behavior tests (2026-12-04):** Ran 143 deterministic
+  rule, path-validation, evidence, and output tests, plus 60 mocked graph
+  adapter/probe tests; all passed. These cover the component behaviors mapped
+  to RS-01 through RS-06 and RS-08 through RS-12, including provenance,
+  missing-vs-filtered evidence, conflict preservation, exact entity matching,
+  depth limits, truncation diagnostics, and invalid-citation fallback. They do
+  not execute `synthetic-fixtures.json` as a scenario suite and do not approve
+  any scenario label, expected answer, or complete evidence bundle. RS-07
+  remains unimplemented at the multi-membership result surface.
+- **Approved — label semantics only (2026-12-04):** Person 4, acting through
+  delegated review, approved the expected label meanings and declared surfaces
+  for all 12 scenarios. This does not promote their `review_status` or attest
+  graph identity, scenario facts, owner agreement, complete evidence,
+  scenario-level forbidden-behavior checks, integration, or scoreability.
+  RS-07's `multi_membership` meaning is approved, but its label remains
+  unimplemented and unscoreable.
 - **Pending:** Scenario-level forbidden-behavior checks, complete evidence
-  bundles, and all scenario labels remain unapproved. The deterministic
+  bundles, and full scenario approval remain pending. The deterministic
   reasoning engine, the multi-hop adapter, and the verified-evidence LLM pipeline
   are implemented and tested; the rule engine is not integrated into that
   pipeline. The synthetic fixtures remain descriptions rather than executable
@@ -911,9 +927,9 @@ The label has no emitter yet, so RS-07 remains candidate and unscored.
    `packages/api/tests/retrieval-graph-reasoning.test.ts`,
    `packages/api/tests/retrieval-graph-reasoning-probe.test.ts`, and the
    `packages/modules/tests/retrieval-reasoning-*.test.ts` files. Structured
-   output/citation tests and end-to-end scenario cases remain blocked until the
-   explanation layer lands. The structured synthetic fixtures are data inputs,
-   not executed reasoning tests.
+   output/citation unit tests also pass, but full service-level and end-to-end
+   scenario execution remain unverified here. The structured synthetic fixtures
+   are data inputs, not executed reasoning tests.
 3. The live Cypher probe is implemented as
    `retrieval:graph:reasoning:probe`. The graph was rebuilt from the available
    nomenclature-only register import and applied before verification; do not

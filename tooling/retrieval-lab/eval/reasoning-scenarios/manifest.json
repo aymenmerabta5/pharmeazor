@@ -6,7 +6,7 @@
   "scoring": "disabled_until_manual_review",
   "created_at": "2026-12-03",
   "owner": "Person 4 (fayssal)",
-  "description": "Candidate acceptance scenarios for graph reasoning: supported one-hop and two-hop paths, missing paths, ambiguous entities and dossiers, conflicting evidence, disallowed relationships, depth policy, truncation, and citation validation. Every scenario label is checked against the shared reasoning vocabulary and its declared scoring surface; no label is approved and no score is computed.",
+  "description": "Candidate acceptance scenarios for graph reasoning: supported one-hop and two-hop paths, missing paths, ambiguous entities and dossiers, conflicting evidence, disallowed relationships, depth policy, truncation, and citation validation. Person 4 approved the expected label meanings and declared surfaces; scenario-level approval remains pending and no score is computed.",
   "documentation": ["docs/reasoning-evaluation.md"],
   "reference_contract": "docs/KG.md",
   "scenario_file": "scenarios.jsonl",
@@ -177,7 +177,7 @@
     "status": "partial",
     "reviewed_at": "2026-12-03",
     "reviewer": "Copilot",
-    "scope": "Artifact-backed evidence checks and source review of existing tests only; scenario labels are not approved.",
+    "scope": "Artifact-backed evidence checks, source review, component tests, and a Person 4 label-semantics attestation; scenario-level approval and scoring remain pending.",
     "artifact_evidence": {
       "status": "approved",
       "property_assertion_count": {
@@ -217,8 +217,123 @@
         }
       ],
       "pending_checks": [
-        "All other scenario-level forbidden behaviors lack a directly matching reasoning test."
+        "End-to-end scenario-level forbidden-behavior checks that consume the scenario records and synthetic-fixtures.json remain pending; component invariants are recorded separately in component_test_review."
       ]
+    },
+    "component_test_review": {
+      "status": "approved",
+      "reviewed_at": "2026-12-04",
+      "reviewer": "Copilot",
+      "scope": "Component-level unit and mocked-adapter behaviors only. These checks do not approve any scenario label, expected answer, or full scenario evidence bundle.",
+      "test_runs": [
+        {
+          "files": [
+            "packages/modules/tests/retrieval-reasoning-conclusion.test.ts",
+            "packages/modules/tests/retrieval-reasoning-path-validation.test.ts",
+            "packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts",
+            "packages/modules/tests/retrieval-reasoning-evidence-provenance.test.ts",
+            "packages/modules/tests/reasoning-output.test.ts"
+          ],
+          "command": "bun --conditions=react-server test <listed files>",
+          "result": "143 passed, 0 failed"
+        },
+        {
+          "files": [
+            "packages/api/tests/retrieval-graph-reasoning.test.ts",
+            "packages/api/tests/retrieval-graph-reasoning-probe.test.ts"
+          ],
+          "command": "bun --conditions=react-server test <listed files>",
+          "result": "60 passed, 0 failed"
+        }
+      ],
+      "approved_checks": [
+        "RS-01/RS-02 component behavior: complete published one-hop and two-hop claims require validated paths and registry provenance before the deterministic engine returns supported.",
+        "RS-03/RS-06 component behavior: edge_type_unpopulated and edge_not_present remain distinct; unpublished candidates are excluded without leaking their content.",
+        "RS-04/RS-08 adapter behavior: exact candidates retain match basis, substring matches are rejected, ambiguity remains visible, and bounded results expose truncation.",
+        "RS-05 component behavior: the synthetic disagreement is reported with both claims and no winner.",
+        "RS-09/RS-10 component behavior: provenance-only connectors are rejected and requests beyond the four-hop limit are rejected rather than shortened.",
+        "RS-11 adapter behavior: truncated reads expose returned count, null total, truncation state, and a deterministic continuation cursor.",
+        "RS-12 component behavior: an out-of-bundle citation is rejected and deterministic fallback does not repeat the rejected model prose."
+      ],
+      "not_covered": [
+        "The synthetic-fixtures.json records are not loaded by these tests; scenario-level fixture execution and output assertions remain pending.",
+        "The RS-07 multi_membership surface has no emitter or test.",
+        "No scenario review_status was promoted; the latest live artifact is not present locally, and owner sign-offs remain outstanding."
+      ]
+    },
+    "person_4_label_semantics_review": {
+      "status": "approved_with_scope_limit",
+      "reviewed_at": "2026-12-04",
+      "reviewer": "Person 4 (Fayssal), delegated to Copilot by the user",
+      "basis": [
+        "Each scenario's expected_verdicts and label_surface were checked against label_registry.",
+        "Expected label meanings were checked against docs/reasoning-evaluation.md and the recorded component contracts."
+      ],
+      "approved_assignments": [
+        {
+          "scenario_id": "RS-01",
+          "labels": ["supported"],
+          "surface": "verdict"
+        },
+        {
+          "scenario_id": "RS-02",
+          "labels": ["supported"],
+          "surface": "verdict"
+        },
+        {
+          "scenario_id": "RS-03",
+          "labels": ["not_recorded"],
+          "surface": "verdict"
+        },
+        {
+          "scenario_id": "RS-04",
+          "labels": ["ambiguous_entity"],
+          "surface": "adapter_result"
+        },
+        {
+          "scenario_id": "RS-05",
+          "labels": ["conflict"],
+          "surface": "verdict"
+        },
+        {
+          "scenario_id": "RS-06",
+          "labels": ["excluded_unpublished", "disallowed_relationship"],
+          "surface": "verdict"
+        },
+        {
+          "scenario_id": "RS-07",
+          "labels": ["multi_membership"],
+          "surface": "adapter_result",
+          "note": "The intended label meaning is approved; the label is adopted_not_implemented and this scenario is not scoreable."
+        },
+        {
+          "scenario_id": "RS-08",
+          "labels": ["ambiguous_entity"],
+          "surface": "adapter_result"
+        },
+        {
+          "scenario_id": "RS-09",
+          "labels": ["disallowed_relationship"],
+          "surface": "verdict"
+        },
+        {
+          "scenario_id": "RS-10",
+          "labels": ["unsupported_depth"],
+          "surface": "verdict"
+        },
+        {
+          "scenario_id": "RS-11",
+          "labels": ["supported_truncated"],
+          "surface": "adapter_result"
+        },
+        {
+          "scenario_id": "RS-12",
+          "labels": ["invalid_citation"],
+          "surface": "fallback_reason"
+        }
+      ],
+      "scope": "Approves intended label meanings and declared scoring surfaces only. Does not attest graph identity, scenario facts, complete evidence, other owners' agreement, scenario-level forbidden-behavior tests, runtime integration, or scoreability.",
+      "status_effect": "No scenario review_status was promoted; manifest status remains awaiting_manual_review and scoring remains disabled."
     },
     "scenario_approval": "pending"
   },
