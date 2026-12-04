@@ -1555,6 +1555,13 @@ export function validateReasoningOutput(
     limitations: [
       ...new Set([
         ...bundle.limitations,
+        ...(bundle.conclusion
+          ? [
+              `Deterministic rule ${bundle.conclusion.appliedRule} assigned ${
+                bundle.conclusion.verdict ?? "an abstention"
+              }${bundle.conclusion.reasonCode ? ` (${bundle.conclusion.reasonCode})` : ""}.`,
+            ]
+          : []),
         ...(bundle.conflicts.length > 1
           ? [
               `Only the first of ${bundle.conflicts.length} conflicts is shown in the structured conflict metadata.`,

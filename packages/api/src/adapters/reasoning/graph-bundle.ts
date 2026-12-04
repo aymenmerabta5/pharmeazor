@@ -7,6 +7,7 @@ import {
   GRAPH_NODE_LABELS,
   GRAPH_SCHEMA_VERSION,
   canonicalHttpUrls,
+  validateEvidenceBundle,
   type EvidenceSnapshotIdentity,
   type GraphEdgeFact,
   type GraphEdgeType,
@@ -25,7 +26,9 @@ import {
 import { queryTerms } from "@repo/services/retrieval";
 
 import { graphMatchTerms, readPublishedGraph } from "../retrieval/graph-evidence";
+import type { GraphReasoningBuildContext } from "../retrieval/graph-reasoning";
 import type { Neo4jClient } from "../retrieval/neo4j-http";
+import { deriveReasoningConclusion } from "./conclusion-bridge";
 import { postgresSourceUrlReader, type SourceUrlReader } from "./source-urls";
 
 /**
@@ -116,6 +119,8 @@ export interface ReasoningGraphOptions {
   readonly limits?: Partial<ReasoningGraphLimits>;
   readonly sourceUrls?: SourceUrlReader;
   readonly warn?: (message: string) => void;
+  /** Graph build identity from the independent registry manifest. */
+  readonly conclusionBuild?: GraphReasoningBuildContext | null;
 }
 
 interface NodeRow extends Readonly<Record<string, unknown>> {}
@@ -669,9 +674,13 @@ export function createNeo4jReasoningEvidenceReader(
         "The current Evidence contract does not carry the chunking profile name, config hash, or document hash, so text-span snapshot ids cannot be recomputed.",
         "Evidence and HAS_EVIDENCE records do not carry their own build id, so text-span build identity can only be inherited from the entity.",
         "The graph reader does not load the raw text unit, so text-span hash and offset checks remain blocked.",
-        "No graph artifact SHA-256 is available from the Neo4j reader, so text-span evidence cannot be fully snapshot-verified.",
+        ...(options.conclusionBuild
+          ? []
+          : [
+              "No graph artifact SHA-256 is available from the Neo4j reader, so text-span evidence cannot be fully snapshot-verified.",
+            ]),
         "No per-principal or tenant authorization filter is applied; this reasoning path treats the register corpus as public.",
-        "No deterministic rule engine is integrated; the verdict reflects graph presence and validated conflicts only.",
+        "The deterministic rule-engine conclusion is available only when RETRIEVAL_GRAPH_MANIFEST supplies the independent build identity.",
         ...(claims.length === 0
           ? ["No source-specific register claims were available for this question."]
           : []),
@@ -680,7 +689,7 @@ export function createNeo4jReasoningEvidenceReader(
         .update(`${input.question}\u0000${buildId ?? "no-build"}`)
         .digest("hex")
         .slice(0, 24)}`;
-      return {
+      const rawBundle: ReasoningEvidenceBundle = {
         bundleId,
         question: input.question,
         verdict:
@@ -688,8 +697,8 @@ export function createNeo4jReasoningEvidenceReader(
             ? "evidence_only"
             : "insufficient_evidence",
         schemaVersion: GRAPH_SCHEMA_VERSION,
-        buildId,
-        artifactSha256: null,
+        buildId: buildId ?? options.conclusionBuild?.buildId ?? null,
+        artifactSha256: options.conclusionBuild?.artifactSha256 ?? null,
         facts,
         textEvidence: evidence,
         claims,
@@ -701,6 +710,32 @@ export function createNeo4jReasoningEvidenceReader(
           provenance.length >= limits.claimLimit ||
           graph.anchors.length >= limits.entityLimit ||
           graph.evidence.length >= limits.evidenceLimit,
+      };
+      let verifiedClaims = rawBundle.claims;
+      try {
+        verifiedClaims = validateEvidenceBundle(rawBundle)
+          .claims.filter((entry) => entry.status === "verified")
+          .map((entry) => entry.item);
+      } catch {
+        // The service will validate the full bundle and fail closed.
+      }
+      const conclusion = options.conclusionBuild
+        ? deriveReasoningConclusion({
+            bundle: { ...rawBundle, claims: verifiedClaims },
+            build: options.conclusionBuild,
+          })
+        : null;
+      return {
+        ...rawBundle,
+        limitations:
+          options.conclusionBuild && !conclusion
+            ? [
+                ...rawBundle.limitations,
+                "The deterministic rule engine could not build a complete conclusion from this graph bundle.",
+              ]
+            : rawBundle.limitations,
+        verdict: conclusion ? (conclusion.verdict ?? "insufficient_evidence") : rawBundle.verdict,
+        conclusion,
       };
     },
   };

@@ -88,6 +88,7 @@ class FakeNeo4jClient implements Neo4jClient {
           // reader must resolve the node from `labels(n)`, not this text.
           label: "Substance",
           properties: {
+            productKey: "doliprane-test-key",
             brand: "DOLIPRANE",
             registrationNumber: "201/03 B 007/00/24",
             registrationStatus: "registered",
@@ -190,6 +191,32 @@ describe("Neo4j reasoning evidence reader", () => {
 
     expect(bundle.facts.length).toBeGreaterThan(0);
     expect(bundle.verdict).toBe("evidence_only");
+  });
+
+  it("attaches Person 1's deterministic conclusion when the manifest identity is supplied", async () => {
+    const reader = createNeo4jReasoningEvidenceReader({
+      client: new FakeNeo4jClient(),
+      sourceUrls: {
+        async load() {
+          return new Map([["SANTE_MSP", [ALLOWED_URL]]]);
+        },
+      },
+      warn: () => undefined,
+      conclusionBuild: {
+        buildId: BUILD_ID,
+        artifactSha256: "a".repeat(64),
+        edgeCounts: { HAS_PRODUCT: 1, REGISTERED_IN: 1 },
+      },
+    });
+    const bundle = await reader.loadBundle({
+      question: "What is the registration status of DOLIPRANE?",
+      principalId: "user_1",
+    });
+
+    expect(bundle.verdict).toBe("supported");
+    expect(bundle.conclusion?.verdict).toBe("supported");
+    expect(bundle.conclusion?.verdictId).toBe("V-01");
+    expect(bundle.conclusion?.appliedRule).toBe("R-01");
   });
 
   it("assigns insufficient_evidence when no published entity resolves", async () => {

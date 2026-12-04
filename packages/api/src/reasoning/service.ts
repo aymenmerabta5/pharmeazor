@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { ReasoningVerdict } from "@repo/contracts";
 import {
   GRAPH_SCHEMA_VERSION,
   PromptTooLargeError,
@@ -63,21 +64,29 @@ function unavailableBundle(question: string, limitation: string): ReasoningEvide
   };
 }
 
+function isValidatedEvidenceBundle(
+  value: ReasoningEvidenceBundle | ValidatedEvidenceBundle,
+): value is ValidatedEvidenceBundle {
+  return "declaredVerdict" in value;
+}
+
 function fallback(
-  bundle: ReasoningEvidenceBundle,
+  bundle: ReasoningEvidenceBundle | ValidatedEvidenceBundle,
   reason: ReasoningFallbackReason,
   invalid: {
     readonly citations?: readonly string[];
     readonly sourceUrls?: readonly string[];
     readonly relationships?: readonly string[];
   } = {},
+  verdict?: ReasoningVerdict,
 ): ReasoningResult {
   return deterministicReasoningFallback({
-    bundle: validateEvidenceBundle(bundle),
+    bundle: isValidatedEvidenceBundle(bundle) ? bundle : validateEvidenceBundle(bundle),
     reason,
     invalidCitations: invalid.citations,
     invalidSourceUrls: invalid.sourceUrls,
     invalidRelationships: invalid.relationships,
+    ...(verdict === undefined ? {} : { verdict }),
   });
 }
 
@@ -118,8 +127,10 @@ export function createReasoningService(
         );
       }
 
-      if (!hasVerifiedEvidence(bundle)) {
-        return deterministicReasoningFallback({ bundle, reason: "no_verified_evidence" });
+      const conclusion = bundle.conclusion ?? null;
+      const deterministicVerdict = conclusion?.verdict ?? undefined;
+      if (!conclusion && !hasVerifiedEvidence(bundle)) {
+        return fallback(bundle, "no_verified_evidence");
       }
       const fatalBundleBlocker = bundle.blockers.some((entry) =>
         [
@@ -130,14 +141,35 @@ export function createReasoningService(
           "invalid_artifact_sha",
           "invalid_allowed_source_url",
           "invalid_verdict",
+          "invalid_conclusion_verdict",
+          "inconsistent_conclusion",
+          "conclusion_conflict_missing",
+          "conclusion_conflict_mismatch",
           "unsafe_limitation",
         ].includes(entry.code),
       );
       if (fatalBundleBlocker) {
-        return deterministicReasoningFallback({ bundle, reason: "evidence_unavailable" });
+        return fallback(bundle, "evidence_unavailable", {}, "insufficient_evidence");
+      }
+
+      if (conclusion && (conclusion.abstained || conclusion.verdict === null)) {
+        return fallback(bundle, "deterministic_abstention", {}, "insufficient_evidence");
+      }
+      if (conclusion?.verdict === "conflict" && bundle.conflicts.length === 0) {
+        return fallback(bundle, "conclusion_unavailable", {}, "insufficient_evidence");
+      }
+      if (conclusion) {
+        bundle = { ...bundle, verdict: conclusion.verdict ?? "insufficient_evidence" };
+      }
+
+      const requiresVerifiedEvidence =
+        conclusion !== null &&
+        (conclusion.verdict === "supported" || conclusion.verdict === "conflict");
+      if (requiresVerifiedEvidence && !hasVerifiedEvidence(bundle)) {
+        return fallback(bundle, "no_verified_evidence", {}, "insufficient_evidence");
       }
       if (!dependencies.model) {
-        return deterministicReasoningFallback({ bundle, reason: "model_unavailable" });
+        return fallback(bundle, "model_unavailable", {}, deterministicVerdict);
       }
 
       let prompt: ReturnType<typeof buildReasoningPrompt>;
@@ -145,9 +177,9 @@ export function createReasoningService(
         prompt = buildReasoningPrompt(bundle);
       } catch (error) {
         if (error instanceof PromptTooLargeError) {
-          return deterministicReasoningFallback({ bundle, reason: "evidence_too_large" });
+          return fallback(bundle, "evidence_too_large", {}, deterministicVerdict);
         }
-        return deterministicReasoningFallback({ bundle, reason: "evidence_unavailable" });
+        return fallback(bundle, "evidence_unavailable", {}, deterministicVerdict);
       }
 
       let completion: ReasoningModelResponse;
@@ -159,20 +191,20 @@ export function createReasoningService(
         });
       } catch (error) {
         if (error instanceof GroqReasoningError && error.code === "timeout") {
-          return deterministicReasoningFallback({ bundle, reason: "model_timeout" });
+          return fallback(bundle, "model_timeout", {}, deterministicVerdict);
         }
-        return deterministicReasoningFallback({ bundle, reason: "model_failure" });
+        return fallback(bundle, "model_failure", {}, deterministicVerdict);
       }
 
       let rawOutput: unknown;
       try {
         rawOutput = parseModelJson(completion.text);
       } catch {
-        return deterministicReasoningFallback({ bundle, reason: "invalid_structure" });
+        return fallback(bundle, "invalid_structure", {}, deterministicVerdict);
       }
       const parsed = parseReasoningModelOutput(rawOutput);
       if (!parsed.ok) {
-        return deterministicReasoningFallback({ bundle, reason: "invalid_structure" });
+        return fallback(bundle, "invalid_structure", {}, deterministicVerdict);
       }
 
       const validated = (() => {
@@ -190,13 +222,16 @@ export function createReasoningService(
         }
       })();
       if (!validated.ok) {
-        return deterministicReasoningFallback({
+        return fallback(
           bundle,
-          reason: validated.reason,
-          invalidCitations: validated.invalidCitations,
-          invalidSourceUrls: validated.invalidSourceUrls,
-          invalidRelationships: validated.invalidRelationships,
-        });
+          validated.reason,
+          {
+            citations: validated.invalidCitations,
+            sourceUrls: validated.invalidSourceUrls,
+            relationships: validated.invalidRelationships,
+          },
+          deterministicVerdict,
+        );
       }
       if (prompt.truncated && !validated.result.truncated) {
         return {

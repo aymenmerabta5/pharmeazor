@@ -1190,9 +1190,57 @@ export function validateEvidenceBundle(bundle: ReasoningEvidenceBundle): Validat
         );
   });
   const conflicts = detectConflicts(claims);
+  const conclusion = bundle.conclusion ?? null;
+  let conclusionVerdict: ReasoningVerdict | null = null;
+  if (conclusion) {
+    if (conclusion.verdict !== null) {
+      if (!validVerdict(conclusion.verdict)) {
+        blockers.push(
+          blocker(
+            "invalid_conclusion_verdict",
+            `Unknown deterministic conclusion verdict ${String(conclusion.verdict)}`,
+            bundle.bundleId,
+          ),
+        );
+      } else {
+        conclusionVerdict = conclusion.verdict;
+      }
+    }
+    if (conclusion.abstained !== (conclusion.verdict === null)) {
+      blockers.push(
+        blocker(
+          "inconsistent_conclusion",
+          "The deterministic conclusion abstention flag and verdict disagree",
+          bundle.bundleId,
+        ),
+      );
+    }
+    if (conclusionVerdict === "conflict" && conflicts.length === 0) {
+      blockers.push(
+        blocker(
+          "conclusion_conflict_missing",
+          "The deterministic conclusion reports a conflict but no verified conflict was found",
+          bundle.bundleId,
+        ),
+      );
+    }
+    if (conflicts.length > 0 && conclusionVerdict !== null && conclusionVerdict !== "conflict") {
+      blockers.push(
+        blocker(
+          "conclusion_conflict_mismatch",
+          "Verified claims conflict but the deterministic conclusion does not report a conflict",
+          bundle.bundleId,
+        ),
+      );
+    }
+  }
 
-  const declaredVerdict = validVerdict(bundle.verdict) ? bundle.verdict : "insufficient_evidence";
-  if (!validVerdict(bundle.verdict)) {
+  const declaredVerdict = conclusion
+    ? (conclusionVerdict ?? "insufficient_evidence")
+    : validVerdict(bundle.verdict)
+      ? bundle.verdict
+      : "insufficient_evidence";
+  if (!conclusion && !validVerdict(bundle.verdict)) {
     blockers.push(
       blocker(
         "invalid_verdict",
@@ -1201,8 +1249,9 @@ export function validateEvidenceBundle(bundle: ReasoningEvidenceBundle): Validat
       ),
     );
   }
-  const verdict =
-    conflicts.length > 0
+  const verdict = conclusion
+    ? declaredVerdict
+    : conflicts.length > 0
       ? "conflict"
       : declaredVerdict === "conflict"
         ? "insufficient_evidence"
@@ -1239,6 +1288,7 @@ export function validateEvidenceBundle(bundle: ReasoningEvidenceBundle): Validat
     ],
     blockers,
     truncated: bundle.truncated,
+    conclusion,
   };
 }
 

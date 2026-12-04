@@ -2,6 +2,7 @@ import type { ReasoningPayload, ReasoningVerdict } from "@repo/contracts";
 
 import type { GraphOffsetEncoding } from "../graph-chunk-types";
 import type { GraphEdgeType, GraphNodeLabel } from "../kg/graph/graph-schema";
+import type { ReasoningConclusion } from "./conclusion";
 
 /**
  * Reasoning evidence contract.
@@ -152,6 +153,12 @@ export interface ReasoningEvidenceBundle {
   readonly allowedSourceUrls: readonly string[];
   readonly limitations: readonly string[];
   readonly truncated: boolean;
+  /**
+   * Deterministic conclusion supplied by the rule-engine bridge. When present
+   * it is authoritative for the verdict; the model may explain it but never
+   * replace it.
+   */
+  readonly conclusion?: ReasoningConclusion | null;
 }
 
 export type ReasoningEvidenceStatus = "verified" | "unverified";
@@ -202,6 +209,7 @@ export interface ValidatedEvidenceBundle {
   readonly limitations: readonly string[];
   readonly blockers: readonly ReasoningBlocker[];
   readonly truncated: boolean;
+  readonly conclusion?: ReasoningConclusion | null;
 }
 
 export type ReasoningResult = ReasoningPayload;

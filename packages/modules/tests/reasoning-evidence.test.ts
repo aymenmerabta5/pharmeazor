@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
-import { validateEvidenceBundle, type GraphTextEvidenceFact } from "@repo/modules/retrieval";
+import {
+  evaluateReasoningConclusion,
+  validateEvidenceBundle,
+  type GraphTextEvidenceFact,
+} from "@repo/modules/retrieval";
 
 import {
   LIFECYCLE,
@@ -25,6 +29,15 @@ describe("reasoning evidence bundle", () => {
       `edge:CONTAINS_SUBSTANCE:${PRODUCT_ID}:${SUBSTANCE_ID}`,
     );
     expect(result.allowedCitationIds).toContain(`claim:${PRODUCT_ID}:SANTE_MSP:registrationStatus`);
+  });
+
+  it("makes an engine abstention authoritative over a populated bundle", () => {
+    const conclusion = evaluateReasoningConclusion({ claims: [] });
+    const result = validateEvidenceBundle({ ...validBundle(), conclusion });
+
+    expect(conclusion.abstained).toBe(true);
+    expect(result.verdict).toBe("insufficient_evidence");
+    expect(result.conclusion?.abstained).toBe(true);
   });
 
   it("keeps text evidence unverified when the Evidence lifecycle is missing", () => {

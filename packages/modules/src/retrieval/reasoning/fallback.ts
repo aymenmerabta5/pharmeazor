@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { ReasoningPayload } from "@repo/contracts";
+import type { ReasoningPayload, ReasoningVerdict } from "@repo/contracts";
 
 import { allEvidenceBlockers, hasVerifiedEvidence } from "./evidence";
 import { conflictSummary, verifiedCitations } from "./output";
@@ -28,6 +28,8 @@ export type ReasoningFallbackReason =
   | "unsupported_claim"
   | "unsupported_numeric_claim"
   | "unsafe_markup"
+  | "deterministic_abstention"
+  | "conclusion_unavailable"
   | "no_verified_evidence"
   | "evidence_too_large"
   | "evidence_unavailable"
@@ -47,6 +49,10 @@ const REASON_TEXT: Readonly<Record<ReasoningFallbackReason, string>> = {
   unsupported_numeric_claim:
     "The explanation introduced a number that is not in the verified evidence.",
   unsafe_markup: "The explanation contained unsafe markup.",
+  deterministic_abstention:
+    "The deterministic rule engine abstained because the evidence does not support a conclusion.",
+  conclusion_unavailable:
+    "The deterministic rule engine could not produce a conclusion from the available graph identity.",
   no_verified_evidence: "No evidence passed lifecycle and snapshot validation.",
   evidence_too_large: "The verified evidence bundle was too large for a safe explanation prompt.",
   evidence_unavailable: "The verified evidence bundle could not be loaded.",
@@ -210,6 +216,8 @@ export interface ReasoningFallbackInput {
   readonly invalidCitations?: readonly string[];
   readonly invalidSourceUrls?: readonly string[];
   readonly invalidRelationships?: readonly string[];
+  /** Deterministic verdict that must survive even when no item is verified. */
+  readonly verdict?: ReasoningVerdict;
 }
 
 export function deterministicReasoningFallback(input: ReasoningFallbackInput): ReasoningResult {
@@ -217,6 +225,12 @@ export function deterministicReasoningFallback(input: ReasoningFallbackInput): R
   const invalidCitations = input.invalidCitations ?? [];
   const invalidSourceUrls = input.invalidSourceUrls ?? [];
   const invalidRelationships = input.invalidRelationships ?? [];
+  const conclusion = bundle.conclusion ?? null;
+  const conclusionText = conclusion
+    ? `Deterministic rule ${conclusion.appliedRule} assigned ${
+        conclusion.verdict ?? "an abstention"
+      }${conclusion.reasonCode ? ` (${conclusion.reasonCode})` : ""}.`
+    : "";
   const conflict = conflictAnswer(bundle);
   const summary = conflict ? [] : evidenceSummary(bundle);
   const blockers =
@@ -239,6 +253,7 @@ export function deterministicReasoningFallback(input: ReasoningFallbackInput): R
       ? `${reasonText} The rejected model prose is not shown.`
       : reasonText,
     conflict,
+    conclusionText,
     summary.length > 0 ? ["Verified evidence:", ...summary].join("\n") : "",
     blockers.join("\n"),
     rejected.length > 0 ? rejected.join(" ") : "",
@@ -246,6 +261,7 @@ export function deterministicReasoningFallback(input: ReasoningFallbackInput): R
 
   const explanationParts = [
     "This is a deterministic evidence summary.",
+    conclusionText,
     MODEL_REJECTION_REASONS.has(reason) ? "The rejected model answer is not shown." : "",
     conflict
       ? "The conflict is preserved exactly as found; no authority precedence or vote was applied."
@@ -274,6 +290,7 @@ export function deterministicReasoningFallback(input: ReasoningFallbackInput): R
     ...new Set([
       ...bundle.limitations,
       `Fallback reason: ${reason}.`,
+      ...(conclusionText ? [conclusionText] : []),
       ...allEvidenceBlockers(bundle).map((entry) => entry.code),
     ]),
   ]
@@ -290,7 +307,10 @@ export function deterministicReasoningFallback(input: ReasoningFallbackInput): R
   return {
     validated: true,
     bundleId: fallbackBundleId,
-    verdict: hasVerifiedEvidence(bundle) ? bundle.verdict : "insufficient_evidence",
+    verdict:
+      input.verdict ??
+      conclusion?.verdict ??
+      (hasVerifiedEvidence(bundle) ? bundle.verdict : "insufficient_evidence"),
     answer: answerParts.join("\n\n").slice(0, 8_000),
     explanation: explanationParts.join(" ").slice(0, 8_000),
     citations: citations.slice(0, 80),

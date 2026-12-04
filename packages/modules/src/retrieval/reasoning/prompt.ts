@@ -49,6 +49,14 @@ interface PromptEvidence {
   readonly textEvidence: readonly unknown[];
   readonly claims: readonly unknown[];
   readonly limitations: readonly string[];
+  readonly deterministic: {
+    readonly verdict: ReasoningVerdict;
+    readonly verdictId: string | null;
+    readonly abstained: boolean;
+    readonly appliedRule: string;
+    readonly reasonCode: string | null;
+    readonly message: string;
+  } | null;
   readonly blocked: {
     readonly facts: number;
     readonly textEvidence: number;
@@ -152,6 +160,16 @@ function buildEvidence(
     textEvidence,
     claims,
     limitations: bundle.limitations,
+    deterministic: bundle.conclusion
+      ? {
+          verdict: bundle.verdict,
+          verdictId: bundle.conclusion.verdictId,
+          abstained: bundle.conclusion.abstained,
+          appliedRule: bundle.conclusion.appliedRule,
+          reasonCode: bundle.conclusion.reasonCode,
+          message: bundle.conclusion.message,
+        }
+      : null,
     blocked: {
       facts: bundle.facts.filter((entry) => entry.status !== "verified").length,
       textEvidence: bundle.textEvidence.filter((entry) => entry.status !== "verified").length,
@@ -166,7 +184,11 @@ function buildEvidence(
   };
 }
 
-function systemPrompt(verdict: ReasoningVerdict, conflict: boolean): string {
+function systemPrompt(
+  verdict: ReasoningVerdict,
+  conflict: boolean,
+  conclusion: ValidatedEvidenceBundle["conclusion"],
+): string {
   return [
     "You are the explanation layer of a pharmacy knowledge-graph assistant.",
     "You explain a deterministic evidence bundle. You are not the decision maker.",
@@ -194,6 +216,14 @@ function systemPrompt(verdict: ReasoningVerdict, conflict: boolean): string {
     `DETERMINISTIC VERDICT: ${verdict}`,
     `Your response verdict field MUST be exactly "${verdict}".`,
     "Do not strengthen an abstention and do not replace a conflict with a single value.",
+    ...(conclusion
+      ? [
+          `DETERMINISTIC RULE: ${conclusion.appliedRule}`,
+          `DETERMINISTIC REASON CODE: ${conclusion.reasonCode ?? "none"}`,
+          `DETERMINISTIC ABSTAINED: ${conclusion.abstained ? "true" : "false"}`,
+          `DETERMINISTIC MESSAGE: ${conclusion.message}`,
+        ]
+      : []),
     "",
     "OUTPUT",
     "Return one JSON object with exactly these keys and no others:",
@@ -235,7 +265,7 @@ function renderPrompt(evidence: PromptEvidence): string {
  * an item and blocked evidence is never included, only its count and codes.
  */
 export function buildReasoningPrompt(bundle: ValidatedEvidenceBundle): ReasoningPrompt {
-  const system = systemPrompt(bundle.verdict, bundle.conflicts.length > 0);
+  const system = systemPrompt(bundle.verdict, bundle.conflicts.length > 0, bundle.conclusion);
   const attempts = [
     { facts: MAX_FACTS, text: MAX_TEXT_EVIDENCE, claims: MAX_CLAIMS },
     { facts: 40, text: 8, claims: 20 },

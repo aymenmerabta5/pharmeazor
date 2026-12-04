@@ -1,0 +1,94 @@
+# Reasoning integration — Person 1 → Person 2 → Person 3
+
+- **Status:** implemented integration contract; live Neo4j/Postgres verification is environment-dependent.
+- **Owner:** Person 3 (LLM reasoning integration), using the actual Person 1 conclusion engine and Person 2 graph adapter.
+- **Normative inputs:** [`KG.md`](./KG.md), [`reasoning-evaluation.md`](./reasoning-evaluation.md), `tooling/rules/REASONING-RULES.md`.
+
+## Flow
+
+```text
+User question
+  → published Neo4j graph reader (Person 2)
+  → deterministic conclusion engine (Person 1)
+  → Person 3 evidence bundle + prompt
+  → Groq structured answer
+  → server-side validation
+  → validated answer or deterministic fallback
+```
+
+## What each side supplies
+
+### Person 1 — rule engine
+
+`packages/modules/src/retrieval/reasoning/conclusion.ts` exposes
+`evaluateReasoningConclusion(input)`. The input is exactly
+`ReasoningConclusionInput` from `evidence-audit.ts`:
+
+- an optional validated graph path,
+- asserted claims with `registry_fact` or `text_span` evidence,
+- an optional absence request with the graph build identity and edge counts.
+
+The engine emits these verdicts by code:
+
+| Verdict                   | Rule      |
+| ------------------------- | --------- |
+| `supported`               | R-01      |
+| `not_recorded`            | R-02/R-11 |
+| `conflict`                | R-12      |
+| `excluded_unpublished`    | R-07/R-11 |
+| `disallowed_relationship` | R-07      |
+| `unsupported_depth`       | R-07      |
+
+It abstains with `verdict: null` where no adopted label applies. It does not
+emit `supported_truncated`, `ambiguous_entity`, `ambiguous_dossier`,
+`multi_membership`, `no_meaningful_path`, or `invalid_citation`; those labels
+remain adoption/scoring surfaces until their contracts are implemented.
+
+### Person 2 — graph evidence
+
+The current adapters are:
+
+- `packages/api/src/adapters/retrieval/graph-reasoning.ts` — entity resolution,
+  bounded directed paths, and `assembleGraphReasoningEvidenceBundle`;
+- `packages/api/src/adapters/reasoning/graph-bundle.ts` — published one-hop
+  graph bundle read by the runtime reasoning service.
+
+The runtime graph evidence must carry the published lifecycle triple and
+schema version on every node and edge, plus the registry chain
+`REGISTERED_IN → Source {sourceId, authorityLevel}` for registry facts. The
+independent build identity comes from the registry-graph manifest, configured
+with `RETRIEVAL_GRAPH_MANIFEST`:
+
+```dotenv
+RETRIEVAL_GRAPH_MANIFEST=tooling/cleaning-lab/output/registry-graph/manifest.json
+```
+
+Without the manifest the adapter keeps the explicit `evidence_only` fallback;
+it never invents a build ID or artifact SHA-256.
+
+### Person 3 — LLM integration
+
+The runtime bundle carries the Person 1 conclusion as
+`ReasoningEvidenceBundle.conclusion`. The service:
+
+1. validates evidence lifecycle, identity, citations, URLs, and conflicts;
+2. rejects a conclusion that disagrees with the verified conflicts;
+3. makes the conclusion verdict authoritative; the model cannot replace it;
+4. renders the deterministic verdict, applied rule, reason code, and message
+   into the prompt;
+5. rejects an answer whose verdict, claims, citations, relationships, or
+   numbers do not match the verified bundle;
+6. returns a deterministic fallback on any failure.
+
+The model remains an explanation layer only. It never chooses a conflict
+winner, never strengthens an abstention, and never supplies a citation or URL
+that is not in the verified bundle.
+
+## Remaining contract gap
+
+`graph-import.ts` still does not write lifecycle/schema/build fields on
+`:Evidence` or `:HAS_EVIDENCE`, so the full text-span evidence path remains
+fail-closed (U-09 in `tooling/rules/REASONING-RULES.md`). Registry-fact
+reasoning does not depend on those fields; text-span citations do. The runtime
+must not present text-span provenance as verified until the producer supplies
+those fields and the manifest identity is configured.
