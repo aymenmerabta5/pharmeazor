@@ -448,7 +448,7 @@ const PROVENANCE_ONLY_EDGE_TYPE_SET: ReadonlySet<GraphEdgeType> = new Set(
 const KNOWN_EDGE_TYPE_SET: ReadonlySet<string> = new Set(GRAPH_EDGE_TYPES);
 
 interface DirectedPatternBranch {
-  readonly depth: 1 | 2;
+  readonly depth: number;
   readonly directions: readonly GraphPathDirection[];
   readonly hopTypes: readonly (readonly GraphEdgeType[])[];
   readonly statement: string;
@@ -600,7 +600,7 @@ function buildPatternBranches(
   const branches: DirectedPatternBranch[] = [];
   let skippedPatterns = 0;
   for (let depth = minHops; depth <= maxHops; depth += 1) {
-    const directionTuples = DIRECTED_PATTERN_TUPLES[depth as 1 | 2];
+    const directionTuples = directedPatternTuples(depth);
     for (const directions of directionTuples) {
       const hopTypes = hopTypesForDirections(relationshipTypes, directions, depth);
       if (hopTypes.some((types) => types.length === 0)) {
@@ -608,7 +608,7 @@ function buildPatternBranches(
         continue;
       }
       branches.push({
-        depth: depth as 1 | 2,
+        depth,
         directions,
         hopTypes,
         statement: pathStatement(directions),
@@ -616,7 +616,11 @@ function buildPatternBranches(
           startId,
           endId,
           types1: hopTypes[0],
-          ...(depth === 2 ? { types2: hopTypes[1] } : {}),
+          ...(depth > 1
+            ? Object.fromEntries(
+                hopTypes.slice(1).map((types, index) => [`types${index + 2}`, types]),
+              )
+            : {}),
           limit: limit + 1,
           ...publishedParameters(),
         },
@@ -642,16 +646,16 @@ function hopTypesForDirections(
   });
 }
 
-const DIRECTED_PATTERN_TUPLES: Readonly<Record<1 | 2, readonly (readonly GraphPathDirection[])[]>> =
-  {
-    1: [["forward"], ["reverse"]],
-    2: [
-      ["forward", "forward"],
-      ["forward", "reverse"],
-      ["reverse", "forward"],
-      ["reverse", "reverse"],
-    ],
-  };
+function directedPatternTuples(depth: number): readonly (readonly GraphPathDirection[])[] {
+  let tuples: GraphPathDirection[][] = [[]];
+  for (let index = 0; index < depth; index += 1) {
+    tuples = tuples.flatMap((tuple) => [
+      [...tuple, "forward"],
+      [...tuple, "reverse"],
+    ]);
+  }
+  return tuples;
+}
 
 function pathStatement(directions: readonly GraphPathDirection[]): string {
   let pattern = "(start:GraphEntity)";

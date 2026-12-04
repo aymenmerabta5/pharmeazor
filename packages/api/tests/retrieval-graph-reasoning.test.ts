@@ -644,16 +644,73 @@ describe("graph reasoning path reader", () => {
   it("refuses a request deeper than the adopted policy instead of shortening it", async () => {
     const client = new FakeNeo4jPathClient(() => []);
 
-    for (const maxHops of [3, 4]) {
-      await expect(
-        createNeo4jGraphPathReader(client).findPaths({
-          startId: "med:MED001",
-          relationshipTypes: ["HAS_PRODUCT"],
-          maxHops,
-        }),
-      ).rejects.toBeInstanceOf(GraphReasoningDepthError);
-    }
+    await expect(
+      createNeo4jGraphPathReader(client).findPaths({
+        startId: "med:MED001",
+        relationshipTypes: ["HAS_PRODUCT"],
+        maxHops: 5,
+      }),
+    ).rejects.toBeInstanceOf(GraphReasoningDepthError);
     expect(client.calls).toHaveLength(0);
+  });
+
+  it("generates every directed pattern for three- and four-hop requests", async () => {
+    for (const depth of [3, 4]) {
+      const { client } = await findPaths({
+        startId: "product:1",
+        relationshipTypes: ["CONTAINS_SUBSTANCE"],
+        minHops: depth,
+        maxHops: depth,
+      });
+      expect(client.calls[0]?.statements).toHaveLength(2 ** depth);
+    }
+  });
+
+  it("returns a complete four-hop path accepted by the validator", async () => {
+    const product2 = rawReasoningNode(
+      "product:2",
+      "MedicinalProduct",
+      productProperties("product:2"),
+    );
+    const product3 = rawReasoningNode(
+      "product:3",
+      "MedicinalProduct",
+      productProperties("product:3"),
+    );
+    const substance2 = rawReasoningNode(
+      "substance:ibuprofen",
+      "Substance",
+      substanceProperties("substance:ibuprofen", "Ibuprofène"),
+    );
+    const e1 = rawReasoningEdge("CONTAINS_SUBSTANCE", "product:1", "substance:paracetamol");
+    const e2 = rawReasoningEdge("CONTAINS_SUBSTANCE", "product:2", "substance:paracetamol");
+    const e3 = rawReasoningEdge("CONTAINS_SUBSTANCE", "product:2", "substance:ibuprofen");
+    const e4 = rawReasoningEdge("CONTAINS_SUBSTANCE", "product:3", "substance:ibuprofen");
+
+    const { result } = await findPaths(
+      {
+        startId: "product:1",
+        endId: "product:3",
+        relationshipTypes: ["CONTAINS_SUBSTANCE"],
+        minHops: 4,
+        maxHops: 4,
+      },
+      (_statement, index) =>
+        index === 5
+          ? [pathRow([PRODUCT, SUBSTANCE, product2, substance2, product3], [e1, e2, e3, e4])]
+          : [],
+    );
+
+    expect(result.paths).toHaveLength(1);
+    expect(result.paths[0]?.nodes.map((node) => node.id)).toEqual([
+      "product:1",
+      "substance:paracetamol",
+      "product:2",
+      "substance:ibuprofen",
+      "product:3",
+    ]);
+    expect(result.paths[0]?.edges).toHaveLength(4);
+    expect(validateReasoningPath(result.paths[0]!).valid).toBe(true);
   });
 
   it("rejects a pattern with no legal first hop", async () => {

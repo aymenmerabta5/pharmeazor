@@ -82,7 +82,7 @@ Options:
   --end-id <id>                   Optional canonical target node id
   --relationship-types <a,b>      kg-v1 relationship-type allowlist
   --min-hops <n>                  Default 1
-  --max-hops <n>                  Default 2 (adopted maximum)
+  --max-hops <n>                  Default 2 (maximum 4)
   --limit <n>                     Default 20, maximum 50
   --json                          Print one JSON object
   --help                          Show this text`;

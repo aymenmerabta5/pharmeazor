@@ -707,10 +707,12 @@ forward-only traversal, the registry graph's longest simple path from a
 MedicineGroup is two edges. Under undirected traversal, longer paths exist but are
 mostly unsafe.
 
-**Recommendation.** Expose `maxDepth` and a `depthPolicy` in the result. Start
-with forward traversal plus the explicit reverse patterns in Q1; return
-`unsupported_depth` for 3–4 hops until an approved relationship set exists. Do not
-silently shorten a request.
+**Recommendation.** Expose `maxDepth` and a `depthPolicy` in the result. The
+project owner raised the approved maximum from two to four on 2026-12-04 so the
+adapter can satisfy the 1–4-hop requirement. Every step must still satisfy the
+explicit reverse-pattern allowlist and the provenance-only terminal-hop rule;
+`unsupported_depth` is reserved for requests beyond four. Do not silently
+shorten a request.
 
 **Owner.** Person 2 with Person 1.
 
@@ -844,9 +846,10 @@ conflict. The answer may say the product spans both dossiers.
    tests, structured-output/citation tests, and end-to-end cases from the
    scenarios. The structured synthetic fixtures are data inputs, not executed
    reasoning tests.
-3. Coordinate the live Cypher probe with Person 2 when the service is available.
-   The existing artifact is present and verified; do not rebuild it or restart
-   Neo4j/PostgreSQL as part of this work.
+3. The live Cypher probe is implemented as
+   `retrieval:graph:reasoning:probe`. The graph was rebuilt from the available
+   nomenclature-only register import and applied before verification; do not
+   rebuild or restart services again unless the projection changes.
 4. Review scenario labels with the relevant component owners and record only
    checks that were actually performed. Keep the manifest
    `awaiting_manual_review` and scoring disabled until its review protocol is
@@ -865,7 +868,31 @@ conflict. The answer may say the product spans both dossiers.
 - The synthetic conflict and unpublished-edge fixtures are structured test
   inputs, but no reasoning component currently consumes them in executable
   scenario tests.
-- Direction, depth, provenance, truncation, and output contracts remain open;
-  RS-09 and RS-10 are acceptance cases, not approved behavior.
+- Direction, depth, provenance, truncation, and output contracts are implemented
+  and tested (1–4 hops; deeper requests return `unsupported_depth`). The scenario
+  labels themselves still require review.
 - No scores, pass rates, or baselines are reported. The empty extraction
   scaffold remains empty.
+
+## 11. Live probe verification (2026-12-04)
+
+The live database was loaded from the available nomenclature catalogue
+(`--nomenclature-only`; the Pharm'Net CSV is absent), built with
+`retrieval:graph:build`, applied with `retrieval:graph:apply -- --apply`, and
+verified with `retrieval:graph:verify`.
+
+| Check                | Result                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| Build id             | `a68799b020bfbc67297eddb4b989b6f09f9969e6b37c7b5a68f0ddaf927ebfab`                        |
+| Neo4j nodes / edges  | 2,773 / 12,297, matching the artifact                                                     |
+| Lifecycle violations | 0                                                                                         |
+| 1-hop                | `med:MED013` → `product:63aef65a893d542ecae75ddb51e5274d`, forward, valid                 |
+| 2-hop                | `med:MED013` → `substance:AMOXICILLINE`, forward/forward, valid                           |
+| 3-hop                | `med:MED013` → `product:bf4a683e7c1381830a108878624eab5f`, forward/forward/reverse, valid |
+| 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                      |
+
+Every returned path passed Person 1's `validateReasoningPath`, carried the build
+id and `SANTE_MSP` source provenance, and retained all intermediate nodes and
+relationships. The 2-hop query returned 1 of 72 candidate paths; the 3-hop query
+1 of 133; the 4-hop query 1 of 192. These are honest truncated reads, not
+completeness claims.

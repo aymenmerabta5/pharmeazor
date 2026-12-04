@@ -539,14 +539,26 @@ describe("evaluateReasoningConclusion — path verdicts (R-07)", () => {
       medicineIds: [MEDICINE_ID],
     });
     const secondMembership = edge("HAS_PRODUCT", medicine, secondProduct);
+    const secondSubstance = node("Substance", "substance:IBUPROFEN", {
+      dci: "IBUPROFEN",
+      dciNorm: "ibuprofen",
+    });
+    const secondContains = edge("CONTAINS_SUBSTANCE", secondProduct, secondSubstance);
+    const thirdProduct = node("MedicinalProduct", "product:third", {
+      productKey: "third",
+      registrationNumber: "333/03 B 003/23",
+      brand: "THIRD",
+      registrationStatus: "registered",
+      medicineIds: [MEDICINE_ID],
+    });
+    const thirdContains = edge("CONTAINS_SUBSTANCE", thirdProduct, secondSubstance);
 
-    // Three allowlist-conforming steps (reverse composition, reverse
-    // membership, forward membership) so the depth clause is what fails.
+    // Five allowlist-conforming steps; the depth clause is what fails.
     const result = evaluateReasoningConclusion({
       claims: [claimFixture()],
       path: {
-        nodes: [substance, product, medicine, secondProduct],
-        edges: [contains, hasProduct, secondMembership],
+        nodes: [substance, product, medicine, secondProduct, secondSubstance, thirdProduct],
+        edges: [contains, hasProduct, secondMembership, secondContains, thirdContains],
       },
     });
 

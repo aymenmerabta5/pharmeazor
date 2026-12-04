@@ -29,12 +29,12 @@ import {
 import { GRAPH_PUBLISHED_RECORD, isPublishedGraphRecord } from "../kg/population/graph-publication";
 
 /**
- * Q2 adopted recommendation: forward traversal plus the explicit reverse
- * patterns, with 3-4 hops returning `unsupported_depth` until an approved
- * relationship set exists. Under `kg-v1` the longest forward simple path from
- * a `MedicineGroup` is two edges.
+ * Owner decision 2026-12-04: the reasoning model must support 1–4 hops.
+ * Every step still has to satisfy the direction allowlist (R-04) and the
+ * provenance-only terminal-hop rule; longer paths are not a relaxation of
+ * those constraints.
  */
-export const REASONING_MAX_DEPTH = 2;
+export const REASONING_MAX_DEPTH = 4;
 
 /** Result identifier for the approved depth policy. */
 export const REASONING_DEPTH_POLICY = `${GRAPH_SCHEMA_VERSION}:forward+explicit-reverse:max-${REASONING_MAX_DEPTH}`;

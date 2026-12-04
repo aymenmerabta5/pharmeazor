@@ -335,9 +335,12 @@ retrieval code covers part of the rule).
   the endpoint pairs have no forward edge out of the terminal labels
   (`graph-schema.ts:81-96`).
 - **Implementation status:** IMPLEMENTED in the pure validator
-  (`REASONING_MAX_DEPTH = 2`, `REASONING_DEPTH_POLICY`, `maxDepth` and
+  (`REASONING_MAX_DEPTH = 4`, `REASONING_DEPTH_POLICY`, `maxDepth` and
   `depthPolicy` in every result; deeper paths return `unsupported_depth`).
-  Adapter integration is not implemented.
+  The owner raised the approved maximum from two to four on 2026-12-04 for
+  the 1–4-hop requirement; R-04 and the provenance-only terminal-hop rule
+  still apply at every depth. Adapter integration is implemented in
+  `packages/api/src/adapters/retrieval/graph-reasoning.ts`.
 
 ### R-06 Multi-hop query budget — generation side (responsibility 2)
 

@@ -294,10 +294,52 @@ describe("reasoning path validation", () => {
     expect(result.failure?.verdict).toBeNull();
   });
 
+  it("accepts three- and four-hop paths within the raised depth policy", () => {
+    const product3 = node("MedicinalProduct", "product:third", {
+      productKey: "third",
+      registrationNumber: "333/03 B 003/23",
+      brand: "THIRD",
+      registrationStatus: "registered",
+    });
+    const secondComposition = edge("CONTAINS_SUBSTANCE", product2, otherSubstance);
+    const thirdComposition = edge("CONTAINS_SUBSTANCE", product3, otherSubstance);
+
+    const three = validateReasoningPath({
+      nodes: [product, substance, product2, otherSubstance],
+      edges: [containsSubstance, containsSubstance2, secondComposition],
+    });
+    expect(three.valid).toBe(true);
+    expect(three.depth).toBe(3);
+    expect(three.maxDepth).toBe(4);
+
+    const four = validateReasoningPath({
+      nodes: [product, substance, product2, otherSubstance, product3],
+      edges: [containsSubstance, containsSubstance2, secondComposition, thirdComposition],
+    });
+    expect(four.valid).toBe(true);
+    expect(four.depth).toBe(4);
+    expect(four.maxDepth).toBe(4);
+  });
+
   it("rejects a path beyond the approved depth policy", () => {
+    const product3 = node("MedicinalProduct", "product:third", {
+      productKey: "third",
+      registrationNumber: "333/03 B 003/23",
+      brand: "THIRD",
+      registrationStatus: "registered",
+    });
+    const secondComposition = edge("CONTAINS_SUBSTANCE", product2, otherSubstance);
+    const thirdComposition = edge("CONTAINS_SUBSTANCE", product3, otherSubstance);
+    const fifthComposition = edge("CONTAINS_SUBSTANCE", product3, substance);
     const path = {
-      nodes: [product, substance, product2, therapeuticClass],
-      edges: [containsSubstance, containsSubstance2, classifiedAs],
+      nodes: [product, substance, product2, otherSubstance, product3, substance],
+      edges: [
+        containsSubstance,
+        containsSubstance2,
+        secondComposition,
+        thirdComposition,
+        fifthComposition,
+      ],
     };
     const result = validateReasoningPath(path);
 
@@ -305,7 +347,7 @@ describe("reasoning path validation", () => {
     expect(result.failure?.code).toBe("unsupported_depth");
     expect(result.failure?.clause).toBe("depth");
     expect(result.failure?.verdict).toBe("unsupported_depth");
-    expect(result.depth).toBe(3);
+    expect(result.depth).toBe(5);
     expect(result.maxDepth).toBe(REASONING_MAX_DEPTH);
   });
 
