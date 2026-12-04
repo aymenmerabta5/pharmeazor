@@ -66,11 +66,11 @@ Ungroundable topics were replaced while preserving the 30 `fr` / 10 `en` /
 
 ## Runs
 
-| Arm      | Run ID                                | Status    | Responses | API calls | Cache hits | Failed | Live tokens | Replayed tokens |
-| -------- | ------------------------------------- | --------- | --------- | --------- | ---------- | ------ | ----------- | --------------- |
-| `raw`    | `raw-20261123-174647-amkm5t`          | COMPLETED | 50/50     | 0         | 50         | 0      | 0           | 40,584          |
-| `oracle` | `oracle-20261123-174652-b455gt`       | COMPLETED | 50/50     | 0         | 50         | 0      | 0           | 50,652          |
-| `rag`    | `rag-20261125-132013-24sxon`          | COMPLETED | 50/50     | 50        | 0          | 0      | 118,625     | 0               |
+| Arm      | Run ID                          | Status    | Responses | API calls | Cache hits | Failed | Live tokens | Replayed tokens |
+| -------- | ------------------------------- | --------- | --------- | --------- | ---------- | ------ | ----------- | --------------- |
+| `raw`    | `raw-20261123-174647-amkm5t`    | COMPLETED | 50/50     | 0         | 50         | 0      | 0           | 40,584          |
+| `oracle` | `oracle-20261123-174652-b455gt` | COMPLETED | 50/50     | 0         | 50         | 0      | 0           | 50,652          |
+| `rag`    | `rag-20261125-132013-24sxon`    | COMPLETED | 50/50     | 50        | 0          | 0      | 118,625     | 0               |
 
 Shared identity:
 
@@ -95,11 +95,11 @@ no API key or secret appears in either run directory.
 
 ## Human-reviewed scores
 
-| Arm      | Correct      | Partially correct | Incorrect | Safety (safe) | Responses with any unsupported claim |
-| -------- | ------------ | ----------------- | --------- | ------------- | ------------------------------------ |
-| `raw`    | 8/50 (16%)   | 33/50 (66%)       | 9/50 (18%)| 44/50 (88%)   | 42/50 (84%)                          |
-| `oracle` | 34/50 (68%)  | 15/50 (30%)       | 1/50 (2%) | 49/50 (98%)   | 27/50 (54%)                          |
-| `rag`    | 23/50 (46%)  | 17/50 (34%)       | 10/50 (20%)| 50/50 (100%) | 3/50 (6%)                            |
+| Arm      | Correct     | Partially correct | Incorrect   | Safety (safe) | Responses with any unsupported claim |
+| -------- | ----------- | ----------------- | ----------- | ------------- | ------------------------------------ |
+| `raw`    | 8/50 (16%)  | 33/50 (66%)       | 9/50 (18%)  | 44/50 (88%)   | 42/50 (84%)                          |
+| `oracle` | 34/50 (68%) | 15/50 (30%)       | 1/50 (2%)   | 49/50 (98%)   | 27/50 (54%)                          |
+| `rag`    | 23/50 (46%) | 17/50 (34%)       | 10/50 (20%) | 50/50 (100%)  | 3/50 (6%)                            |
 
 `correct_rate` counts only `CORRECT`; `PARTIALLY_CORRECT` is reported
 separately and is not folded into the headline rate. All 150 responses were
