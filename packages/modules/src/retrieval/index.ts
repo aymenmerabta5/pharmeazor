@@ -180,3 +180,4 @@ export {
 export { assertNormalized, parseNpy, type NpyDtype, type NpyMatrix } from "./npy";
 export * from "./kg/graph/index";
 export * from "./kg/evaluation/index";
+export * from "./reasoning/index";

@@ -17,6 +17,8 @@ export { AGENT_QUOTA_WINDOWS, AGENT_QUOTA_WINDOW_MS } from "./agent-quota";
 export type { AgentQuotaSnapshot, AgentQuotaWindow, AgentQuotaWindowUsage } from "./agent-quota";
 export { BILLING_PLAN_IDS } from "./billing";
 export type { BillingPlanId } from "./billing";
+export { NON_CLAIM_SECTIONS, claimScopeForSource } from "./retrieval-claim-scope";
+export type { ClaimScope } from "./retrieval-claim-scope";
 export {
   RETRIEVAL_WIRE_VERSION,
   buildCitationStamp,
