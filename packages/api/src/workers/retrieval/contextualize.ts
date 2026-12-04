@@ -201,9 +201,7 @@ export function validateContextNote(input: ContextNoteValidationInput): ContextN
   if (!input.model?.trim()) errors.push("note has no model provenance");
   if (!input.promptVersion) errors.push("note has no prompt_version");
   else if (input.promptVersion !== NOTE_PROMPT_VERSION) {
-    errors.push(
-      `note prompt_version ${input.promptVersion} is not ${NOTE_PROMPT_VERSION}`,
-    );
+    errors.push(`note prompt_version ${input.promptVersion} is not ${NOTE_PROMPT_VERSION}`);
   }
   if (!input.promptSha256 || !/^[a-f0-9]{64}$/.test(input.promptSha256)) {
     errors.push("note has no valid prompt_sha256");
