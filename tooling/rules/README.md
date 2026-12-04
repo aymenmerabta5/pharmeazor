@@ -752,11 +752,12 @@ Independent final audit (2026-12-04):
   without owner-approved dependency maintenance; `security:fix --dry-run`
   currently errors before reporting a plan. Until the owner resolves it,
   remote CI stays red at stage 1 regardless of this workspace's state.
-- Remote CI runs cannot be observed from this development environment
-  (no `gh` CLI; the GitHub API is unreachable). CI verification is
-  therefore done by executing the workflow's stage commands locally;
-  the containers stage is excluded because it is destructive on a
-  development machine.
+- Remote CI runs could not be observed at first (no `gh` CLI; the first
+  API attempt failed), so CI verification was done by executing the
+  workflow's stage commands locally; the GitHub API then became
+  reachable and the pushed run was watched to completion (run #119,
+  recorded above). The containers stage is excluded locally because it
+  is destructive on a development machine; it passed remotely.
 - The root repository gates failed on 2026-12-04 for local-machine
   reasons (a stale untracked `apps/eve/` dev-cache directory truncating
   the checkers' package discovery, a stale gitignored `apps/web/.next`

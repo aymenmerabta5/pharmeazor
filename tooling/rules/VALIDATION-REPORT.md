@@ -271,9 +271,29 @@ have no derivation path (U-01, U-02, R-14, R-09/R-10).
 | Database        | `db:verify` **passed** against the running pinned image: PostgreSQL 18.7, vector 0.8.7, halfvec available, finite distances (CHK-113). Image rebuild skipped — the exact pinned image is running healthy and its inputs are untouched.                                                                                               |
 | Containers      | **Not run locally**: the stage deletes `node_modules` across the repository and mutates `package.json`'s prepare hook — destructive on a development machine. Its inputs are untouched by this workstream.                                                                                                                           |
 
-Remote CI observation is not possible from this environment (no `gh`
-CLI; the GitHub API is unreachable), so the stages above were executed
-locally instead.
+Remote CI observation was initially blocked (no `gh` CLI; the first
+API attempt failed), so the stages above were executed locally first.
+The GitHub API then became reachable, and the pushed commit's CI run
+was babysat to completion:
+
+**Remote CI run #119 (commit `8ad6710`):**
+
+| Stage           | Conclusion                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Supply chain    | **failure** — the pre-existing `dompurify:GHSA-hrxw-jjj6-2g2j` advisory (CHK-111); not caused by this workstream |
+| Retrieval gate  | success                                                                                                          |
+| Generated state | success                                                                                                          |
+| Static analysis | success                                                                                                          |
+| Tests           | success                                                                                                          |
+| Build           | success                                                                                                          |
+| Database        | success                                                                                                          |
+| Containers      | success                                                                                                          |
+
+Seven of eight jobs are green; every stage that touches this workstream
+passes remotely. The single red stage is the dependency advisory, which
+the repository's own policy leaves to the project owner
+(`bun run security:fix`, after reviewing why `security:fix --dry-run`
+currently errors).
 
 ## 4. Findings that predate or sit outside this workstream
 
