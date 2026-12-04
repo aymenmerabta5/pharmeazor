@@ -159,14 +159,16 @@ lifecycle gate on every node, counts products without a substance edge, and
 counts nodes that carry dossier ids. A mismatch exits non-zero. Nothing is
 repaired.
 
-At the time of writing the build produces 40 `MedicineGroup`, 2,101
-`MedicinalProduct`, 210 `Substance`, 341 `Organization`, 30
-`TherapeuticClass`, 51 `DoseForm`, 383 `Document` and 8 `Source` nodes, plus
-2,342 `HAS_PRODUCT`, 2,706 `CONTAINS_SUBSTANCE`, 2,101 `HAS_DOSE_FORM`, 992
-`CLASSIFIED_AS`, 2,101 `AUTHORIZATION_HOLDER`, 4,196 `REGISTERED_IN` and 383
+The 2026-12-04 nomenclature-only build, with the clean document metadata
+imported by `retrieval:import:documents`, produces 40 `MedicineGroup`, 2,095
+`MedicinalProduct`, 208 `Substance`, 341 `Organization`, 30
+`TherapeuticClass`, 51 `DoseForm`, 343 `Document` and 8 `Source` nodes, plus
+2,360 `HAS_PRODUCT`, 2,698 `CONTAINS_SUBSTANCE`, 2,095 `HAS_DOSE_FORM`, 990
+`CLASSIFIED_AS`, 2,095 `AUTHORIZATION_HOLDER`, 2,095 `REGISTERED_IN` and 343
 `PUBLISHED_BY` edges. `HAS_ROUTE` and `MENTIONS` are zero. These numbers are
 reported by the build, not hardcoded in code — read `manifest.json` rather than
-trusting this paragraph.
+trusting this paragraph. `retrieval:import:documents` writes document metadata
+only; it does not chunk or embed, and it does not fabricate `MENTIONS`.
 
 ## Retrieval integration
 

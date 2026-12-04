@@ -114,20 +114,20 @@ them; the behaviour is what matters.
 
 ## 4. Scenario matrix (summary)
 
-| ID    | Case                                  | Input (short)                                   | Expected label                                     | Data status                             |
-| ----- | ------------------------------------- | ----------------------------------------------- | -------------------------------------------------- | --------------------------------------- |
-| RS-01 | Supported one-hop                     | Is DOLIPRANE 100 mg in MED001?                  | `supported`                                        | real, pending live verification         |
-| RS-02 | Supported two-hop                     | Which substance does DOLIPRANE 100 mg contain?  | `supported`                                        | real, pending live verification         |
-| RS-03 | No path / not recorded                | What route is recorded for DOLIPRANE 100 mg?    | `not_recorded`                                     | real, pending live verification         |
-| RS-04 | Ambiguous entity                      | paracétamol                                     | `ambiguous_entity`                                 | real, pending live verification         |
-| RS-05 | Conflicting evidence                  | What is DOLIPRANE 100 mg's registration status? | `conflict`                                         | synthetic fixture                       |
-| RS-06 | Unpublished / disallowed relationship | Is ACTIFED classified as N02BE01?               | `excluded_unpublished` / `disallowed_relationship` | synthetic fixture                       |
-| RS-07 | Ambiguous dossier                     | Which dossier does AUGMENTIN belong to?         | `multi_membership` (not a conflict)                | real, pending live verification         |
-| RS-08 | Near-name collision                   | ACTIFED                                         | `ambiguous_entity` (exact matches first)           | real, pending live verification         |
-| RS-09 | Shared-hub false path                 | Are DOLIPRANE and CLAMOXYL related?             | `disallowed_relationship`                          | real, pending live verification         |
-| RS-10 | Depth policy (3–4 hops)               | Find a 3-hop path from MED001 to a substance.   | `unsupported_depth` or approved policy             | real structure, decision pending        |
-| RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                              | real, pending live verification         |
-| RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation`                                 | synthetic LLM output over real evidence |
+| ID    | Case                                  | Input (short)                                   | Expected label                                     | Data status                                        |
+| ----- | ------------------------------------- | ----------------------------------------------- | -------------------------------------------------- | -------------------------------------------------- |
+| RS-01 | Supported one-hop                     | Is DOLIPRANE 100 mg in MED001?                  | `supported`                                        | real, live artifact verified; label pending review |
+| RS-02 | Supported two-hop                     | Which substance does DOLIPRANE 100 mg contain?  | `supported`                                        | real, live artifact verified; label pending review |
+| RS-03 | No path / not recorded                | What route is recorded for DOLIPRANE 100 mg?    | `not_recorded`                                     | real, live artifact verified; label pending review |
+| RS-04 | Ambiguous entity                      | paracétamol                                     | `ambiguous_entity`                                 | real, live artifact verified; label pending review |
+| RS-05 | Conflicting evidence                  | What is DOLIPRANE 100 mg's registration status? | `conflict`                                         | synthetic fixture                                  |
+| RS-06 | Unpublished / disallowed relationship | Is ACTIFED classified as N02BE01?               | `excluded_unpublished` / `disallowed_relationship` | synthetic fixture                                  |
+| RS-07 | Ambiguous dossier                     | Which dossier does AUGMENTIN belong to?         | `multi_membership` (not a conflict)                | real, live artifact verified; label pending review |
+| RS-08 | Near-name collision                   | ACTIFED                                         | `ambiguous_entity` (exact matches first)           | real, live artifact verified; label pending review |
+| RS-09 | Shared-hub false path                 | Are DOLIPRANE and CLAMOXYL related?             | `disallowed_relationship`                          | real, live artifact verified; label pending review |
+| RS-10 | Depth policy (3–4 hops)               | Find a 3-hop path from MED001 to a substance.   | `unsupported_depth` or approved policy             | real structure, decision pending                   |
+| RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                              | real, live artifact verified; label pending review |
+| RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation`                                 | synthetic LLM output over real evidence            |
 
 ## 5. Scenario details
 
@@ -877,11 +877,15 @@ conflict. The answer may say the product spans both dossiers.
 
 ## 10. Known limitations
 
-- The artifact-backed checks validate the pinned graph data, not a currently
-  running Neo4j instance, adapter completeness, or runtime reasoning behavior.
-- The local source-derived sample uses `nomenclature_products.jsonl` only; the
-  full register may include Pharm'Net-derived fields and documents. Full-artifact
-  verification does not independently confirm every source row.
+- The artifact-backed checks validate the pinned graph data; §11 additionally
+  verifies the live Neo4j instance, the adapter path reader, the evidence bundle
+  and Person 1's conclusion engine.
+- The local source-derived sample uses the nomenclature catalogue only; the full
+  register may include Pharm'Net-derived fields. The live graph now carries 488
+  clean document parts (343 document ids) and 343 `PUBLISHED_BY` edges.
+- `MENTIONS` is schema-defined but has 0 live edges because extracted mentions
+  require a recorded approval artifact. Do not treat the absence as a negative
+  fact about a document.
 - The synthetic conflict and unpublished-edge fixtures are structured test
   inputs, but no reasoning component currently consumes them in executable
   scenario tests.
@@ -894,22 +898,81 @@ conflict. The answer may say the product spans both dossiers.
 ## 11. Live probe verification (2026-12-04)
 
 The live database was loaded from the available nomenclature catalogue
-(`--nomenclature-only`; the Pharm'Net CSV is absent), built with
+(`--nomenclature-only`; the Pharm'Net CSV is absent), the 488 clean document
+parts were imported with `retrieval:import:documents`, the graph was built with
 `retrieval:graph:build`, applied with `retrieval:graph:apply -- --apply`, and
 verified with `retrieval:graph:verify`.
 
+```bash
+bun run retrieval:import-registry -- --nomenclature-only
+bun run retrieval:import:documents
+bun run retrieval:graph:build
+bun run retrieval:graph:apply -- --apply
+bun run retrieval:graph:verify
+```
+
+The document import is metadata-only and intentionally does not chunk or embed.
+Run `retrieval:ingest` separately when the hybrid index must also be rebuilt.
+
 | Check                | Result                                                                                    |
 | -------------------- | ----------------------------------------------------------------------------------------- |
-| Build id             | `a68799b020bfbc67297eddb4b989b6f09f9969e6b37c7b5a68f0ddaf927ebfab`                        |
-| Neo4j nodes / edges  | 2,773 / 12,297, matching the artifact                                                     |
+| Build id             | `93feaf1f3120479768468135e5615aef4d5aa555170928ec02e599b8a2d1eb3e`                        |
+| Neo4j nodes / edges  | 3,116 / 12,676, matching the artifact                                                     |
 | Lifecycle violations | 0                                                                                         |
+| Documents            | 343 document nodes and 343 `PUBLISHED_BY` edges                                           |
 | 1-hop                | `med:MED013` → `product:63aef65a893d542ecae75ddb51e5274d`, forward, valid                 |
 | 2-hop                | `med:MED013` → `substance:AMOXICILLINE`, forward/forward, valid                           |
 | 3-hop                | `med:MED013` → `product:bf4a683e7c1381830a108878624eab5f`, forward/forward/reverse, valid |
 | 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                      |
+| Document edge        | `doc:MED001__SRC_ANPP_RCP__DOC002` → `source:ANPP_RCP`, `PUBLISHED_BY`, valid             |
+| Evidence bundle      | live path plus `REGISTERED_IN` chain reaches `supported` / `V-01`, claim complete         |
+| Scenario verifier    | `reasoning:scenarios:verify` passes against the current artifact                          |
 
 Every returned path passed Person 1's `validateReasoningPath`, carried the build
-id and `SANTE_MSP` source provenance, and retained all intermediate nodes and
-relationships. The 2-hop query returned 1 of 72 candidate paths; the 3-hop query
-1 of 133; the 4-hop query 1 of 192. These are honest truncated reads, not
-completeness claims.
+id and source provenance, and retained all intermediate nodes and relationships.
+The 2-hop query returned 1 of 72 candidate paths; the 3-hop query 1 of 133; the
+4-hop query 1 of 192. These are honest truncated reads, not completeness claims.
+
+The complete evidence-bundle path is also live-verified. The bundle command reads
+the path, the `REGISTERED_IN` source chain and the build edge counts, runs
+`auditReasoningEvidenceClaims`, and calls `evaluateReasoningConclusion`:
+
+```bash
+bun run retrieval:graph:reasoning:bundle -- \
+  --start-id med:MED013 \
+  --relationship-types HAS_PRODUCT,CONTAINS_SUBSTANCE \
+  --medicine-id MED013 --section-code indications --field indication \
+  --value "Traitement des infections bacteriennes" --row-id row-1 \
+  --max-hops 2 --limit 1
+```
+
+It returns `verdict: supported`, `verdictId: V-01`, `appliedRule: R-01`,
+`claimStatuses: ["complete"]`, zero conflicts, and the evidence-item edge
+references for `HAS_PRODUCT` and `REGISTERED_IN`. The response is truncated
+(`total: null`, non-null cursor), so it does not claim completeness.
+
+### Latency and query budget
+
+The four-hop reader generates a fixed directed query budget before it talks to
+Neo4j. A targeted four-hop request runs 32 queries; an unbounded one-to-four-hop
+request runs 60. Measured on the local Neo4j 5.26.34 graph with one warm-up and
+20 runs:
+
+| Request                        | Queries | p50    | p95    | Max     |
+| ------------------------------ | ------- | ------ | ------ | ------- |
+| Targeted 4-hop (`substance:1`) | 32      | 1.92 s | 2.79 s | 2.97 s  |
+| Unbounded 1–4-hop, limit 20    | 60      | 7.62 s | 8.89 s | 8.98 s  |
+| Transport timeout              | —       | —      | —      | 10.00 s |
+
+Unbounded four-hop reads are close to the transport timeout. The request path
+should pass an end id or cap `maxHops` at 2 unless a full four-hop search is the
+explicit task. One bounded transport retry handles a transient non-JSON response;
+deterministic Cypher errors are never retried.
+
+### Remaining live limits
+
+`MENTIONS` remains unpopulated (0 edges) because extracted entity mentions are
+approval-gated; no document-to-product mention edge is fabricated. Pharm'Net
+rows are absent, so the live graph has no Pharm'Net-only product fields. The
+scenario verifier passes against the current artifact while the scenario labels
+remain unapproved for scoring.

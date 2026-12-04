@@ -87,6 +87,60 @@ describe("Neo4j HTTP adapter", () => {
     expect(captured!.signal).toBeUndefined();
   });
 
+  it("retries one transient non-JSON response", async () => {
+    let attempts = 0;
+    const client = new HttpNeo4jClient({
+      url: "http://neo4j.test:7474",
+      user: "neo4j",
+      password: "secret",
+      maxRetries: 1,
+      retryDelayMs: 0,
+      fetchImpl: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return new Response("<html>proxy error</html>", {
+            status: 200,
+            headers: { "content-type": "text/html" },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            results: [{ columns: ["value"], data: [{ row: [7] }] }],
+            errors: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+
+    await expect(client.query("RETURN 7 AS value")).resolves.toEqual([{ value: 7 }]);
+    expect(attempts).toBe(2);
+  });
+
+  it("does not retry a deterministic transaction error", async () => {
+    let attempts = 0;
+    const client = new HttpNeo4jClient({
+      url: "http://neo4j.test:7474",
+      user: "neo4j",
+      password: "secret",
+      maxRetries: 2,
+      retryDelayMs: 0,
+      fetchImpl: async () => {
+        attempts += 1;
+        return new Response(
+          JSON.stringify({
+            results: [],
+            errors: [{ code: "Neo.ClientError.Statement.SyntaxError", message: "bad cypher" }],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    await expect(client.query("BAD")).rejects.toBeInstanceOf(Neo4jHttpError);
+    expect(attempts).toBe(1);
+  });
+
   it("aborts a slow transaction at the configured timeout", async () => {
     const client = new HttpNeo4jClient({
       url: "http://neo4j.test:7474",

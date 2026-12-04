@@ -22,7 +22,9 @@ import { db } from "@repo/database";
 import {
   GRAPH_SCHEMA_VERSION,
   buildRegistryGraph,
+  deriveProductMedicineMemberships,
   deriveRegistryMedicines,
+  registrationLookupKey,
   validateGraphBatch,
   type RegistryDocumentInput,
   type RegistryProductInput,
@@ -241,12 +243,24 @@ async function main(): Promise<void> {
   const [nameHeader, ...nameRows] = parseCsv(nameMapText);
   if (!nameHeader) throw new Error(`Medicine map is empty: ${options.nameMap}`);
   const medicines = deriveRegistryMedicines(nameHeader, nameRows);
+  const memberships = deriveProductMedicineMemberships(nameHeader, nameRows);
+  const knownMedicineIds = new Set(medicines.map((medicine) => medicine.medicineId));
+  const productsWithMemberships = products.map((product) => {
+    const fromMap = memberships.get(registrationLookupKey(product.registrationNumber)) ?? [];
+    const medicineIds = [
+      ...new Set([
+        ...product.medicineIds,
+        ...fromMap.filter((medicineId) => knownMedicineIds.has(medicineId)),
+      ]),
+    ].sort();
+    return { ...product, medicineIds };
+  });
 
   const generatedAt = new Date().toISOString();
   const result = buildRegistryGraph({
     sources: sourceRows,
     medicines,
-    products,
+    products: productsWithMemberships,
     documents,
     generatedAt,
   });

@@ -230,3 +230,24 @@ It never downloads anything and never writes into the corpus. The artifacts are
 gitignored because they are large and regenerable; the committed JSON is the
 snapshot this document cites. Re-run the collection and cleaning stages first if
 those paths are missing.
+
+## Graph document import
+
+The registry graph needs document metadata in PostgreSQL before it can emit
+`:Document` nodes and `PUBLISHED_BY` edges. `retrieval:import:documents` reads
+the cleaning lab's clean Markdown and manifest and writes only
+`retrieval_documents`:
+
+```bash
+bun run retrieval:import:documents:dry   # validate the selection
+bun run retrieval:import:documents       # write document metadata
+bun run retrieval:graph:build
+bun run retrieval:graph:apply -- --apply
+bun run retrieval:graph:verify
+```
+
+It deliberately does not chunk or embed, so it does not replace
+`retrieval:ingest`. The live 2026-12-04 import selected 488 clean parts and
+produced 343 document ids, 343 `PUBLISHED_BY` edges and 0 `MENTIONS` edges.
+`MENTIONS` requires an approval-gated extraction artifact and is never fabricated
+by this importer.

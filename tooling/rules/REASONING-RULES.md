@@ -263,7 +263,8 @@ retrieval code covers part of the rule).
   build identity must be present or the engine abstains with an explicit
   reason. The message states that absence is not a negative fact. Tests:
   `packages/modules/tests/retrieval-reasoning-conclusion.test.ts`. Adapter
-  integration is not implemented.
+  integration is implemented: the bundle reader loads the absence candidate
+  graph and the build edge counts for this rule.
 
 ### R-03 Register-fact boundary (responsibility 1, 5)
 
@@ -353,8 +354,14 @@ retrieval code covers part of the rule).
 - **Expected output:** bounded search behaviour with a declared stop.
 - **Evidence requirements:** diagnostics of searches performed.
 - **Source:** `AGENTS.md:69`.
-- **Implementation status:** NOT IMPLEMENTED as an enforced budget; the
-  concrete budget numbers are UNDEFINED (§5, U-06).
+- **Implementation status:** the generation-side search budget is NOT
+  IMPLEMENTED; the concrete reformulation/search numbers remain UNDEFINED
+  (§5, U-06). The graph reader has a separate, measured adapter-side bound:
+  `retrieval:graph:reasoning:benchmark` measured 32 directed queries for a
+  targeted four-hop read and 60 for an unbounded one-to-four-hop read on
+  2026-12-04. The transport timeout is 10 s and one bounded retry covers a
+  transient non-JSON response. Unbounded four-hop p50/p95 was 7.62 s / 8.89 s,
+  so the request path should pass an end id or cap `maxHops` at 2.
 
 ### R-07 Path validity (responsibility 3)
 
@@ -450,7 +457,14 @@ retrieval code covers part of the rule).
   `docs/reasoning-evaluation.md:744-747`. Fact: graph edges carry no `id`
   property (`graph-schema.ts:155-162`), which is why the reference tuple
   is required.
-- **Implementation status:** NOT IMPLEMENTED.
+- **Implementation status:** PARTIALLY IMPLEMENTED. The runtime evidence
+  bundle in `packages/api/src/adapters/retrieval/graph-reasoning.ts` assigns a
+  stable `evidenceId` per entry and an edge reference
+  `(type, from, to, direction)` for every path and registry-chain edge. The
+  live verifier runs the bundle through the R-08 audit and R-13 conclusion and
+  reached V-01 in `retrieval:graph:reasoning:bundle`. Citation validation of
+  LLM-emitted ids against the bundle remains Person 3/4 work and is not
+  implemented here.
 
 ### R-11 Missing-evidence representation (responsibility 6)
 
@@ -587,8 +601,8 @@ and its owner per `manifest.json` `open_questions`.
 | U-03 | Engine behaviour when the graph read fails                                                                                                | none recorded                                            | Retrieval fails open to the hybrid result (`docs/KG.md` invariant 6); no verdict for an unreadable graph is defined anywhere                                                                                                                                                                                                                                              |
 | U-04 | Verdict/behaviour when evidence is insufficient in general (beyond V-03)                                                                  | scenario review (RS-12 candidate)                        | Abstention itself is required (`AGENTS.md:71`); the 12 adopted labels contain no general insufficiency label                                                                                                                                                                                                                                                              |
 | U-05 | Structured output schema ownership                                                                                                        | Q10 (Person 3 with Person 4)                             |                                                                                                                                                                                                                                                                                                                                                                           |
-| U-06 | Concrete reformulation/search budget numbers behind R-06                                                                                  | none recorded                                            | `AGENTS.md:69` defines the rule, not the numbers                                                                                                                                                                                                                                                                                                                          |
-| U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol              | `manifest.json` `live_graph_verification` fields are all null; scenarios stay candidates                                                                                                                                                                                                                                                                                  |
+| U-06 | Concrete reformulation/search budget numbers behind R-06                                                                                  | none recorded                                            | `AGENTS.md:69` defines the rule, not the numbers. The graph-reader side is measured (32 queries targeted 4-hop, 60 unbounded 1–4-hop) and is not the generation-side budget.                                                                                                                                                                                              |
+| U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol              | `manifest.json` now records the live build, artifact hash and probe results; `reasoning:scenarios:verify` passes. Labels remain candidates because the review protocol is not signed off.                                                                                                                                                                                 |
 | U-08 | Joint sign-offs on the adopted Q1/Q2/Q6/Q11 (with Person 2) and Q3/Q5/Q8 (with Person 3)                                                  | the named persons                                        | Recorded as Person 1 decisions on 2026-12-04 (§6)                                                                                                                                                                                                                                                                                                                         |
 | U-09 | Lifecycle status of `:Evidence` nodes and `HAS_EVIDENCE` edges                                                                            | joint review (Person 2 with Person 1), no owner recorded | `HAS_EVIDENCE` is not one of the nine `kg-v1` edge types, and the candidate importer writes no `publicationState`/`reviewState`/`observationState` on either element (`graph-import.ts:441-495`). G-01 therefore cannot be applied to the attachment itself; the validator gates the attached `GraphEntity`, matching the implemented reader (`graph-evidence.ts:26-105`) |
 

@@ -37,7 +37,9 @@ export {
 } from "./graph-schema";
 export {
   buildRegistryGraph,
+  deriveProductMedicineMemberships,
   deriveRegistryMedicines,
+  registrationLookupKey,
   type GraphBuildWarning,
   type RegistryDocumentInput,
   type RegistryGraphInput,
