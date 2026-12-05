@@ -140,7 +140,7 @@ bun run retrieval:graph:verify           # read-only comparison of Neo4j against
 ```
 
 `build` reads `retrieval_products` (in scope by default, `--all-products` to
-widen), `retrieval_documents`, `tooling/retrieval-lab/data/metadata/name_map.csv`
+widen), `retrieval_documents`, `tooling/collection-lab/data/metadata/name_map.csv`
 and `sources.csv`. It validates every node and edge, computes a `buildId` over
 the canonical JSON, and writes `registry-graph.json` plus `manifest.json` with
 the artifact SHA-256.
@@ -279,7 +279,7 @@ relationships, evidence nodes and attachment edges. It refuses a missing,
 changed or incomplete approval.
 
 The first reviewed subset is recorded in
-`tooling/retrieval-lab/eval/graph-population/approval.json`. It approves the
+`tooling/rules/approvals/graph-population/approval.json`. It approves the
 registry-adjacent groups `product`, `organization`, `dose_form`, `route` and
 `therapeutic_class`, with five product metadata relationship kinds. It does
 not approve clinical, excipient or food/beverage groups. The 2026-12-05
@@ -309,7 +309,7 @@ are inferences and do.
   labels. On the committed 50-question set it changes evidence R@10 from 60.67%
   to 64.67% in the control cell and from 62.67% to 64.67% with dedupe on; the
   paired intervals include zero, and only one cluster is genuinely
-  graph-supplied. `tooling/retrieval-lab/eval/graph-gold/` remains an empty
+  graph-supplied. `tooling/cleaning-lab/eval/graph-gold/` remains an empty
   annotation scaffold. See `benchmark.md` and `RETRIEVAL.md` §Graph arm 2x2
   before claiming an improvement.
 

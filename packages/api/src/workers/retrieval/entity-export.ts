@@ -43,7 +43,7 @@ import { requiredString, stringValue, stringArray } from "./json";
 const DEFAULT_GRAPH_DIR = "tooling/cleaning-lab/output/graph-evidence";
 const DEFAULT_SOURCE_ROOT = "tooling/cleaning-lab/output";
 const DEFAULT_SOURCE_MANIFEST = "tooling/cleaning-lab/output/manifest.jsonl";
-const DEFAULT_METADATA_DIR = "tooling/retrieval-lab/data/metadata";
+const DEFAULT_METADATA_DIR = "tooling/collection-lab/data/metadata";
 const DEFAULT_STRUCTURED_DIR = "tooling/cleaning-lab/output/structured";
 const DEFAULT_OUTPUT_DIR = "tooling/cleaning-lab/output/entity-mentions";
 const EXTRACTOR_VERSION = "entity-extraction-v1" as const;

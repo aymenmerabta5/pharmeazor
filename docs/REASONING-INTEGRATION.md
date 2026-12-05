@@ -100,7 +100,7 @@ every `:Evidence` node and `HAS_EVIDENCE` edge:
   unpublished attachment is never served.
 
 The reviewed subset in
-`tooling/retrieval-lab/eval/graph-population/approval.json` is imported and
+`tooling/rules/approvals/graph-population/approval.json` is imported and
 published: 1,746 entities, 5,294 relationships, 23,444 Evidence nodes,
 38,032 `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges. The live reader returns
 text-evidence facts for a matching question. Registry-fact reasoning still
@@ -111,7 +111,7 @@ attachment publication. The lifecycle decision is recorded in
 ## Current verification status
 
 The scenario dataset is pinned to the build recorded in
-`tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json`
+`tooling/rules/eval/reasoning-scenarios/manifest.json`
 (`93feaf1f…`, SHA-256 `537b2d7a…`, 3,116 nodes / 12,676 edges). The scenario
 manifest records verification of 48 facts, 486 properties, 220 explicit
 comparisons, 9 skipped assertions, 9 warnings, and 0 fact failures for that

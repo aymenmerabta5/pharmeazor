@@ -866,7 +866,7 @@ describe("graph reasoning path reader", () => {
         join(
           REPO_ROOT,
           "tooling",
-          "retrieval-lab",
+          "rules",
           "eval",
           "reasoning-scenarios",
           "synthetic-fixtures.json",

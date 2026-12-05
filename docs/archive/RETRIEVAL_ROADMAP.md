@@ -13,7 +13,7 @@ reasoning behind each step.
 
 Measured against the indexed corpus (528 artifacts, 7,245 chunks, 19.0 MB of
 text) and the source CSVs. Numbers are reproducible from
-`tooling/retrieval-lab/data` and `packages/database`.
+`tooling/collection-lab/data` and `packages/database`.
 
 | #   | Problem                                                                     | Evidence                                                                                             |
 | --- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |

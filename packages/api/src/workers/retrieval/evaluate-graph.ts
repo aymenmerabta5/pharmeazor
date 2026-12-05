@@ -14,7 +14,7 @@ const DEFAULT_GRAPH = "tooling/cleaning-lab/output/graph-evidence";
 const DEFAULT_ENTITIES = "tooling/cleaning-lab/output/entity-mentions";
 const DEFAULT_RELATIONSHIPS = "tooling/cleaning-lab/output/relationships";
 const DEFAULT_LINKS = "tooling/cleaning-lab/output/entity-links";
-const DEFAULT_GOLD = "tooling/retrieval-lab/eval/graph-gold";
+const DEFAULT_GOLD = "tooling/cleaning-lab/eval/graph-gold";
 const DEFAULT_OUT = "tooling/cleaning-lab/output/graph-evaluation";
 
 interface CliOptions {

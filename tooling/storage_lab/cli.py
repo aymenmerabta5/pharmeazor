@@ -78,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
             "Examples:\n"
             "  python bucket_operations.py --dry-run\n"
             "  python bucket_operations.py status\n"
-            "  python bucket_operations.py pull --group retrieval\n"
+            "  python bucket_operations.py pull --group collection\n"
             "  python bucket_operations.py push --group cleaning --skip-existing\n"
             "  python bucket_operations.py organize --dry-run\n"
             "  python bucket_operations.py organize --report organize.report.jsonl\n"
@@ -118,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--prefix",
-        help="object key prefix inside the bucket (default: cleaning-lab or retrieval-lab/raw)",
+        help="object key prefix inside the bucket (default: cleaning-lab or collection-lab/raw)",
     )
     parser.add_argument(
         "--dataset",

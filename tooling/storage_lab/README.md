@@ -27,14 +27,14 @@ python tooling/bucket_operations.py push --group embedding
 
 `storage_lab` is both the importable package and its directory name. The
 underscore keeps it a valid Python identifier and distinguishes it from the
-hyphenated `cleaning-lab`, `retrieval-lab` and `embedding-lab` labs.
+hyphenated `cleaning-lab`, `collection-lab` and `embedding-lab` labs.
 
 ## Datasets
 
 `status`, `pull`, `push`, `sync`, `organize` and `reset` operate on the
-datasets declared in `keys.py`: the retrieval trees, `cleaning-output` and
+datasets declared in `keys.py`: the collection trees, `cleaning-output` and
 `embedding-output`. See
-[`tooling/retrieval-lab/R2_UPLOAD.md`](../retrieval-lab/R2_UPLOAD.md) for the
+[`tooling/collection-lab/R2_UPLOAD.md`](../collection-lab/R2_UPLOAD.md) for the
 canonical prefixes, connection variables, safety rules and the full flag
 reference.
 

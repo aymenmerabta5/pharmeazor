@@ -5,7 +5,7 @@ The bucket is the source of truth. On every run this script asks R2 what
 already exists:
 
 1. if the cleaned corpus is in the bucket, it is pulled and the local
-   retrieval/cleaning/chunking stages are skipped;
+   collection/cleaning/chunking stages are skipped;
 2. if the raw collection is in the bucket, it is pulled and only the missing
    stages run locally;
 3. only when the bucket has nothing does the script collect, clean and chunk.
@@ -39,7 +39,7 @@ from typing import Sequence
 TOOL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = TOOL_ROOT.parent
 BUCKET_MODULE = TOOL_ROOT / "bucket_operations.py"
-RETRIEVAL_MAIN = TOOL_ROOT / "retrieval-lab" / "main.py"
+COLLECTION_MAIN = TOOL_ROOT / "collection-lab" / "main.py"
 CLEANING_MAIN = TOOL_ROOT / "cleaning-lab" / "run.py"
 CLEANING_OUTPUT = TOOL_ROOT / "cleaning-lab" / "output"
 EMBED_INPUT = CLEANING_OUTPUT / "context" / "embed-input.jsonl"
@@ -218,7 +218,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="with --reset: also delete remote objects that have no local copy",
     )
     parser.add_argument(
-        "--skip-retrieval",
+        "--skip-collection",
         action="store_true",
         help="never run the collection stage",
     )
@@ -333,10 +333,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     # auto: bucket first
     # ------------------------------------------------------------------
     cleaning_dataset = bucket.DATASETS_BY_NAME["cleaning-output"]
-    raw_dataset = bucket.DATASETS_BY_NAME["retrieval-raw"]
+    raw_dataset = bucket.DATASETS_BY_NAME["collection-raw"]
     cleaning_selected = cleaning_dataset in datasets
-    retrieval_selected = any(
-        dataset.prefix.startswith("retrieval-lab/") for dataset in datasets
+    collection_selected = any(
+        dataset.prefix.startswith("collection-lab/") for dataset in datasets
     )
     cleaning_state = bucket.dataset_state(client, config, cleaning_dataset)
     raw_state = bucket.dataset_state(client, config, raw_dataset)
@@ -391,12 +391,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.dry_run:
         if (
-            retrieval_selected
+            collection_selected
             and not raw_state.remote
-            and not args.skip_retrieval
+            and not args.skip_collection
             and not (bucket.DATA_ROOT / "raw").is_dir()
         ):
-            print("  would run: retrieval collection")
+            print("  would run: collection")
         if cleaning_selected and not args.skip_cleaning and (
             args.refresh or not CLEANING_MARKER.is_file()
         ):
@@ -410,12 +410,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     failures = 0
     if (
-        retrieval_selected
-        and not args.skip_retrieval
+        collection_selected
+        and not args.skip_collection
         and not raw_state.remote
         and not (bucket.DATA_ROOT / "raw").is_dir()
     ):
-        failures += python_step("retrieval", RETRIEVAL_MAIN, "collect-all", dry_run=False)
+        failures += python_step("collection", COLLECTION_MAIN, "collect-all", dry_run=False)
         if failures:
             return 1
 

@@ -65,7 +65,7 @@ A changed, mixed, or dry-run artifact is rejected rather than silently scored.
 ## 4. Gold dataset protocol
 
 The committed scaffold lives at
-`tooling/retrieval-lab/eval/graph-gold/`:
+`tooling/cleaning-lab/eval/graph-gold/`:
 
 ```text
 manifest.json
@@ -336,7 +336,7 @@ is empty, so all metric objects are `available: false`.
 | Artifact readers and identity checks  | `packages/api/src/workers/retrieval/graph-evaluation-input.ts`                                          |
 | Report writer                         | `packages/api/src/workers/retrieval/graph-evaluation.ts`                                                |
 | CLI                                   | `packages/api/src/workers/retrieval/evaluate-graph.ts`                                                  |
-| Empty gold scaffold                   | `tooling/retrieval-lab/eval/graph-gold/`                                                                |
+| Empty gold scaffold                   | `tooling/cleaning-lab/eval/graph-gold/`                                                                 |
 | Tests                                 | `packages/modules/tests/retrieval-kg-evaluation.test.ts`, `packages/api/tests/graph-evaluation.test.ts` |
 
 ## 11. Remaining limitations

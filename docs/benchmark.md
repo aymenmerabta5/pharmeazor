@@ -81,7 +81,8 @@ with cross-encoder ordering and is the `rag-rerank` arm in the current five-arm
 split. The fusion-order `rag` arm has retrieval metrics but no reviewed
 generation run. It reorders the same reranker-selected passages, so a
 generation comparison between `rag` and `rag-rerank` isolates ordering, not the
-full reranker stage. The `rag-graph` arm has no trace at all, so it cannot run.
+full reranker stage. The `rag-graph` arm has a committed graph trace but no
+reviewed generation run.
 
 The generation deltas on the reviewed runs (the only reviewed RAG arm is
 `rag-rerank`, so the system and retrieval gaps below use it in place of the
@@ -92,7 +93,7 @@ evidenceGain = oracle - raw                 = 0.68 - 0.16 = +0.52
 systemGain   = rag-rerank - raw (reviewed)  = 0.46 - 0.16 = +0.30
 retrievalGap = oracle - rag-rerank          = 0.68 - 0.46 = +0.22
 rerankGain   = rag-rerank - rag             = not measured (no reviewed fusion run)
-graphGain    = rag-graph - rag-rerank       = not measured (no graph trace)
+graphGain    = rag-graph - rag-rerank       = not measured (no reviewed graph run)
 ```
 
 Shared run identity:
@@ -395,6 +396,13 @@ The committed four-method artifacts are
 `graph-baseline-20261129` (trace + report). The depth, reserved-slot and
 expansion cells below are exploratory and their traces are local-only; their
 numbers and reproduction commands are still in this document.
+
+`v2/experiments/graph-baseline-20261129.jsonl` is byte-identical (SHA-256
+`3fba52954672c05c52e39a8524845cfad94b12cb8943a0b34483cae1d53b8e70`) to the
+canonical `v1/retrieval-trace-graph.jsonl`. Both are kept on purpose: v1 is the
+current trace, and the experiment copy keeps the 2026-11-29 report, fate and
+fusion-sweep inputs reproducible. Do not deduplicate them without rewriting
+those artifacts.
 
 The exact-ID drop against the control cell (59.67% to 54.67% at R@10) is real,
 not a labelling artifact. On four questions dedupe keeps the twin whose context
@@ -754,10 +762,10 @@ bun run --cwd packages/benchmark benchmark rag-rerank run
 bun run --cwd packages/benchmark benchmark arms report
 ```
 
-`rag-graph run` exits with an error until
-`packages/benchmark/data/v1/retrieval-trace-graph.jsonl` exists. That is
-intentional: the arm must never fall back to the hybrid trace and report a graph
-number measured without a graph. The v2 graph traces
+`rag-graph run` replays
+`packages/benchmark/data/v1/retrieval-trace-graph.jsonl`. It exits with an error
+if that file is absent. That is intentional: the arm must never fall back to the
+hybrid trace and report a graph number measured without a graph. The v2 graph traces
 (`packages/benchmark/data/v2/experiments/graph-*.jsonl`) score the retrieval arm;
 they are not a generation fixture.
 

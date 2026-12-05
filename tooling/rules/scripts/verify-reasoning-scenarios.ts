@@ -22,9 +22,9 @@ import { resolve } from "node:path";
 import { REASONING_VERDICTS } from "@repo/contracts";
 
 const DEFAULT_ARTIFACT = "tooling/cleaning-lab/output/registry-graph/registry-graph.json";
-const DEFAULT_SCENARIOS = "tooling/retrieval-lab/eval/reasoning-scenarios/scenarios.jsonl";
-const DEFAULT_MANIFEST = "tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json";
-const DEFAULT_FIXTURES = "tooling/retrieval-lab/eval/reasoning-scenarios/synthetic-fixtures.json";
+const DEFAULT_SCENARIOS = "tooling/rules/eval/reasoning-scenarios/scenarios.jsonl";
+const DEFAULT_MANIFEST = "tooling/rules/eval/reasoning-scenarios/manifest.json";
+const DEFAULT_FIXTURES = "tooling/rules/eval/reasoning-scenarios/synthetic-fixtures.json";
 
 const REAL_STATUSES = new Set([
   "real_source_derived_pending_live_verification",

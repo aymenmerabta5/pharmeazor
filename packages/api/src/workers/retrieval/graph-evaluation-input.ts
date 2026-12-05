@@ -51,7 +51,7 @@ const DEFAULT_GRAPH_DIR = "tooling/cleaning-lab/output/graph-evidence";
 const DEFAULT_ENTITY_DIR = "tooling/cleaning-lab/output/entity-mentions";
 const DEFAULT_RELATIONSHIP_DIR = "tooling/cleaning-lab/output/relationships";
 const DEFAULT_LINK_DIR = "tooling/cleaning-lab/output/entity-links";
-const DEFAULT_GOLD_DIR = "tooling/retrieval-lab/eval/graph-gold";
+const DEFAULT_GOLD_DIR = "tooling/cleaning-lab/eval/graph-gold";
 const SUPPORTED_RELATIONSHIP_EXTRACTOR = "relationship-extraction-v1";
 const SUPPORTED_LINK_EXTRACTOR = "entity-link-extraction-v1";
 

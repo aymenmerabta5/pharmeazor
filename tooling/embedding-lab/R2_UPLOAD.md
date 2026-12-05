@@ -29,7 +29,7 @@ reported as partial and never counts as a bucket hit.
 `pull` restores the dataset into `output/`. The single-tree `download` command
 uses `tooling/downloads/` by default.
 
-See `tooling/retrieval-lab/R2_UPLOAD.md` for the connection variables, endpoint
+See `tooling/collection-lab/R2_UPLOAD.md` for the connection variables, endpoint
 normalization, dataset layout, and the full flag reference. Credentials are
 read from `.env.local` (or the process environment), and secret values are
 never printed.
@@ -139,7 +139,7 @@ and it lists every object first when `--yes` is omitted:
 - The lab never writes to PostgreSQL; this transfer only mirrors files. The
   separate `retrieval:import:r2` worker owns the database write.
 
-See the shared [R2_UPLOAD.md](../retrieval-lab/R2_UPLOAD.md#organizing-a-legacy-bucket)
+See the shared [R2_UPLOAD.md](../collection-lab/R2_UPLOAD.md#organizing-a-legacy-bucket)
 for the conflict and verification rules, and
-[R2_UPLOAD.md](../retrieval-lab/R2_UPLOAD.md#resetting-and-re-uploading) for
+[R2_UPLOAD.md](../collection-lab/R2_UPLOAD.md#resetting-and-re-uploading) for
 the reset guard.

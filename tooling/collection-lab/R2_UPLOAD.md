@@ -15,18 +15,18 @@ Every part of the corpus has a canonical prefix named after its lab folder.
 `status`, `pull`, `push`, `sync`, `organize` and `reset` operate on these
 datasets:
 
-| Dataset                | Local tree                               | Prefix                      |
-| ---------------------- | ---------------------------------------- | --------------------------- |
-| `retrieval-raw`        | `tooling/retrieval-lab/data/raw/`        | `retrieval-lab/raw/`        |
-| `retrieval-metadata`   | `tooling/retrieval-lab/data/metadata/`   | `retrieval-lab/metadata/`   |
-| `retrieval-reports`    | `tooling/retrieval-lab/data/reports/`    | `retrieval-lab/reports/`    |
-| `retrieval-input`      | `tooling/retrieval-lab/data/input/`      | `retrieval-lab/input/`      |
-| `retrieval-recon`      | `tooling/retrieval-lab/data/recon/`      | `retrieval-lab/recon/`      |
-| `retrieval-logs`       | `tooling/retrieval-lab/data/logs/`       | `retrieval-lab/logs/`       |
-| `retrieval-quarantine` | `tooling/retrieval-lab/data/quarantine/` | `retrieval-lab/quarantine/` |
-| `retrieval-evaluation` | `tooling/retrieval-lab/data/evaluation/` | `retrieval-lab/evaluation/` |
-| `cleaning-output`      | `tooling/cleaning-lab/output/`           | `cleaning-lab/`             |
-| `embedding-output`     | `tooling/embedding-lab/output/`          | `embedding-lab/`            |
+| Dataset                 | Local tree                                | Prefix                       |
+| ----------------------- | ----------------------------------------- | ---------------------------- |
+| `collection-raw`        | `tooling/collection-lab/data/raw/`        | `collection-lab/raw/`        |
+| `collection-metadata`   | `tooling/collection-lab/data/metadata/`   | `collection-lab/metadata/`   |
+| `collection-reports`    | `tooling/collection-lab/data/reports/`    | `collection-lab/reports/`    |
+| `collection-input`      | `tooling/collection-lab/data/input/`      | `collection-lab/input/`      |
+| `collection-recon`      | `tooling/collection-lab/data/recon/`      | `collection-lab/recon/`      |
+| `collection-logs`       | `tooling/collection-lab/data/logs/`       | `collection-lab/logs/`       |
+| `collection-quarantine` | `tooling/collection-lab/data/quarantine/` | `collection-lab/quarantine/` |
+| `collection-evaluation` | `tooling/collection-lab/data/evaluation/` | `collection-lab/evaluation/` |
+| `cleaning-output`       | `tooling/cleaning-lab/output/`            | `cleaning-lab/`              |
+| `embedding-output`      | `tooling/embedding-lab/output/`           | `embedding-lab/`             |
 
 `cleaning-output` covers the cleaned Markdown, structured tables, reports and
 the chunk context data (`context/notes.jsonl`, `context/packets/`,
@@ -38,9 +38,10 @@ only when `manifest.jsonl` is present.
 `benchmark.json` and any extra run directory under `output/`. It is considered
 complete only when `embeddings/manifest.json` is present.
 
-Buckets written before this layout may hold `corpus/retrieval-lab/*`,
-`corpus/raw`, `corpus/processed` or a root-level `cleaning-lab/`. Those prefixes
-are read as fallbacks when the canonical prefix is empty. `organize` copies
+Buckets written before this layout may hold `retrieval-lab/*`,
+`corpus/retrieval-lab/*`, `corpus/raw`, `corpus/processed` or a root-level
+`cleaning-lab/`. Those prefixes are read as fallbacks when the canonical prefix
+is empty. `organize` copies
 them forward without overwriting anything; `reset` deletes them only when it is
 explicitly asked to.
 
@@ -59,7 +60,7 @@ explicitly asked to.
 | `download`         | Restore one remote prefix under `--dest` (default `downloads/`).        |
 
 `pull`, `push`, `sync`, `organize` and `reset` accept `--dataset NAME`
-(repeatable) or `--group retrieval|cleaning|embedding` to limit the run.
+(repeatable) or `--group collection|cleaning|embedding` to limit the run.
 `--dry-run` works for `upload`, `push`, `organize` and `reset`; `--force`
 re-transfers objects that already match by size and SHA-256.
 
@@ -72,15 +73,15 @@ it would delete and writes nothing.
 
 1. `--source` when given;
 2. `tooling/cleaning-lab/output/` (processed corpus) when it exists;
-3. `tooling/retrieval-lab/data/raw/` (collected corpus) as the fallback.
+3. `tooling/collection-lab/data/raw/` (collected corpus) as the fallback.
 
 Object keys preserve the source tree and every filename:
 
-| Source                           | Prefix                    | Example key                                              |
-| -------------------------------- | ------------------------- | -------------------------------------------------------- |
-| `tooling/cleaning-lab/output`    | `cleaning-lab`            | `cleaning-lab/documents/enalapril/MED031__…__rcp.md`     |
-| `tooling/retrieval-lab/data/raw` | `retrieval-lab/raw`       | `retrieval-lab/raw/enalapril/enalapril__bdpm-fr__….html` |
-| custom `--source`                | `retrieval-lab/<dirname>` | `retrieval-lab/my-corpus/<relative path>`                |
+| Source                            | Prefix                     | Example key                                               |
+| --------------------------------- | -------------------------- | --------------------------------------------------------- |
+| `tooling/cleaning-lab/output`     | `cleaning-lab`             | `cleaning-lab/documents/enalapril/MED031__…__rcp.md`      |
+| `tooling/collection-lab/data/raw` | `collection-lab/raw`       | `collection-lab/raw/enalapril/enalapril__bdpm-fr__….html` |
+| custom `--source`                 | `collection-lab/<dirname>` | `collection-lab/my-corpus/<relative path>`                |
 
 Override the prefix with `--prefix`.
 
@@ -110,8 +111,9 @@ and `bucket:reset`.
 
 ## Organizing a legacy bucket
 
-Buckets written before the canonical layout may hold `corpus/retrieval-lab/*`,
-`corpus/raw`, `corpus/processed` or a root-level `cleaning-lab/`. The `organize`
+Buckets written before the canonical layout may hold `retrieval-lab/*`,
+`corpus/retrieval-lab/*`, `corpus/raw`, `corpus/processed` or a root-level
+`cleaning-lab/`. The `organize`
 command copies those objects to their canonical keys with a server-side copy:
 
 ```powershell
@@ -119,7 +121,7 @@ command copies those objects to their canonical keys with a server-side copy:
 python tooling/bucket_operations.py organize --dry-run
 
 # Copy one lab at a time.
-python tooling/bucket_operations.py organize --group retrieval
+python tooling/bucket_operations.py organize --group collection
 python tooling/bucket_operations.py organize --group cleaning
 
 # Keep an audit trail.
@@ -215,7 +217,7 @@ take precedence over the file.
 Python 3.11+ is required. `boto3` is part of the collection lab requirements.
 
 ```powershell
-cd tooling/retrieval-lab
+cd tooling/collection-lab
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
@@ -223,10 +225,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe ..\bucket_operations.py status
 
 # Restore anything the bucket already holds.
-.\.venv\Scripts\python.exe ..\bucket_operations.py pull --group retrieval
+.\.venv\Scripts\python.exe ..\bucket_operations.py pull --group collection
 
-# Upload every retrieval dataset.
-.\.venv\Scripts\python.exe ..\bucket_operations.py push --group retrieval --report upload.report.jsonl
+# Upload every collection dataset.
+.\.venv\Scripts\python.exe ..\bucket_operations.py push --group collection --report upload.report.jsonl
 
 # Ad-hoc single-tree transfer (historical interface).
 .\.venv\Scripts\python.exe ..\bucket_operations.py --source ..\cleaning-lab\output --prefix cleaning-lab --checksum
@@ -242,7 +244,7 @@ Useful flags:
 | `--checksum`          | Upload only: compute SHA-256 and store it as object metadata.                     |
 | `--dest PATH`         | Download only: destination directory (default `tooling/downloads`).               |
 | `--dataset NAME`      | `status`/`pull`/`push`/`sync`/`organize`/`reset`: limit to one dataset.           |
-| `--group NAME`        | Same commands: limit to `retrieval`, `cleaning` or `embedding`.                   |
+| `--group NAME`        | Same commands: limit to `collection`, `cleaning` or `embedding`.                  |
 | `--yes`               | `reset` only: confirm the permanent deletion.                                     |
 | `--allow-remote-only` | `reset` only: also delete remote objects that have no local copy.                 |
 | `--workers N`         | Parallel transfers (default 4).                                                   |
@@ -272,9 +274,9 @@ destination root. Downloading to a directory that overlaps the source tree is
 rejected.
 
 The default download root is `tooling/downloads/`, which is gitignored. The
-layout mirrors the prefix, so `retrieval-lab/raw/enalapril/x.pdf` becomes
+layout mirrors the prefix, so `collection-lab/raw/enalapril/x.pdf` becomes
 `downloads/enalapril/x.pdf`. `pull` is different: it restores each dataset into
-its own local root (for example `tooling/retrieval-lab/data/raw/`).
+its own local root (for example `tooling/collection-lab/data/raw/`).
 
 ## Error handling and safety
 

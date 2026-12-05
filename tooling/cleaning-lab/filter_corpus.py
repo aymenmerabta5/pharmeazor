@@ -11,7 +11,7 @@ The filters, in the order the corpus passes through them:
 1. **40-medicine list** (`docs/data/medicines.csv`). A register row is in scope
    when the medicine matcher resolved it to one of the 40 ids; a collected
    document is in scope when its `medicine_id` is one of the 40.
-2. **Veterinary quarantine**. `tooling/retrieval-lab/src/validation/usage.py`
+2. **Veterinary quarantine**. `tooling/collection-lab/src/validation/usage.py`
    classifies a document as `VETERINARY` from decisive animal-use wording
    ("not for use in humans", "for use in horses only", ...). The two PDFs in
    `data/quarantine/` were removed this way and are outside the collected rows.
@@ -36,14 +36,14 @@ from typing import Any
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parent.parent
-RETRIEVAL_LAB = REPO_ROOT / "tooling" / "retrieval-lab"
+COLLECTION_LAB = REPO_ROOT / "tooling" / "collection-lab"
 CLEANING_OUTPUT = BASE_DIR / "output"
 STRUCTURED = CLEANING_OUTPUT / "structured"
-DOCUMENTS = RETRIEVAL_LAB / "data" / "metadata" / "documents.csv"
-QUARANTINE = RETRIEVAL_LAB / "data" / "quarantine"
+DOCUMENTS = COLLECTION_LAB / "data" / "metadata" / "documents.csv"
+QUARANTINE = COLLECTION_LAB / "data" / "quarantine"
 PUBLISHED_MEDICINES = REPO_ROOT / "docs" / "data" / "medicines.csv"
-LAB_MEDICINES = RETRIEVAL_LAB / "data" / "input" / "medicines.csv"
-BDPM_RAW = RETRIEVAL_LAB / "data" / ".cache" / "bdpm" / "CIS_bdpm.txt"
+LAB_MEDICINES = COLLECTION_LAB / "data" / "input" / "medicines.csv"
+BDPM_RAW = COLLECTION_LAB / "data" / ".cache" / "bdpm" / "CIS_bdpm.txt"
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -76,7 +76,7 @@ def medicine_list() -> tuple[list[str], Path]:
         lab_ids = [row["medicine_id"] for row in read_csv(LAB_MEDICINES)]
         if lab_ids != ids:
             raise SystemExit(
-                "docs/data/medicines.csv and the retrieval-lab input disagree on "
+                "docs/data/medicines.csv and the collection-lab input disagree on "
                 "the 40-medicine list; reconcile them before filtering"
             )
     return ids, published
@@ -84,8 +84,8 @@ def medicine_list() -> tuple[list[str], Path]:
 
 def load_usage() -> tuple[Any, Any, str]:
     """Import the production classifier rather than reimplementing its patterns."""
-    if str(RETRIEVAL_LAB) not in sys.path:
-        sys.path.insert(0, str(RETRIEVAL_LAB))
+    if str(COLLECTION_LAB) not in sys.path:
+        sys.path.insert(0, str(COLLECTION_LAB))
     from src.validation.usage import VETERINARY, classify_usage, document_text
 
     return classify_usage, document_text, VETERINARY

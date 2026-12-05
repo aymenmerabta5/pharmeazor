@@ -2,9 +2,9 @@
   "schema_version": 1,
   "generated_at": "2026-11-25T10:51:21.478029+00:00",
   "suite": "baseline",
-  "question_source": "tooling\\retrieval-lab\\eval\\fixtures\\rag_baseline_questions.jsonl",
+  "question_source": "tooling/cleaning-lab/eval/fixtures/rag_baseline_selection.jsonl",
   "corpus": {
-    "path": "tooling\\cleaning-lab\\output\\context\\embed-input.jsonl",
+    "path": "tooling/cleaning-lab/output/context/embed-input.jsonl",
     "sha256": "4d7f61dbaea651c28dd18f00045bbb2e41c55f3d1efd6d20346c169a957ebccf",
     "chunks": 7245,
     "artifacts": 528,

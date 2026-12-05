@@ -9,10 +9,10 @@ The production filters it reports are:
 
 - `in_scope = bool(medicine_ids)` in `pipeline/structured.py`, after the
   `MedicineMatcher` has matched a register row against the 40-medicine list in
-  `tooling/retrieval-lab/data/input/medicines.csv`. The published copy of that
+  `tooling/collection-lab/data/input/medicines.csv`. The published copy of that
   list is `docs/data/medicines.csv`; when both exist this script requires the
   ids to match, so the report cannot drift from the list the pipeline used.
-- veterinary quarantine in `tooling/retrieval-lab/main.py` (`check-usage`),
+- veterinary quarantine in `tooling/collection-lab/main.py` (`check-usage`),
   which moves a collected document to `data/quarantine/` and records it in
   `output/reports/summary.json` under `discovery.quarantined_out_of_corpus`.
 
@@ -35,15 +35,15 @@ from typing import Any
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = BASE_DIR.parent.parent
-RETRIEVAL_DATA = REPO_ROOT / "tooling" / "retrieval-lab" / "data"
+COLLECTION_DATA = REPO_ROOT / "tooling" / "collection-lab" / "data"
 CLEANING_OUTPUT = BASE_DIR / "output"
 STRUCTURED = CLEANING_OUTPUT / "structured"
 MANIFEST = CLEANING_OUTPUT / "manifest.jsonl"
 SUMMARY = CLEANING_OUTPUT / "reports" / "summary.json"
-DOCUMENTS = RETRIEVAL_DATA / "metadata" / "documents.csv"
+DOCUMENTS = COLLECTION_DATA / "metadata" / "documents.csv"
 PUBLISHED_MEDICINES = REPO_ROOT / "docs" / "data" / "medicines.csv"
-LAB_MEDICINES = RETRIEVAL_DATA / "input" / "medicines.csv"
-BDPM_RAW = RETRIEVAL_DATA / ".cache" / "bdpm" / "CIS_bdpm.txt"
+LAB_MEDICINES = COLLECTION_DATA / "input" / "medicines.csv"
+BDPM_RAW = COLLECTION_DATA / ".cache" / "bdpm" / "CIS_bdpm.txt"
 CHUNKS = REPO_ROOT / "tooling" / "embedding-lab" / "output" / "embeddings" / "chunks.jsonl"
 
 
@@ -231,7 +231,7 @@ def medicine_list() -> tuple[list[str], Path]:
         lab_ids = [row["medicine_id"] for row in read_csv(LAB_MEDICINES)]
         if lab_ids != published_ids:
             raise SystemExit(
-                "docs/data/medicines.csv and the retrieval-lab input disagree on "
+                "docs/data/medicines.csv and the collection-lab input disagree on "
                 "the 40-medicine list; reconcile them before publishing the funnel"
             )
     return published_ids, PUBLISHED_MEDICINES

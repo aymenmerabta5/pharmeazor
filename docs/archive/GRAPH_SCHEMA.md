@@ -173,7 +173,7 @@ replacement grammar.
   - `O notes`, `O baseDomain`, `O termsUrl`.
 - **Invariants:** a source ID identifies one registry entry; documents refer to
   that ID. A source name/acronym alone is not identity.
-- **Existing basis:** `tooling/retrieval-lab/data/metadata/sources.csv`,
+- **Existing basis:** `tooling/collection-lab/data/metadata/sources.csv`,
   manifest source fields.
 
 #### `Document`

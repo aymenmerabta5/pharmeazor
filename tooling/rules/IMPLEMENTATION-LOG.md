@@ -28,7 +28,9 @@ Read the repository root and `tooling/`, `docs/` (including
 the retrieval source trees (`packages/modules/src/retrieval/kg/`,
 `packages/api/src/adapters/retrieval/`,
 `packages/api/src/workers/retrieval/`, `packages/services/src/retrieval/`)
-and `tooling/retrieval-lab/` (README, `eval/reasoning-scenarios/`).
+and the collection lab, then named `tooling/retrieval-lab/` (README,
+`eval/reasoning-scenarios/`). The reasoning artifacts now live in
+`tooling/rules/`; `tooling/collection-lab/` kept only the collection stage.
 Searches: CHK-001 to CHK-006. Established: dedicated offline workspaces
 live under `tooling/`; work is organized by domain, never by person; no
 reasoning workspace or person-named folder exists. The evidence report was

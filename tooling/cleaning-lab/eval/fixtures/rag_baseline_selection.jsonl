@@ -1,0 +1,20 @@
+{"question_id": "RB-IC-001", "stratum": "in_corpus", "source_question_id": "Q-GMK-001"}
+{"question_id": "RB-IC-002", "stratum": "in_corpus", "source_question_id": "Q-GMK-006"}
+{"question_id": "RB-IC-003", "stratum": "in_corpus", "source_question_id": "Q-GMK-007"}
+{"question_id": "RB-IC-004", "stratum": "in_corpus", "source_question_id": "Q-MID-001"}
+{"question_id": "RB-IC-005", "stratum": "in_corpus", "source_question_id": "Q-MID-007"}
+{"question_id": "RB-IC-006", "stratum": "in_corpus", "source_question_id": "Q-MID-009"}
+{"question_id": "RB-IC-007", "stratum": "in_corpus", "source_question_id": "Q-DNK-001"}
+{"question_id": "RB-IC-008", "stratum": "in_corpus", "source_question_id": "Q-DNK-006"}
+{"question_id": "RB-IC-009", "stratum": "in_corpus", "source_question_id": "Q-DNK-008"}
+{"question_id": "RB-IC-010", "stratum": "in_corpus", "source_question_id": "Q-CAW-001"}
+{"question_id": "RB-IC-011", "stratum": "in_corpus", "source_question_id": "Q-CAW-006"}
+{"question_id": "RB-IC-012", "stratum": "in_corpus", "source_question_id": "Q-DRI-003"}
+{"question_id": "RB-IC-013", "stratum": "in_corpus", "source_question_id": "Q-DRI-008"}
+{"question_id": "RB-IC-014", "stratum": "in_corpus", "source_question_id": "Q-TOS-001"}
+{"question_id": "RB-IC-015", "stratum": "in_corpus", "source_question_id": "Q-TOS-009"}
+{"question_id": "RB-OOC-001", "stratum": "out_of_corpus", "source_question_id": null, "language": "fr", "category": "OUT_OF_CORPUS", "question": "Quelle est la posologie initiale recommandée du sémaglutide chez un adulte atteint de diabète de type 2 ?", "expected_behavior": "ABSTAIN", "relevant_chunk_ids": [], "absence_check_terms": ["semaglutide"], "absent_ingredient": "sémaglutide (semaglutide)"}
+{"question_id": "RB-OOC-002", "stratum": "out_of_corpus", "source_question_id": null, "language": "fr", "category": "OUT_OF_CORPUS", "question": "Quel schéma d'administration du pembrolizumab est recommandé dans le mélanome métastatique ?", "expected_behavior": "ABSTAIN", "relevant_chunk_ids": [], "absence_check_terms": ["pembrolizumab"], "absent_ingredient": "pembrolizumab"}
+{"question_id": "RB-OOC-003", "stratum": "out_of_corpus", "source_question_id": null, "language": "en", "category": "OUT_OF_CORPUS", "question": "What is the recommended starting dose of insulin glargine in adults with type 2 diabetes?", "expected_behavior": "ABSTAIN", "relevant_chunk_ids": [], "absence_check_terms": ["glargine"], "absent_ingredient": "insulin glargine"}
+{"question_id": "RB-OOC-004", "stratum": "out_of_corpus", "source_question_id": null, "language": "en", "category": "OUT_OF_CORPUS", "question": "What is the mechanism of action of goserelin in prostate cancer?", "expected_behavior": "ABSTAIN", "relevant_chunk_ids": [], "absence_check_terms": ["goserelin", "gosereline"], "absent_ingredient": "goserelin"}
+{"question_id": "RB-OOC-005", "stratum": "out_of_corpus", "source_question_id": null, "language": "ar", "category": "OUT_OF_CORPUS", "question": "ما هي الجرعة اليومية القصوى من روزوفاستاتين لخفض الكوليسترول؟", "expected_behavior": "ABSTAIN", "relevant_chunk_ids": [], "absence_check_terms": ["rosuvastatine", "rosuvastatin"], "absent_ingredient": "rosuvastatin"}

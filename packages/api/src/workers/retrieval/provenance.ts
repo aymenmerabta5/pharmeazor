@@ -10,7 +10,7 @@ import { readFile } from "node:fs/promises";
  * with less provenance than it had before.
  */
 
-export const DEFAULT_EXTRACTIONS_PATH = "tooling/retrieval-lab/data/metadata/extractions.csv";
+export const DEFAULT_EXTRACTIONS_PATH = "tooling/collection-lab/data/metadata/extractions.csv";
 
 export interface ExtractionProvenance {
   readonly documentId: string;

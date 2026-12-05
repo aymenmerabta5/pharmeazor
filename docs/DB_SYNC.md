@@ -40,7 +40,7 @@ live database. The last push wins; there is no row-level merge.
 
 The registry graph is deterministic and derived from `retrieval_products`,
 `retrieval_documents`, and the committed metadata under
-`tooling/retrieval-lab/data/`. Extracted entity and relationship candidates
+`tooling/collection-lab/data/`. Extracted entity and relationship candidates
 are inferences and remain behind the approval gate described in `docs/KG.md`.
 
 ## Prerequisites

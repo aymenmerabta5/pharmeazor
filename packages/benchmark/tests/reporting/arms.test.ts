@@ -53,15 +53,16 @@ describe("arm deltas", () => {
 });
 
 describe("arms report", () => {
-  it("labels the scaffolded graph arm as not ready", () => {
+  it("names the graph trace when the graph arm has no run", () => {
     const report = formatArmsReport({
       rows: [row("raw"), row("oracle")],
       missing: ["rag", "rag-rerank", "rag-graph"],
       deltas: computeArmDeltas([row("raw"), row("oracle")]),
     });
     expect(report).toContain("Missing arms: RAG, RAG+rerank, RAG+graph");
-    expect(report).toContain("rag-graph` is scaffolded but not ready");
+    expect(report).toContain("rag-graph` has no reviewed run yet");
     expect(report).toContain("retrieval-trace-graph.jsonl");
+    expect(report).not.toContain("scaffolded");
   });
 
   it("never renders an unreviewed arm as 0%", () => {

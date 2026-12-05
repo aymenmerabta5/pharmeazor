@@ -201,10 +201,10 @@ def _tier_for(source_type: str, overrides: dict[str, Any], source_id: str) -> st
 def _missing_registry_error(path: Path) -> FileNotFoundError:
     return FileNotFoundError(
         f"source registry not found: {path}\n"
-        "The cleaning lab reads the corpus produced by the sibling retrieval "
+        "The cleaning lab reads the corpus produced by the sibling collection "
         "lab. Run the collection stage first:\n"
-        "  cd tooling/retrieval-lab && python main.py init\n"
-        "  cd tooling/retrieval-lab && python main.py collect-all\n"
+        "  cd tooling/collection-lab && python main.py init\n"
+        "  cd tooling/collection-lab && python main.py collect-all\n"
         "or point --data-root / PHARMEAZOR_DATA_ROOT at an existing collection."
     )
 

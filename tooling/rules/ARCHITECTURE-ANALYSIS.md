@@ -267,7 +267,7 @@ traversal, or runtime citation validation — because no such code exists.
 ## 11. What does not exist (factual, for the specification work)
 
 Each row is a repository fact, matched to the open question that owns it in
-`tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json`:
+`tooling/rules/eval/reasoning-scenarios/manifest.json`:
 
 | Missing component                                           | Owner question | Evidence                                                                                                                                                                                         |
 | ----------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

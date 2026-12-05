@@ -189,8 +189,9 @@ export function formatArmsReport(input: ArmsReportInput): string {
   );
   if (missingGraph) {
     L.push(
-      "- `rag-graph` is scaffolded but not ready: it needs `data/v1/retrieval-trace-graph.jsonl`. " +
-        "It never falls back to the base trace, so `graphGain` stays N/A until a graph trace exists.",
+      "- `rag-graph` has no reviewed run yet, so `graphGain` stays `N/A`. " +
+        "It replays `data/v1/retrieval-trace-graph.jsonl` and never falls back to the base trace " +
+        "when that file is absent.",
     );
   }
   L.push("");

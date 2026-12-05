@@ -459,8 +459,8 @@
       "name": "@tooling/cleaning-lab",
       "version": "0.1.0",
     },
-    "tooling/retrieval-lab": {
-      "name": "@tooling/retrieval-lab",
+    "tooling/collection-lab": {
+      "name": "@tooling/collection-lab",
       "version": "0.1.0",
     },
   },
@@ -1492,7 +1492,7 @@
 
     "@tooling/cleaning-lab": ["@tooling/cleaning-lab@workspace:tooling/cleaning-lab"],
 
-    "@tooling/retrieval-lab": ["@tooling/retrieval-lab@workspace:tooling/retrieval-lab"],
+    "@tooling/collection-lab": ["@tooling/collection-lab@workspace:tooling/collection-lab"],
 
     "@turbo/darwin-64": ["@turbo/darwin-64@2.11.11", "", { "os": "darwin", "cpu": "x64" }, "sha512-HMMeUIEAsmyIbSYn1ySvF/4gGMa0joiTMq4dQDuloIAnOpbtFT3JEiVsYnASdTWDXvplbRbZlqjU1EBeSR9G1A=="],
 

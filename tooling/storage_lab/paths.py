@@ -8,14 +8,14 @@ from pathlib import Path
 LAB_ROOT = Path(__file__).resolve().parent
 TOOL_ROOT = LAB_ROOT.parent
 REPO_ROOT = TOOL_ROOT.parent
-RETRIEVAL_ROOT = TOOL_ROOT / "retrieval-lab"
+COLLECTION_ROOT = TOOL_ROOT / "collection-lab"
 CLEANING_ROOT = TOOL_ROOT / "cleaning-lab"
 EMBEDDING_ROOT = TOOL_ROOT / "embedding-lab"
 DEFAULT_ENV_FILE = REPO_ROOT / ".env.local"
 DEFAULT_DOWNLOAD_ROOT = TOOL_ROOT / "downloads"
 PROCESSED_ROOT = CLEANING_ROOT / "output"
 EMBEDDING_OUTPUT = EMBEDDING_ROOT / "output"
-DATA_ROOT = RETRIEVAL_ROOT / "data"
+DATA_ROOT = COLLECTION_ROOT / "data"
 RAW_ROOT = DATA_ROOT / "raw"
 BUCKET_MANIFEST_KEY = "manifest.json"
 

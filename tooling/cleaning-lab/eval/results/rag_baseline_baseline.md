@@ -4,7 +4,7 @@ Generated: `2026-11-25T10:51:21.478029+00:00`
 
 ## Corpus
 
-- Path: `tooling\cleaning-lab\output\context\embed-input.jsonl`
+- Path: `tooling/cleaning-lab/output/context/embed-input.jsonl`
 - SHA-256: `4d7f61dbaea651c28dd18f00045bbb2e41c55f3d1efd6d20346c169a957ebccf`
 - Chunks: 7,245
 - Artifacts: 528
@@ -47,5 +47,5 @@ Generated: `2026-11-25T10:51:21.478029+00:00`
 ## Reproduction
 
 ```bash
-python tooling/retrieval-lab/eval/evaluate_rag_baseline.py
+python tooling/cleaning-lab/eval/evaluate_rag_baseline.py
 ```

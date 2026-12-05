@@ -82,7 +82,7 @@ real conflict in the register.
 
 ### The existing gold scaffold stays empty
 
-`tooling/retrieval-lab/eval/graph-gold/` is still the empty extraction-evaluation
+`tooling/cleaning-lab/eval/graph-gold/` is still the empty extraction-evaluation
 scaffold described in
 [`docs/archive/GRAPH_EVALUATION.md`](./archive/GRAPH_EVALUATION.md). It scores
 candidate entity mentions, relationships, and entity links. It is **not** a
@@ -970,7 +970,7 @@ and full scenario-pipeline integration are verified.
   present.
 - Keep benchmark scoring disabled while live verification and full
   scenario-pipeline coverage are incomplete. Keep
-  `tooling/retrieval-lab/eval/graph-gold/` empty until its annotation data and
+  `tooling/cleaning-lab/eval/graph-gold/` empty until its annotation data and
   measured baseline exist.
 
 ## 10. Known limitations
@@ -1074,7 +1074,7 @@ bun run retrieval:graph:publish -- --run-id gimp_... --approval approval.json --
 The publisher requires the exact approval hash recorded on the import run and
 promotes the run's entities, structural relationships, evidence nodes and
 attachment edges to `published / approved / promoted`. The reviewed subset is
-recorded in `tooling/retrieval-lab/eval/graph-population/approval.json` and
+recorded in `tooling/rules/approvals/graph-population/approval.json` and
 covers the registry-adjacent groups `product`, `organization`, `dose_form`,
 `route` and `therapeutic_class`; clinical, excipient and food groups are not
 approved.

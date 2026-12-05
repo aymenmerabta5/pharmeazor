@@ -19,10 +19,10 @@ measurement.
 
 Counts are the committed snapshot in `docs/data/corpus-funnel.json`: verified
 source rows (`relevance_status=verified`) from
-`tooling/retrieval-lab/data/metadata/documents.csv` plus the
+`tooling/collection-lab/data/metadata/documents.csv` plus the
 `PHARMNET_CATALOG` register rows. The source policy and collection methods come
-from `tooling/retrieval-lab/config.yaml`; authority levels and identities come
-from `tooling/retrieval-lab/data/metadata/sources.csv`. The `documents.csv`
+from `tooling/collection-lab/config.yaml`; authority levels and identities come
+from `tooling/collection-lab/data/metadata/sources.csv`. The `documents.csv`
 artifacts are gitignored and can drift after a new collection; the committed
 JSON is the count this report cites.
 
@@ -50,8 +50,8 @@ verified documents. The corpus used for retrieval is the cleaner's
 
 ## Test set
 
-The committed fixture is
-`tooling/retrieval-lab/eval/fixtures/rag_baseline_questions.jsonl`:
+The committed selection is
+`tooling/cleaning-lab/eval/fixtures/rag_baseline_selection.jsonl`:
 
 - **20 questions**: 15 in-corpus and 5 genuinely out-of-corpus.
 - **Languages**: French 8, English 6, Arabic 6.
@@ -62,13 +62,17 @@ The committed fixture is
   goserelin, rosuvastatin. The evaluator verifies that none of their tokens
   occur in the corpus, so these are not benchmark "trap" rows mislabelled as
   out-of-corpus.
-- **Gold labels**: copied from the signed-off benchmark v1
-  (`packages/benchmark/data/v1/gold_annotations.jsonl`). The evaluator refuses
-  to run if a copied label drifts from the benchmark, if a gold chunk is absent
-  from the corpus, or if an out-of-corpus ingredient appears in the corpus.
+- **In-corpus rows carry only a benchmark id.** Question text and gold labels
+  are read at run time from the signed-off benchmark v1
+  (`packages/benchmark/data/v1/questions.jsonl` and
+  `gold_annotations.jsonl`); there is no second copy to drift. The fixture
+  manifest freezes the SHA-256 of both benchmark files, and the evaluator
+  refuses to run if either hash changed, if a gold chunk is absent from the
+  corpus, or if an out-of-corpus ingredient appears in the corpus. The five
+  out-of-corpus rows stay inline because they are unique to this selection.
 
 The frozen corpus identity is in
-`tooling/retrieval-lab/eval/fixtures/manifest.json`: 7,245 chunks, 528
+`tooling/cleaning-lab/eval/fixtures/manifest.json`: 7,245 chunks, 528
 artifacts, SHA-256 `4d7f61dbaea651c28dd18f00045bbb2e41c55f3d1efd6d20346c169a957ebccf`.
 That is the exported artifact the baseline was measured on. It is the v1
 production chunker output that is still indexed; the v2 chunker in `chunk.ts`
@@ -107,14 +111,14 @@ probability.
 Reproduce with:
 
 ```bash
-bun run --cwd tooling/retrieval-lab eval
+bun run --cwd tooling/cleaning-lab eval
 ```
 
 The script writes the JSON and Markdown reports and then runs `oxfmt` over them,
 so the committed results always pass `format:check`.
 
 Outputs are committed at
-`tooling/retrieval-lab/eval/results/rag_baseline_baseline.{json,md}`.
+`tooling/cleaning-lab/eval/results/rag_baseline_baseline.{json,md}`.
 
 ## Enhancement status
 
@@ -370,7 +374,7 @@ behaviour: a missing marker must never import a partial tree.
 - The graph probe is a behaviour check on 11 queries plus 4 entity queries. It
   proves the arm applies and resolves the right dossiers; the 50-question 2x2
   scores its retrieval effect. Neither is a dedicated graph precision/recall
-  baseline: `tooling/retrieval-lab/eval/graph-gold/` remains an empty scaffold.
+  baseline: `tooling/cleaning-lab/eval/graph-gold/` remains an empty scaffold.
 - The indexed corpus has no Arabic documents. The 10 Arabic questions in the
   50-question set are cross-lingual queries over French and English chunks
   (`retrieval_chunks.language` = `fr`/`en`). The tokenizer preserves Arabic, but

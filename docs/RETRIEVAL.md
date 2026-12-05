@@ -255,7 +255,7 @@ deterministic evidence, not a verdict: the model still reads both passages and
 applies the precedence rule.
 
 The per-source assignment is owned by
-`tooling/retrieval-lab/data/metadata/sources.csv`. Changing a level updates the
+`tooling/collection-lab/data/metadata/sources.csv`. Changing a level updates the
 manifest and the next ingest; it does not require re-embedding.
 
 ## Security
@@ -587,7 +587,7 @@ canonical entities or publish a relationship. The approval-gated
 `retrieval:graph:import` worker is read-only by default, and `--plan`/`--apply`
 require a recorded approval artifact matching exact checksums. The first
 reviewed subset is recorded in
-`tooling/retrieval-lab/eval/graph-population/approval.json` and has been
+`tooling/rules/approvals/graph-population/approval.json` and has been
 imported and published; the broader ontology and candidate taxonomies remain
 unapproved. The design history and the candidate taxonomies are in
 [`archive/`](./archive/README.md).

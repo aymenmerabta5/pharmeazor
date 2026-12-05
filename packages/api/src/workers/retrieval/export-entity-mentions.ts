@@ -11,7 +11,7 @@ import { positiveInteger } from "./json";
 import { cliCursor } from "./cli";
 
 const DEFAULT_ROOT = "tooling/cleaning-lab/output";
-const DEFAULT_METADATA = "tooling/retrieval-lab/data/metadata";
+const DEFAULT_METADATA = "tooling/collection-lab/data/metadata";
 
 interface CliOptions {
   readonly graphDir: string;

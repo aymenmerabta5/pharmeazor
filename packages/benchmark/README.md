@@ -4,13 +4,13 @@ Five-arm LLM benchmark for PHARMEAZOR. It measures the same model on the same
 human-reviewed questions under five evidence conditions. Only the evidence
 condition changes, which is what makes the deltas interpretable:
 
-| Arm          | Input to the model                               | Status                                     |
-| ------------ | ------------------------------------------------ | ------------------------------------------ |
-| `raw`        | the question only                                | implemented                                |
-| `oracle`     | the question + a curated evidence bundle         | implemented; ceiling, not a product claim  |
-| `rag`        | question + recorded passages in **fusion** order | implemented                                |
-| `rag-rerank` | question + recorded passages in **rerank** order | implemented                                |
-| `rag-graph`  | question + passages from a graph retrieval trace | scaffolded, **not ready** (no graph trace) |
+| Arm          | Input to the model                               | Status                                    |
+| ------------ | ------------------------------------------------ | ----------------------------------------- |
+| `raw`        | the question only                                | implemented                               |
+| `oracle`     | the question + a curated evidence bundle         | implemented; ceiling, not a product claim |
+| `rag`        | question + recorded passages in **fusion** order | implemented                               |
+| `rag-rerank` | question + recorded passages in **rerank** order | implemented                               |
+| `rag-graph`  | question + passages from a graph retrieval trace | implemented; no reviewed run yet          |
 
 `rag` and `rag-rerank` read the same recorded trace and differ _only_ in passage
 ordering: `rag` sorts by the recorded reciprocal-rank-fusion score, while
@@ -173,8 +173,8 @@ passages, so no live reranker is needed to compare orderings:
   reranker-off retrieval arm.
 - `rag-rerank` keeps the trace's recorded cross-encoder order and refuses to run
   if the trace has no rerank scores.
-- `rag-graph` reads a separate graph trace with the recorded order. Until that
-  trace is produced by the pipeline it exits with `RAG + graph is not ready`.
+- `rag-graph` reads the committed graph trace in its recorded order. If that
+  trace is absent it exits with `RAG + graph is not ready`.
 
 A true no-reranker arm needs a trace recorded with the reranker disabled; the
 current 12-passage trace cannot provide one.
@@ -278,7 +278,8 @@ From the repository root:
   scoring time; they read `data/v1/retrieval-trace.jsonl` in different orders.
   Regenerate that trace with `bun run retrieval:trace:benchmark` after changing
   the index, embedding model, or retrieval configuration, then re-run the gate
-  and the arms. `rag-graph` needs its own trace and is not ready yet.
+  and the arms. `rag-graph` replays the committed graph trace
+  (`data/v1/retrieval-trace-graph.jsonl`); no reviewed graph run exists yet.
 - **No LLM judge.** Correctness is deterministic signals plus human review. The
   deterministic layer is advisory and conservative by design.
 - **Provider outages are reported, never worked around.** No silent model or

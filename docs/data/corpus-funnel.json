@@ -1,6 +1,6 @@
 {
   "generated_from": {
-    "documents": "tooling/retrieval-lab/data/metadata/documents.csv",
+    "documents": "tooling/collection-lab/data/metadata/documents.csv",
     "medicines": "docs/data/medicines.csv",
     "structured": "tooling/cleaning-lab/output/structured",
     "manifest": "tooling/cleaning-lab/output/manifest.jsonl",

@@ -1,0 +1,22 @@
+{
+  "name": "@tooling/collection-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline collection lab that discovers, downloads and validates the PHARMEAZOR medicine corpus.",
+  "scripts": {
+    "collect": "python main.py collect-all",
+    "verify": "python main.py verify",
+    "report": "python main.py report",
+    "r2:dry-run": "python ../bucket_operations.py --dry-run --group collection push",
+    "r2:upload": "python ../bucket_operations.py push --group collection",
+    "r2:verify": "python ../bucket_operations.py verify --source data/raw --prefix collection-lab/raw",
+    "r2:download": "python ../bucket_operations.py pull --group collection",
+    "r2:status": "python ../bucket_operations.py status --group collection",
+    "r2:organize": "python ../bucket_operations.py organize --group collection",
+    "r2:reset": "python ../bucket_operations.py reset --group collection",
+    "r2:sync": "python ../bucket_operations.py sync --group collection",
+    "check:python": "python -m compileall -q main.py config.py ../bucket_operations.py ../storage_lab src",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check ."
+  }
+}

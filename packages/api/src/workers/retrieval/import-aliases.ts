@@ -8,7 +8,7 @@ import { cliCursor } from "./cli";
 import { parseCsv } from "./provenance";
 
 /**
- * Import brand-to-substance aliases from the retrieval lab's name map.
+ * Import brand-to-substance aliases from the collection lab's name map.
  *
  * The map is a product catalogue, not an alias list: it repeats one brand for
  * every strength and form, and marks combination products with
@@ -23,7 +23,7 @@ import { parseCsv } from "./provenance";
  * never match the folded postings.
  */
 
-const DEFAULT_CSV = "tooling/retrieval-lab/data/metadata/name_map.csv";
+const DEFAULT_CSV = "tooling/collection-lab/data/metadata/name_map.csv";
 
 interface Options {
   readonly csv: string;

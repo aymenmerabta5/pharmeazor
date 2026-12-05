@@ -13,13 +13,13 @@
 #   2. the PHARMEAZOR_DATA_ROOT environment variable
 #   3. the value below, resolved relative to this file
 #
-# The committed default is the sibling collection lab: retrieval-lab writes its
-# corpus to `tooling/retrieval-lab/data/`, and this pipeline reads that same
+# The committed default is the sibling collection lab: collection-lab writes its
+# corpus to `tooling/collection-lab/data/`, and this pipeline reads that same
 # tree. `data_root` is the parent of `data/`, so the two folders are linked
 # without copying or rewriting a single raw file. Run the collection stage
-# first (`tooling/retrieval-lab`: `python main.py collect-all`).
+# first (`tooling/collection-lab`: `python main.py collect-all`).
 
-data_root: "../retrieval-lab"
+data_root: "../collection-lab"
 output_root: "output"
 
 # Paths are relative to `data_root`, i.e. into the collection lab's tree.

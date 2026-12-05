@@ -17,7 +17,7 @@ import {
 
 /**
  * The build identity recorded in the reasoning-scenario manifest
- * (`tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json:58-59`).
+ * (`tooling/rules/eval/reasoning-scenarios/manifest.json:58-59`).
  */
 const BUILD = {
   buildId: "6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd",

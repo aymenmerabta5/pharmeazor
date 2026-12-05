@@ -552,7 +552,7 @@ function parseOptions(argv: readonly string[]): IngestOptions {
             "  --vectors <dir>     load vectors.npy + chunks.jsonl instead of an embedding server",
             "  --vectors-as-source treat the artifact chunks as the corpus snapshot (no re-chunk)",
             "  --extractions <csv> extraction report carrying status, review flag and timestamp",
-            "                      (default tooling/retrieval-lab/data/metadata/extractions.csv)",
+            "                      (default tooling/collection-lab/data/metadata/extractions.csv)",
             "  --no-provenance     index without extraction status or review flags",
             "  --dry-run           chunk and report without a database or embedding server",
             "  --force             re-embed every selected chunk",

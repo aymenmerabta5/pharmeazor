@@ -85,21 +85,22 @@ extract → chunk → contextualize → embed + index → hybrid retrieve → re
 
 Mirror the `storage` capability rather than inventing a shape.
 
-| Concern                                             | Location                                                                     |
-| --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Offline raw-source cleaning (maintainer batch tool) | `tooling/cleaning-lab/`                                                      |
-| Chunking, contextualization, retrieval use-cases    | `packages/modules/src/retrieval/`                                            |
-| Additive graph-evidence text model                  | `packages/modules/src/retrieval/graph-chunk.ts`                              |
-| Graph schema, ids, builder                          | `packages/modules/src/retrieval/kg/graph/`                                   |
-| Graph build, apply, verify workers                  | `packages/api/src/workers/retrieval/{build,apply,verify}-registry-graph.ts`  |
-| Retrieval ports, authorization filters, policies    | `packages/services/src/retrieval/`                                           |
-| Retrieval tables, vector and lexical columns        | `packages/database/src/schema/retrieval.ts`                                  |
-| oRPC contract and procedures                        | `packages/api/src/retrieval/`                                                |
-| Postgres hybrid retrieval adapter                   | `packages/api/src/adapters/retrieval/postgres.ts`                            |
-| Published graph evidence reader and bridge          | `packages/api/src/adapters/retrieval/{graph,graph-evidence,graph-bridge}.ts` |
-| Embedding and reranking provider adapters           | `packages/api/src/adapters/retrieval/`                                       |
-| Composition root                                    | `packages/api/src/composition/retrieval.ts`                                  |
-| Agent retrieval tool                                | `apps/harness/agent/tools/`                                                  |
+| Concern                                               | Location                                                                     |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Offline raw-source collection (maintainer batch tool) | `tooling/collection-lab/`                                                    |
+| Offline raw-source cleaning (maintainer batch tool)   | `tooling/cleaning-lab/`                                                      |
+| Chunking, contextualization, retrieval use-cases      | `packages/modules/src/retrieval/`                                            |
+| Additive graph-evidence text model                    | `packages/modules/src/retrieval/graph-chunk.ts`                              |
+| Graph schema, ids, builder                            | `packages/modules/src/retrieval/kg/graph/`                                   |
+| Graph build, apply, verify workers                    | `packages/api/src/workers/retrieval/{build,apply,verify}-registry-graph.ts`  |
+| Retrieval ports, authorization filters, policies      | `packages/services/src/retrieval/`                                           |
+| Retrieval tables, vector and lexical columns          | `packages/database/src/schema/retrieval.ts`                                  |
+| oRPC contract and procedures                          | `packages/api/src/retrieval/`                                                |
+| Postgres hybrid retrieval adapter                     | `packages/api/src/adapters/retrieval/postgres.ts`                            |
+| Published graph evidence reader and bridge            | `packages/api/src/adapters/retrieval/{graph,graph-evidence,graph-bridge}.ts` |
+| Embedding and reranking provider adapters             | `packages/api/src/adapters/retrieval/`                                       |
+| Composition root                                      | `packages/api/src/composition/retrieval.ts`                                  |
+| Agent retrieval tool                                  | `apps/harness/agent/tools/`                                                  |
 
 Provider SDKs stay in the adapters. Domain code depends on ports, never on an SDK, a vector client, or an embedding API.
 
@@ -121,7 +122,7 @@ The same extraction directory owns the temporary `entity-link-candidate-taxonomy
 
 Neo4j population of extracted candidates is implemented as an approval-gated importer in `packages/modules/src/retrieval/kg/population` and `packages/api/src/workers/retrieval/`. `bun run retrieval:graph:import -- --validate-only` is read-only. `--plan` and `--apply` require a recorded `status: "approved"` artifact whose identity, ontology version, taxonomy versions, and input checksums match the exact artifacts. Without that approval the importer reports `blocked_missing_approval` and publishes nothing. The current ontology and all candidate taxonomies remain unapproved; do not fabricate an approval, and do not treat the example template as approval. Registry facts do not take that gate because they are not inferences; extracted mentions do.
 
-Knowledge-graph validation and evaluation is implemented in `packages/modules/src/retrieval/kg/evaluation` with artifact readers and report writers in `packages/api/src/workers/retrieval/graph-evaluation*.ts`. It verifies artifact identities and checksums, validates evidence spans and provenance, detects duplicate/invalid/ambiguous candidates, and computes precision, recall, and F1 against manually labelled gold data. The committed gold dataset at `tooling/retrieval-lab/eval/graph-gold` is an empty annotation scaffold: no labels are shipped, so no scored baseline exists. The evaluator is offline and independent of Neo4j, PostgreSQL, and the approval gate. `bun run retrieval:graph:evaluate -- --dry-run` writes no files. The design history for the candidate taxonomies, the chunking profile, population and evaluation is in `docs/archive/`.
+Knowledge-graph validation and evaluation is implemented in `packages/modules/src/retrieval/kg/evaluation` with artifact readers and report writers in `packages/api/src/workers/retrieval/graph-evaluation*.ts`. It verifies artifact identities and checksums, validates evidence spans and provenance, detects duplicate/invalid/ambiguous candidates, and computes precision, recall, and F1 against manually labelled gold data. The committed gold dataset at `tooling/cleaning-lab/eval/graph-gold` is an empty annotation scaffold: no labels are shipped, so no scored baseline exists. The evaluator is offline and independent of Neo4j, PostgreSQL, and the approval gate. `bun run retrieval:graph:evaluate -- --dry-run` writes no files. The design history for the candidate taxonomies, the chunking profile, population and evaluation is in `docs/archive/`.
 
 ### Do not
 
@@ -186,7 +187,7 @@ Do not bypass release age, integrity, reviewed patches, audits, or recovery leas
 
 ## Package Roles
 
-- `apps/web`: Next.js 16.3.8 presentation and transport; routes live in `apps/web/src/app/`.
+- `apps/web`: Next.js 16.4.6 presentation and transport; routes live in `apps/web/src/app/`.
 - `apps/mobile`: Expo mobile client.
 - `apps/harness`: generated Eve durable-agent application.
 - `packages/api`: oRPC contracts, procedures, composition, and adapters.
@@ -199,13 +200,15 @@ Do not bypass release age, integrity, reviewed patches, audits, or recovery leas
 - `packages/modules`: domain and application modules, including the retrieval use-cases and the pure chunking, contextualization, and scoring models.
 - `packages/testing`, `packages/workflows`, and `packages/typescript-config`: shared tooling foundations.
 - `tooling/architecture`: generated import-boundary policy and checker configuration.
-- `tooling/cleaning-lab`: the offline Python corpus pipeline that turns the raw PHARMEAZOR collection into clean Markdown plus an import manifest. It is a workspace member with no dependencies and no runtime role; the application never imports it. It stops at "clean document"; chunking, contextualization, and indexing stay in the TypeScript packages named by the Retrieval Architecture section.
+- `tooling/collection-lab`: the offline collection stage (`@tooling/collection-lab`). It discovers, downloads and validates the medicine corpus into `tooling/collection-lab/data/`, and owns the shared R2 transfer tooling. It is a workspace member; the application never imports it.
+- `tooling/cleaning-lab`: the offline Python corpus pipeline that turns the raw PHARMEAZOR collection into clean Markdown plus an import manifest. It is a workspace member with no dependencies and no runtime role; the application never imports it. It stops at "clean document"; chunking, contextualization, and indexing stay in the TypeScript packages named by the Retrieval Architecture section. Its `eval/` folder holds the offline RAG lexical baseline and the empty `graph-gold` extraction-evaluation scaffold.
+- `tooling/rules`: the rule-engine workstream. It owns the reasoning acceptance scenarios (`eval/reasoning-scenarios/`), their read-only verifier (`scripts/verify-reasoning-scenarios.ts`, run by `bun run reasoning:scenarios:verify`), and the recorded graph-population approvals (`approvals/graph-population/`). It is not a workspace package.
 - `packages/analytics`: analytics contracts and adapters.
 - `packages/cache`: selected cache adapter.
 - `packages/pdf`: PDF capability boundary.
 - `packages/storage`: local/S3 blob-storage implementation for this composition.
 
-## Next.js 16.3.8 Routes
+## Next.js 16.4.6 Routes
 
 - App Router files live under `apps/web/src/app/`.
 - Use server/client component boundaries deliberately; route handlers use the Web `Request` API.
@@ -245,6 +248,8 @@ Do not bypass release age, integrity, reviewed patches, audits, or recovery leas
 - Follow the frontend responsibility boundaries and the checker's role-specific limits. A host template's length guideline does not excuse a frontend architecture finding.
 
 ## Quality Gates
+
+When you notice an inconsistency — a stale path, a doc that contradicts the code or its own artifacts, a duplicated artifact, or a status claim that no longer holds — fix it in the same change. Do not leave it as a note or a follow-up. If the fix would assert something you cannot verify, verify it first or state exactly which part is unverified.
 
 Run from the repository root with Bun:
 

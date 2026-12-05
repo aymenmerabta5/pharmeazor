@@ -14,8 +14,8 @@ root, writes everything under `tooling/cleaning-lab/output/`, and keeps a
 complete trail from every output back to the source file, SHA-256, source rank
 and collection date.
 
-The two labs are linked by path: the retrieval lab
-(`tooling/retrieval-lab`) collects into `tooling/retrieval-lab/data/`, and this
+The two labs are linked by path: the collection lab
+(`tooling/collection-lab`) collects into `tooling/collection-lab/data/`, and this
 cleaning lab reads that exact tree. No copy, move or rewrite happens between
 them. Run the collection stage first, then run this pipeline.
 
@@ -23,7 +23,7 @@ The raw root is resolved in this order:
 
 1. `--data-root "<path>"` on the command line
 2. the `PHARMEAZOR_DATA_ROOT` environment variable
-3. `data_root` in `config.yaml` (default: `../retrieval-lab`), resolved
+3. `data_root` in `config.yaml` (default: `../collection-lab`), resolved
    relative to that file
 
 `output/` is generated and is ignored by Git by default. It is fully
@@ -356,8 +356,8 @@ combination-product document can legitimately map to several medicines.
 
 ## 7. Running it
 
-From `tooling/cleaning-lab/` (after the retrieval lab has produced
-`tooling/retrieval-lab/data/`):
+From `tooling/cleaning-lab/` (after the collection lab has produced
+`tooling/collection-lab/data/`):
 
 ```powershell
 # one-time
@@ -451,6 +451,16 @@ a splitter or its settings grow back in this folder.
 BGE-M3 is a good fit because the corpus is French + English and the product may
 later add Arabic. Keep the model multilingual; do not switch to a monolingual
 French or English embedder.
+
+The offline lexical baseline that measures the exported chunks lives in
+`eval/`. `python eval/evaluate_rag_baseline.py` (or `bun run eval` from this
+folder) scores BM25 over `output/context/embed-input.jsonl` in two modes,
+`raw_chunk` and `contextual_chunk`, and writes `eval/results/`. The 15
+in-corpus questions are named by their signed-off benchmark v1 id and read
+from `packages/benchmark/data/v1` at run time; the five out-of-corpus
+questions stay inline. `docs/RAG_BASELINE.md` carries the measured numbers and
+the reproduction steps. `eval/graph-gold/` is the separate, still-empty
+extraction-evaluation scaffold; it holds no labels.
 
 ---
 

@@ -26,9 +26,9 @@ derived from the trace hash. `rag` reads `data/v1/retrieval-trace.jsonl` and
 sorts its recorded 12 passages by RRF; the trace is reranker-selected, so this
 is an ordering ablation, not a reranker-off arm. `rag-rerank` reads the same
 trace in cross-encoder order. `rag-graph` reads
-`data/v1/retrieval-trace-graph.jsonl` in recorded order. The graph trace does
-not exist yet, so that arm fails before any run directory is created and never
-falls back to the base trace.
+`data/v1/retrieval-trace-graph.jsonl` in recorded order. That trace is
+committed; when it is absent the arm fails before any run directory is created
+and never falls back to the base trace.
 
 The deterministic gate writes `runs/retrieval-metrics.json` and compares against
 the committed `runs/retrieval-baseline.json`. It scores the trace's recorded
@@ -130,7 +130,8 @@ the requested run really belongs to that arm, and writes
   ordering;
 - the five deltas - `evidenceGain`, `systemGain`, `retrievalGap`, `rerankGain`,
   and `graphGain` - between the correct rates of human-reviewed responses;
-- a missing-arm list and a note that `rag-graph` is not ready.
+- a missing-arm list and, when `rag-graph` has no run, a note naming its trace
+  and the `N/A` reason.
 
 An arm with no run is absent from the table rather than zero-filled. An arm with
 no human review shows `N/A (0)`, never `0%`; a delta that cannot be computed

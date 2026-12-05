@@ -252,7 +252,7 @@ Not supported by the observed corpus/metadata:
 There is a verified inconsistency in source metadata that must be resolved by
 governance before any authority rank is treated as a canonical fact:
 
-- `tooling/retrieval-lab/data/metadata/sources.csv` records `SANTE_MSP` at
+- `tooling/collection-lab/data/metadata/sources.csv` records `SANTE_MSP` at
   authority level 2 and `PHARMNET_CATALOG` at level 4.
 - `tooling/cleaning-lab/config.yaml` comments describe the Ministry nomenclature
   as level 1 and the Pharm'Net catalogue as level 2.

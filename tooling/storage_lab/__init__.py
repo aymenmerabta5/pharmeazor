@@ -3,7 +3,7 @@
 from .paths import (
     TOOL_ROOT,
     REPO_ROOT,
-    RETRIEVAL_ROOT,
+    COLLECTION_ROOT,
     CLEANING_ROOT,
     EMBEDDING_ROOT,
     DEFAULT_ENV_FILE,
@@ -104,7 +104,7 @@ from .cli import (
 __all__ = [
     "TOOL_ROOT",
     "REPO_ROOT",
-    "RETRIEVAL_ROOT",
+    "COLLECTION_ROOT",
     "CLEANING_ROOT",
     "EMBEDDING_ROOT",
     "DEFAULT_ENV_FILE",

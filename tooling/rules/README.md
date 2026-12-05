@@ -7,7 +7,7 @@
   analysis and of the folder name.
 - **Location:** `tooling/rules/`. `tooling/` is the repository's home for
   dedicated offline workspaces (`tooling/cleaning-lab/`,
-  `tooling/embedding-lab/`, `tooling/retrieval-lab/`,
+  `tooling/embedding-lab/`, `tooling/collection-lab/`,
   `tooling/storage_lab/`); work in this repository is organized by domain,
   never by person. The folder name `rules` was chosen by the project owner;
   it deviates from the `*-lab` naming of the other tooling folders and is
@@ -43,7 +43,7 @@ actual result is recorded in [`TEST-RESULTS.md`](./TEST-RESULTS.md).
 ## 2. Scope of the rule-engine workstream
 
 Defined by the repository in `docs/reasoning-evaluation.md` and
-`tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json`:
+`tooling/rules/eval/reasoning-scenarios/manifest.json`:
 
 - **Path rules.** RS-09 is "a direct test of the rule engine's path rules"
   (`docs/reasoning-evaluation.md:461`).
@@ -291,9 +291,10 @@ in advance.
   the path validator. `retrieval:graph:reasoning:bundle` reaches `supported` /
   `V-01` with a complete claim and the registry-chain evidence, and
   `retrieval:graph:reasoning:benchmark` measured the four-hop query budget.
-  `reasoning:scenarios:verify` passes against the current artifact. Decision
-  records are in [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the
-  scenario manifest. `MENTIONS` is now populated from the approved evidence
+  `reasoning:scenarios:verify` passed against the artifact current at the time;
+  the checkout's later rebuild no longer matches the pinned identity (see
+  section 10). Decision records are in
+  [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the scenario manifest. `MENTIONS` is now populated from the approved evidence
   subset; no document-to-entity mention is inferred without a published text
   span.
 
@@ -304,7 +305,7 @@ in advance.
   `retrieval:graph:publish` stage requires the exact approval hash recorded on
   the import run and promotes entities, structural relationships, evidence and
   attachment edges to `published/approved/promoted`. The reviewed subset in
-  `tooling/retrieval-lab/eval/graph-population/approval.json` was applied:
+  `tooling/rules/approvals/graph-population/approval.json` was applied:
   1,746 entities, 5,294 relationships, 23,444 Evidence nodes, 38,032
   `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges are live and published. The
   runtime reasoning reader's
@@ -334,13 +335,15 @@ Each item begins only on project-owner approval:
 - Person 3’s structured-output/citation contract, the LLM explanation of an
   assigned verdict, and the final two-reviewer scenario evaluation.
 - The offline `registry-graph.json` artifact and the graph builder's CSV inputs
-  are not committed. They are absent in this checkout — the manifest's
-  "present locally" note describes Person 2's machine — so
-  `retrieval:graph:build`, `retrieval:graph:apply` and
-  `reasoning:scenarios:verify` cannot run here until the artifacts are
-  regenerated with the cleaning-lab pipeline, as documented in
-  `docs/sources.md` (CHK-118, CHK-121, CHK-122). This is a data-availability
-  limit, not a defect in the rules work.
+  are not committed. This checkout now has a locally rebuilt artifact, but it
+  does not match the manifest's pinned `scenario_artifact` identity
+  (`build_id`/`artifact_sha256`), and four scenario facts still assert
+  `SANTE_MSP.authorityLevel = 2` while the corrected source registry records
+  `1`. `reasoning:scenarios:verify` therefore fails until the scenario owner
+  re-reviews those facts and the manifest is re-pinned;
+  `retrieval:graph:build` and `retrieval:graph:apply` also depend on the
+  uncommitted inputs. This is a data/review limit, not a defect in the rules
+  work (CHK-118, CHK-121, CHK-122, CHK-123).
 - `MENTIONS` population is derived from approved published text spans; no
   mention is inferred from co-membership or added without evidence.
 
@@ -728,7 +731,7 @@ and build jobs pass. The package-access cause is recorded in §10.
 
 - The folder name `rules` is a project-owner decision that deviates from
   the `*-lab` naming of the other `tooling/` folders (`cleaning-lab`,
-  `embedding-lab`, `retrieval-lab`).
+  `embedding-lab`, `collection-lab`).
 - The folder is not registered in the root `package.json` workspaces (the
   same pattern as `tooling/embedding-lab/` and `tooling/storage_lab/`), so
   turbo tasks do not cover it. Registering it would modify a tracked file
@@ -834,10 +837,11 @@ and build jobs pass. The package-access cause is recorded in §10.
   and can be deleted once nothing else needs them.
 - The scenario rows remain `real_source_derived_pending_live_verification` as
   a data-status marker, even though the labels are `approved_with_owner_override`
-  under Person 4's 2026-12-04 override. `reasoning:scenarios:verify` cannot
-  run in this checkout because the offline artifact is absent; scoring stays
-  disabled and the manual review protocol is still unsigned
-  (`manifest.json`).
+  under Person 4's 2026-12-04 override. `reasoning:scenarios:verify` runs but
+  fails in this checkout: the locally rebuilt graph artifact does not match the
+  pinned identity, and the four `SANTE_MSP` authority facts assert `2` against
+  the corrected registry's `1` (section 6). Scoring stays disabled and the
+  manual review protocol is still unsigned (`manifest.json`).
 - The 2026-12-04 architecture analysis was a static source read. The same-day
   graph work added an executed live Neo4j check, an evidence-bundle check and a
   document-edge check; PostgreSQL was also queried for the document import.

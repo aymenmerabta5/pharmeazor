@@ -68,7 +68,7 @@ const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 const FIXTURES_PATH = join(
   REPO_ROOT,
   "tooling",
-  "retrieval-lab",
+  "rules",
   "eval",
   "reasoning-scenarios",
   "synthetic-fixtures.json",

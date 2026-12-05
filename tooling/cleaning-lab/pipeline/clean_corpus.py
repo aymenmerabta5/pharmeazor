@@ -76,10 +76,10 @@ def load_groups(
     if not documents_path.exists():
         raise FileNotFoundError(
             f"raw collection not found: {documents_path}\n"
-            "The cleaning lab reads the corpus produced by the sibling retrieval "
+            "The cleaning lab reads the corpus produced by the sibling collection "
             "lab. Run the collection stage first:\n"
-            "  cd tooling/retrieval-lab && python main.py init\n"
-            "  cd tooling/retrieval-lab && python main.py collect-all\n"
+            "  cd tooling/collection-lab && python main.py init\n"
+            "  cd tooling/collection-lab && python main.py collect-all\n"
             "or point --data-root / PHARMEAZOR_DATA_ROOT at an existing collection."
         )
     frame = pd.read_csv(documents_path, dtype=str).fillna("")

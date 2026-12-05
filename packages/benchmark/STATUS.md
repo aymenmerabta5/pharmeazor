@@ -1,6 +1,6 @@
 # Implementation Status — @repo/benchmark
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-05_
 
 ## Current state
 
@@ -10,10 +10,11 @@ the same recorded retrieval trace. That trace is reranker-selected: its 12
 passages were chosen after cross-encoder reranking. `rag` sorts those 12 by RRF
 and `rag-rerank` keeps the cross-encoder order, so the pair measures ordering
 only, not a reranker-off retrieval arm. A true no-reranker baseline needs a
-trace recorded with the reranker disabled. The `rag-graph` generation arm is
-scaffolded and refuses to run until its own trace exists; it never falls back to
-the base trace. Graph retrieval itself is scored in V2 below. The deterministic
-retrieval gate has a committed baseline and was left unchanged.
+trace recorded with the reranker disabled. The `rag-graph` generation arm
+replays the committed graph trace and refuses to run when that file is absent;
+it never falls back to the base trace. No reviewed graph generation run exists
+yet. Graph retrieval itself is scored in V2 below. The deterministic retrieval
+gate has a committed baseline and was left unchanged.
 
 The old per-run artifacts (`raw-*`, `oracle-*`, `rag-*`, `compare-*.md`, and the
 generated `retrieval-metrics.json`) were cleared when the arm registry changed.
@@ -21,20 +22,20 @@ generated `retrieval-metrics.json`) were cleared when the arm registry changed.
 single-review numbers remain in `PROVISIONAL_BASELINES.*`; the old `rag` figure
 now corresponds to `rag-rerank`, not the fusion-order `rag` arm.
 
-| Area                          | State                                                                              |
-| ----------------------------- | ---------------------------------------------------------------------------------- |
-| Dataset                       | 50 questions, 30 `fr` / 10 `en` / 10 `ar`, all `APPROVED` and signed off           |
-| Gold annotations              | 50 `VERIFIED` corpus-derived annotations with reconciled sign-off fields           |
-| Raw arm (`raw`)               | implemented, tested, live run reviewed (single review)                             |
-| Oracle arm (`oracle`)         | implemented, tested, curated bundles populated, live run reviewed (single review)  |
-| RAG arm (`rag`)               | implemented; fusion ordering over the recorded reranker-selected 12; ordering-only |
-| RAG + reranker (`rag-rerank`) | implemented; same trace in cross-encoder order                                     |
-| RAG + graph (`rag-graph`)     | retrieval scored in V2; generation arm scaffolded, requires its own trace          |
-| Retrieval gate                | unchanged; recall/precision/MRR/nDCG baseline committed                            |
-| Deterministic evaluation      | implemented, advisory only                                                         |
-| Human review + reconciliation | implemented; historical 150/150 responses scored once                              |
-| Reporting / comparison        | per-run reports with retrieval block; cross-arm `arms report`; identity guards     |
-| Live runs                     | old run artifacts cleared; fresh five-arm runs required                            |
+| Area                          | State                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------- |
+| Dataset                       | 50 questions, 30 `fr` / 10 `en` / 10 `ar`, all `APPROVED` and signed off            |
+| Gold annotations              | 50 `VERIFIED` corpus-derived annotations with reconciled sign-off fields            |
+| Raw arm (`raw`)               | implemented, tested, live run reviewed (single review)                              |
+| Oracle arm (`oracle`)         | implemented, tested, curated bundles populated, live run reviewed (single review)   |
+| RAG arm (`rag`)               | implemented; fusion ordering over the recorded reranker-selected 12; ordering-only  |
+| RAG + reranker (`rag-rerank`) | implemented; same trace in cross-encoder order                                      |
+| RAG + graph (`rag-graph`)     | retrieval scored in V2; generation arm replays the committed trace, no reviewed run |
+| Retrieval gate                | unchanged; recall/precision/MRR/nDCG baseline committed                             |
+| Deterministic evaluation      | implemented, advisory only                                                          |
+| Human review + reconciliation | implemented; historical 150/150 responses scored once                               |
+| Reporting / comparison        | per-run reports with retrieval block; cross-arm `arms report`; identity guards      |
+| Live runs                     | old run artifacts cleared; fresh five-arm runs required                             |
 
 `dataset stats` reports `scorable_questions: 50`. Every question, fact, retrieval
 label, and oracle passage is derived from
@@ -83,10 +84,10 @@ run is listed as missing; an arm with no human review shows `N/A`, never `0%`.
 | `rerankGain`   | `rag`        | `rag-rerank` | value of cross-encoder order  |
 | `graphGain`    | `rag-rerank` | `rag-graph`  | value of graph expansion      |
 
-The graph generation arm is the only arm that cannot run today. It fails with
-`RAG + graph is not ready` rather than measuring the base trace, so `graphGain`
-stays `N/A` until the graph pipeline emits a generation trace. Graph retrieval
-itself is scored in V2 below.
+The graph generation arm has no reviewed run today. It replays the committed
+graph trace rather than the base trace, and fails with `RAG + graph is not ready`
+if that trace is absent, so `graphGain` stays `N/A` until a reviewed graph run
+exists. Graph retrieval itself is scored in V2 below.
 
 ## V2 retrieval results (2026-11-30)
 
@@ -302,18 +303,23 @@ gate baseline was rewritten. These checks ran before the 2026-12-02
 ordering-caveat and token-estimate documentation changes; they were not re-run
 for that change. The checks actually run at that time:
 
-| Check                                                                | Result                                        |
-| -------------------------------------------------------------------- | --------------------------------------------- |
-| `bun run --cwd packages/benchmark typecheck`                         | pass - 81 files, no type errors               |
-| `bun run --cwd packages/benchmark test`                              | pass - 175 pass, 1 skip, 0 fail               |
-| `bun run --cwd packages/benchmark lint`                              | pass                                          |
-| `bun run --cwd packages/benchmark format:check`                      | pass                                          |
-| `bun run --cwd packages/benchmark benchmark help`                    | pass - all five arms and `arms report` listed |
-| `bun run --cwd packages/benchmark benchmark rag-graph run --limit 1` | expected failure - `RAG + graph is not ready` |
+| Check                                                                | Result                                                |
+| -------------------------------------------------------------------- | ----------------------------------------------------- |
+| `bun run --cwd packages/benchmark typecheck`                         | pass - 81 files, no type errors                       |
+| `bun run --cwd packages/benchmark test`                              | pass - 175 pass, 1 skip, 0 fail                       |
+| `bun run --cwd packages/benchmark lint`                              | pass                                                  |
+| `bun run --cwd packages/benchmark format:check`                      | pass                                                  |
+| `bun run --cwd packages/benchmark benchmark help`                    | pass - all five arms and `arms report` listed         |
+| `bun run --cwd packages/benchmark benchmark rag-graph run --limit 1` | expected failure at the time - no graph trace existed |
 
 `bun install --frozen-lockfile` was run first because the existing workspace
 junctions pointed at a deleted directory; no lockfile or dependency version
 changed.
+
+The graph trace is now committed at `data/v1/retrieval-trace-graph.jsonl`
+(2026-12-04), so that last check no longer reflects the current tree: the arm
+loads its trace instead of failing for a missing one. No reviewed `rag-graph`
+run has been recorded.
 
 ## Remaining work
 
@@ -323,8 +329,8 @@ changed.
    measured as a true no-reranker arm. The current trace is reranker-selected;
    reordering its 12 passages by RRF is an ordering ablation only.
 3. Add judge-based generation metrics as a nightly trend, not a merge gate.
-4. Produce `data/v1/retrieval-trace-graph.jsonl` from the graph pipeline before
-   the `rag-graph` generation arm can run; it must never fall back to the base
+4. Run and review `rag-graph` over the committed
+   `data/v1/retrieval-trace-graph.jsonl`; it must never fall back to the base
    trace.
 5. Re-count the v2 chunk preview with the BGE-M3 tokenizer and migrate the v1
    gold labels by span overlap before comparing a v2 index to the published v1

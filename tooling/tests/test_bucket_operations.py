@@ -218,17 +218,18 @@ class KeyTests(unittest.TestCase):
 
 
 class DatasetTests(unittest.TestCase):
-    def test_every_retrieval_tree_is_covered(self) -> None:
+    def test_every_collection_tree_is_covered(self) -> None:
         names = {dataset.name for dataset in bucket.DATASETS}
         self.assertTrue(
             {
-                "retrieval-raw",
-                "retrieval-metadata",
-                "retrieval-reports",
-                "retrieval-input",
-                "retrieval-recon",
-                "retrieval-logs",
-                "retrieval-quarantine",
+                "collection-raw",
+                "collection-metadata",
+                "collection-reports",
+                "collection-input",
+                "collection-recon",
+                "collection-logs",
+                "collection-quarantine",
+                "collection-evaluation",
                 "cleaning-output",
                 "embedding-output",
             }.issubset(names)
@@ -258,11 +259,11 @@ class DatasetTests(unittest.TestCase):
 
     def test_groups_select_every_tree_in_a_lab(self) -> None:
         self.assertEqual(
-            bucket.DATASET_GROUPS, ("cleaning", "embedding", "retrieval")
+            bucket.DATASET_GROUPS, ("cleaning", "collection", "embedding")
         )
-        retrieval = bucket.select_datasets(groups=["retrieval"])
-        self.assertEqual(len(retrieval), 8)
-        self.assertTrue(all(dataset.group == "retrieval" for dataset in retrieval))
+        collection = bucket.select_datasets(groups=["collection"])
+        self.assertEqual(len(collection), 8)
+        self.assertTrue(all(dataset.group == "collection" for dataset in collection))
         cleaning = bucket.select_datasets(groups=["cleaning"])
         self.assertEqual([dataset.name for dataset in cleaning], ["cleaning-output"])
         embedding = bucket.select_datasets(groups=["embedding"])
@@ -270,7 +271,7 @@ class DatasetTests(unittest.TestCase):
             [dataset.name for dataset in embedding], ["embedding-output"]
         )
         self.assertEqual(
-            [dataset.name for dataset in bucket.select_datasets(["cleaning-output"], ["retrieval"])],
+            [dataset.name for dataset in bucket.select_datasets(["cleaning-output"], ["collection"])],
             ["cleaning-output"],
         )
         with self.assertRaises(bucket.ConfigError):
@@ -323,8 +324,9 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(complete.state, "remote only")
 
     def test_legacy_prefix_is_a_read_fallback_only(self) -> None:
-        dataset = bucket.DATASETS_BY_NAME["retrieval-raw"]
-        self.assertEqual(dataset.prefix, "retrieval-lab/raw")
+        dataset = bucket.DATASETS_BY_NAME["collection-raw"]
+        self.assertEqual(dataset.prefix, "collection-lab/raw")
+        self.assertIn("retrieval-lab/raw", dataset.legacy_prefixes)
         self.assertIn("corpus/raw", dataset.legacy_prefixes)
 
         class Paginator:

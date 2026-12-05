@@ -28,11 +28,11 @@
         "sha256": "269317d48d503b20ad6b48ec2295f3c523231c06d3dec7b8c292453f7322841a"
       },
       "medicine_map": {
-        "path": "tooling/retrieval-lab/data/metadata/name_map.csv",
+        "path": "tooling/collection-lab/data/metadata/name_map.csv",
         "sha256": "448922e059a2b149f1dacd0bf82038639b3741c5e2bd216286a5f4378db2183a"
       },
       "sources": {
-        "path": "tooling/retrieval-lab/data/metadata/sources.csv",
+        "path": "tooling/collection-lab/data/metadata/sources.csv",
         "sha256": "9d6e822db1a3cc331489bfd143b9ca7660faa7b3188f5cc5940b95ae21d8a441"
       }
     },
@@ -96,7 +96,7 @@
         "MENTIONS": 3344
       },
       "approved_evidence": {
-        "approval": "tooling/retrieval-lab/eval/graph-population/approval.json",
+        "approval": "tooling/rules/approvals/graph-population/approval.json",
         "entities": 1746,
         "relationships": 5294,
         "evidence_nodes": 23444,

@@ -282,7 +282,7 @@ that still have no Algerian brand, i.e. the ones the manual step must cover.
 
 This `data/` tree is the handoff to the cleaning lab. `tooling/cleaning-lab`
 reads it in place — its `config.yaml` resolves `data_root` to
-`../retrieval-lab`, so the raw files, `documents.csv` and `medicines.csv` are
+`../collection-lab`, so the raw files, `documents.csv` and `medicines.csv` are
 consumed exactly as collected. Run the collection stage here first, then run
 `python run.py` from `tooling/cleaning-lab`.
 

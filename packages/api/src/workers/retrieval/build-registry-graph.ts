@@ -34,8 +34,8 @@ import {
 import { cliCursor } from "./cli";
 import { parseCsv } from "./provenance";
 
-const DEFAULT_NAME_MAP = "tooling/retrieval-lab/data/metadata/name_map.csv";
-const DEFAULT_SOURCES = "tooling/retrieval-lab/data/metadata/sources.csv";
+const DEFAULT_NAME_MAP = "tooling/collection-lab/data/metadata/name_map.csv";
+const DEFAULT_SOURCES = "tooling/collection-lab/data/metadata/sources.csv";
 const DEFAULT_OUT = "tooling/cleaning-lab/output/registry-graph";
 
 interface Options {

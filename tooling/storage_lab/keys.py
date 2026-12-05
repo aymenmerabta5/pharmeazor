@@ -61,7 +61,7 @@ class Dataset:
     ``legacy_prefixes`` are read fallbacks for buckets written before the
     canonical layout existed. New uploads always use ``prefix``; nothing is
     ever deleted from a legacy prefix. ``group`` lets a lab select all of its
-    trees with one flag (``--group retrieval`` or ``--group cleaning``).
+    trees with one flag (``--group collection`` or ``--group cleaning``).
     """
 
     name: str
@@ -75,68 +75,68 @@ class Dataset:
 
 DATASETS: tuple[Dataset, ...] = (
     Dataset(
-        "retrieval-raw",
+        "collection-raw",
         DATA_ROOT / "raw",
-        "retrieval-lab/raw",
-        legacy_prefixes=("corpus/retrieval-lab/raw", "corpus/raw"),
+        "collection-lab/raw",
+        legacy_prefixes=("retrieval-lab/raw", "corpus/retrieval-lab/raw", "corpus/raw"),
         description="collected source documents (HTML, PDF, OCR, text)",
-        group="retrieval",
+        group="collection",
     ),
     Dataset(
-        "retrieval-metadata",
+        "collection-metadata",
         DATA_ROOT / "metadata",
-        "retrieval-lab/metadata",
-        legacy_prefixes=("corpus/retrieval-lab/metadata",),
+        "collection-lab/metadata",
+        legacy_prefixes=("retrieval-lab/metadata", "corpus/retrieval-lab/metadata"),
         description="collection metadata and CSV tables",
-        group="retrieval",
+        group="collection",
     ),
     Dataset(
-        "retrieval-reports",
+        "collection-reports",
         DATA_ROOT / "reports",
-        "retrieval-lab/reports",
-        legacy_prefixes=("corpus/retrieval-lab/reports",),
+        "collection-lab/reports",
+        legacy_prefixes=("retrieval-lab/reports", "corpus/retrieval-lab/reports"),
         description="collection and validation reports",
-        group="retrieval",
+        group="collection",
     ),
     Dataset(
-        "retrieval-input",
+        "collection-input",
         DATA_ROOT / "input",
-        "retrieval-lab/input",
-        legacy_prefixes=("corpus/retrieval-lab/input",),
+        "collection-lab/input",
+        legacy_prefixes=("retrieval-lab/input", "corpus/retrieval-lab/input"),
         description="imported medicine lists and workbooks",
-        group="retrieval",
+        group="collection",
     ),
     Dataset(
-        "retrieval-recon",
+        "collection-recon",
         DATA_ROOT / "recon",
-        "retrieval-lab/recon",
-        legacy_prefixes=("corpus/retrieval-lab/recon",),
+        "collection-lab/recon",
+        legacy_prefixes=("retrieval-lab/recon", "corpus/retrieval-lab/recon"),
         description="site reconnaissance output",
-        group="retrieval",
+        group="collection",
     ),
     Dataset(
-        "retrieval-logs",
+        "collection-logs",
         DATA_ROOT / "logs",
-        "retrieval-lab/logs",
-        legacy_prefixes=("corpus/retrieval-lab/logs",),
+        "collection-lab/logs",
+        legacy_prefixes=("retrieval-lab/logs", "corpus/retrieval-lab/logs"),
         description="collection logs",
-        group="retrieval",
+        group="collection",
     ),
     Dataset(
-        "retrieval-quarantine",
+        "collection-quarantine",
         DATA_ROOT / "quarantine",
-        "retrieval-lab/quarantine",
-        legacy_prefixes=("corpus/retrieval-lab/quarantine",),
+        "collection-lab/quarantine",
+        legacy_prefixes=("retrieval-lab/quarantine", "corpus/retrieval-lab/quarantine"),
         description="documents quarantined during collection",
-        group="retrieval",
+        group="collection",
     ),
     Dataset(
-        "retrieval-evaluation",
+        "collection-evaluation",
         DATA_ROOT / "evaluation",
-        "retrieval-lab/evaluation",
-        legacy_prefixes=("corpus/retrieval-lab/evaluation",),
+        "collection-lab/evaluation",
+        legacy_prefixes=("retrieval-lab/evaluation", "corpus/retrieval-lab/evaluation"),
         description="extraction evaluation output",
-        group="retrieval",
+        group="collection",
     ),
     Dataset(
         "cleaning-output",
@@ -253,7 +253,7 @@ def resolve_source(
         elif _same_path(root, PROCESSED_ROOT):
             prefix = "cleaning-lab"
         elif _same_path(root, RAW_ROOT):
-            prefix = "retrieval-lab/raw"
+            prefix = "collection-lab/raw"
         else:
             prefix = root.name
     else:
@@ -262,7 +262,7 @@ def resolve_source(
             prefix = prefix_arg or "cleaning-lab"
         elif RAW_ROOT.is_dir():
             root = RAW_ROOT.resolve()
-            prefix = prefix_arg or "retrieval-lab/raw"
+            prefix = prefix_arg or "collection-lab/raw"
         else:
             raise ConfigError(
                 "no corpus found. Run the cleaning lab first "

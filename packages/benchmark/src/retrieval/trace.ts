@@ -14,11 +14,11 @@ export interface LoadedRetrievalTrace {
   readonly traceHash: string;
 }
 
-/** Trace file the graph arm reads. It does not exist yet; the arm refuses to run. */
+/** Trace file the graph arm reads. It is committed under `data/v1`. */
 export const GRAPH_TRACE_NAME = "retrieval-trace-graph.jsonl";
 
 /**
- * The graph arm is scaffolded but its trace producer does not exist.
+ * The graph trace is absent, so the graph arm cannot run.
  *
  * This is a hard stop, not a warning: falling back to the base trace would
  * label fusion-order passages as a graph result.
@@ -66,7 +66,7 @@ export async function loadRetrievalTrace(path: string): Promise<LoadedRetrievalT
 }
 
 /**
- * Loads the graph trace, or throws when the graph pipeline has not produced it.
+ * Loads the graph trace, or throws when the trace file is absent.
  *
  * Any other read failure (malformed JSON, unreadable file) is a real error and
  * is rethrown rather than reported as "not ready".

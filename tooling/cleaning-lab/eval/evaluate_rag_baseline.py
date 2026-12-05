@@ -15,15 +15,18 @@ Two modes are measured on purpose:
 * ``contextual_chunk`` indexes the full exported text (note + body), which is
   the text the production ingest worker actually embeds and tokenizes.
 
-The fixture contains 15 corpus-grounded questions copied from
-``packages/benchmark/data/v1`` and 5 genuinely out-of-corpus questions whose
-ingredients have zero occurrences in the corpus. The evaluator refuses to run
-if the copied gold labels drift from the benchmark, if a gold chunk is absent
-from the corpus, or if an out-of-corpus ingredient appears in the corpus.
+The baseline selection contains 15 corpus-grounded questions named by their
+signed-off benchmark v1 id and 5 genuinely out-of-corpus questions whose
+ingredients have zero occurrences in the corpus. Question text and gold labels
+are read from ``packages/benchmark/data/v1`` at run time; the selection stores
+only the ids, so there is no second copy to drift. The evaluator refuses to run
+if the benchmark files no longer match the hashes frozen in the fixture
+manifest, if a gold chunk is absent from the corpus, or if an out-of-corpus
+ingredient appears in the corpus.
 
 Usage:
-    python tooling/retrieval-lab/eval/evaluate_rag_baseline.py
-    python tooling/retrieval-lab/eval/evaluate_rag_baseline.py --suite full
+    python tooling/cleaning-lab/eval/evaluate_rag_baseline.py
+    python tooling/cleaning-lab/eval/evaluate_rag_baseline.py --suite full
 """
 
 from __future__ import annotations
@@ -44,7 +47,7 @@ from typing import Any, Literal, Sequence
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 EVAL_DIR = Path(__file__).resolve().parent
-DEFAULT_FIXTURE = EVAL_DIR / "fixtures" / "rag_baseline_questions.jsonl"
+DEFAULT_SELECTION = EVAL_DIR / "fixtures" / "rag_baseline_selection.jsonl"
 DEFAULT_MANIFEST = EVAL_DIR / "fixtures" / "manifest.json"
 DEFAULT_CORPUS = REPO_ROOT / "tooling" / "cleaning-lab" / "output" / "context" / "embed-input.jsonl"
 DEFAULT_GOLD = REPO_ROOT / "packages" / "benchmark" / "data" / "v1" / "gold_annotations.jsonl"
@@ -454,6 +457,77 @@ def evaluate_out_of_corpus(
 # ---------------------------------------------------------------------------
 
 
+def load_benchmark(
+    questions_path: Path,
+    gold_path: Path,
+    manifest: dict[str, Any],
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Read the signed-off benchmark and verify its frozen file hashes.
+
+    The selection file does not copy question text or gold labels; it names
+    benchmark ids. Checking the hashes keeps the baseline frozen even though the
+    rows are read from another package at run time.
+    """
+    expected = manifest.get("benchmark", {})
+    for label, path, key in (
+        ("questions", questions_path, "questions_sha256"),
+        ("annotations", gold_path, "annotations_sha256"),
+    ):
+        frozen = expected.get(key)
+        if frozen and sha256_file(path) != frozen:
+            raise ValueError(
+                f"{label} sha256 does not match the fixture manifest: {path}; "
+                "the frozen benchmark changed"
+            )
+    benchmark_by_id = {row["question_id"]: row for row in read_jsonl(questions_path)}
+    gold_by_id = {row["question_id"]: row for row in read_jsonl(gold_path)}
+    return benchmark_by_id, gold_by_id
+
+
+def expand_selection(
+    rows: Sequence[dict[str, Any]],
+    benchmark_by_id: dict[str, dict[str, Any]],
+    gold_by_id: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Resolve in-corpus selection rows into full benchmark-backed rows.
+
+    A row that already carries its question text is passed through, so a legacy
+    full fixture still works. The shipped file carries only ids for in-corpus
+    rows; out-of-corpus rows stay inline because they are unique to this set.
+    """
+    expanded: list[dict[str, Any]] = []
+    for row in rows:
+        if row.get("stratum") != "in_corpus" or "question" in row:
+            expanded.append(row)
+            continue
+        source_id = row.get("source_question_id")
+        source = benchmark_by_id.get(str(source_id))
+        if source is None:
+            raise ValueError(
+                f"{row['question_id']}: unknown benchmark question {source_id}"
+            )
+        annotation = gold_by_id.get(str(source_id))
+        if annotation is None:
+            raise ValueError(
+                f"{row['question_id']}: no gold annotation for {source_id}"
+            )
+        expanded.append(
+            {
+                "question_id": row["question_id"],
+                "stratum": "in_corpus",
+                "source_question_id": source_id,
+                "language": source["language"],
+                "category": source["category"],
+                "question": source["question"],
+                "expected_behavior": source.get("expected_raw_behavior", "ANSWER"),
+                "relevant_chunk_ids": list(
+                    dict.fromkeys(annotation["relevant_chunk_ids"])
+                ),
+            }
+        )
+    return expanded
+
+
 def validate_fixture(
     questions: Sequence[dict[str, Any]],
     chunks: Sequence[Chunk],
@@ -666,7 +740,7 @@ def markdown_report(payload: dict[str, Any]) -> str:
     lines.append("## Reproduction")
     lines.append("")
     lines.append("```bash")
-    lines.append("python tooling/retrieval-lab/eval/evaluate_rag_baseline.py")
+    lines.append("python tooling/cleaning-lab/eval/evaluate_rag_baseline.py")
     lines.append("```")
     lines.append("")
     return "\n".join(lines)
@@ -696,11 +770,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     corpus_sha256 = sha256_file(args.corpus)
     chunks = load_corpus(args.corpus)
-    gold_rows = read_jsonl(args.gold)
-    gold_by_id = {row["question_id"]: row for row in gold_rows}
+    benchmark_by_id, gold_by_id = load_benchmark(
+        DEFAULT_BENCHMARK_QUESTIONS, args.gold, manifest
+    )
 
     if args.suite == "full":
-        benchmark_questions = read_jsonl(DEFAULT_BENCHMARK_QUESTIONS)
+        questions_path = DEFAULT_BENCHMARK_QUESTIONS
         questions = [
             {
                 "question_id": row["question_id"],
@@ -710,14 +785,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "category": row["category"],
                 "question": row["question"],
                 "expected_behavior": row["expected_raw_behavior"],
-                "relevant_chunk_ids": gold_by_id[row["question_id"]]["relevant_chunk_ids"],
+                "relevant_chunk_ids": list(
+                    dict.fromkeys(gold_by_id[row["question_id"]]["relevant_chunk_ids"])
+                ),
             }
-            for row in benchmark_questions
+            for row in benchmark_by_id.values()
         ]
-        questions_path = DEFAULT_BENCHMARK_QUESTIONS
     else:
-        questions_path = args.questions or DEFAULT_FIXTURE
-        questions = read_jsonl(questions_path)
+        questions_path = args.questions or DEFAULT_SELECTION
+        questions = expand_selection(
+            read_jsonl(questions_path), benchmark_by_id, gold_by_id
+        )
 
     validation = validate_fixture(
         questions,
@@ -751,9 +829,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "schema_version": 1,
         "generated_at": generated_at,
         "suite": args.suite,
-        "question_source": str(questions_path.relative_to(REPO_ROOT)),
+        "question_source": questions_path.relative_to(REPO_ROOT).as_posix(),
         "corpus": {
-            "path": str(args.corpus.relative_to(REPO_ROOT)),
+            "path": args.corpus.relative_to(REPO_ROOT).as_posix(),
             "sha256": corpus_sha256,
             "chunks": len(chunks),
             "artifacts": len(artifacts),

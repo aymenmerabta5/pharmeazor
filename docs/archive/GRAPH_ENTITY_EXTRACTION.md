@@ -51,9 +51,9 @@ later linking stage; candidate extraction cannot safely use that shape.
 - Cleaning source manifest:
   - `tooling/cleaning-lab/output/manifest.jsonl`
 - Source registry:
-  - `tooling/retrieval-lab/data/metadata/sources.csv`
+  - `tooling/collection-lab/data/metadata/sources.csv`
 - Structured references:
-  - `tooling/retrieval-lab/data/metadata/name_map.csv`
+  - `tooling/collection-lab/data/metadata/name_map.csv`
   - `tooling/cleaning-lab/output/structured/nomenclature_products.csv`
   - `tooling/cleaning-lab/output/structured/bdpm_cis.csv`
 

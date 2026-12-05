@@ -14,10 +14,10 @@
  * `rag`, `rag-rerank` and `rag-graph` read the same recorded trace schema and
  * differ only in the ordering they select from it. `rag` and `rag-rerank`
  * reorder the same recorded 12 passages, which were selected after reranking;
- * that pair is an ordering ablation, not a reranker-off arm. The graph arm is
- * scaffolded and refuses to run until a graph trace exists; it never falls back
- * to the base trace, because a silent fallback would report a graph number that
- * was measured without a graph.
+ * that pair is an ordering ablation, not a reranker-off arm. The graph arm
+ * replays the committed graph trace and refuses to run when that trace is
+ * absent; it never falls back to the base trace, because a silent fallback
+ * would report a graph number that was measured without a graph.
  */
 import type { RetrievalOrdering } from "./retrieval/types";
 
@@ -44,7 +44,7 @@ export const ARM_LABELS: Record<BenchmarkArm, string> = {
   oracle: "Oracle (curated evidence)",
   rag: "RAG (hybrid retrieval, fusion order)",
   "rag-rerank": "RAG + reranker (cross-encoder order)",
-  "rag-graph": "RAG + graph (scaffolded, not ready)",
+  "rag-graph": "RAG + graph (recorded graph trace)",
 };
 
 export const ARM_SHORT_LABELS: Record<BenchmarkArm, string> = {
