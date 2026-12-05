@@ -57,6 +57,7 @@ export function useAgentConversation(waitingMessage: string, errorMessage: strin
   );
   return {
     messages,
+    sessionId: session.current?.sessionId ?? null,
     send: request.run,
     stop: () => {
       controller.current?.abort();

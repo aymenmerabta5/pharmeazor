@@ -74,6 +74,61 @@ export interface AgentConversationSummary {
   readonly updatedAt: string;
 }
 
+/** One text-only entry in a conversation someone chose to share. */
+export interface AgentShareTranscriptEntry {
+  readonly role: "user" | "assistant";
+  readonly text: string;
+}
+
+/** A public snapshot link owned by the signed-in account. */
+export interface AgentShareSummary {
+  readonly id: string;
+  readonly token: string;
+  readonly url: string;
+  readonly title: string;
+  readonly eveSessionId: string;
+  readonly createdAt: string;
+}
+
+const SHARE_MAX_ENTRIES = 60;
+const SHARE_MAX_ENTRY_CHARS = 8_000;
+const SHARE_MAX_TOTAL_CHARS = 100_000;
+
+/**
+ * The projection a share stores: text a reader already sees, nothing else.
+ *
+ * Tool payloads, attachments, reasoning traces, and file URLs stay in the
+ * private transcript. The newest exchange wins when a conversation is longer
+ * than the server-side cap, because that is the context a fork needs.
+ */
+export function shareTranscript(
+  messages: readonly AgentMessageLike[],
+): AgentShareTranscriptEntry[] {
+  const { texts } = conversationDisplayText(messages);
+  const entries: AgentShareTranscriptEntry[] = [];
+  for (const message of messages) {
+    if (message.role !== "user" && message.role !== "assistant") continue;
+    if (message.metadata?.status === "streaming") continue;
+    const raw = message.role === "assistant" ? (texts.get(message.id) ?? "") : messageText(message);
+    const text = raw.trim();
+    if (!text) continue;
+    entries.push({
+      role: message.role,
+      text:
+        text.length > SHARE_MAX_ENTRY_CHARS
+          ? `${text.slice(0, SHARE_MAX_ENTRY_CHARS - 1).trimEnd()}…`
+          : text,
+    });
+  }
+  const recent = entries.slice(-SHARE_MAX_ENTRIES);
+  let total = recent.reduce((sum, entry) => sum + entry.text.length, 0);
+  while (recent.length > 1 && total > SHARE_MAX_TOTAL_CHARS) {
+    total -= recent[0]?.text.length ?? 0;
+    recent.shift();
+  }
+  return recent;
+}
+
 export interface AgentConversationGroups {
   readonly today: AgentConversationSummary[];
   readonly earlier: AgentConversationSummary[];

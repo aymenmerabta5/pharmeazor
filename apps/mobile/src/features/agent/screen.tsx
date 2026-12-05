@@ -2,6 +2,7 @@ import type * as React from "react";
 import { useRouter } from "expo-router";
 import { useAgentScope } from "./use-agent-scope";
 import { useAgentConversation } from "./use-agent-conversation";
+import { useAgentShare } from "./use-agent-share";
 import { useInitialAgentPrompt } from "./use-initial-agent-prompt";
 import { useScrollToEnd } from "./use-scroll-to-end";
 import { AgentView } from "./components/agent-view";
@@ -70,6 +71,10 @@ function AgentSession({
   const t = useTranslations("agent");
   const welcomeT = useTranslations("welcome");
   const conversation = useAgentConversation(t("waiting"), t("requestError"));
+  const share = useAgentShare({
+    eveSessionId: conversation.sessionId,
+    messages: conversation.messages,
+  });
   const scrollRef = useScrollToEnd(conversation.messages, conversation.pending);
   useInitialAgentPrompt(
     initialPrompt,
@@ -99,6 +104,7 @@ function AgentSession({
       suggestions={suggestions}
       scrollRef={scrollRef}
       onSuggestion={(question) => void conversation.send(question)}
+      share={share}
       composer={
         <AgentPrompt
           send={conversation.send}

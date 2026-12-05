@@ -5,6 +5,7 @@ import { useAppForm, useStore } from "@/components/ui/form";
 import { useAgentSession } from "./queries";
 import { cancelAgentTurn, requestAgentConversationTitle, sendAgentPrompt } from "./mutations";
 import { useAgentAttachments } from "./use-agent-attachments";
+import { useAgentShare } from "./use-agent-share";
 import {
   conversationTitle,
   fallbackConversationTitle,
@@ -133,6 +134,7 @@ export function useAgentConversation(initialQuestion?: string, initial?: AgentCo
     form.setFieldValue("input", value);
   };
   const activeConversation = conversations.find((conversation) => conversation.id === activeId);
+  const share = useAgentShare({ eveSessionId: activeId, messages: agent.messages });
   return {
     input,
     setInput,
@@ -171,6 +173,7 @@ export function useAgentConversation(initialQuestion?: string, initial?: AgentCo
     streaming,
     error: agent.error,
     title: activeConversation?.title ?? conversationTitle(agent.messages),
+    share,
     history: {
       conversations,
       groups: groupAgentConversations(conversations),

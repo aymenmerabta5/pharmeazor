@@ -33,4 +33,6 @@ The integrated process exposes browser traffic through the Next.js origin. If Ev
 - `/eve/` for health, sessions, streams, tools, channels, and subagents
 - `/.well-known/workflow/` for Workflow callbacks
 
+App-root custom channel routes also need the Eve origin: Next rewrites only `/eve/v1/*`, so the server-side conversation-fork route at `/internal/conversation-forks` posts to `EVE_NEXT_PRODUCTION_ORIGIN` itself. `bun run dev` and `bun run start:production` set that variable; when it is absent, the fork returns a 503 instead of sending a root path to the Next.js origin.
+
 Set the model provider credential on non-Vercel hosts: `GROQ_API_KEY` for the generated `openai/gpt-oss-120b` model, or `AI_GATEWAY_API_KEY` when the agent uses an AI Gateway string model ID. Replace the generated placeholders through the host secret manager. `bun run dev` loads the repository-root `.env.local` with `--env-file`; workspace scripts that start Eve directly must do the same.

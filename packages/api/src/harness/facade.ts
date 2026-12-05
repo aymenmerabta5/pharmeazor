@@ -1,11 +1,19 @@
 // @allow-long 370: authenticated Eve proxy keeps admission, bounded requests, ownership claims, and streaming in one security boundary
 import "server-only";
-import { Buffer } from "node:buffer";
-import { isAdminRole } from "@repo/auth/roles";
 import { agentAdmissionPort } from "./admission-adapter";
 import { reconcileExpiredEveAdmissions } from "./admission-reconcile";
 import { agentSessionOwnershipPort } from "./ownership-adapter";
 import { resolveAuthenticatedEveActor, type AuthenticatedEveActor } from "./actor";
+import {
+  asOwnershipActor,
+  admissionDeniedResponse,
+  bestEffortEnd,
+  configuredInternalSecret,
+  forwardedPrincipal,
+  privateResponse,
+  safeUpstreamOrigin,
+  upstreamHeaders,
+} from "./upstream";
 import {
   MAX_EVE_JSON_BYTES,
   classifyEveFacadeRequest,
@@ -17,11 +25,8 @@ import {
   isPaidAgentOperation,
   isValidEveSessionId,
   type AgentAdmissionDecision,
-  type AgentSessionActor,
 } from "@repo/services/harness";
-import type { AgentQuotaWindow } from "@repo/contracts";
 
-const PROXY_USERNAME = "ghostinit-web-proxy";
 const FORWARDED_RESPONSE_HEADERS = [
   "cache-control",
   "content-type",
@@ -40,125 +45,6 @@ type BodyResult =
 
 function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function privateResponse(status: number, code: string, message: string): Response {
-  return Response.json(
-    { ok: false, code, error: message },
-    {
-      status,
-      headers: {
-        "Cache-Control": "private, no-store",
-        Pragma: "no-cache",
-        Vary: "Cookie, Origin",
-      },
-    },
-  );
-}
-
-function quotaWindowLabel(window: AgentQuotaWindow): string {
-  switch (window) {
-    case "fiveHours":
-      return "5-hour";
-    case "weekly":
-      return "weekly";
-    case "monthly":
-      return "monthly";
-  }
-}
-
-function admissionDeniedResponse(
-  decision: Exclude<AgentAdmissionDecision, { readonly ok: true }>,
-): Response {
-  const response =
-    decision.code === "EVE_ENTITLEMENT_UNSUPPORTED"
-      ? privateResponse(
-          501,
-          "eve_entitlement_unsupported",
-          "Eve requires an application entitlement provider.",
-        )
-      : decision.code === "EVE_ENTITLEMENT_REQUIRED"
-        ? privateResponse(402, "eve_entitlement_required", "An active plan is required to use Eve.")
-        : decision.code === "EVE_QUOTA_EXCEEDED"
-          ? privateResponse(
-              429,
-              "eve_quota_exceeded",
-              decision.window
-                ? `The ${quotaWindowLabel(decision.window)} assistant limit for this plan was reached.`
-                : "The assistant usage limit for this plan was reached.",
-            )
-          : decision.code === "EVE_RATE_LIMITED"
-            ? privateResponse(429, "eve_rate_limited", "Too many Eve operations were requested.")
-            : privateResponse(
-                429,
-                "eve_concurrency_limited",
-                "Another Eve operation is still active.",
-              );
-  if (decision.retryAfterSeconds !== undefined) {
-    response.headers.set("Retry-After", String(decision.retryAfterSeconds));
-  }
-  return response;
-}
-
-function configuredInternalSecret(): string | null {
-  const value = process.env.EVE_INTERNAL_AUTH_SECRET?.trim();
-  return value && value.length >= 32 && !value.startsWith("REPLACE_WITH") ? value : null;
-}
-
-function safeUpstreamOrigin(): string | null {
-  const configured =
-    process.env.EVE_NEXT_PRODUCTION_ORIGIN?.trim() || process.env.BETTER_AUTH_URL?.trim();
-  if (!configured) return null;
-  try {
-    const value = new URL(configured);
-    const loopback =
-      value.hostname === "localhost" ||
-      value.hostname === "127.0.0.1" ||
-      value.hostname === "[::1]";
-    if (
-      value.username ||
-      value.password ||
-      value.search ||
-      value.hash ||
-      (value.protocol !== "https:" && !(value.protocol === "http:" && loopback))
-    ) {
-      return null;
-    }
-    return value.origin;
-  } catch {
-    return null;
-  }
-}
-
-function asOwnershipActor(actor: AuthenticatedEveActor): AgentSessionActor {
-  return {
-    authSessionId: actor.authSessionId,
-    emailVerified: actor.emailVerified,
-    isAdmin: isAdminRole(actor.role),
-    organizationId: actor.organizationId,
-    teamId: actor.teamId,
-    userId: actor.userId,
-  };
-}
-
-function forwardedPrincipal(
-  actor: AuthenticatedEveActor,
-  issuer: string,
-  admissionLeaseId?: string,
-) {
-  return {
-    attributes: {
-      email: actor.email,
-      role: actor.role,
-      ...(actor.organizationId ? { organizationId: actor.organizationId } : {}),
-      ...(actor.teamId ? { teamId: actor.teamId } : {}),
-      ...(admissionLeaseId ? { eveAdmissionLeaseId: admissionLeaseId } : {}),
-    },
-    authenticator: "better-auth",
-    issuer,
-    principalId: actor.userId,
-    principalType: "user",
-  } as const;
 }
 
 async function readBoundedJson(request: Request): Promise<BodyResult> {
@@ -234,15 +120,6 @@ async function readBoundedJson(request: Request): Promise<BodyResult> {
   }
 }
 
-function upstreamHeaders(secret: string): Headers {
-  const headers = new Headers({
-    Accept: "application/json, application/x-ndjson",
-    Authorization: "Basic " + Buffer.from(PROXY_USERNAME + ":" + secret, "utf8").toString("base64"),
-    "Content-Type": "application/json",
-  });
-  return headers;
-}
-
 function browserResponse(upstream: Response, body?: BodyInit | null): Response {
   const headers = new Headers();
   for (const name of FORWARDED_RESPONSE_HEADERS) {
@@ -277,22 +154,6 @@ async function dispatchUpstream(
     });
   } catch {
     return privateResponse(502, "eve_unavailable", "The Eve service is unavailable.");
-  }
-}
-
-async function bestEffortEnd(sessionId: string, origin: string, secret: string): Promise<void> {
-  if (!isValidEveSessionId(sessionId)) return;
-  try {
-    await fetch(new URL("/eve/v1/session/" + encodeURIComponent(sessionId) + "/end", origin), {
-      method: "POST",
-      headers: upstreamHeaders(secret),
-      body: JSON.stringify({ reason: "ownership_claim_failed" }),
-      cache: "no-store",
-      redirect: "manual",
-    });
-  } catch {
-    // The session id is never returned when cleanup fails; an operator can
-    // reconcile the orphan from server-side audit logs.
   }
 }
 

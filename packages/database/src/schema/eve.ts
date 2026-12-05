@@ -1,4 +1,13 @@
-import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { organizations, teams, users } from "./auth";
 
 export const eveAgentSessions = pgTable(
@@ -27,6 +36,60 @@ export const eveAgentSessions = pgTable(
     index("eve_agent_sessions_auth_session_idx").on(table.createdByAuthSessionId),
     index("eve_agent_sessions_retired_idx").on(table.retiredAt),
     index("eve_agent_sessions_user_updated_idx").on(table.userId, table.updatedAt),
+  ],
+);
+
+/**
+ * One entry of a public conversation snapshot.
+ *
+ * Shares store plain text only: Eve history seeding accepts user and assistant
+ * turns with text, and a shared page must never render files, reasoning, or
+ * tool payloads that belong to the owner's private transcript.
+ */
+export interface ConversationShareEntry {
+  readonly id: string;
+  readonly role: "user" | "assistant";
+  readonly text: string;
+}
+
+/**
+ * A public, read-only snapshot of one owned conversation.
+ *
+ * The snapshot is written when the owner shares and never changes afterwards,
+ * so editing the conversation cannot silently change a link someone else
+ * already holds. Revoking a link stamps `revokedAt`; the row stays for audit.
+ */
+export const agentConversationShares = pgTable(
+  "agent_conversation_shares",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The unguessable path segment in `/share/<token>`. */
+    token: text("token").notNull(),
+    eveSessionId: text("eve_session_id")
+      .notNull()
+      .references(() => eveAgentSessions.eveSessionId, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id").references(() => organizations.id, {
+      onDelete: "cascade",
+    }),
+    teamId: text("team_id").references(() => teams.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    transcript: jsonb("transcript").$type<readonly ConversationShareEntry[]>().notNull(),
+    /** Hash of the transcript, so an unchanged re-share reuses its link. */
+    contentHash: text("content_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("agent_conversation_shares_token_unique").on(table.token),
+    index("agent_conversation_shares_owner_idx").on(
+      table.userId,
+      table.organizationId,
+      table.teamId,
+    ),
+    index("agent_conversation_shares_session_idx").on(table.eveSessionId, table.createdAt),
   ],
 );
 

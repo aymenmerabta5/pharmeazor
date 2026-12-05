@@ -9,8 +9,11 @@ import { AgentAccountBar } from "./agent-account-bar";
 import { AgentConversation } from "./agent-conversation";
 import { AgentEmpty } from "./agent-empty";
 import { AgentPlanError } from "./agent-plan-error";
+import { AgentShareBar } from "./agent-share-bar";
+import { AgentShareDialog } from "./agent-share-dialog";
 import { AgentSkeleton } from "./agent-skeleton";
 import { AgentUpgrade } from "./agent-upgrade";
+import type { AgentShare } from "../use-agent-share";
 import type { NamespaceTranslate } from "@/lib/i18n";
 
 export interface AgentAccount {
@@ -36,6 +39,7 @@ export interface AgentViewProps {
   composer: React.ReactNode;
   scrollRef: React.RefObject<ScrollView | null>;
   onSuggestion: (question: string) => void;
+  share: AgentShare;
   t: NamespaceTranslate<"agent">;
 }
 
@@ -55,6 +59,7 @@ export function AgentView({
   composer,
   scrollRef,
   onSuggestion,
+  share,
   t,
 }: AgentViewProps): React.JSX.Element {
   if (isPending || (isAuthenticated && planPending)) return <AgentSkeleton />;
@@ -87,6 +92,7 @@ export function AgentView({
         onManagePlan={onManagePlan}
         t={t}
       />
+      <AgentShareBar share={share} t={t} />
       {planError ? (
         <AgentPlanError onRetry={onRetryPlan} t={t} />
       ) : !subscribed ? (
@@ -105,6 +111,7 @@ export function AgentView({
       {subscribed ? (
         <View className="border-t border-border bg-background px-3 pb-2 pt-2">{composer}</View>
       ) : null}
+      <AgentShareDialog share={share} t={t} />
     </View>
   );
 }

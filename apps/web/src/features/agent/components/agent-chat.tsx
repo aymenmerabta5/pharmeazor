@@ -1,6 +1,6 @@
 "use client";
 import type * as React from "react";
-import { Plus } from "lucide-react";
+import { Plus, Share2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +18,7 @@ import { conversationDisplayText, messageText, messageTrace } from "../model";
 import { AgentBrandMark } from "./agent-brand-mark";
 import { AgentComposer } from "./agent-composer";
 import { AgentDropZone } from "./agent-drop-zone";
+import { AgentShareDialog } from "./agent-share-dialog";
 import { AgentTurn } from "./agent-turn";
 import { AgentUserMessage } from "./agent-user-message";
 
@@ -42,16 +43,33 @@ export function AgentChat({
               {conversation.title ?? t("conversationTitle")}
             </h1>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-9 rounded-lg lg:hidden"
-            aria-label={t("newQuestion")}
-            onClick={conversation.newChat}
-          >
-            <Plus className="size-4" aria-hidden />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 gap-2 rounded-lg"
+              disabled={!conversation.share.canShare}
+              aria-busy={conversation.share.sharing}
+              aria-label={conversation.share.sharing ? t("sharing") : t("share")}
+              onClick={() => void conversation.share.share()}
+            >
+              <Share2 className="size-4" aria-hidden />
+              <span className="hidden sm:inline">
+                {conversation.share.sharing ? t("sharing") : t("share")}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-9 rounded-lg lg:hidden"
+              aria-label={t("newQuestion")}
+              onClick={conversation.newChat}
+            >
+              <Plus className="size-4" aria-hidden />
+            </Button>
+          </div>
         </header>
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="min-h-0 flex-1">
@@ -122,6 +140,7 @@ export function AgentChat({
           {t("homeDisclaimer")}
         </p>
       </AgentDropZone>
+      <AgentShareDialog share={conversation.share} />
     </section>
   );
 }

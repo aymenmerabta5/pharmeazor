@@ -46,6 +46,54 @@ export type ConversationEvent =
   | { kind: "user"; id: number; text: string }
   | { kind: "assistant"; id: number; text: string; trace: readonly AgentTraceStep[] };
 
+export interface AgentShareTranscriptEntry {
+  readonly role: "user" | "assistant";
+  readonly text: string;
+}
+
+/** A public snapshot link owned by the signed-in account. */
+export interface AgentShareSummary {
+  readonly id: string;
+  readonly token: string;
+  readonly url: string;
+  readonly title: string;
+  readonly eveSessionId: string;
+  readonly createdAt: string;
+}
+
+const SHARE_MAX_ENTRIES = 60;
+const SHARE_MAX_ENTRY_CHARS = 8_000;
+const SHARE_MAX_TOTAL_CHARS = 100_000;
+
+/**
+ * The projection a share stores: text a reader already sees, nothing else.
+ *
+ * Tool payloads, attachments and reasoning traces stay in the private
+ * transcript. The newest exchange wins when the conversation is longer than the
+ * cap, because that is the context a fork needs.
+ */
+export function shareTranscript(messages: readonly ChatMessage[]): AgentShareTranscriptEntry[] {
+  const entries: AgentShareTranscriptEntry[] = [];
+  for (const message of messages) {
+    const text = message.text.trim();
+    if (!text) continue;
+    entries.push({
+      role: message.role,
+      text:
+        text.length > SHARE_MAX_ENTRY_CHARS
+          ? `${text.slice(0, SHARE_MAX_ENTRY_CHARS - 1).trimEnd()}…`
+          : text,
+    });
+  }
+  const recent = entries.slice(-SHARE_MAX_ENTRIES);
+  let total = recent.reduce((sum, entry) => sum + entry.text.length, 0);
+  while (recent.length > 1 && total > SHARE_MAX_TOTAL_CHARS) {
+    total -= recent[0]?.text.length ?? 0;
+    recent.shift();
+  }
+  return recent;
+}
+
 const PLAN_TIER_NAMES: Readonly<Record<string, string>> = {
   basic: "Basic",
   standard: "Standard",

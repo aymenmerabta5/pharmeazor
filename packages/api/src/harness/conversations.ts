@@ -21,7 +21,7 @@ export interface AgentConversationSummary {
   readonly updatedAt: string;
 }
 
-function ownerCondition(owner: AgentConversationOwner): SQL {
+export function agentConversationOwnerCondition(owner: AgentConversationOwner): SQL {
   return and(
     eq(eveAgentSessions.userId, owner.userId),
     owner.organizationId === null
@@ -67,7 +67,7 @@ export async function listAgentConversations(
     .from(eveAgentSessions)
     .where(
       and(
-        ownerCondition(owner),
+        agentConversationOwnerCondition(owner),
         isNull(eveAgentSessions.retiredAt),
         isNotNull(eveAgentSessions.title),
       ),
@@ -98,7 +98,7 @@ async function findAgentConversationRow(
     .where(
       and(
         eq(eveAgentSessions.eveSessionId, eveSessionId),
-        ownerCondition(owner),
+        agentConversationOwnerCondition(owner),
         isNull(eveAgentSessions.retiredAt),
       ),
     )
@@ -146,7 +146,41 @@ export async function ensureAgentConversationTitle(input: {
     .where(
       and(
         eq(eveAgentSessions.eveSessionId, input.eveSessionId),
-        ownerCondition(input.owner),
+        agentConversationOwnerCondition(input.owner),
+        isNull(eveAgentSessions.title),
+        isNull(eveAgentSessions.retiredAt),
+      ),
+    )
+    .returning({
+      eveSessionId: eveAgentSessions.eveSessionId,
+      title: eveAgentSessions.title,
+      updatedAt: eveAgentSessions.updatedAt,
+    });
+  return updated[0] ? toSummary(updated[0]) : getAgentConversation(input.owner, input.eveSessionId);
+}
+
+/**
+ * Stores a usable label immediately, without a model call.
+ *
+ * A forked conversation starts with messages but no first turn of its own, and
+ * the history list only shows titled rows. The prompt the visitor typed to
+ * fork becomes the fallback title; the existing title workflow still replaces
+ * it later only if this write did not happen first.
+ */
+export async function ensureAgentConversationFallbackTitle(input: {
+  readonly owner: AgentConversationOwner;
+  readonly eveSessionId: string;
+  readonly prompt: string;
+}): Promise<AgentConversationSummary | null> {
+  const prompt = input.prompt.trim().slice(0, MAX_PROMPT_CHARS);
+  const title = fallbackConversationTitle(prompt);
+  const updated = await db
+    .update(eveAgentSessions)
+    .set({ title, updatedAt: new Date() })
+    .where(
+      and(
+        eq(eveAgentSessions.eveSessionId, input.eveSessionId),
+        agentConversationOwnerCondition(input.owner),
         isNull(eveAgentSessions.title),
         isNull(eveAgentSessions.retiredAt),
       ),
