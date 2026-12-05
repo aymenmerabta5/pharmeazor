@@ -80,5 +80,8 @@ target runs the agent beside a Docker daemon. The prepared template records the
 choice, so a session always resumes on the provider that created it.
 
 A Docker sandbox needs a reachable Linux Docker daemon when `eve build`
-prepares the template and when a session opens its container. See
-`docs/EVE_SELF_HOSTING.md` for the deployment contract.
+prepares the template and when a session opens its container. A CI-built image
+packages the prepared templates under `apps/harness/sandbox-images`; the CD
+workflow loads them into the production daemon before startup because eve never
+rebuilds a missing template at runtime. See `docs/EVE_SELF_HOSTING.md` for the
+deployment contract.

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,6 +23,9 @@ env:
   # The Postgres image the application expects. Both the server patch and the
   # pgvector extension build are pinned in docker/postgres/Dockerfile.
   POSTGRES_IMAGE: pharmeazor/postgres-pgvector:18.7-0.8.7
+  # Caddy is the production edge. Pin the same digest used by
+  # compose.production.yml so the config check runs against the deployed image.
+  CADDY_IMAGE: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 
 jobs:
   # ---------------------------------------------------------------------
@@ -258,14 +262,21 @@ jobs:
         run: docker rm --force ci-postgres
 
   # ---------------------------------------------------------------------
-  # Stage 7 — containers. Validates the Compose contract, the production
-  # dependency graph, and the web runtime boundary, and builds the
-  # application image when the host can reach a Docker daemon.
+  # Stage 7 — containers. Validates both Compose files and the Caddyfile,
+  # checks the production dependency graph and the web runtime boundary, builds
+  # the application image, and publishes it to GitHub Container Registry on
+  # main. The CD workflow consumes that immutable image.
   # ---------------------------------------------------------------------
   containers:
     name: Containers
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      # Publishing the deployable image on main is the handoff to the CD
+      # workflow. The publish step is main-only; fork pull requests receive a
+      # read-only token from GitHub.
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -277,12 +288,28 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Validate the development Compose contract
         run: docker compose --env-file .env.example config --quiet
-      - name: Prepare the build environment
-        # The production Compose file injects .env.local, so it has to exist
-        # before that contract can be validated.
-        run: bun scripts/prepare-ci-env.mjs
       - name: Validate the production Compose contract
-        run: docker compose --env-file .env.example -f compose.production.yml config --quiet
+        # The app service mounts .env.example as its runtime env for this check;
+        # no local secret file is needed to validate interpolation.
+        run: APP_ENV_FILE=.env.example docker compose --env-file .env.example -f compose.production.yml config --quiet
+      - name: Validate the Caddyfile
+        run: |
+          docker run --rm \
+            --env APP_DOMAIN=:80 \
+            --env ACME_EMAIL=admin@example.com \
+            --volume "$PWD/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            "$CADDY_IMAGE" \
+            validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Prepare the CI build environment
+        run: bun scripts/prepare-ci-env.mjs
+      - name: Apply the production build environment
+        # Next.js inlines NEXT_PUBLIC_* values at build time. The secret carries
+        # only the production build-time values; server credentials stay in the
+        # runtime secret store and are never copied into the image.
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          ENV_OVERRIDES: ${{ secrets.PRODUCTION_BUILD_ENV }}
+        run: bun scripts/apply-env-overrides.mjs
       - name: Build the application artifacts
         # The agent sandbox prepares its template against the Docker daemon,
         # and the daemon binds the project path of the machine that runs the
@@ -290,7 +317,11 @@ jobs:
         # and the image assembles the artifacts it produced.
         run: bun --env-file=.env.local scripts/build-deployment.mjs
       - name: Build the application image
-        run: docker build --tag pharmeazor:ci .
+        run: |
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            --tag pharmeazor:ci .
       - name: Validate the production dependency graph
         run: |
           # The image installs the production graph from the frozen lock into a
@@ -316,3 +347,20 @@ jobs:
         # This asserts against the pruned production graph, so it runs after
         # the production install, exactly as the image build does.
         run: bun scripts/assert-web-runtime-boundary.mjs
+      - name: Publish the production image to GitHub Container Registry
+        # The CD workflow pulls this exact SHA on the production Docker host.
+        # The image is built here because Eve's sandbox preparation needs a
+        # Docker daemon and the prebuilt application artifacts. The publish
+        # step runs only on main; pull requests never push an image.
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          IMAGE_NAME: ghcr.io/${{ github.repository }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image_name="$(echo "$IMAGE_NAME" | tr '[:upper:]' '[:lower:]')"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          docker tag pharmeazor:ci "$image_name:${GITHUB_SHA}"
+          docker tag pharmeazor:ci "$image_name:latest"
+          docker push "$image_name:${GITHUB_SHA}"
+          docker push "$image_name:latest"

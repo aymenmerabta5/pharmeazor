@@ -1,0 +1,175 @@
+name: CD
+
+# CI builds the deployable image and publishes it to GitHub Container Registry.
+# This workflow runs after CI succeeds on main, syncs the production Compose
+# contract to the Docker host, and recreates the stack from the immutable image
+# for that commit. The host never builds the image.
+#
+# The image is built in CI rather than on the production host because Eve
+# prepares its Docker sandbox template during `eve build`; that step needs a
+# reachable Docker daemon and the prebuilt artifacts. The production host only
+# pulls and runs the image.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Existing GHCR tag to deploy (defaults to the selected commit)"
+        required: false
+        type: string
+      compose_ref:
+        description: "Commit that provides the Compose contract (defaults to the selected branch)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Never run two production deploys at once.
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy the production Compose stack
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_sha == github.sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Deploy the exact commit CI validated. A manual rollback can pass
+          # the matching `compose_ref` so the Compose contract and image agree.
+          ref: ${{ github.event.inputs.compose_ref || github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Resolve the production image
+        id: image
+        env:
+          IMAGE_TAG: ${{ github.event.inputs.image_tag }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          revision="${IMAGE_TAG:-${HEAD_SHA:-$GITHUB_SHA}}"
+          if [[ ! "$revision" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]]; then
+            echo "::error::Invalid image tag: $revision"
+            exit 1
+          fi
+          echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}:${revision}" >> "$GITHUB_OUTPUT"
+      - name: Check deployment configuration
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          missing=0
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_PATH GHCR_READ_TOKEN PRODUCTION_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is required in the production environment."
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Install the deploy key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+      - name: Sync the production Compose contract
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          ssh_opts=(-i "$HOME/.ssh/id_ed25519" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH/docker/caddy'"
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/compose.production.yml'" < compose.production.yml
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/docker/caddy/Caddyfile'" < docker/caddy/Caddyfile
+      - name: Log in to GitHub Container Registry on the host
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          # The token owner must match the login name. Default to the repository
+          # owner and override with GHCR_USERNAME when a bot owns the token.
+          GHCR_USER: ${{ vars.GHCR_USERNAME || github.repository_owner }}
+        run: |
+          ssh_opts=(-i "$HOME/.ssh/id_ed25519" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
+          printf '%s' "$GHCR_READ_TOKEN" | ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+      - name: Deploy the image
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          ssh_opts=(-i "$HOME/.ssh/id_ed25519" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
+          remote_env="APP_IMAGE=$(printf '%q' "$IMAGE_REF") DEPLOY_PATH=$(printf '%q' "$DEPLOY_PATH")"
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "$remote_env bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          if [ ! -f .env.production ]; then
+            echo "The runtime environment file $DEPLOY_PATH/.env.production is missing." >&2
+            exit 1
+          fi
+          export APP_ENV_FILE=.env.production
+          docker compose --env-file .env.production -f compose.production.yml config --quiet
+          docker compose --env-file .env.production -f compose.production.yml pull app
+          # Eve prepares its sandbox template on the build daemon and never
+          # rebuilds it at runtime. Load the packaged template into this host's
+          # daemon before the application starts.
+          docker run --rm \
+            --network none \
+            --group-add "$(stat -c %g /var/run/docker.sock)" \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            --entrypoint bun \
+            "$APP_IMAGE" scripts/load-sandbox-images.mjs
+          docker compose --env-file .env.production -f compose.production.yml up -d --no-build --remove-orphans
+          docker compose --env-file .env.production -f compose.production.yml restart caddy
+          REMOTE
+      - name: Verify the public edge
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          if [ -z "$PRODUCTION_URL" ]; then
+            echo "::error::PRODUCTION_URL is required in the production environment."
+            exit 1
+          fi
+          PRODUCTION_URL="${PRODUCTION_URL%/}"
+          for attempt in $(seq 1 30); do
+            if curl -fsS "$PRODUCTION_URL/api/health" >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          curl -fsS "$PRODUCTION_URL/api/health"
+      - name: Report the deployed status
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+        run: |
+          ssh_opts=(-i "$HOME/.ssh/id_ed25519" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '$DEPLOY_PATH' && APP_ENV_FILE=.env.production docker compose --env-file .env.production -f compose.production.yml ps"

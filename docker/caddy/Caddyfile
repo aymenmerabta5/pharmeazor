@@ -1,0 +1,39 @@
+# Production edge for compose.production.yml.
+#
+# Caddy terminates TLS, redirects HTTP to HTTPS, and forwards every application
+# route (pages, oRPC, auth, webhooks, agent streams, workflow callbacks) to the
+# single web origin. The Eve harness stays private inside the application
+# supervisor and is reached through the web proxy at /api/agent/harness/v1/*.
+#
+# APP_DOMAIN is the public DNS name, for example `pharmeazor.example.com`.
+# Use `:80` for a plain-HTTP local smoke test, or `localhost` for Caddy's local
+# CA. Set ACME_EMAIL to a real address before issuing public certificates.
+{
+	email {$ACME_EMAIL:admin@example.com}
+	admin off
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# flush_interval -1 disables response buffering so agent SSE streams and
+	# long-running API responses reach the browser as they are produced.
+	reverse_proxy app:3000 {
+		flush_interval -1
+		health_uri /api/health
+		health_interval 30s
+		health_timeout 5s
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

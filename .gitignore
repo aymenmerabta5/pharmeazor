@@ -22,6 +22,7 @@ __pycache__/
 /apps/*/web-build/
 .turbo/
 .eve/
+/apps/harness/sandbox-images/
 /out/
 /apps/*/out/
 /installers/

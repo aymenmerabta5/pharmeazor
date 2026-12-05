@@ -20,3 +20,25 @@ After a failed install, source changes may already be applied. Inspect `.ghostin
 If `init` fails after attempting installation in an initially empty directory, it preserves the incomplete project and its recovery record. A dependency fix alone does not finish creation state or local secrets; resolve the cause, repeat the original `init` selections with `--force`, and follow any bootstrap instruction.
 
 - Browser Eve traffic must use `/api/agent/harness/v1/*`; raw `/eve/v1/*` routes accept only the generated server-side proxy credential, and every durable session operation is owner/tenant checked.
+
+## Deployment
+
+There are exactly two Compose files:
+
+- `docker-compose.yml` is the development infrastructure stack: Postgres 18.7
+  with pgvector, Neo4j 5.26.34 Community, Redis, and the Upstash-compatible REST
+  proxy.
+- `compose.production.yml` is the production application stack: the prebuilt
+  application image behind Caddy.
+
+CI builds the image where a Docker daemon is available and publishes it to
+GitHub Container Registry on `main`. The build packages the Docker sandbox
+templates that Eve prepared, because Eve never rebuilds a missing template at
+runtime. CD connects to the production Docker host over SSH, syncs the Compose
+contract, pulls the immutable commit image, loads the packaged sandbox
+templates into the host daemon, and recreates the stack. The production host
+must provide a Docker daemon for the agent sandbox, keep the loaded
+`eve-sandbox-template:*` images, and must not build the image itself.
+
+See [docs/DOCKER_DEPLOYMENT.md](docs/DOCKER_DEPLOYMENT.md) for the host setup,
+required GitHub secrets, first start, and rollback procedure.

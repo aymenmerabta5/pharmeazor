@@ -39,7 +39,7 @@ The generated `/api/pdf` route requires an authenticated session before it
 consumes the body. It accepts only bounded JSON, enforces depth/item/text and
 per-actor admission limits, caps rendered output, and returns generic internal
 errors. The generated admission counter is deliberately process-local: run one
-web replica (the Fly profile constrains this), keep Docker at one replica, or
+web replica (the production Compose profile constrains this), keep Docker at one replica, or
 replace it with a shared transactional admission adapter before scaling. The
 capability resolver rejects Vercel because a serverless fleet cannot enforce
 these limits globally. Do not replace the route with an unbounded

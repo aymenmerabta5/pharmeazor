@@ -30,6 +30,11 @@ RUN test -f apps/web/.next/BUILD_ID || { \
       echo "The Eve agent was not built." >&2; \
       echo "Run 'bun --env-file=.env.local scripts/build-deployment.mjs' before building the image." >&2; \
       exit 1; \
+    }; \
+    test -f apps/harness/sandbox-images/manifest.json || { \
+      echo "The Docker sandbox templates were not packaged." >&2; \
+      echo "Run 'bun --env-file=.env.local scripts/build-deployment.mjs' before building the image." >&2; \
+      exit 1; \
     }
 # Husky is a root development prepare hook. Remove only that hook so Bun can
 # still run trusted production dependency lifecycle scripts during the install.

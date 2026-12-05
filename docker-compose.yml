@@ -1,12 +1,16 @@
-# Complete local infrastructure for pharmeazor.
+# Development infrastructure for pharmeazor.
 #
 #   docker compose --env-file .env.local up -d --build
+#
+# This is the development Compose file. The only other Compose file is
+# `compose.production.yml`, which runs the application image behind Caddy.
+# There is deliberately no `docker-compose.override.yml` and no separate
+# `compose.dev.yml`: a second development file let the services drift, and the
+# pgvector build is not optional for this project.
 #
 # Everything the application needs to run locally lives here: Postgres 18.7
 # with pgvector 0.8.7, Neo4j 5.26.34 Community for the knowledge graph, Redis
 # 7.4.12, and the Upstash-compatible REST proxy the cache adapter talks to.
-# There is deliberately no `docker-compose.override.yml`: a second file let the
-# two drift, and the pgvector build is not optional for this project.
 #
 # `docker-compose.yml` is generator-owned. A `ghostinit sync` may rewrite it;
 # re-apply this file afterwards. The build stays reproducible because

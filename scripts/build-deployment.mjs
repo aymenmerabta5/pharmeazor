@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 
 const EXPECTED_BUN_VERSION = "1.4.5";
 const FRAMEWORK = "nextjs";
@@ -30,6 +31,13 @@ function run(args) {
 // topology needs the standalone agent artifact before the web build starts.
 if (HAS_HOSTED_EVE && (!process.env.VERCEL || FRAMEWORK === "tanstack-start")) {
   run(["x", "--no-install", "turbo", "run", "build", "--filter=" + EVE_PACKAGE_NAME]);
+
+  // A Docker sandbox template lives on the daemon that ran `eve build`. Package
+  // the prepared images immediately, before the web build touches the Eve
+  // output, so a CI-built image can load them on another host.
+  if (!process.env.VERCEL?.trim()) {
+    run([resolve(import.meta.dirname, "collect-sandbox-images.mjs")]);
+  }
 }
 
 // Deploying the web host must never package sibling Expo/Electron clients.
