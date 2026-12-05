@@ -524,6 +524,7 @@ MedicineGroup is two edges:
 `MedicineGroup -> MedicinalProduct -> {Substance, TherapeuticClass, DoseForm,
 Organization, Source}`. There is no forward edge out of those terminal labels.
 `MENTIONS` is now populated from approved text-span evidence; `HAS_ROUTE` is empty.
+`MENTIONS` is now populated from approved text-span evidence; `HAS_ROUTE` is empty.
 
 If the adapter traverses relationships undirected, longer paths become possible
 through shared hubs (source, class, holder, form), but most of them are
@@ -1086,6 +1087,7 @@ The 2026-12-05 publication promoted the approved run, covering:
 23,444 Evidence nodes
 38,032 HAS_EVIDENCE edges
 3,344 MENTIONS edges
+3,344 MENTIONS edges
 ```
 
 All imported entities, relationships, Evidence nodes and attachment edges carry
@@ -1121,8 +1123,17 @@ first user-facing request. The hybrid index is populated (7,245 chunks and
 1,596,326 lexical terms); lexical search is live, while dense query embedding
 still requires the external `RETRIEVAL_EMBEDDING_URL` service.
 
+After a large graph import, the first published-path read can be cold and
+exceed the 10 s client budget; later reads of the same path complete in about
+2 s. A demo should warm the graph with one bundle or probe query before the
+first user-facing request. The hybrid index is populated (7,245 chunks and
+1,596,326 lexical terms); lexical search is live, while dense query embedding
+still requires the external `RETRIEVAL_EMBEDDING_URL` service.
+
 ### Remaining live limits
 
+`MENTIONS` now has 3,344 published edges derived only from approved text-span
+evidence; no document-to-product mention edge is fabricated. Pharm'Net
 `MENTIONS` now has 3,344 published edges derived only from approved text-span
 evidence; no document-to-product mention edge is fabricated. Pharm'Net
 rows are absent, so the live graph has no Pharm'Net-only product fields. The
