@@ -262,6 +262,15 @@ writes `published/approved/promoted` on the run's entities, structural
 relationships, evidence nodes and attachment edges. It refuses a missing,
 changed or incomplete approval.
 
+The first reviewed subset is recorded in
+`tooling/retrieval-lab/eval/graph-population/approval.json`. It approves the
+registry-adjacent groups `product`, `organization`, `dose_form`, `route` and
+`therapeutic_class`, with five product metadata relationship kinds. It does
+not approve clinical, excipient or food/beverage groups. The 2026-12-05 import
+applied 1,746 entity nodes, 5,294 relationships, 23,444 `Evidence` nodes and
+38,032 `HAS_EVIDENCE` edges, all carrying the published lifecycle. `MENTIONS`
+remains zero because that producer is separate from this evidence attachment.
+
 Registry facts are not inferences and do not take that gate. Extracted mentions
 are inferences and do.
 

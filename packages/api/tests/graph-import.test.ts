@@ -211,6 +211,7 @@ async function fixture(): Promise<{
 
 class FakeNeo4jClient implements Neo4jClient {
   readonly statements: Neo4jStatement[] = [];
+  readonly runs: Neo4jStatement[][] = [];
   private readonly entityCount: number;
   private readonly relationshipCount: number;
 
@@ -221,6 +222,7 @@ class FakeNeo4jClient implements Neo4jClient {
 
   async run(statements: readonly Neo4jStatement[]) {
     this.statements.push(...statements);
+    this.runs.push([...statements]);
     return statements.map(() => ({ columns: [], rows: [] }));
   }
 
@@ -313,6 +315,11 @@ describe("Neo4j graph population", () => {
     expect(fake.statements.some((entry) => entry.statement.includes("CREATE CONSTRAINT"))).toBe(
       true,
     );
+    // Neo4j rejects schema changes and writes in one transaction.
+    expect(fake.runs[0]?.every((entry) => entry.statement.includes("CREATE CONSTRAINT"))).toBe(
+      true,
+    );
+    expect(fake.runs[1]?.[0]?.statement).toContain("MERGE (r:ImportRun");
 
     const textEvidence = fake.statements.find((entry) =>
       entry.statement.includes("SET ev.kind = 'text_span'"),

@@ -302,12 +302,13 @@ in advance.
   `:Evidence` node and `HAS_EVIDENCE` edge. The new
   `retrieval:graph:publish` stage requires the exact approval hash recorded on
   the import run and promotes entities, structural relationships, evidence and
-  attachment edges to `published/approved/promoted`. The runtime reasoning
-  reader's live Cypher parameter names were also corrected, and the live reader
-  loaded 305 registry facts without a transport error. The current import
-  artifact is still `blocked_missing_approval`, so no Evidence node is written
-  to the live graph. Tests: `graph-import`, `publish-graph`,
-  `reasoning-graph-bundle`.
+  attachment edges to `published/approved/promoted`. The reviewed subset in
+  `tooling/retrieval-lab/eval/graph-population/approval.json` was applied:
+  1,746 entities, 5,294 relationships, 23,444 Evidence nodes and 38,032
+  `HAS_EVIDENCE` edges are live and published. The runtime reasoning reader's
+  live Cypher parameter names were also corrected; it loaded 309 facts and 30
+  text-evidence items for a dose-form question. Tests: `graph-import`,
+  `publish-graph`, `reasoning-graph-bundle`.
 
 ## 6. Pending work (NOT STARTED)
 
@@ -333,7 +334,7 @@ Each item begins only on project-owner approval:
   `retrieval:graph:apply` and `reasoning:scenarios:verify` pass against the
   recorded build identity. A clean checkout must regenerate them with the
   cleaning-lab pipeline, as documented in `docs/sources.md`.
-- `MENTIONS` population once the extraction/approval artifact is recorded; the
+- `MENTIONS` population remains separate from the approved evidence subset; the
   current live graph has 0 `MENTIONS` edges by design, so do not fabricate one.
 
 ## 7. Blocked work
@@ -729,8 +730,10 @@ Independent final audit (2026-12-04):
   `packages/api/src/adapters/retrieval/graph-reasoning.ts` and exercised
   against a live `kg-v1` Neo4j graph. The bundle reader supplies real build
   edge counts, a real registry chain and a real path; the live verifier
-  reaches V-01. `MENTIONS` and text-span evidence still lack a live source,
-  so those remain explicit limits rather than passing checks.
+  reaches V-01. The approved evidence subset now supplies live text-span
+  records (30 returned for the dose-form probe), but `MENTIONS` remains a
+  separate producer and the full R-08 span fields still need a reader/adapter
+  change before every text claim can be verified end to end.
 - The conclusion engine assigns only V-01, V-03, V-07, V-08, V-09 and
   V-11. V-02 needs the truncation contract (U-01), V-04/V-05 the
   ambiguity behaviour (U-02), V-06 the R-14 semantics, V-10 the

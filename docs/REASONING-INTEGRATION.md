@@ -97,10 +97,12 @@ every `:Evidence` node and `HAS_EVIDENCE` edge:
 - the reader still gates the attached published `GraphEntity`, so an
   unpublished attachment is never served.
 
-The text-span path remains fail-closed until an approved import is published
-and the registry manifest identity is configured. Registry-fact reasoning does
-not depend on attachment publication; text-span citations do. Do not present
-text-span provenance as verified before those two conditions hold. Person 1
-countersigned the earlier no-lifecycle behavior on 2026-12-04 and
-countersigned this 2026-12-05 change the same day
+The reviewed subset in
+`tooling/retrieval-lab/eval/graph-population/approval.json` is now imported and
+published: 1,746 entities, 5,294 relationships, 23,444 Evidence nodes and
+38,032 `HAS_EVIDENCE` edges. The live reader returns text-evidence facts for a
+matching question. Registry-fact reasoning still needs the independent registry
+manifest identity; it does not depend on attachment publication. Person 1
+countersigned the earlier no-lifecycle behavior on 2026-12-04 and countersigned
+this 2026-12-05 change the same day
 (`tooling/rules/REASONING-RULES.md` §5.1/§6).

@@ -87,11 +87,21 @@
     "graph": {
       "nodes": 3116,
       "edges": 12676,
+      "all_nodes": 28308,
+      "all_edges": 79446,
       "lifecycle_violations": 0,
       "documents": 343,
       "document_edges": {
         "PUBLISHED_BY": 343,
         "MENTIONS": 0
+      },
+      "approved_evidence": {
+        "approval": "tooling/retrieval-lab/eval/graph-population/approval.json",
+        "entities": 1746,
+        "relationships": 5294,
+        "evidence_nodes": 23444,
+        "has_evidence_edges": 38032,
+        "published": true
       }
     },
     "paths": [

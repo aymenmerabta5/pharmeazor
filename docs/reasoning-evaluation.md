@@ -1078,17 +1078,29 @@ bun run retrieval:graph:publish -- --run-id gimp_... --approval approval.json --
 
 The publisher requires the exact approval hash recorded on the import run and
 promotes the run's entities, structural relationships, evidence nodes and
-attachment edges to `published / approved / promoted`. Without a recorded
-approval it refuses; the current local artifact is still
-`blocked_missing_approval`, so no Evidence node or `HAS_EVIDENCE` edge is
-applied to the live graph. The live graph therefore still has 0 Evidence nodes,
-0 `HAS_EVIDENCE` edges and 0 `MENTIONS` edges. This is an honest limitation, not
-a missing field in the producer.
+attachment edges to `published / approved / promoted`. The reviewed subset is
+recorded in `tooling/retrieval-lab/eval/graph-population/approval.json` and
+covers the registry-adjacent groups `product`, `organization`, `dose_form`,
+`route` and `therapeutic_class`; clinical, excipient and food groups are not
+approved.
 
-The runtime reasoning reader was also exercised against the live registry graph
-after fixing its Cypher parameter names: it loaded 305 facts and returned the
-deterministic `insufficient_evidence` verdict in about 11 s. Text-span evidence
-remains empty until an approved population is published.
+The 2026-12-05 run applied and published:
+
+```text
+1,746 entity nodes
+5,294 structural relationships
+23,444 Evidence nodes
+38,032 HAS_EVIDENCE edges
+0 MENTIONS edges
+```
+
+All imported entities, relationships, Evidence nodes and attachment edges carry
+the `published / approved / promoted` lifecycle and `schemaVersion = kg-v1`.
+The live reasoning reader was exercised after fixing its Cypher parameter
+names: it loaded 309 facts and 30 text-evidence items for a dose-form question
+and returned `evidence_only` in about 11 s. The deterministic conclusion remains
+unavailable for that question because no registry claim was asserted; this is
+the expected abstention, not a transport failure.
 
 ### Latency and query budget
 

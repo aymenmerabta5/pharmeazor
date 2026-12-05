@@ -61,12 +61,17 @@ export async function importGraphPlan(options: GraphImportOptions): Promise<Grap
   let status: "completed" | "failed" = "completed";
   let error: string | null = null;
   try {
+    // Neo4j cannot mix schema modification and write queries in one HTTP
+    // transaction. Create the constraints first, then open the import run in a
+    // second transaction.
     await options.client.run([
       { statement: constraintStatement("graph_entity_id", "GraphEntity", "candidateClusterId") },
       { statement: constraintStatement("graph_source_id", "Source", "sourceId") },
       { statement: constraintStatement("graph_document_id", "Document", "documentId") },
       { statement: constraintStatement("graph_evidence_id", "Evidence", "evidenceId") },
       { statement: constraintStatement("graph_import_run_id", "ImportRun", "runId") },
+    ]);
+    await options.client.run([
       {
         statement: `MERGE (r:ImportRun {runId: $runId})
 SET r.planId = $planId, r.approvalSha256 = $approvalSha256,
@@ -228,7 +233,7 @@ async function importEntityBatch(
       parameters: { rows },
     });
   }
-  statements.push(...evidenceStatements(evidence, options.runId, importedAt));
+  statements.push(...evidenceStatements(evidence, options.runId, importedAt, options.batchSize));
   await options.client.run(statements);
 }
 
@@ -279,7 +284,7 @@ async function importRelationshipBatch(
       parameters: { rows },
     });
   }
-  statements.push(...evidenceStatements(evidence, options.runId, importedAt));
+  statements.push(...evidenceStatements(evidence, options.runId, importedAt, options.batchSize));
   await options.client.run(statements);
 }
 
@@ -306,6 +311,7 @@ function evidenceStatements(
   evidence: readonly EvidenceRow[],
   runId: string,
   importedAt: string,
+  batchSize = 500,
 ): Neo4jStatement[] {
   const textRows: Array<Record<string, unknown>> = [];
   const structuredRows: Array<Record<string, unknown>> = [];
@@ -359,22 +365,25 @@ function evidenceStatements(
     }
   }
   const statements: Neo4jStatement[] = [];
-  if (textRows.length > 0) {
-    statements.push({ statement: textEvidenceStatement(), parameters: { rows: textRows } });
-  }
-  if (structuredRows.length > 0) {
-    statements.push({
-      statement: structuredEvidenceStatement(),
-      parameters: { rows: structuredRows },
-    });
-  }
-  if (metadataRows.length > 0) {
-    statements.push({
-      statement: metadataEvidenceStatement(),
-      parameters: { rows: metadataRows },
-    });
-  }
+  const chunkSize = Math.max(1, Math.min(batchSize, 500));
+  pushEvidenceChunks(statements, textEvidenceStatement(), textRows, chunkSize);
+  pushEvidenceChunks(statements, structuredEvidenceStatement(), structuredRows, chunkSize);
+  pushEvidenceChunks(statements, metadataEvidenceStatement(), metadataRows, chunkSize);
   return statements;
+}
+
+function pushEvidenceChunks(
+  statements: Neo4jStatement[],
+  statement: string,
+  rows: readonly Record<string, unknown>[],
+  chunkSize: number,
+): void {
+  for (let index = 0; index < rows.length; index += chunkSize) {
+    statements.push({
+      statement,
+      parameters: { rows: rows.slice(index, index + chunkSize) },
+    });
+  }
 }
 
 async function validateImportedGraph(
