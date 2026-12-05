@@ -23,7 +23,10 @@ const TARGET = resolve(ROOT, ".env.local");
 const SOURCE = process.env.ENV_OVERRIDES ?? "";
 
 if (!SOURCE.trim()) {
-  throw new Error("ENV_OVERRIDES is required; refusing to build without production overrides");
+  throw new Error(
+    "ENV_OVERRIDES is required; set the PRODUCTION_BUILD_ENV repository secret " +
+      "(BETTER_AUTH_URL, NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_API_URL) before building on main",
+  );
 }
 if (!existsSync(TARGET)) {
   throw new Error(`Missing ${TARGET}; run bun scripts/prepare-ci-env.mjs first`);
