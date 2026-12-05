@@ -1,9 +1,10 @@
 # The retrieval gate's deterministic artifacts are committed so CI and reviewers
 # can replay and compare them. Everything else under runs/ — chat-model run
-# outputs, per-run reports, the exploratory arms report — stays on disk only.
+# outputs and per-run reports — stays on disk only.
 runs/*
 !runs/retrieval-baseline.json
 !runs/retrieval-metrics.json
+!runs/arms-report.md
 !runs/PROVISIONAL_BASELINES.json
 !runs/PROVISIONAL_BASELINES.md
 .cache/
