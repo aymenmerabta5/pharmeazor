@@ -334,10 +334,13 @@ Each item begins only on project-owner approval:
 - Person 3’s structured-output/citation contract, the LLM explanation of an
   assigned verdict, and the final two-reviewer scenario evaluation.
 - The offline `registry-graph.json` artifact and the graph builder's CSV inputs
-  are gitignored but present in the local workspace; `retrieval:graph:build`,
-  `retrieval:graph:apply` and `reasoning:scenarios:verify` pass against the
-  recorded build identity. A clean checkout must regenerate them with the
-  cleaning-lab pipeline, as documented in `docs/sources.md`.
+  are not committed. They are absent in this checkout — the manifest's
+  "present locally" note describes Person 2's machine — so
+  `retrieval:graph:build`, `retrieval:graph:apply` and
+  `reasoning:scenarios:verify` cannot run here until the artifacts are
+  regenerated with the cleaning-lab pipeline, as documented in
+  `docs/sources.md` (CHK-118, CHK-121, CHK-122). This is a data-availability
+  limit, not a defect in the rules work.
 - `MENTIONS` population is derived from approved published text spans; no
   mention is inferred from co-membership or added without evidence.
 
@@ -709,6 +712,16 @@ Independent final audit (2026-12-04):
 - Containers stage not run locally: it deletes `node_modules` across the
   repository and mutates `package.json`'s prepare hook — destructive on a
   development machine; its inputs are untouched by this workstream.
+- Corrected countersignature record (2026-12-05): the manifest was re-read,
+  the stale `awaiting_manual_review` wording was corrected, and Person 1
+  re-signed the record; fresh `packages/api` (228 pass / 1199 assertions)
+  and `packages/modules` (299 pass / 1470 assertions) runs, root
+  `oxfmt --check .`, `format:check` and `lint:all` pass (CHK-122).
+
+Remote CI run `47510587693` (commit `82a7795`, 2026-12-05) is 7/8 green.
+The only failure is the GHCR publish step (`error from registry: denied`);
+the image build, layer upload, dependency graph, runtime boundary, tests
+and build jobs pass. The package-access cause is recorded in §10.
 
 ## 10. Known limitations
 
@@ -774,11 +787,13 @@ Independent final audit (2026-12-04):
   `evidenceId`, `artifactId`, `quote` and `entityId`, so the R-08
   text-span fields (offsets and quote hash) cannot yet be verified from a
   live read; an adapter must select them first.
-- The candidate importer writes no lifecycle triple on
-  `:Evidence`/`HAS_EVIDENCE`, and `HAS_EVIDENCE` is not one of the nine
-  `kg-v1` edge types. The validator gates the attached `GraphEntity`,
-  matching the implemented reader, and records the gap as U-09; no
-  publication approval has been invented.
+- The candidate importer writes `unpublished/pending/quarantined` plus
+  `schemaVersion = kg-v1` on every `:Evidence` node and `HAS_EVIDENCE`
+  edge. The approval-gated `retrieval:graph:publish` step promotes an
+  approved run to `published/approved/promoted`; readers gate the
+  attachment lifecycle, and `HAS_EVIDENCE` is not one of the nine `kg-v1`
+  structural edge types. The validator still gates the attached
+  `GraphEntity`; no publication approval has been invented.
 - No adopted verdict exists for insufficient provenance beyond publication
   failure, so those issues report `verdict: null` (U-04) instead of a
   label.
@@ -788,12 +803,19 @@ Independent final audit (2026-12-04):
   `bunx --no-install oxfmt --write tooling/rules` after editing these
   documents, or the pushed CI fails (caught and repaired by the final
   audit, CHK-110).
-- The CI supply-chain stage currently fails on a pre-existing unreviewed
-  HIGH advisory (`dompurify:GHSA-hrxw-jjj6-2g2j`) in the committed
-  dependency graph. No workstream change caused it and none can clear it
-  without owner-approved dependency maintenance; `security:fix --dry-run`
-  currently errors before reporting a plan. Until the owner resolves it,
-  remote CI stays red at stage 1 regardless of this workspace's state.
+- The CI supply-chain stage was red at audit time on the pre-existing
+  `dompurify:GHSA-hrxw-jjj6-2g2j` HIGH advisory. The root
+  `dompurify@3.5.0` override and lock re-attestation cleared it;
+  `audit:lock` and `audit:dependencies` now pass, and the supply-chain job
+  is green in the current run. The remaining red job is the GHCR publish,
+  not the dependency audit.
+- The 2026-12-05 CI run `47510587693` is 7/8 green. The only failure is
+  `Publish the production image to GitHub Container Registry` with
+  `error from registry: denied`: the image builds and its layers upload,
+  but the manifest write is rejected. The package is public with no tagged
+  versions, and the stored git credential is a collaborator account rather
+  than the repository owner. This is a package-access/permission issue,
+  not a code or test defect.
 - Remote CI runs could not be observed at first (no `gh` CLI; the first
   API attempt failed), so CI verification was done by executing the
   workflow's stage commands locally; the GitHub API then became
@@ -809,10 +831,12 @@ Independent final audit (2026-12-04):
   to
   `C:\Users\SERVEUR\AppData\Local\Temp\opencode\{apps-eve,web-next}-backup-2026-12-04`
   and can be deleted once nothing else needs them.
-- The scenario IDs remain `real_source_derived_pending_live_verification` as a
-  review-status marker, even though `reasoning:scenarios:verify` now passes
-  against the live artifact; label promotion still requires the manual review
-  protocol (`manifest.json`).
+- The scenario rows remain `real_source_derived_pending_live_verification` as
+  a data-status marker, even though the labels are `approved_with_owner_override`
+  under Person 4's 2026-12-04 override. `reasoning:scenarios:verify` cannot
+  run in this checkout because the offline artifact is absent; scoring stays
+  disabled and the manual review protocol is still unsigned
+  (`manifest.json`).
 - The 2026-12-04 architecture analysis was a static source read. The same-day
   graph work added an executed live Neo4j check, an evidence-bundle check and a
   document-edge check; PostgreSQL was also queried for the document import.
