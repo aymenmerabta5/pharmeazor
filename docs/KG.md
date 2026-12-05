@@ -110,7 +110,10 @@ itself and not only on its endpoints.
 
 `MENTIONS` is declared for the extracted-mention producer. The registry build
 emits none: a register row says a product exists, not which document mentions
-it. Do not infer a mention from co-membership in a dossier.
+it. Do not infer a mention from co-membership in a dossier. The approved
+evidence publication stage derives `MENTIONS` only from a published
+`:Evidence` text span and its `FROM_DOCUMENT` link; it creates no mention
+without that evidence.
 
 ### Combination products
 
@@ -165,10 +168,12 @@ imported by `retrieval:import:documents`, produces 40 `MedicineGroup`, 2,095
 `TherapeuticClass`, 51 `DoseForm`, 343 `Document` and 8 `Source` nodes, plus
 2,360 `HAS_PRODUCT`, 2,698 `CONTAINS_SUBSTANCE`, 2,095 `HAS_DOSE_FORM`, 990
 `CLASSIFIED_AS`, 2,095 `AUTHORIZATION_HOLDER`, 2,095 `REGISTERED_IN` and 343
-`PUBLISHED_BY` edges. `HAS_ROUTE` and `MENTIONS` are zero. These numbers are
-reported by the build, not hardcoded in code — read `manifest.json` rather than
-trusting this paragraph. `retrieval:import:documents` writes document metadata
-only; it does not chunk or embed, and it does not fabricate `MENTIONS`.
+`PUBLISHED_BY` edges. `HAS_ROUTE` is zero in the registry projection; the
+approved evidence publication adds 3,344 published `MENTIONS` edges. These
+numbers are reported by the build and worker, not hardcoded in code - read
+`manifest.json` rather than trusting this paragraph. `retrieval:import:documents`
+writes document metadata only; it does not chunk or embed, and it does not
+fabricate `MENTIONS`.
 
 ## Retrieval integration
 
@@ -267,9 +272,10 @@ The first reviewed subset is recorded in
 registry-adjacent groups `product`, `organization`, `dose_form`, `route` and
 `therapeutic_class`, with five product metadata relationship kinds. It does
 not approve clinical, excipient or food/beverage groups. The 2026-12-05 import
-applied 1,746 entity nodes, 5,294 relationships, 23,444 `Evidence` nodes and
-38,032 `HAS_EVIDENCE` edges, all carrying the published lifecycle. `MENTIONS`
-remains zero because that producer is separate from this evidence attachment.
+applied 1,746 entity nodes, 5,294 relationships, 23,444 `Evidence` nodes,
+38,032 `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges, all carrying the
+published lifecycle. The `MENTIONS` edges are derived only from published
+text-span evidence and its document link.
 
 Registry facts are not inferences and do not take that gate. Extracted mentions
 are inferences and do.

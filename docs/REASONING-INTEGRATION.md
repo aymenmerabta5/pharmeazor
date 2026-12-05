@@ -99,10 +99,11 @@ every `:Evidence` node and `HAS_EVIDENCE` edge:
 
 The reviewed subset in
 `tooling/retrieval-lab/eval/graph-population/approval.json` is now imported and
-published: 1,746 entities, 5,294 relationships, 23,444 Evidence nodes and
-38,032 `HAS_EVIDENCE` edges. The live reader returns text-evidence facts for a
-matching question. Registry-fact reasoning still needs the independent registry
-manifest identity; it does not depend on attachment publication. Person 1
+published: 1,746 entities, 5,294 relationships, 23,444 Evidence nodes,
+38,032 `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges. The live reader returns
+text-evidence facts for a matching question. Registry-fact reasoning still
+needs the independent registry manifest identity; it does not depend on
+attachment publication. Person 1
 countersigned the earlier no-lifecycle behavior on 2026-12-04 and countersigned
 this 2026-12-05 change the same day
 (`tooling/rules/REASONING-RULES.md` §5.1/§6).

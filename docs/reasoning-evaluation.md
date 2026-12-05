@@ -514,7 +514,7 @@ Under the builder's directed edges, the longest simple forward path from a
 MedicineGroup is two edges:
 `MedicineGroup -> MedicinalProduct -> {Substance, TherapeuticClass, DoseForm,
 Organization, Source}`. There is no forward edge out of those terminal labels.
-`MENTIONS` is declared but unpopulated; `HAS_ROUTE` is empty.
+`MENTIONS` is now populated from approved text-span evidence; `HAS_ROUTE` is empty.
 
 If the adapter traverses relationships undirected, longer paths become possible
 through shared hubs (source, class, holder, form), but most of them are
@@ -995,9 +995,9 @@ and full scenario-pipeline integration are verified.
 - The local source-derived sample uses the nomenclature catalogue only; the full
   register may include Pharm'Net-derived fields. The live graph now carries 488
   clean document parts (343 document ids) and 343 `PUBLISHED_BY` edges.
-- `MENTIONS` is schema-defined but has 0 live edges because extracted mentions
-  require a recorded approval artifact. Do not treat the absence as a negative
-  fact about a document.
+- `MENTIONS` is populated from the approved text-span evidence subset; it is
+  never inferred from co-membership. A document with no approved text span
+  still has no mention edge, and that absence is not a negative fact.
 - The synthetic conflict and unpublished-edge fixtures are structured test
   inputs, but no reasoning component currently consumes them in executable
   scenario tests.
@@ -1091,7 +1091,7 @@ The 2026-12-05 run applied and published:
 5,294 structural relationships
 23,444 Evidence nodes
 38,032 HAS_EVIDENCE edges
-0 MENTIONS edges
+3,344 MENTIONS edges
 ```
 
 All imported entities, relationships, Evidence nodes and attachment edges carry
@@ -1120,10 +1120,17 @@ should pass an end id or cap `maxHops` at 2 unless a full four-hop search is the
 explicit task. One bounded transport retry handles a transient non-JSON response;
 deterministic Cypher errors are never retried.
 
+After a large graph import, the first published-path read can be cold and
+exceed the 10 s client budget; later reads of the same path complete in about
+2 s. A demo should warm the graph with one bundle or probe query before the
+first user-facing request. The hybrid index is populated (7,245 chunks and
+1,596,326 lexical terms); lexical search is live, while dense query embedding
+still requires the external `RETRIEVAL_EMBEDDING_URL` service.
+
 ### Remaining live limits
 
-`MENTIONS` remains unpopulated (0 edges) because extracted entity mentions are
-approval-gated; no document-to-product mention edge is fabricated. Pharm'Net
+`MENTIONS` now has 3,344 published edges derived only from approved text-span
+evidence; no document-to-product mention edge is fabricated. Pharm'Net
 rows are absent, so the live graph has no Pharm'Net-only product fields. The
 scenario verifier passes against the pinned artifact. The owner-approved labels
 remain outside aggregate scoring; RS-07's adapter behavior passes the mocked

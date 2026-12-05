@@ -93,7 +93,7 @@
       "documents": 343,
       "document_edges": {
         "PUBLISHED_BY": 343,
-        "MENTIONS": 0
+        "MENTIONS": 3344
       },
       "approved_evidence": {
         "approval": "tooling/retrieval-lab/eval/graph-population/approval.json",
@@ -101,7 +101,17 @@
         "relationships": 5294,
         "evidence_nodes": 23444,
         "has_evidence_edges": 38032,
+        "mentions": 3344,
         "published": true
+      },
+      "hybrid_index": {
+        "documents": 528,
+        "chunks": 7245,
+        "terms": 1596326,
+        "embedding_model": "BAAI/bge-m3",
+        "embedding_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+        "lexical_search": "live",
+        "dense_query_embedding": "requires RETRIEVAL_EMBEDDING_URL"
       }
     },
     "paths": [
