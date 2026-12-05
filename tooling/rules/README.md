@@ -714,8 +714,9 @@ Independent final audit (2026-12-04):
   development machine; its inputs are untouched by this workstream.
 - Corrected countersignature record (2026-12-05): the manifest was re-read,
   the stale `awaiting_manual_review` wording was corrected, and Person 1
-  re-signed the record; fresh `packages/api` (228 pass / 1199 assertions)
-  and `packages/modules` (299 pass / 1470 assertions) runs, root
+  re-signed the record; fresh `packages/api` (228 pass / 1202 assertions
+  on the rebased tree) and `packages/modules` (299 pass / 1470 assertions)
+  runs, root
   `oxfmt --check .`, `format:check` and `lint:all` pass (CHK-122).
 
 Remote CI run `47510587693` (commit `82a7795`, 2026-12-05) is 7/8 green.
