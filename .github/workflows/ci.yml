@@ -299,7 +299,7 @@ jobs:
             --env ACME_EMAIL=admin@example.com \
             --volume "$PWD/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             "$CADDY_IMAGE" \
-            validate --config /etc/caddy/Caddyfile --adapter caddyfile
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Prepare the CI build environment
         run: bun scripts/prepare-ci-env.mjs
       - name: Apply the production build environment
