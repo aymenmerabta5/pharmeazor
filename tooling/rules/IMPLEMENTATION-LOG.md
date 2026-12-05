@@ -17,6 +17,9 @@ README.md §1; every referenced check has its actual result recorded in
 | 2026-12-04 | 9     | Missing, incomplete and conflicting evidence detection         | TESTED      |
 | 2026-12-04 | 10    | Deterministic conclusions and verdict generation               | TESTED      |
 | 2026-12-04 | 11    | Independent final audit of the whole workstream                | VERIFIED    |
+| 2026-12-04 | 12    | Person 1 decisions on Q4, U-04 and U-09                        | VERIFIED    |
+| 2026-12-05 | 13    | Fresh Person 1 countersignature for the 2026-12-05 U-09 change | VERIFIED    |
+| 2026-12-05 | 14    | Corrected U-09 countersignature record                         | VERIFIED    |
 
 ## Entry 1 — repository inspection for the workspace location
 
@@ -483,10 +486,13 @@ implemented behaviour was re-verified against fresh runs:
 The decisions are recorded in `REASONING-RULES.md` §5/§5.1/§6, README §6/§7,
 `VALIDATION-REPORT.md` §6, `docs/reasoning-evaluation.md`, and the scenario
 manifest's `decision_record` (Q4 and U-09 now `accepted`;
-`signatures.person_1` recorded; `person_1_pending` removed). The manifest's
-scenario `status` stays `awaiting_manual_review` and scoring stays
-disabled: contract decisions are not scenario-label approval. Checks:
-CHK-115 to CHK-118.
+`signatures.person_1` recorded; `person_1_pending` removed). These contract
+decisions did not promote a scenario label, but the manifest is not
+`awaiting_manual_review`: it records `status: "manually_reviewed"`,
+`scoring: "disabled_by_owner_override"`, and `scenario_approval:
+"approved_with_owner_override"` for all 12 scenarios under Person 4's
+2026-12-04 owner override. Scoring stays disabled; the override waives
+Q3/Q5/Q8/Q10 rather than performing them. Checks: CHK-115 to CHK-118.
 
 ## Not started
 
@@ -534,6 +540,31 @@ is recorded in `REASONING-RULES.md` §5/§5.1/§6, README §6/§7,
 `VALIDATION-REPORT.md` §7, `docs/REASONING-INTEGRATION.md`,
 `docs/reasoning-evaluation.md`, and the scenario manifest's
 `decision_record` (superseding U-09 behavior, `amended_at` 2026-12-05,
-`person_2_u09_change` and `person_1_u09_change` signature dates). No
-scenario label was promoted: the manifest stays `awaiting_manual_review`
-with scoring disabled. Checks: CHK-119 to CHK-121.
+`person_2_u09_change` and `person_1_u09_change` signature dates). This
+countersignature did not itself promote a scenario label, but the manifest
+is not `awaiting_manual_review`: it records `status: "manually_reviewed"`,
+`scoring: "disabled_by_owner_override"`, and `scenario_approval:
+"approved_with_owner_override"` for all 12 scenarios under Person 4's
+2026-12-04 owner override. Scoring remains disabled. Checks: CHK-119 to
+CHK-121. The record was corrected and re-signed in Entry 14.
+
+## Entry 14 — corrected U-09 countersignature record (2026-12-05)
+
+A read-only audit of the rules work found that Entry 12, Entry 13,
+`REASONING-RULES.md` §6 and `VALIDATION-REPORT.md` §6/§7 misstated the
+scenario manifest as `awaiting_manual_review` and said no scenario label
+was promoted. The manifest actually records `status:
+"manually_reviewed"`, `scoring: "disabled_by_owner_override"`, and
+`scenario_approval: "approved_with_owner_override"`; all 12 scenarios
+(RS-01…RS-12) were approved under Person 4's 2026-12-04 owner override,
+recorded in commit `c326ba6` (`manifest.json:5-6`, `:192-236`, `:442`).
+
+No code or behavior changed. The U-09 behavior signature recorded in
+Entry 13 remains valid. Person 1 (adem) re-signed the corrected record on
+2026-12-05. The correction does not promote a scenario label and does not
+enable scoring; `scoring_contract.enabled` remains `false`. The owner
+override waives Q3/Q5/Q8/Q10 for label acceptance only; it does not
+perform those sign-offs, `person_3_pending` still lists Q3/Q5/Q8, and Q10
+remains outstanding in `open_questions` (`manifest.json:455`). The stale
+lifecycle, artifact and publisher statements found by the same audit are
+tracked separately and are not changed by this entry. Checks: CHK-122.

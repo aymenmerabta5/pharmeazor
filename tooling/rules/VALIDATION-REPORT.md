@@ -321,7 +321,8 @@ currently errors).
   owner decision) and root formatting on the owner's four benchmark
   artifacts. No failing test belongs to this workstream.
 - **Blocked:** the UNDEFINED register U-01…U-09; joint sign-offs; live
-  `kg-v1` verification; scenario promotion.
+  `kg-v1` verification; scenario promotion (superseded by the 2026-12-04
+  owner override; see §8).
 
 ## 6. Addendum — 2026-12-04 (Q4, U-04, U-09 decisions)
 
@@ -336,8 +337,13 @@ match basis and truncation; the conclusion engine abstains with
 `verdict: null` on insufficient evidence; the evidence validator gates the
 attached published `GraphEntity` and never fabricates attachment
 lifecycle. The register's remaining open items are U-03, U-05, U-06, U-07
-and the Person 3 agreements of U-08. No scenario label was promoted: the
-manifest stays `awaiting_manual_review` with scoring disabled.
+and the Person 3 agreements of U-08. These contract decisions did not
+promote a scenario label, but the manifest is not `awaiting_manual_review`:
+it records `status: "manually_reviewed"`, `scoring:
+"disabled_by_owner_override"`, and `scenario_approval:
+"approved_with_owner_override"` for all 12 scenarios under Person 4's
+2026-12-04 owner override. Scoring remains disabled; the override waives
+Q3/Q5/Q8/Q10 rather than performing those sign-offs.
 
 ## 7. Addendum — 2026-12-05 (fresh U-09 countersignature)
 
@@ -361,6 +367,31 @@ constant beside it (`graph-publication.ts` described
 was corrected to the implemented `unpublished/pending/quarantined`
 triple; no behavior changed. The earlier 2026-12-04 U-09 countersignature
 applied to the superseded no-lifecycle behavior and is kept as history.
-No scenario label was promoted: the manifest stays
-`awaiting_manual_review` with scoring disabled, and its `decision_record`
-now carries the superseding U-09 behavior with the fresh signature dates.
+This countersignature did not itself promote a scenario label, but the
+manifest is not `awaiting_manual_review`: it records
+`status: "manually_reviewed"`, `scoring: "disabled_by_owner_override"`,
+and `scenario_approval: "approved_with_owner_override"` for all 12
+scenarios under Person 4's 2026-12-04 owner override. Scoring remains
+disabled, and its `decision_record` carries the superseding U-09 behavior
+with the fresh signature dates. The earlier wording is corrected and
+re-signed in §8.
+
+## 8. Addendum — 2026-12-05 (corrected U-09 countersignature record)
+
+A read-only audit of the 2026-12-05 countersignature found that §6 and §7
+misstated the scenario manifest: they said no scenario label was promoted
+and the manifest stays `awaiting_manual_review`. The manifest actually
+records `status: "manually_reviewed"`, `scoring:
+"disabled_by_owner_override"`, and `scenario_approval:
+"approved_with_owner_override"`; all 12 scenarios (RS-01…RS-12) were
+approved under Person 4's 2026-12-04 owner override, recorded in commit
+`c326ba6` (`manifest.json:5-6`, `:192-236`, `:442`). The U-09 behavior
+countersignature itself is unchanged: the importer, publisher, reader
+gates and tests described in §7 remain as recorded.
+
+Person 1 (adem) re-signed the corrected record on 2026-12-05. The
+correction does not promote any scenario label and does not enable
+scoring; `scoring_contract.enabled` remains `false`. The owner override
+waives Q3/Q5/Q8/Q10 for label acceptance only; it does not perform those
+sign-offs, `person_3_pending` still lists Q3/Q5/Q8, and Q10 remains
+outstanding in `open_questions` (`manifest.json:455`).

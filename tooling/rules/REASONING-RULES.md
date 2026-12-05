@@ -226,8 +226,9 @@ retrieval code covers part of the rule).
 - **Evidence requirements:** per R-08.
 - **Source:** V-01 adopted definition (`docs/reasoning-evaluation.md:96`);
   Q1, Q2, Q3 adoptions (§6). The canonical one-hop and two-hop cases are
-  described by scenarios RS-01/RS-02, which remain candidates
-  (`manifest.json` `awaiting_manual_review`).
+  described by scenarios RS-01/RS-02, whose labels are
+  `approved_with_owner_override` under Person 4's 2026-12-04 override
+  (`manifest.json` `scenario_approval`); scoring remains disabled.
 - **Implementation status:** IMPLEMENTED and TESTED in
   `packages/modules/src/retrieval/reasoning/conclusion.ts`
   (`evaluateReasoningConclusion`). V-01 is assigned exactly when the
@@ -607,7 +608,7 @@ and its owner per `manifest.json` `open_questions`.
 | U-04 | Verdict/behaviour when evidence is insufficient in general (beyond V-03)                                                                  | scenario review (RS-12 candidate)                                | Decided by Person 1 on 2026-12-04 (§5.1): insufficiency is not a verdict. No insufficiency label is adopted; the engine abstains with `verdict: null` and retains the blocking reasons. The RS-12 scenario review itself stays under U-07                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | U-05 | Structured output schema ownership                                                                                                        | Q10 (Person 3 with Person 4)                                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | U-06 | Concrete reformulation/search budget numbers behind R-06                                                                                  | none recorded                                                    | `AGENTS.md:69` defines the rule, not the numbers. The graph-reader side is measured (32 queries targeted 4-hop, 60 unbounded 1–4-hop) and is not the generation-side budget.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol                      | `manifest.json` now records the live build, artifact hash and probe results; `reasoning:scenarios:verify` passes. Labels remain candidates because the review protocol is not signed off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol                      | `manifest.json` now records the live build, artifact hash and probe results; `reasoning:scenarios:verify` passes. Labels are `approved_with_owner_override` under Person 4's 2026-12-04 override; scoring remains disabled and the review protocol is still unsigned.                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | U-08 | Joint sign-offs on the adopted Q1/Q2/Q6/Q11 (with Person 2) and Q3/Q5/Q8 (with Person 3)                                                  | the named persons                                                | Recorded as Person 1 decisions on 2026-12-04 (§6)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | U-09 | Lifecycle status of `:Evidence` nodes and `HAS_EVIDENCE` edges                                                                            | joint review (Person 2 with Person 1), owner-directed 2026-12-05 | The importer writes `unpublished/pending/quarantined` plus `schemaVersion = kg-v1`; `retrieval:graph:publish` requires the exact approval hash recorded on the import run and promotes them. The reviewed subset in `tooling/retrieval-lab/eval/graph-population/approval.json` is live: 1,746 entities, 5,294 relationships, 23,444 published Evidence nodes, 38,032 published `HAS_EVIDENCE` edges and 3,344 published `MENTIONS` edges. `HAS_EVIDENCE` remains outside the nine structural `kg-v1` edge types; the validator still gates the attached entity. Person 1 countersigned the earlier no-lifecycle behavior on 2026-12-04 and countersigned this change on 2026-12-05 (§5.1). |
 
@@ -725,9 +726,13 @@ test runs on the current tree:
     the 2026-12-05 paragraph below.
 
 With these three records the register's open items are U-03, U-05, U-06,
-U-07 and the Person 3 agreements of U-08. No scenario label was promoted
-by this addendum: the manifest stays `awaiting_manual_review` with scoring
-disabled.
+U-07 and the Person 3 agreements of U-08. These contract decisions did not
+promote a scenario label, but the manifest is not `awaiting_manual_review`:
+it records `status: "manually_reviewed"`, `scoring:
+"disabled_by_owner_override"`, and `scenario_approval:
+"approved_with_owner_override"` for all 12 scenarios under Person 4's
+2026-12-04 owner override. Scoring remains disabled, and the override
+waives Q3/Q5/Q8/Q10 rather than performing those sign-offs.
 
 **Person 1 countersignature, 2026-12-05 (the U-09 change).** Person 1
 (adem) countersigned Person 2's 2026-12-05 attachment-lifecycle and
@@ -751,6 +756,27 @@ implemented behaviour against fresh runs on the current tree:
     all four record kinds"), `packages/modules` 299 pass / 1470
     assertions. The manifest's `decision_record` carries the superseding
     behavior and this signature date.
+
+**Person 1 countersignature correction, 2026-12-05 (scenario-manifest
+status).** A read-only audit of this record found that the two paragraphs
+above misstated the scenario manifest. Person 1 (adem) re-signed the
+corrected record on 2026-12-05; the U-09 behavior signature in item 12 is
+unchanged and remains valid:
+
+13. Scenario-manifest status — the manifest is not
+    `awaiting_manual_review`. It records `status: "manually_reviewed"`,
+    `scoring: "disabled_by_owner_override"`, and `scenario_approval:
+    "approved_with_owner_override"`; all 12 scenarios (RS-01…RS-12) were
+    approved under Person 4's 2026-12-04 owner override, recorded in
+    commit `c326ba6` (`manifest.json:5-6`, `:192-236`, `:442`). This
+    countersignature did not
+    itself promote a scenario label, and `scoring_contract.enabled` remains
+    `false`. The override waives Q3/Q5/Q8/Q10 for label acceptance only; it
+    does not perform those sign-offs, `person_3_pending` still lists
+    Q3/Q5/Q8, and Q10 remains outstanding in `open_questions`
+    (`manifest.json:455`). The sentences saying no label was promoted and
+    the manifest stays `awaiting_manual_review` were wrong and are
+    superseded by this item.
 
 ## 7. Implementation status summary
 

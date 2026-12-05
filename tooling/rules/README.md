@@ -322,8 +322,10 @@ Each item begins only on project-owner approval:
   graph-adapter decision records, and Person 1 countersigned Q4 and the earlier
   U-09 behavior and decided U-04 on 2026-12-04, then countersigned the
   2026-12-05 U-09 change (attachment lifecycle plus publication stage) the
-  same day after fresh verification
-  ([`REASONING-RULES.md`](./REASONING-RULES.md) §5.1/§6).
+  same day after fresh verification, and re-signed the corrected record
+  after its scenario-manifest wording was fixed
+  ([`REASONING-RULES.md`](./REASONING-RULES.md) §5.1/§6;
+  [`VALIDATION-REPORT.md`](./VALIDATION-REPORT.md) §8).
 - Project-owner review approval of the remaining REASONING-RULES.md register.
 - An adapter that selects the full R-08 text-span fields
   (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`) from
@@ -341,14 +343,14 @@ Each item begins only on project-owner approval:
 
 ## 7. Blocked work
 
-| Work                               | Blocked by                                                                                                                                                       | Evidence                                                        |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Approving RS-09 and RS-10          | Manual scenario review only; the rule-engine owner countersigned Q4/U-09 on 2026-12-04, and the graph adapter has accepted Q1/Q2 and live-verified 1–4-hop paths | `REASONING-RULES.md` §5.1/§6; `manifest.json` `decision_record` |
-| Any scenario label promotion       | manual review protocol; live graph is available but scenario labels remain unapproved                                                                            | `manifest.json` (`live_graph_verification`, `partial_review`)   |
-| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                   | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6   |
-| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                                | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`   |
-| Document `MENTIONS` evidence       | 3,344 published MENTIONS edges are live, derived only from approved text-span evidence and its document link                                                     | `retrieval:graph:publish`; live graph counts                    |
-| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-06; U-04 is decided; Q4, the earlier U-09 and the 2026-12-05 U-09 change are all countersigned by Person 1           | `tooling/rules/REASONING-RULES.md` §5/§6                        |
+| Work                               | Blocked by                                                                                                                                                     | Evidence                                                                |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Peer review of RS-09 and RS-10     | manual scenario review; the labels are approved only under Person 4's 2026-12-04 owner override, and the rule-engine owner countersigned Q4/U-09 on 2026-12-04 | `REASONING-RULES.md` §5.1/§6; `manifest.json` `owner_approval_override` |
+| Scenario scoring and full review   | manual review protocol; labels are `approved_with_owner_override`, but scoring is disabled and Q3/Q5/Q8/Q10 remain unsigned                                    | `manifest.json` (`owner_approval_override`, `partial_review`)           |
+| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6           |
+| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`           |
+| Document `MENTIONS` evidence       | 3,344 published MENTIONS edges are live, derived only from approved text-span evidence and its document link                                                   | `retrieval:graph:publish`; live graph counts                            |
+| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-06; U-04 is decided; Q4, the earlier U-09 and the 2026-12-05 U-09 change are all countersigned by Person 1         | `tooling/rules/REASONING-RULES.md` §5/§6                                |
 
 ## 8. Files created or modified
 
@@ -726,8 +728,9 @@ Independent final audit (2026-12-04):
   deterministic conclusion engine and the runtime evidence bundle are
   implemented. Query-pattern classification, citation validation of
   LLM-emitted ids and the LLM explanation step are not. Every verdict label
-  in `docs/reasoning-evaluation.md` §3 remains a candidate awaiting review;
-  the engine quotes them as adopted, it does not promote the scenarios.
+  in `docs/reasoning-evaluation.md` §3 is approved for scenario use only
+  under the 2026-12-04 owner override; the engine quotes them as adopted, it
+  does not promote the scenarios, and benchmark scoring remains disabled.
 - The pure modules are wired through
   `packages/api/src/adapters/retrieval/graph-reasoning.ts` and exercised
   against a live `kg-v1` Neo4j graph. The bundle reader supplies real build
