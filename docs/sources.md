@@ -21,14 +21,19 @@ the filter, not an ATC class or a product-type column.
 Eight sources are registered in
 `tooling/retrieval-lab/data/metadata/sources.csv`; five contributed clean
 documents. Authority levels are 1 (national agency), 2 (national register), 3
-(foreign reference), 4 (professional site).
+(foreign reference), 4 (professional site). The table uses the CSV registry's
+`authority_level` values. The parallel source entries in
+`tooling/retrieval-lab/config.yaml` currently assign different values to
+`SANTE_MSP` (1 rather than 2) and `PHARMNET_CATALOG` (2 rather than 4); the
+repository therefore has conflicting numeric source metadata that still needs
+reconciliation.
 
 | Source             | Authority | Language | Role                                           |
 | ------------------ | --------: | -------- | ---------------------------------------------- |
-| `SANTE_MSP`        |         1 | fr       | Algerian national nomenclature (register rows) |
+| `SANTE_MSP`        |         2 | fr       | Algerian national nomenclature (register rows) |
 | `ANPP_RCP`         |         1 | fr       | Algerian SmPC PDFs (RCP)                       |
 | `ANPP_SITE`        |         1 | fr/ar    | ANPP website; not collected in v1              |
-| `PHARMNET_CATALOG` |         2 | fr       | Pharm'Net public catalogue (register rows)     |
+| `PHARMNET_CATALOG` |         4 | fr       | Pharm'Net public catalogue (register rows)     |
 | `PHARMNET`         |         4 | fr       | Superseded by `PHARMNET_CATALOG`               |
 | `BDPM_FR`          |         3 | fr       | French BDPM SmPCs and patient notices          |
 | `DAILYMED`         |         3 | en       | US DailyMed labels                             |
@@ -248,6 +253,7 @@ bun run retrieval:graph:verify
 
 It deliberately does not chunk or embed, so it does not replace
 `retrieval:ingest`. The live 2026-12-04 import selected 488 clean parts and
-produced 343 document ids, 343 `PUBLISHED_BY` edges and 0 `MENTIONS` edges.
-`MENTIONS` requires an approval-gated extraction artifact and is never fabricated
-by this importer.
+produced 343 document ids and 343 `PUBLISHED_BY` edges. The document importer
+creates no `MENTIONS` edges: `MENTIONS` comes only from the approval-gated
+evidence publication, which added 3,344 published edges on 2026-12-05. It is
+never inferred from co-membership.

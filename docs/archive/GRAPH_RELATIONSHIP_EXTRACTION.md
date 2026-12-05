@@ -3,7 +3,7 @@
 - **Status:** implemented as an offline, artifact-first candidate pipeline.
 - **Taxonomy:** `relationship-candidate-taxonomy-v0.1` — temporary and not approved.
 - **Source entity taxonomy:** `entity-mention-taxonomy-v0.1`.
-- **Review gate:** Person 1 must review the relationship kinds, endpoint semantics, and qualifier rules before canonical relationships, canonical entity linking, or graph publication are implemented.
+- **Historical review gate:** a domain reviewer was expected to review the relationship kinds, endpoint semantics, and qualifier rules before canonical relationships, canonical entity linking, or graph publication were implemented.
 
 This layer derives candidate relationships from the candidate entity artifact
 and the `graph-evidence-v1` text units. It does not create canonical entities,
@@ -80,7 +80,7 @@ The authoritative temporary list, endpoint kinds, section gates, cue patterns,
 and precedence live in
 `packages/modules/src/retrieval/kg/extraction/relationship-kinds.ts`.
 
-Person 1 must decide:
+A domain reviewer was expected to decide:
 
 - which relationship kinds become canonical relationship records;
 - whether a product/brand endpoint is the correct subject for each relation;
@@ -230,7 +230,7 @@ workflow.
 
 ## 10. Remaining limitations
 
-- The relationship taxonomy has not been reviewed by Person 1.
+- The relationship taxonomy had not been reviewed by a domain reviewer at the time this draft was archived.
 - Text recall is deliberately conservative; many documents do not repeat the
   product name in the same text unit as the clinical object.
 - The document-title product guard can still accept a generic product name that

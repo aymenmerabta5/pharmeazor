@@ -1,28 +1,26 @@
-# Reasoning integration — Person 1 → Person 2 → Person 3
+# Reasoning integration — graph evidence, deterministic conclusions, LLM explanation
 
 - **Status:** implemented integration contract; live Neo4j/Postgres verification is environment-dependent.
-- **Owner:** Person 3 (LLM reasoning integration), using the actual Person 1 conclusion engine and Person 2 graph adapter.
 - **Normative inputs:** [`KG.md`](./KG.md), [`reasoning-evaluation.md`](./reasoning-evaluation.md), `tooling/rules/REASONING-RULES.md`.
 
 ## Flow
 
 ```text
 User question
-  → published Neo4j graph reader (Person 2)
-  → deterministic conclusion engine (Person 1)
-  → Person 3 evidence bundle + prompt
+  → published Neo4j graph reader
+  → deterministic conclusion engine
+  → evidence bundle + prompt
   → Groq structured answer
   → server-side validation
   → validated answer or deterministic fallback
 ```
 
-## What each side supplies
-
-### Person 1 — rule engine
+## Deterministic conclusion engine
 
 `packages/modules/src/retrieval/reasoning/conclusion.ts` exposes
-`evaluateReasoningConclusion(input)`. The input is exactly
-`ReasoningConclusionInput` from `evidence-audit.ts`:
+`evaluateReasoningConclusion(input)`. The input type is
+`ReasoningConclusionInput`, defined in that file; its claim and absence fields
+reuse the evidence types from `evidence-audit.ts`:
 
 - an optional validated graph path,
 - asserted claims with `registry_fact` or `text_span` evidence,
@@ -30,28 +28,32 @@ User question
 
 The engine emits these verdicts by code:
 
-| Verdict                   | Rule      |
-| ------------------------- | --------- |
-| `supported`               | R-01      |
-| `not_recorded`            | R-02/R-11 |
-| `conflict`                | R-12      |
-| `excluded_unpublished`    | R-07/R-11 |
-| `disallowed_relationship` | R-07      |
-| `unsupported_depth`       | R-07      |
+| Verdict                   | Rule |
+| ------------------------- | ---- |
+| `supported`               | R-01 |
+| `not_recorded`            | R-02 |
+| `conflict`                | R-12 |
+| `excluded_unpublished`    | R-11 |
+| `disallowed_relationship` | R-07 |
+| `unsupported_depth`       | R-07 |
 
-It abstains with `verdict: null` where no adopted label applies. It does not
-emit `supported_truncated`, `ambiguous_entity`, `ambiguous_dossier`,
-`multi_membership`, `no_meaningful_path`, or `invalid_citation`; those labels
-remain adoption/scoring surfaces until their contracts are implemented.
+It abstains with `verdict: null` where no adopted label applies. Labels that
+need a contract outside this engine are not assigned here: `supported_truncated`
+and `ambiguous_entity` are adapter results, `multi_membership` is emitted by the
+graph adapter, `invalid_citation` is a fallback reason, and
+`ambiguous_dossier`, `no_meaningful_path`, and `unverified_evidence` remain
+adopted-but-unimplemented.
 
-### Person 2 — graph evidence
+## Graph evidence
 
 The current adapters are:
 
 - `packages/api/src/adapters/retrieval/graph-reasoning.ts` — entity resolution,
   bounded directed paths, and `assembleGraphReasoningEvidenceBundle`;
 - `packages/api/src/adapters/reasoning/graph-bundle.ts` — published one-hop
-  graph bundle read by the runtime reasoning service.
+  graph bundle read by the runtime reasoning service;
+- `packages/api/src/adapters/reasoning/conclusion-bridge.ts` — converts the
+  runtime bundle into the deterministic conclusion input.
 
 The runtime graph evidence must carry the published lifecycle triple and
 schema version on every node and edge, plus the registry chain
@@ -66,9 +68,9 @@ RETRIEVAL_GRAPH_MANIFEST=tooling/cleaning-lab/output/registry-graph/manifest.jso
 Without the manifest the adapter keeps the explicit `evidence_only` fallback;
 it never invents a build ID or artifact SHA-256.
 
-### Person 3 — LLM integration
+## LLM integration
 
-The runtime bundle carries the Person 1 conclusion as
+The runtime bundle carries the deterministic conclusion as
 `ReasoningEvidenceBundle.conclusion`. The service:
 
 1. validates evidence lifecycle, identity, citations, URLs, and conflicts;
@@ -98,11 +100,29 @@ every `:Evidence` node and `HAS_EVIDENCE` edge:
   unpublished attachment is never served.
 
 The reviewed subset in
-`tooling/retrieval-lab/eval/graph-population/approval.json` is now imported and
-published: 1,746 entities, 5,294 relationships, 23,444 Evidence nodes and
-38,032 `HAS_EVIDENCE` edges. The live reader returns text-evidence facts for a
-matching question. Registry-fact reasoning still needs the independent registry
-manifest identity; it does not depend on attachment publication. Person 1
-countersigned the earlier no-lifecycle behavior on 2026-12-04 and countersigned
-this 2026-12-05 change the same day
-(`tooling/rules/REASONING-RULES.md` §5.1/§6).
+`tooling/retrieval-lab/eval/graph-population/approval.json` is imported and
+published: 1,746 entities, 5,294 relationships, 23,444 Evidence nodes,
+38,032 `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges. The live reader returns
+text-evidence facts for a matching question. Registry-fact reasoning still
+needs the independent registry manifest identity; it does not depend on
+attachment publication. The lifecycle decision is recorded in
+`tooling/rules/REASONING-RULES.md` §5.1/§6.
+
+## Current verification status
+
+The scenario dataset is pinned to the build recorded in
+`tooling/retrieval-lab/eval/reasoning-scenarios/manifest.json`
+(`93feaf1f…`, SHA-256 `537b2d7a…`, 3,116 nodes / 12,676 edges). The scenario
+manifest records verification of 48 facts, 486 properties, 220 explicit
+comparisons, 9 skipped assertions, 9 warnings, and 0 fact failures for that
+build.
+
+The local registry artifact currently in
+`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is a different
+build (`6225e7e1…`, SHA-256 `e706aedc…`, 2,781 nodes / 14,438 edges, 2,101
+products / 40 medicine groups). A fresh `bun run reasoning:scenarios:verify`
+reports 48 facts, 486 properties, 220 explicit comparisons, 9 skipped
+assertions, 9 warnings, and 0 fact-level failures for this local artifact, but
+exits unsuccessfully because both its build ID and SHA differ from the pin.
+This confirms the local facts only; it does not reproduce the manifest's
+pinned-artifact verification.

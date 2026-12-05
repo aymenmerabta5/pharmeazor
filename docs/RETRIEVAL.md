@@ -1,9 +1,9 @@
 # Retrieval (RAG) strategy
 
 Status: **implemented** — dense + BM25 + RRF, a published Neo4j graph arm,
-and an optional cross-encoder reranker. The lexical baseline is measured; the
-hybrid and graph paths are smoke-tested, not yet scored against gold labels.
-This document is the design contract for retrieval in pharmeazor.
+and an optional cross-encoder reranker. The hybrid and graph paths are scored on
+the committed 50-question set; the lexical arm has a separate 20-question
+baseline. This document is the design contract for retrieval in pharmeazor.
 
 Retrieval is not a GhostInit capability in this configuration. It is an
 owner-approved extension assembled from the packages already in this
@@ -585,10 +585,12 @@ a chunk id. The `retrieval:graph:export`, `retrieval:entities:export`,
 candidate-only artifacts with exact spans and provenance; they never create
 canonical entities or publish a relationship. The approval-gated
 `retrieval:graph:import` worker is read-only by default, and `--plan`/`--apply`
-require a recorded approval artifact matching exact checksums. No approval is
-recorded in this repository, so no candidate is published. The design history
-and the candidate taxonomies are in [`archive/`](./archive/README.md); their
-review remains outstanding.
+require a recorded approval artifact matching exact checksums. The first
+reviewed subset is recorded in
+`tooling/retrieval-lab/eval/graph-population/approval.json` and has been
+imported and published; the broader ontology and candidate taxonomies remain
+unapproved. The design history and the candidate taxonomies are in
+[`archive/`](./archive/README.md).
 
 The graph _retrieval_ path does not depend on those candidates. It reads the
 deterministic register projection described in [KG.md](./KG.md) and in the graph

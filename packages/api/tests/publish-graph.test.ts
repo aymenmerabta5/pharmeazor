@@ -89,6 +89,7 @@ describe("graph publication", () => {
       relationships: 2,
       evidence: 2,
       attachments: 2,
+      mentions: 2,
     });
     expect(client.statements).toHaveLength(0);
   });
@@ -122,12 +123,13 @@ describe("graph publication", () => {
       dryRun: false,
     });
     expect(report.status).toBe("published");
-    expect(client.statements).toHaveLength(4);
+    expect(client.statements).toHaveLength(5);
     expect(client.statements.map((entry) => entry.statement)).toEqual(
       expect.arrayContaining([
         expect.stringContaining("MATCH (e:GraphEntity {importRunId: $runId})"),
         expect.stringContaining("MATCH (ev:Evidence {importRunId: $runId})"),
         expect.stringContaining("HAS_EVIDENCE"),
+        expect.stringContaining("MERGE (d)-[m:MENTIONS]->(e)"),
       ]),
     );
     for (const statement of client.statements) {

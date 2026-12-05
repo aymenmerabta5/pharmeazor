@@ -4,11 +4,11 @@ The generated Next.js application uses `withEve` for routing and the production 
 
 ## Build and process ownership
 
-- `bun run dev` supervises Next.js and its private Eve companion together. TanStack Start runs `bun run eve:dev` separately.
+- `bun run dev` supervises Next.js and its private Eve companion together.
 - Eve runs on Node.js 24.19.0 in development and production; the web app keeps its selected execution runtime. Next receives the development companion's loopback origin through `EVE_BASE_URL` and does not start a second Eve process.
 - `bun run build` builds Eve before Next.js. On Vercel, Next/`withEve` owns the generated service build.
 - `bun run start` loads the local root environment and delegates to the hardened production supervisor. Injected production environments use `bun run start:production` directly when no `.env.local` exists.
-- The supervisor starts exactly one web process and one loopback Eve process, validates distinct ports, waits for both listeners, and propagates failure and shutdown to both trees.
+- The supervisor starts one web process, one loopback Eve process, and the storage cleanup worker; it validates distinct ports, waits for the listeners, and propagates failure and shutdown to the process trees.
 - `bun run eve:dev` and `bun run eve:start` remain explicit diagnostics. Do not run them beside the supervised production lifecycle.
 - The Eve application root is `apps/harness`.
 

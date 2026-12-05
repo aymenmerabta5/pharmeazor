@@ -2,7 +2,7 @@
 
 **Status:** implemented as an offline, artifact-first candidate pipeline.
 **Taxonomy:** `entity-mention-taxonomy-v0.1` — temporary and not approved.
-**Review gate:** Person 1 must review the mention kinds and node/value classification before canonical entities, linking, relationships, or graph retrieval are implemented.
+**Historical review gate:** a domain reviewer was expected to review the mention kinds and node/value classification before canonical entities, linking, relationships, or graph retrieval were implemented.
 
 This layer turns the raw text units produced by
 [`graph-evidence-v1`](./GRAPH_CHUNKING_PROFILE.md) into typed entity mentions and
@@ -97,7 +97,7 @@ The authoritative temporary list, descriptions, family, storage class, and
 recognition priority live in
 `packages/modules/src/retrieval/kg/extraction/mention-kinds.ts`.
 
-Decisions Person 1 must make include:
+Decisions required from a domain reviewer included:
 
 - which values become nodes rather than value objects;
 - whether `atc_class` is separate from `therapeutic_class`;
@@ -239,7 +239,7 @@ coverage. The committed gold dataset is empty, so no score is a baseline yet.
 
 ## 10. Remaining limitations
 
-- The taxonomy has not been reviewed by Person 1.
+- The taxonomy had not been reviewed by a domain reviewer at the time this draft was archived.
 - Clinical vocabulary coverage is intentionally small and temporary.
 - Free-text clinical recall is not yet comprehensive.
 - Dictionary matching can produce ambiguous or over-broad candidates.

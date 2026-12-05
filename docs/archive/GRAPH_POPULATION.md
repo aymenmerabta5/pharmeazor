@@ -1,8 +1,8 @@
 # Neo4j graph population
 
-- **Status:** importer and local Neo4j 5 Compose service implemented, approval-gated, and **not started or executed against a real Neo4j instance** in this repository. An optional, disabled-by-default retrieval read path is implemented and returns nothing until a publication stage exists.
+- **Historical status:** when this draft was written, the importer and local Neo4j 5 Compose service were implemented but had not been run against a real Neo4j instance, and the optional retrieval path had no published evidence. This was superseded: the current contract and publication status are in [`../KG.md`](../KG.md), [`../RETRIEVAL.md`](../RETRIEVAL.md), and [`../REASONING-INTEGRATION.md`](../REASONING-INTEGRATION.md).
 - **Ontology:** `GRAPH_ONTOLOGY.md` version 0.1 — still a draft.
-- **Candidate taxonomies:** entity, relationship, and entity-link taxonomies remain temporary and unapproved by Person 1.
+- **Candidate taxonomies:** entity, relationship, and entity-link taxonomies remain temporary; approval status is defined by the current population approval artifact and live contract.
 - **Approval gate:** no graph data may be published without a recorded `status: "approved"` artifact matching the exact upstream checksums.
 
 ## 1. What this stage does
@@ -19,17 +19,17 @@ It does not:
 - use an LLM as a judge;
 - run without a recorded approval and an external Neo4j target.
 
-## 2. Hard gate
+## 2. Hard gate (historical snapshot)
 
-The current repository has:
+At the time this draft was written, the repository had:
 
-- no Person 1/domain approval record for the ontology or candidate taxonomies;
+- no domain-owner approval record for the ontology or candidate taxonomies at the time this draft was written;
 - no approved entity-link artifact;
 - no approved relationship artifact;
 - a Neo4j 5 service is defined in `docker-compose.yml`, but it has not been
   started and no import target has been initialized.
 
-The importer therefore reports `blocked_missing_approval` and imports zero nodes
+The importer therefore reported `blocked_missing_approval` and imported zero nodes
 and zero relationships. `docs/GRAPH_POPULATION_APPROVAL.example.json` is a
 template only; its `status` is `template` and it is rejected.
 
@@ -317,8 +317,8 @@ entity-link artifact. They must not be published.
 
 ## 14. Remaining limitations
 
-- No Person 1/domain approval exists, so the current corpus has not been
-  published and no real Neo4j import has run.
+- No domain-owner approval had been recorded at the time of this draft, so the
+  corpus had not been published and no real Neo4j import had run.
 - The ontology is still a draft; the approved mapping is limited to a small set
   of binary relationships.
 - Composition, clinical assertions, dosage, contraindication, and other n-ary

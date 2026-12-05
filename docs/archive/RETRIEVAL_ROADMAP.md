@@ -1,6 +1,10 @@
 # Retrieval roadmap
 
-Status: proposed. Owner approval required before implementation.
+Historical proposal, not a current backlog. The statuses and measurements below
+describe the snapshot analyzed when this proposal was written; consult
+[`../RETRIEVAL.md`](../RETRIEVAL.md) and
+[`../RAG_BASELINE.md`](../RAG_BASELINE.md) for implemented work and current
+measurements.
 Companion to `docs/RETRIEVAL.md`, which holds the architecture and the measured
 evidence. This file holds the work order, the acceptance criteria, and the
 reasoning behind each step.

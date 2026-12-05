@@ -14,9 +14,10 @@ The live contracts are:
 - [`../RAG_BASELINE.md`](../RAG_BASELINE.md) — measured baseline and the
   question shapes that still fail.
 
-Read the code for behaviour. If an archived document and the code disagree, the
-code wins and the archived document stays wrong on purpose: rewriting history
-would hide why a decision was made.
+Read the code for current behaviour. Present-tense status statements in archived
+drafts describe the state when those drafts were written, not the current
+repository state. Historical measurements are retained as such; use the live
+contracts and committed artifacts linked above for current status.
 
 ## What is here
 

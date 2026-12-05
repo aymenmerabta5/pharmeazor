@@ -1,48 +1,52 @@
 # RAG baseline and corpus report
 
-Measured 2026-11-24/25, with a hybrid measurement added 2026-11-29. This report
-answers three questions with evidence from this repository: what the corpus
-contains, how the current retrieval stack performs, and which enhancements
-actually exist.
+Measured 2026-11-24/25, with the hybrid measurement added 2026-11-29 and the
+graph 2x2 added later. This report answers three questions with evidence from
+this repository: what the corpus contains, how the current retrieval stack
+performs, and which enhancements actually exist.
 
-The short version: the corpus has 414 verified documents from four sources,
-including two official Algerian sources. The offline lexical baseline is
+The short version: the corpus has 454 verified source rows from five contributing
+sources, including two official Algerian sources. The offline lexical baseline is
 committed and reproducible. Contextual retrieval and a reranker are implemented.
 A deterministic Neo4j projection of the register is the third retrieval arm and
-is on by default. The dense arm is indexed and measured: the hybrid path now has
-a labelled 50-question measurement on both exact ids and byte-identical evidence
-clusters (§Hybrid measurement). No LLM-as-a-Judge was used anywhere in this
+is on by default. The dense arm is indexed and measured: the hybrid path has a
+labelled 50-question measurement on both exact ids and byte-identical evidence
+clusters (§Hybrid measurement), and the graph arm is scored in the same 2x2
+(§Graph arm scored 2x2). No LLM-as-a-Judge was used anywhere in this
 measurement.
 
 ## Sources
 
-Counts are verified documents (`relevance_status=verified`) from
-`tooling/retrieval-lab/data/metadata/documents.csv`. The source policy,
-authority levels and collection methods come from
-`tooling/retrieval-lab/config.yaml`.
+Counts are the committed snapshot in `docs/data/corpus-funnel.json`: verified
+source rows (`relevance_status=verified`) from
+`tooling/retrieval-lab/data/metadata/documents.csv` plus the
+`PHARMNET_CATALOG` register rows. The source policy and collection methods come
+from `tooling/retrieval-lab/config.yaml`; authority levels and identities come
+from `tooling/retrieval-lab/data/metadata/sources.csv`. The `documents.csv`
+artifacts are gitignored and can drift after a new collection; the committed
+JSON is the count this report cites.
 
-| Source      | Type                                 | Authority | Jurisdiction  | Language | Verified docs | Collection method                  | Collected  | Role                            |
-| ----------- | ------------------------------------ | --------- | ------------- | -------- | ------------: | ---------------------------------- | ---------- | ------------------------------- |
-| `ANPP_RCP`  | Official Algerian agency (ANPP)      | 1         | Algeria       | fr       |            36 | Automated HTTP requests, 3 s delay | 2026-11-20 | Algerian SmPC (RCP)             |
-| `SANTE_MSP` | Official Algerian Ministry of Health | 1         | Algeria       | fr       |            39 | Manual download of the list page   | 2026-11-20 | Algerian nomenclature           |
-| `BDPM_FR`   | Foreign institutional (French MoH)   | 3         | France        | fr       |           190 | Automated HTTP requests, 3 s delay | 2026-11-20 | French SmPC and nomenclature    |
-| `DAILYMED`  | Foreign institutional (US NLM/FDA)   | 3         | United States | en       |           149 | Automated HTTP requests, 3 s delay | 2026-11-20 | US FDA approved labelling (SPL) |
-| **Total**   |                                      |           |               |          |       **414** |                                    |            |                                 |
+| Source             | Type                                        | Authority | Jurisdiction  | Language | Verified rows | Collection method                  | Collected  | Role                            |
+| ------------------ | ------------------------------------------- | --------- | ------------- | -------- | ------------: | ---------------------------------- | ---------- | ------------------------------- |
+| `ANPP_RCP`         | Official Algerian agency (ANPP)             | 1         | Algeria       | fr       |            36 | Automated HTTP requests, 3 s delay | 2026-11-20 | Algerian SmPC (RCP)             |
+| `SANTE_MSP`        | Official Algerian Ministry of Health        | 2         | Algeria       | fr       |            39 | Manual download of the list page   | 2026-11-20 | Algerian nomenclature           |
+| `PHARMNET_CATALOG` | Algerian professional catalogue (secondary) | 4         | Algeria       | fr       |            40 | Automated API                      | 2026-11-21 | Pharm'Net public catalogue      |
+| `BDPM_FR`          | Foreign institutional (French MoH)          | 3         | France        | fr       |           190 | Automated HTTP requests, 3 s delay | 2026-11-20 | French SmPC and nomenclature    |
+| `DAILYMED`         | Foreign institutional (US NLM/FDA)          | 3         | United States | en       |           149 | Automated HTTP requests, 3 s delay | 2026-11-20 | US FDA approved labelling (SPL) |
+| **Total**          |                                             |           |               |          |       **454** |                                    |            |                                 |
 
 Coverage against the project rule "at least three sources, including one
-official source" is **38 of 40 medicines**, not 40 of 40. The two exceptions
-are:
-
-- `MED012` (néfopam): two sources, one official (`SANTE_MSP`, `BDPM_FR`).
-- `MED028` (nifédipine): two sources, no official source (`BDPM_FR`,
-  `DAILYMED`).
+official source" is **39 of 40 medicines**, not 40 of 40. `MED028` (nifédipine)
+has three sources (`BDPM_FR`, `DAILYMED`, `PHARMNET_CATALOG`) but none is an
+official Algerian source. `MED012` (néfopam) reaches three sources with the
+Pharm'Net catalogue and has one official source (`SANTE_MSP`).
 
 Seven additional `BDPM_FR` rows were marked `needs_review` and two were
 rejected; they are excluded from the verified count. The collection table also
 contains `REVIEW_REQUIRED`, `MANUAL` and `no_results` rows that never became
 verified documents. The corpus used for retrieval is the cleaner's
-`manifest.jsonl`, which at measurement time held 488 clean documents; the
-414 figure is the source-verification count, not the indexed-document count.
+`manifest.jsonl`, which at measurement time held 528 clean documents; the
+454 figure is the source-verification count, not the indexed-document count.
 
 ## Test set
 
@@ -66,8 +70,9 @@ The committed fixture is
 The frozen corpus identity is in
 `tooling/retrieval-lab/eval/fixtures/manifest.json`: 7,245 chunks, 528
 artifacts, SHA-256 `4d7f61dbaea651c28dd18f00045bbb2e41c55f3d1efd6d20346c169a957ebccf`.
-That is the exported artifact the baseline was measured on. It is **not** the
-current production chunker output; see "Artifact status" below.
+That is the exported artifact the baseline was measured on. It is the v1
+production chunker output that is still indexed; the v2 chunker in `chunk.ts`
+has not been re-indexed. See "Artifact status" below.
 
 ## Baseline results
 
@@ -113,16 +118,16 @@ Outputs are committed at
 
 ## Enhancement status
 
-| Enhancement          | Exists? | Evidence                                                                                                                        | Measured here?        |
-| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| Contextual retrieval | Yes     | `packages/api/src/workers/retrieval/contextualize.ts`; notes consumed by `ingest.ts`; `docs/RETRIEVAL.md` §Contextual retrieval | Yes, lexical arm only |
-| Reranker             | Yes     | `packages/api/src/adapters/retrieval/reranker.ts`, `BAAI/bge-reranker-v2-m3` over TEI `/rerank`                                 | Yes, live probe       |
-| Graph retrieval      | Yes     | `docs/KG.md`; `packages/modules/src/retrieval/kg/graph/`; `packages/api/src/adapters/retrieval/graph*.ts`                       | Yes, live probe       |
-| Dense/hybrid arm     | Yes     | `packages/api/src/adapters/retrieval/precomputed.ts` + pgvector schema; 7,245 chunks on `BAAI/bge-m3`                           | Yes, live probe       |
+| Enhancement          | Exists? | Evidence                                                                                                                        | Measured here?              |
+| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Contextual retrieval | Yes     | `packages/api/src/workers/retrieval/contextualize.ts`; notes consumed by `ingest.ts`; `docs/RETRIEVAL.md` §Contextual retrieval | Yes, lexical and hybrid     |
+| Reranker             | Yes     | `packages/api/src/adapters/retrieval/reranker.ts`, `BAAI/bge-reranker-v2-m3` over TEI `/rerank`                                 | Yes, hybrid 50-question set |
+| Graph retrieval      | Yes     | `docs/KG.md`; `packages/modules/src/retrieval/kg/graph/`; `packages/api/src/adapters/retrieval/graph*.ts`                       | Yes, scored 2x2             |
+| Dense/hybrid arm     | Yes     | `packages/api/src/adapters/retrieval/precomputed.ts` + pgvector schema; 7,245 chunks on `BAAI/bge-m3`                           | Yes, hybrid 50-question set |
 
-The lexical numbers above are the only labelled measurement. The live probe
-exercises the full dense + lexical + graph + rerank path, but it is a smoke test
-of behaviour, not a labelled quality score.
+The lexical numbers above are the 20-question baseline. The 50-question hybrid
+measurement below is the labelled quality score for dense + lexical + rerank; the
+graph arm is scored separately in the 2x2.
 
 ## Hybrid measurement (2026-11-29)
 
@@ -273,19 +278,19 @@ local Neo4j projection (3,164 nodes / 14,821 edges) and the 7,245-chunk corpus,
 with TEI embeddings and reranker running. The probe compared the composed service
 with the graph arm on and off.
 
-| Query                            | Graph anchors                                                              | Observed result                                                                                                  |
-| -------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `Doliprane 1000 posologie`       | `doc:MED001__SRC_ANPP_RCP__DOC002`, `product:*` → MED001                   | Resolves the brand to the ANPP RCP dossier; top-5 unchanged                                                      |
-| `Augmentin`                      | 6 `product:*` anchors, every one → MED013 + MED014                         | Alias layer marks the brand ambiguous and does not expand; the graph is the only arm that connects both dossiers |
-| `antibiotique pour une angine`   | 6 `class:J01*` anchors → MED013, MED015–MED017, MED019, MED022             | Class traversal returns the antibiotic dossiers; top-5 unchanged                                                 |
-| `antibiotique`                   | same 6 `class:J01*` anchors                                                | Adds a graph-only MED023 package chunk at rank 5                                                                 |
-| `anti-inflammatoire mal de dent` | 6 `class:M01*` anchors → MED002, MED003, MED004, MED005, MED007, MED008    | Adds a graph-only MED003 pharmacodynamics chunk to the top-5                                                     |
-| `antihypertenseur`               | 6 `class:C02/C03/C07*` anchors → MED035–MED040                             | Class traversal returns the antihypertensive dossiers; top-5 unchanged                                           |
-| `Saidal`                         | holder `org:*` → `product:*` across MED001, MED002, MED003, MED013, MED030 | Holder traversal adds a graph-only MED030 SANTE MSP nomenclature chunk to rank 2                                 |
-| `suppositoire`                   | `doc:*` → MED001/MED008, `product:*` → MED003                              | Dose-form traversal reaches the suppository dossiers; top-5 unchanged                                            |
-| `traitement de l'hypertension`   | none                                                                       | The ontology has no indication edge; the graph correctly abstains                                                |
-| `metformine`, `ventoline`        | none                                                                       | Out-of-corpus controls produce no anchors                                                                        |
-| Arabic queries                   | none                                                                       | No lexical candidates and no anchors; Arabic retrieval is not implemented                                        |
+| Query                            | Graph anchors                                                              | Observed result                                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `Doliprane 1000 posologie`       | `doc:MED001__SRC_ANPP_RCP__DOC002`, `product:*` → MED001                   | Resolves the brand to the ANPP RCP dossier; top-5 unchanged                                                                 |
+| `Augmentin`                      | 6 `product:*` anchors, every one → MED013 + MED014                         | Alias layer marks the brand ambiguous and does not expand; the graph is the only arm that connects both dossiers            |
+| `antibiotique pour une angine`   | 6 `class:J01*` anchors → MED013, MED015–MED017, MED019, MED022             | Class traversal returns the antibiotic dossiers; top-5 unchanged                                                            |
+| `antibiotique`                   | same 6 `class:J01*` anchors                                                | Adds a graph-only MED023 package chunk at rank 5                                                                            |
+| `anti-inflammatoire mal de dent` | 6 `class:M01*` anchors → MED002, MED003, MED004, MED005, MED007, MED008    | Adds a graph-only MED003 pharmacodynamics chunk to the top-5                                                                |
+| `antihypertenseur`               | 6 `class:C02/C03/C07*` anchors → MED035–MED040                             | Class traversal returns the antihypertensive dossiers; top-5 unchanged                                                      |
+| `Saidal`                         | holder `org:*` → `product:*` across MED001, MED002, MED003, MED013, MED030 | Holder traversal adds a graph-only MED030 SANTE MSP nomenclature chunk to rank 2                                            |
+| `suppositoire`                   | `doc:*` → MED001/MED008, `product:*` → MED003                              | Dose-form traversal reaches the suppository dossiers; top-5 unchanged                                                       |
+| `traitement de l'hypertension`   | none                                                                       | The ontology has no indication edge; the graph correctly abstains                                                           |
+| `metformine`, `ventoline`        | none                                                                       | Out-of-corpus controls produce no anchors                                                                                   |
+| Arabic queries                   | none                                                                       | No lexical candidates and no anchors; the corpus has no Arabic chunks, so only dense cross-lingual retrieval can contribute |
 
 The first run exposed a real precision bug: `de` matched `acide`, `codéine` and
 `hydrochlorothiazide`, and `mal` matched `MALEATE`, so `anti-inflammatoire mal de
@@ -317,10 +322,10 @@ the notes below describe the baseline run, not the current local database.
   and `embeddings/run-report.json` all return HTTP 404. A full bucket scan found
   1,692 objects, none of them a `.npy`.
 - No `vectors.npy` exists locally (`tooling/embedding-lab/output/` is absent).
-- The export and the production chunker agree. A fresh
-  `bun run retrieval:ingest:dry` on 2026-11-29 reports **528 documents and
+- At the time of the baseline, the export and the production chunker agreed. A
+  fresh `bun run retrieval:ingest:dry` on 2026-11-29 reported **528 documents and
   7,245 chunks**, 7,245 of them contextualized, zero fallback chunks, and the
-  same 528 artifacts the export holds. An earlier revision of this report
+  same 528 artifacts the export held. An earlier revision of this report
   claimed 6,955 chunks / 488 documents from the current chunker and concluded
   the export was stale; that figure does not reproduce and the conclusion is
   withdrawn. The artifact was in fact imported (7,245 chunks on
@@ -332,7 +337,7 @@ documents, 6,955 chunks, one model revision, no missing vectors, no orphan
 chunks, and a second run with `embeddedChunks=0` and `reusedChunks=6955`.
 That proves the pipeline and the associations, not retrieval quality.
 
-To unblock the real measurement:
+To make the R2 delivery path reproducible:
 
 ```bash
 # 1. Re-export the embedding input from the current corpus and notes.
@@ -359,18 +364,20 @@ behaviour: a missing marker must never import a partial tree.
 - The in-corpus set has 15 questions. It is enough to detect a large
   contextual-retrieval effect and to catch regressions, not enough for
   fine-grained tuning or per-category conclusions.
-- Only the lexical arm has a labelled measurement. Dense retrieval, fusion,
-  reranking and the graph arm are exercised by the live probe but not scored
-  against gold labels.
+- The 20-question set measures only the lexical arm. The 50-question set measures
+  dense, fusion, rerank and the graph arm; no dedicated graph gold labels are
+  committed.
 - The graph probe is a behaviour check on 11 queries plus 4 entity queries. It
-  proves the arm applies and resolves the right dossiers; it is not a
-  precision/recall baseline. No graph gold labels are committed.
-- Arabic retrieval is not implemented. The indexed corpus is French and English
-  only (`retrieval_chunks.language` = `fr`/`en`), so the two Arabic probe
-  queries returned no lexical candidates and no anchors. The tokenizer preserves
-  Arabic, but there are no Arabic chunks to retrieve.
+  proves the arm applies and resolves the right dossiers; the 50-question 2x2
+  scores its retrieval effect. Neither is a dedicated graph precision/recall
+  baseline: `tooling/retrieval-lab/eval/graph-gold/` remains an empty scaffold.
+- The indexed corpus has no Arabic documents. The 10 Arabic questions in the
+  50-question set are cross-lingual queries over French and English chunks
+  (`retrieval_chunks.language` = `fr`/`en`). The tokenizer preserves Arabic, but
+  the lexical arm returns zero candidates for five of the ten Arabic questions.
 - The out-of-corpus set has five questions. It checks absence-term leakage and
   gives a score distribution, but it cannot calibrate an abstention threshold.
-- The baseline uses the exported 7,245-chunk corpus. The current chunker
-  produces 6,955 chunks, so absolute numbers will move when the artifact is
-  regenerated; the before/after contextual delta is the durable result.
+- The baseline uses the exported 7,245-chunk v1 corpus. The v2 chunker in
+  `chunk.ts` has not been re-indexed, so absolute numbers will move when the
+  artifact is regenerated; the before/after contextual delta is the durable
+  result.

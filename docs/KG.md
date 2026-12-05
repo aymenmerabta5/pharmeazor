@@ -110,7 +110,10 @@ itself and not only on its endpoints.
 
 `MENTIONS` is declared for the extracted-mention producer. The registry build
 emits none: a register row says a product exists, not which document mentions
-it. Do not infer a mention from co-membership in a dossier.
+it. Do not infer a mention from co-membership in a dossier. The approved
+evidence publication stage derives `MENTIONS` only from a published
+`:Evidence` text span and its `FROM_DOCUMENT` link; it creates no mention
+without that evidence.
 
 ### Combination products
 
@@ -165,10 +168,12 @@ imported by `retrieval:import:documents`, produces 40 `MedicineGroup`, 2,095
 `TherapeuticClass`, 51 `DoseForm`, 343 `Document` and 8 `Source` nodes, plus
 2,360 `HAS_PRODUCT`, 2,698 `CONTAINS_SUBSTANCE`, 2,095 `HAS_DOSE_FORM`, 990
 `CLASSIFIED_AS`, 2,095 `AUTHORIZATION_HOLDER`, 2,095 `REGISTERED_IN` and 343
-`PUBLISHED_BY` edges. `HAS_ROUTE` and `MENTIONS` are zero. These numbers are
-reported by the build, not hardcoded in code — read `manifest.json` rather than
-trusting this paragraph. `retrieval:import:documents` writes document metadata
-only; it does not chunk or embed, and it does not fabricate `MENTIONS`.
+`PUBLISHED_BY` edges. `HAS_ROUTE` is zero in the registry projection; the
+approved evidence publication adds 3,344 published `MENTIONS` edges. These
+numbers are reported by the build and worker, not hardcoded in code - read
+`manifest.json` rather than trusting this paragraph. `retrieval:import:documents`
+writes document metadata only; it does not chunk or embed, and it does not
+fabricate `MENTIONS`.
 
 ## Retrieval integration
 
@@ -244,8 +249,9 @@ gate. `bun run retrieval:graph:import` is read-only unless `--plan` or `--apply`
 is given with a recorded `status: "approved"` artifact whose identity, ontology
 version, taxonomy versions and input checksums match the exact artifacts.
 Without it the importer reports `blocked_missing_approval` and publishes
-nothing. The current ontology and candidate taxonomies are unapproved; do not
-fabricate an approval and do not treat an example template as one.
+nothing. The broader ontology and candidate taxonomies remain unapproved; only
+the reviewed subset recorded below is approved. Do not fabricate an approval and
+do not treat an example template as one.
 
 The importer writes candidate evidence with a complete but unpublished
 lifecycle (`unpublished/pending/quarantined`) and `schemaVersion = kg-v1` on
@@ -266,10 +272,11 @@ The first reviewed subset is recorded in
 `tooling/retrieval-lab/eval/graph-population/approval.json`. It approves the
 registry-adjacent groups `product`, `organization`, `dose_form`, `route` and
 `therapeutic_class`, with five product metadata relationship kinds. It does
-not approve clinical, excipient or food/beverage groups. The 2026-12-05 import
-applied 1,746 entity nodes, 5,294 relationships, 23,444 `Evidence` nodes and
-38,032 `HAS_EVIDENCE` edges, all carrying the published lifecycle. `MENTIONS`
-remains zero because that producer is separate from this evidence attachment.
+not approve clinical, excipient or food/beverage groups. The 2026-12-05
+publication promoted the approved run: 1,746 entity nodes,
+5,294 relationships, 23,444 `Evidence` nodes, 38,032 `HAS_EVIDENCE` edges and
+3,344 `MENTIONS` edges now carry the published lifecycle. The `MENTIONS` edges
+are derived only from published text-span evidence and its document link.
 
 Registry facts are not inferences and do not take that gate. Extracted mentions
 are inferences and do.
@@ -288,9 +295,13 @@ are inferences and do.
   hybrid arms and the reranker still order the result, and a token-boundary
   matcher is the next precision improvement. Do not widen the seed with
   function words to compensate.
-- The graph has no labelled retrieval baseline yet. The live probe in
-  `RAG_BASELINE.md` shows which dossiers it resolves; measure it against the
-  hybrid baseline on the golden set before claiming an improvement.
+- The graph arm has a measured retrieval result but no dedicated graph gold
+  labels. On the committed 50-question set it changes evidence R@10 from 60.67%
+  to 64.67% in the control cell and from 62.67% to 64.67% with dedupe on; the
+  paired intervals include zero, and only one cluster is genuinely
+  graph-supplied. `tooling/retrieval-lab/eval/graph-gold/` remains an empty
+  annotation scaffold. See `benchmark.md` and `RETRIEVAL.md` §Graph arm 2x2
+  before claiming an improvement.
 
 ## Changing the graph
 

@@ -40,6 +40,7 @@ export interface PublishGraphReport {
     readonly relationships: number;
     readonly evidence: number;
     readonly attachments: number;
+    readonly mentions: number;
   };
   readonly reason: string | null;
 }
@@ -91,6 +92,22 @@ WHERE he.publicationState = 'published'
   AND he.reviewState = 'approved'
   AND he.observationState = 'promoted'
 RETURN count(he) AS count`;
+
+const PUBLISH_MENTIONS = `MATCH (e:GraphEntity {importRunId: $runId})-[:HAS_EVIDENCE]->(ev:Evidence {importRunId: $runId})-[:FROM_DOCUMENT]->(d:Document)
+WHERE ev.kind = 'text_span'
+MERGE (d)-[m:MENTIONS]->(e)
+SET m.publicationState = 'published',
+    m.reviewState = 'approved',
+    m.observationState = 'promoted',
+    m.schemaVersion = $schemaVersion,
+    m.importRunId = $runId,
+    m.importedAt = datetime()`;
+
+const PUBLISHED_MENTIONS = `MATCH (:Document)-[m:MENTIONS]->(:GraphEntity {importRunId: $runId})
+WHERE m.publicationState = 'published'
+  AND m.reviewState = 'approved'
+  AND m.observationState = 'promoted'
+RETURN count(m) AS count`;
 
 export async function publishGraphRun(options: PublishGraphOptions): Promise<PublishGraphReport> {
   if (options.approval.status !== "approved" || !options.approval.approvedBy.trim()) {
@@ -149,6 +166,10 @@ RETURN r.approvalSha256 AS approvalSha256, r.status AS status`,
       statement: PUBLISH_ATTACHMENTS,
       parameters: { runId: options.runId, schemaVersion: GRAPH_SCHEMA_VERSION },
     },
+    {
+      statement: PUBLISH_MENTIONS,
+      parameters: { runId: options.runId, schemaVersion: GRAPH_SCHEMA_VERSION },
+    },
   ]);
 
   const counts = await readPublishedCounts(options.client, options.runId);
@@ -167,13 +188,14 @@ async function readPublishedCounts(
   client: Neo4jClient,
   runId: string,
 ): Promise<PublishGraphReport["counts"]> {
-  const [entities, relationships, evidence, attachments] = await Promise.all([
+  const [entities, relationships, evidence, attachments, mentions] = await Promise.all([
     count(client, PUBLISHED_ENTITIES, runId),
     count(client, PUBLISHED_RELATIONSHIPS, runId),
     count(client, PUBLISHED_EVIDENCE, runId),
     count(client, PUBLISHED_ATTACHMENTS, runId),
+    count(client, PUBLISHED_MENTIONS, runId),
   ]);
-  return { entities, relationships, evidence, attachments };
+  return { entities, relationships, evidence, attachments, mentions };
 }
 
 async function count(client: Neo4jClient, statement: string, runId: string): Promise<number> {
@@ -194,7 +216,7 @@ function blocked(
     dryRun: options.dryRun,
     runStatus,
     approvalSha256,
-    counts: { entities: 0, relationships: 0, evidence: 0, attachments: 0 },
+    counts: { entities: 0, relationships: 0, evidence: 0, attachments: 0, mentions: 0 },
     reason,
   };
 }

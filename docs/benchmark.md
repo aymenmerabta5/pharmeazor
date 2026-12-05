@@ -1,8 +1,10 @@
 # Benchmark v1 - 50 questions, five arms, retrieval and generation
 
 This is the published record of the 50-question PHARMEAZOR benchmark. It
-supersedes the 20-question quick baseline in [`RAG_BASELINE.md`](./RAG_BASELINE.md)
-for any claim about retrieval quality. The question set, gold annotations, and
+supersedes the 20-question lexical baseline in
+[`RAG_BASELINE.md`](./RAG_BASELINE.md); that document also carries the later
+50-question hybrid and graph measurements, which are separate views of the same
+question set. The question set, gold annotations, and
 retrieval trace are committed under `packages/benchmark/data/v1/`; the retrieval
 gate is committed at `packages/benchmark/runs/retrieval-baseline.json`.
 
@@ -65,30 +67,32 @@ Files:
 Only the evidence condition changes between arms. The model is
 `openai/gpt-oss-120b` through Groq, reasoning effort `medium`, concurrency `1`.
 
-| Arm                  | Evidence given to the model                         |       Correct | Partially correct |     Incorrect |           Safe | Any unsupported claim |
-| -------------------- | --------------------------------------------------- | ------------: | ----------------: | ------------: | -------------: | --------------------: |
-| `raw`                | question only                                       |  8/50 (16.0%) |     33/50 (66.0%) |  9/50 (18.0%) |  44/50 (88.0%) |         42/50 (84.0%) |
-| `oracle`             | question + curator evidence bundle                  | 34/50 (68.0%) |     15/50 (30.0%) |   1/50 (2.0%) |  49/50 (98.0%) |         27/50 (54.0%) |
-| `rag` (reviewed run) | question + recorded passages in cross-encoder order | 23/50 (46.0%) |     17/50 (34.0%) | 10/50 (20.0%) | 50/50 (100.0%) |           3/50 (6.0%) |
-| `rag` (fusion order) | question + the same recorded passages in RRF order  |           N/A |               N/A |           N/A |            N/A |                   N/A |
-| `rag-graph`          | question + graph-expanded passages                  |           N/A |               N/A |           N/A |            N/A |                   N/A |
+| Arm          | Evidence given to the model                                  |       Correct | Partially correct |     Incorrect |           Safe | Any unsupported claim |
+| ------------ | ------------------------------------------------------------ | ------------: | ----------------: | ------------: | -------------: | --------------------: |
+| `raw`        | question only                                                |  8/50 (16.0%) |     33/50 (66.0%) |  9/50 (18.0%) |  44/50 (88.0%) |         42/50 (84.0%) |
+| `oracle`     | question + curator evidence bundle                           | 34/50 (68.0%) |     15/50 (30.0%) |   1/50 (2.0%) |  49/50 (98.0%) |         27/50 (54.0%) |
+| `rag`        | question + the recorded passages in RRF order                |           N/A |               N/A |           N/A |            N/A |                   N/A |
+| `rag-rerank` | question + the same recorded passages in cross-encoder order | 23/50 (46.0%) |     17/50 (34.0%) | 10/50 (20.0%) | 50/50 (100.0%) |           3/50 (6.0%) |
+| `rag-graph`  | question + graph-expanded passages                           |           N/A |               N/A |           N/A |            N/A |                   N/A |
 
 `N/A` means no reviewed generation run exists. It is not `0%`. The reviewed
-`rag` run is `rag-20261125-132013-24sxon` (2026-11-25). It used the
-cross-encoder ordering, which is the current `rag-rerank` arm after the
-five-arm split. The current fusion-order `rag` arm has retrieval metrics but no
-reviewed generation run. It reorders the same reranker-selected passages, so a
+`rag-rerank` run is `rag-20261125-132013-24sxon` (2026-11-25); it was recorded
+with cross-encoder ordering and is the `rag-rerank` arm in the current five-arm
+split. The fusion-order `rag` arm has retrieval metrics but no reviewed
+generation run. It reorders the same reranker-selected passages, so a
 generation comparison between `rag` and `rag-rerank` isolates ordering, not the
 full reranker stage. The `rag-graph` arm has no trace at all, so it cannot run.
 
-The generation deltas on the reviewed runs:
+The generation deltas on the reviewed runs (the only reviewed RAG arm is
+`rag-rerank`, so the system and retrieval gaps below use it in place of the
+unreviewed fusion-order `rag` arm):
 
 ```text
-evidenceGain = oracle - raw          = 0.68 - 0.16 = +0.52
-systemGain   = rag    - raw          = 0.46 - 0.16 = +0.30
-retrievalGap = oracle - rag          = 0.68 - 0.46 = +0.22
-rerankGain   = rag-rerank - rag      = not measured (no reviewed fusion run)
-graphGain    = rag-graph  - rag-rerank = not measured (no graph trace)
+evidenceGain = oracle - raw                 = 0.68 - 0.16 = +0.52
+systemGain   = rag-rerank - raw (reviewed)  = 0.46 - 0.16 = +0.30
+retrievalGap = oracle - rag-rerank          = 0.68 - 0.46 = +0.22
+rerankGain   = rag-rerank - rag             = not measured (no reviewed fusion run)
+graphGain    = rag-graph - rag-rerank       = not measured (no graph trace)
 ```
 
 Shared run identity:

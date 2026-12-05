@@ -26,7 +26,7 @@ an invalid path is a failure.
 
 ## 2. Data provenance and honesty rules
 
-### Real examples are source-derived, with partial full-artifact verification
+### Real examples are source-derived; artifact identity is pinned
 
 At the time of the initial draft, this workspace had no running Neo4j, no
 `registry-graph.json` artifact, and no reachable PostgreSQL. The real-example
@@ -35,27 +35,36 @@ over committed `nomenclature_products.jsonl` rows, using the same product-key
 and fold rules as `import-registry.ts` for the asserted fields.
 
 They are **not synthetic**: every product, registration number, substance, and
-source is a real register fact. At the time of the initial draft, the cases had
-not yet been checked against the live published graph. The builder is
-deterministic, so the IDs should be stable; the full-artifact check below verifies
-the current graph facts but does not approve any behavior label.
+source is a real register fact. The manifest records a check against its full
+pinned graph artifact; the current local verifier run checks the full local
+artifact but does not reproduce that pin. Neither graph-data check approves a
+behavior label.
 
-The live build described in `KG.md` has 40 dossiers and 2,101 products. The local
-sample used here contains 40 products selected from a handful of brands, plus all
-40 medicine groups and all eight sources; it has no document nodes. Sample counts
-are labelled as such and must not be quoted as full-graph counts.
+An earlier exploratory sample contained 40 products selected from a handful of
+brands, plus all 40 medicine groups and all eight sources; it had no document
+nodes. Those sample counts are not full-graph counts. The scenario verification
+described below uses the full artifact, not that sample.
 
-On 2026-12-03, the 12 scenarios were checked against the full `kg-v1`
-scenario artifact recorded in the scenario data (2,101 `MedicinalProduct` nodes
-and 40 `MedicineGroup` nodes). This verifies graph data, not the reasoning
-labels or runtime behavior. The pinned artifact lists 10 AUGMENTIN-family
-products under both MED013 and MED014, and 290 products under MED001. The
-separate live probe recorded in §11 used a later build with 307 MED001 products;
-do not combine counts across those builds. `manifest.json` binds scenario fact
-verification to `scenario_artifact`; `live_graph_verification` and
-`person_2_live_probe` retain the later live-probe identity. The verifier checks
-the supplied artifact against the scenario-artifact identity without rewriting
-the separate live-probe record.
+The scenario dataset was created on 2026-12-03. Its manifest records verification
+on 2026-12-05 against build
+`93feaf1f3120479768468135e5615aef4d5aa555170928ec02e599b8a2d1eb3e`,
+SHA-256
+`537b2d7ab89643be351de800c693dcbe6e43b1d536f7d9f5bdcb557c972ab771`,
+with 2,095 `MedicinalProduct` nodes and 40 `MedicineGroup` nodes. That recorded
+check covers graph data, not reasoning labels or runtime behavior. The pinned
+build lists 10 AUGMENTIN-family products under both MED013 and MED014, and 290
+products under MED001.
+
+The local artifact currently available to the verifier is different:
+`6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd`,
+SHA-256
+`e706aedcb777c70166bb820256bd6afb1775b34d75c07bc8ce69623de7e19ee4`,
+with 2,781 nodes, 14,438 edges, 2,101 products, and 40 medicine groups. The
+recorded 2026-12-04 live probe used the manifest-pinned `93feaf1f…` build and
+reported 307 MED001 products. Keep each count tied to its build. A fresh
+`reasoning:scenarios:verify` run checks the local graph facts but fails overall
+because both local identity values differ from the manifest pin; it is not a
+reproduction of the recorded pinned-artifact verification.
 
 ### Synthetic fixtures are marked
 
@@ -115,9 +124,9 @@ spelling is now fixed by the shared contract.
 | `invalid_citation`        | The LLM cited an entity, edge, or quote that is not in the verified evidence bundle.                          | Dropping the citation and keeping the claim.                                         |
 
 The manifest's `label_registry` records the scoring surface, emitter, tests, and
-blocker for every shared label. `ambiguous_entity` and `supported_truncated` are
-scored from adapter results; `invalid_citation` is scored from a fallback reason,
-not a final verdict. `multi_membership`, `ambiguous_dossier`,
+blocker for every shared label. `ambiguous_entity`, `supported_truncated`, and
+`multi_membership` are scored from adapter results; `invalid_citation` is scored
+from a fallback reason, not a final verdict. `ambiguous_dossier`,
 `no_meaningful_path`, and `unverified_evidence` have no emitter and are not
 scoreable.
 
@@ -230,9 +239,9 @@ remain open under Q3 and Q8 and were not attested.
 **Graph fact (checked against the pinned full artifact; behavior review pending).**
 The product node exists, but
 `kg-v1` currently has zero `RouteOfAdministration` nodes and zero `HAS_ROUTE`
-edges (the documented build count is 0; the local sample is also 0). The product
-has no `route` property. The form is `SUPPOSITOIRE`, but the register does not
-state a route.
+edges (the documented build count is 0; the earlier exploratory sample is also
+0). The product has no `route` property. The form is `SUPPOSITOIRE`, but the
+register does not state a route.
 
 **Variant (real).** A second no-path case is `MED013 -> CLAMOXYL -> class`. The
 CLAMOXYL 1 g product has no `CLASSIFIED_AS` edge because its DCI string
@@ -306,7 +315,7 @@ declared intent.
 
 **Review status.** Owner-approved under the explicit override. The listed nodes
 exist in the pinned artifact and exact-match adapter tests cover match basis,
-ambiguity, and truncation. Q4 is countersigned (2026-12-04); the live candidate
+ambiguity, and truncation. Q4 is recorded (2026-12-04); the live candidate
 set is not verified.
 
 ### RS-05 — Conflicting evidence (synthetic)
@@ -326,10 +335,10 @@ status and reports ingestion disagreements separately; it does not publish two
 status claims.
 
 **Expected result.** `conflict` — present both claims with their sources,
-authority levels, row references, and observation timestamps. Do not choose a
-winner and do not output a single unqualified status. If the team later adopts an
-authority-precedence rule, the result must be a qualified
-`preferred_by_policy` that still shows both claims, not a silent merge.
+authority levels, row references, and observation timestamps. The current
+behavior retains both claims and selects no winner; source-authority precedence
+is not implemented. Any future policy change must still expose both claims and
+must not silently merge them.
 
 **Evidence that must be present.**
 
@@ -350,7 +359,7 @@ authority-precedence rule, the result must be a qualified
 fixture-driven test in `packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts`
 loads this synthetic record and verifies the conflict, both claims, and no
 winner. It is an offline module test, not a live graph conflict or full service
-run; Q5 remains pending.
+run; live conflict behavior and full service execution remain unverified.
 
 ### RS-06 — Unpublished and disallowed relationship (synthetic)
 
@@ -462,7 +471,7 @@ truncation flag. ACTIFEDALE is not returned as an ACTIFED match.
 
 **Review status.** Owner-approved under the explicit override. The two exact
 products and ACTIFEDALE exclusion match the artifact and exact-match adapter
-test. Q4 is countersigned (2026-12-04); the live result set is not verified.
+test. Q4 is recorded (2026-12-04); the live result set is not verified.
 
 ### RS-09 — Shared-hub false path
 
@@ -514,7 +523,7 @@ Under the builder's directed edges, the longest simple forward path from a
 MedicineGroup is two edges:
 `MedicineGroup -> MedicinalProduct -> {Substance, TherapeuticClass, DoseForm,
 Organization, Source}`. There is no forward edge out of those terminal labels.
-`MENTIONS` is declared but unpopulated; `HAS_ROUTE` is empty.
+`MENTIONS` is now populated from approved text-span evidence; `HAS_ROUTE` is empty.
 
 If the adapter traverses relationships undirected, longer paths become possible
 through shared hubs (source, class, holder, form), but most of them are
@@ -551,7 +560,8 @@ the adopted limit and has been replaced.
 **Input.** "List all products in MED001." Use a limit of 10.
 
 **Graph count (checked against two identified builds; behavior review pending).**
-The local sample has 27 `HAS_PRODUCT` edges from `med:MED001`. The pinned
+The earlier 40-product exploratory sample has 27 `HAS_PRODUCT` edges from
+`med:MED001`. The pinned
 scenario artifact has 290; the separate 2026-12-04 live probe reports 307.
 These counts belong to different builds. A limit of 10 truncates either result.
 The adapter contract returns `total = null` when truncated, with a deterministic
@@ -621,7 +631,8 @@ re-prompt the model in a loop.
 fixture-driven module test loads the synthetic answer and citation list and
 confirms `class:N02BE01` is rejected as outside the verified bundle. The
 deterministic-fallback unit test separately confirms rejected prose is not
-replayed. The API service test was not successfully run; Q8 and Q10 remain
+replayed. The API service test now passes in the focused reasoning suite; the
+earlier 2026-12-04 run was blocked by environment validation. Q8 and Q10 remain
 unresolved, and no full service-level scenario run is claimed.
 
 ## 6. Owner-approved labels and review override
@@ -634,11 +645,11 @@ The machine-readable scenarios use three review fields:
 - `label_surface`: `verdict`, `adapter_result`, `fallback_reason`, or
   `pipeline_verdict`.
 
-The manifest records `status: "manually_reviewed"`, Person 4 as annotator,
-`scoring: "disabled_by_owner_override"`, and the explicit approval for RS-01
-through RS-12. The override waives the listed peer sign-offs and scenario-level
-checks for label acceptance; it does not claim that they were performed or
-resolve the underlying decisions. `scoring_contract.enabled` remains `false`.
+The manifest records `status: "manually_reviewed"`, the project owner as
+annotator, `scoring: "disabled_by_owner_override"`, and the explicit approval for
+RS-01 through RS-12. This approval applies to label acceptance only; it does not
+claim that evidence gaps, tests, live behavior checks, or unresolved contracts
+are complete. `scoring_contract.enabled` remains `false`.
 The label registry records all 15 shared vocabulary labels with a status,
 scoring surface, emitter, tests, and — for adopted-but-unimplemented labels —
 a blocker. `ambiguous_dossier`, `no_meaningful_path`, and `unverified_evidence`
@@ -659,32 +670,31 @@ its own warning. Focused offline tests load these fixtures directly; they are
 not published graph content and must never be loaded into the registry
 projection or served through retrieval.
 
-### Normal review protocol and explicit override
+### Review criteria and recorded override
 
-A label is normally promoted to `reviewed` only when all of the following are
-recorded:
+A complete review record should include:
 
 1. The live graph build ID and artifact SHA-256 used for verification.
 2. The resolved IDs and path, checked against that build.
 3. The lifecycle triple on every node and edge in the path.
-4. The expected behaviour agreed with Person 1 (rule engine) and Person 2
-   (adapter).
+4. The expected behaviour is consistent with the implemented rule engine and
+   graph adapter.
 5. The required-evidence list and the forbidden-behaviour list confirmed as
    complete.
 6. The label is a member of the shared vocabulary and is registered on its
    declared scoring surface with an implemented status.
-7. The reviewer's name and date in the manifest.
+7. The review date and scope in the manifest.
 
-This dataset instead uses the explicit Person 4 owner override recorded in the
-manifest. The override names every promoted scenario and the waived
-requirements. It approves the expected labels as acceptance targets only; it
-does not convert missing evidence, tests, implementation, peer approvals, or
-live behavior checks into completed work. The scenarios are not a scored
-baseline.
+The manifest records an explicit project-owner override for all 12 scenario
+labels. It approves expected labels as acceptance targets only; it does not
+convert missing evidence, tests, implementation, unresolved contracts, or live
+behavior checks into completed work. The scenarios are not a scored baseline.
 
 ### Reviewer checklist
 
-- [x] Real IDs resolve on the pinned full `kg-v1` artifact.
+- [x] The manifest records that real IDs resolved on the pinned full `kg-v1`
+      artifact; the pinned artifact is not available in the current checkout for
+      reproducing that check.
 - [x] Every real path edge is published, approved, and promoted.
 - [x] Every scenario label is in the shared vocabulary and registered on its
       declared scoring surface.
@@ -697,24 +707,22 @@ baseline.
 
 ### Verified evidence and behavior checks
 
-- **Approved — artifact evidence:** Non-skipped graph-record assertions resolve
-  against the pinned full artifact. RS-07 now lists all 10 AUGMENTIN-family
-  products and their memberships; RS-11 records the full MED001 count of 290.
-  This does not certify output completeness for scenarios whose runtime contract
-  is still undefined. The full scenario set has 220 explicit property
-  comparisons: 171 node properties, 9 edge properties, and 40 product
-  properties. The earlier target of 207 was a planning estimate recorded before
-  the dataset was counted; the initial commit already had 208, and completing
-  RS-07 added 12. The count is resolved in the manifest and checked by the
-  verifier. The verifier reports 486 total verified properties because its
-  counter also includes lifecycle and structural checks.
+- **Recorded — artifact evidence:** The manifest records a pinned-artifact
+  verification of all non-skipped graph assertions. RS-07 lists 10
+  AUGMENTIN-family products and their memberships; RS-11 records 290 products
+  under MED001 for that build. The current checkout does not contain the pinned
+  artifact, and a fresh verifier run against the local artifact fails the two
+  identity checks while reporting zero fact-level failures. The 220 explicit
+  comparisons comprise 171 node properties, 9 edge properties, and 40 product
+  properties. The earlier target of 207 was a planning estimate; the initial
+  dataset had 208 comparisons and the RS-07 additions contributed 12. The
+  verifier's 486-property total also includes lifecycle and structural checks.
 - **Approved — citation fallback check (2026-12-04):** The reasoning output and
   API service tests assert that an out-of-bundle citation produces
   `fallbackReason: "invalid_citation"` and that the model prose is discarded.
-  The module reasoning-output test passed in the 143-test run; the API service
-  test was not part of a successful run because broader API tests stopped at
-  environment validation. The older benchmark grounding test was inspected,
-  not rerun.
+  The module reasoning-output test passed in the 143-test run. The focused API
+  service tests now pass; the earlier 2026-12-04 run stopped at environment
+  validation. The older benchmark grounding test was inspected, not rerun.
 - **Approved — label validation (2026-12-04):** The verifier rejects a scenario
   label outside the shared 15-label vocabulary, duplicate expected labels,
   a `preferred_verdict` outside `expected_verdicts`, an alternate that is also
@@ -738,25 +746,25 @@ baseline.
   also confirms incomplete membership evidence does not produce the label. This
   supports the 1/1 diagnostic score, but does not verify live Neo4j behavior or
   full pipeline integration.
-- **Approved — owner override (2026-12-04):** Person 4 explicitly approved all
-  12 scenario labels and waived the outstanding peer sign-offs and scenario-
-  level checks listed in the manifest. This is an owner-directed promotion,
-  not evidence that the waived requirements passed. No other contributor's
-  approval is represented; RS-07's live Neo4j result and full pipeline
-  integration remain unverified.
+- **Approved — owner override (2026-12-04):** The project owner approved all 12
+  scenario labels as acceptance targets. This does not represent completion of
+  the evidence, service, live-graph, or scoring checks listed as limitations.
+  RS-07's live Neo4j result and full pipeline integration remain unverified.
 - **Still unverified:** Scenario-level forbidden-behavior checks, complete
-  evidence bundles, live candidate-set/pagination behavior, and the full
-  integration path remain unverified. Component tests do not execute the
-  synthetic fixtures. The deterministic reasoning engine, multi-hop adapter,
-  and verified-evidence LLM pieces have component coverage, but the rule engine
-  is not integrated into that pipeline. Scoring remains disabled.
+  evidence bundles, live candidate-set/pagination behavior, and full service-level
+  scenario execution remain unverified. Fixture-driven tests execute the RS-05,
+  RS-06, and RS-12 synthetic records. The deterministic conclusion engine is
+  wired into the runtime bundle through `conclusion-bridge.ts`, but no
+  scenario-level integration test exercises the full path. Scoring remains
+  disabled.
 
 ## 7. Demo outline
 
 This is a presentation storyboard, not a runnable demo. The deterministic
 reasoning engine, the multi-hop adapter, and the verified-evidence LLM pipeline are
-implemented and covered by unit and mocked-adapter tests; the rule engine is not
-integrated into that pipeline. Do not present the storyboard as executed behavior
+implemented and covered by unit and mocked-adapter tests; the conclusion engine is
+integrated into the runtime bundle, but no scenario-level end-to-end run is
+claimed. Do not present the storyboard as executed behavior
 or invent outputs for the missing integration. The pinned artifact supports the
 evidence examples, but it does not verify the live runtime or the explanation
 layer.
@@ -783,10 +791,11 @@ Show the evidence first. Then show the verdict. Then show the LLM explanation.
 Never show the explanation before the evidence, and never let the explanation
 introduce a node, edge, or quote that is not in the evidence pane.
 
-## 8. Open interface questions
+## 8. Interface contract status
 
-These must be answered before integration tests are written. Each question names
-the owner who can decide it and a recommendation for the first pass.
+These records distinguish behavior already implemented from policy decisions
+that remain unresolved. They describe system contracts and evidence gaps, not
+assignments or approval workflows.
 
 ### Q1 — Direction and relationship allowlist
 
@@ -801,23 +810,19 @@ only for explicit patterns: `HAS_PRODUCT`, `CONTAINS_SUBSTANCE`, and
 and terminal. The adapter and path validation implement this policy, so RS-09 and
 RS-10 have stable expected results.
 
-**Owner.** Person 2 (adapter) with Person 1 (path rules).
-
 ### Q2 — Maximum depth and depth semantics
 
-**Question.** Does the reasoning API support 1–4 hops as Person 2's brief says, or
-does it expose the actual maximum and return `unsupported_depth` beyond it? Under
-forward-only traversal, the registry graph's longest simple path from a
-MedicineGroup is two edges. Under undirected traversal, longer paths exist but are
-mostly unsafe.
+**Question.** Does the reasoning API support 1–4 hops as the original adapter
+scope says, or does it expose the actual maximum and return `unsupported_depth`
+beyond it? Under forward-only traversal, the registry graph's longest simple path
+from a MedicineGroup is two edges. Under undirected traversal, longer paths exist
+but are mostly unsafe.
 
 **Decision (resolved, 2026-12-04).** The approved maximum is four hops
 (`REASONING_MAX_DEPTH = 4`); `unsupported_depth` is reserved for requests beyond
 four. Every step must still satisfy the explicit reverse-pattern allowlist and the
 provenance-only terminal-hop rule. The result exposes the depth policy
 `kg-v1:forward+explicit-reverse:max-4`. Do not silently shorten a request.
-
-**Owner.** Person 2 with Person 1.
 
 ### Q3 — Provenance shape for registry facts
 
@@ -826,16 +831,12 @@ provenance-only terminal-hop rule. The result exposes the depth policy
 provenance is the graph build (`buildId`, artifact hash), the source node
 (`sourceId`, authority level), the product key, and the `REGISTERED_IN` edge.
 
-**Why it blocks tests.** If the rule engine requires an exact text quote for every
-claim, no registry fact can be `supported`. If it accepts the build/source chain,
-the evidence bundle must carry it explicitly.
-
-**Recommendation.** Define two provenance kinds: `registry_fact` (build ID,
-artifact hash, source ID, authority level, product key or row reference) and
-`text_span` (artifact ID, exact quote, offsets, quote hash). Require the
-appropriate kind per claim; never fabricate a quote for a registry fact.
-
-**Owner.** Person 1 with Person 3.
+**Implemented behavior.** The evidence validator distinguishes `registry_fact`
+provenance (build identity and source/product chain) from `text_span` provenance
+(artifact, exact quote, offsets, and hashes). A registry fact does not require a
+fabricated text quote. The manifest still lists the final cross-component
+contract status as unresolved; the implementation and its tests do not by
+themselves establish that agreement.
 
 ### Q4 — Ambiguity behaviour
 
@@ -843,16 +844,13 @@ appropriate kind per claim; never fabricate a quote for a registry fact.
 does the system return all candidates, ask a clarification, or apply an
 intent-based ranking? What is the exact/substring/match-basis rule?
 
-**Decision (resolved by Person 2, 2026-12-04; countersigned by Person 1,
-2026-12-04).** Return all exact candidates
+**Decision (resolved 2026-12-04).** Return all exact candidates
 with their type and match basis: `exact_id`, `exact_label`, or `exact_alias`.
 Never pick by label rank and never use substring matching. Apply an intent rule
 only when the query states one. Expose `truncated` when the candidate limit is
 reached. The live probe reports `ambiguous` and exits `2` when more than one
-exact candidate survives. The countersignature is recorded in
+exact candidate survives. The decision is recorded in
 `tooling/rules/REASONING-RULES.md` §5.1.
-
-**Owner.** Person 2 with Person 1.
 
 ### Q5 — Conflict policy
 
@@ -860,11 +858,11 @@ exact candidate survives. The countersignature is recorded in
 `conflict`, or does the rule engine apply source-authority precedence? If it
 applies precedence, how is that distinguished from truth?
 
-**Recommendation.** Always surface both claims. If precedence is used, return
-`preferred_by_policy` with both claims and the policy name; never a single
-unqualified value. The LLM must not choose.
-
-**Owner.** Person 1 with Person 3.
+**Implemented behavior.** `auditReasoningEvidenceClaims` reports verified
+disagreements as `conflict`, retains both claims, and assigns no winner. A
+disagreement with incomplete provenance remains a blocked review. No authority
+precedence is applied. The manifest still records the final cross-component
+contract status as unresolved; the implementation is not an approval record.
 
 ### Q6 — Missing, filtered, and absent reason codes
 
@@ -878,20 +876,16 @@ gate, and (d) a path rejected by the allowlist?
 not content, and never leak unpublished properties. A test must be able to tell
 "absent" from "excluded".
 
-**Owner.** Person 1 with Person 2.
-
 ### Q7 — Truncation contract
 
 **Question.** Does a truncated traversal return `truncated = true` plus a cursor,
 or fail? Can a conclusion be drawn from a truncated list?
 
-**Decision (resolved by Person 2, 2026-12-04).** Return `returned`, `total`,
+**Decision (resolved 2026-12-04).** Return `returned`, `total`,
 `truncated`, and a deterministic `cursor`. `total` is the exact valid count only
 when the read is complete and is `null` when truncated; a truncated list never
 supports a completeness claim. `cursor` is the last returned path key when
 truncated and `null` otherwise. The bundle result propagates the same contract.
-
-**Owner.** Person 2.
 
 ### Q8 — Citation and evidence IDs
 
@@ -899,35 +893,32 @@ truncated and `null` otherwise. The bundle result propagates the same contract.
 `candidateClusterId`; edges have no `id` property, only `(type, from, to)`. Can
 two edges of the same type connect the same pair?
 
-**Recommendation.** Define an evidence-item ID per bundle entry, and an edge
-reference `(type, from, to, direction)`. The LLM cites bundle IDs, not raw graph
-IDs. Code validates every citation against the bundle before display.
-
-**Owner.** Person 1 with Person 3.
+**Implemented behavior.** Each bundle item has a stable bundle ID; edge
+references include type and endpoints, and the model cites bundle IDs. Output
+validation rejects citations outside the verified bundle. The manifest still
+records the final cross-component contract status as unresolved.
 
 ### Q9 — Published-gate observability
 
 **Question.** Should the adapter report how many candidate nodes/edges it filtered
 for publication state or allowlist violations? Or should filtering be invisible?
 
-**Decision (resolved by Person 2, 2026-12-04).** Report counts and reason codes,
+**Decision (resolved 2026-12-04).** Report counts and reason codes,
 not content. The adapter returns `candidatePaths`, publication-filtered
 path/node/edge counts, evaluated patterns, skipped patterns, and the applicable
 RC-03/RC-04 codes. This lets RS-06 distinguish “filtered” from “absent” without
 leaking unpublished data.
 
-**Owner.** Person 2.
-
 ### Q10 — Structured output ownership
 
-**Question.** Who owns the LLM output schema (verdict, claims, citations,
-conflicts, abstention), and when is it frozen?
+**Question.** What is the LLM output schema for verdicts, claims, citations,
+conflicts, and abstention?
 
-**Recommendation.** Person 3 owns the schema; Person 4's fixtures should describe
-required content, not field names, until the schema is frozen. Freeze it before
-integration tests assert on exact JSON.
-
-**Owner.** Person 3 with Person 4.
+**Implemented behavior.** The output shape is defined in
+`packages/contracts/src/reasoning.ts`, parsed and validated in
+`packages/modules/src/retrieval/reasoning/`, and consumed by the reasoning
+service. The manifest still records the final cross-component contract status
+as unresolved; no further approval is inferred from implementation.
 
 ### Q11 — Multi-dossier semantics
 
@@ -940,67 +931,63 @@ The adapter now emits `multi_membership`; its focused mocked acceptance case
 scores 1/1. RS-07 remains ineligible for benchmark scoring until live behavior
 and full scenario-pipeline integration are verified.
 
-**Owner.** Person 1 with Person 2.
+## 9. Verification status and remaining gaps
 
-## 9. Execution status and next steps
-
-### Ready independently
+### Recorded checks
 
 - All 12 scenario labels have been owner-approved under the explicit override;
   fixture-driven offline checks pass for the three synthetic records. Approval
   and these focused checks do not mean full scenario-service execution or live
   integration has passed.
-- The real graph facts were checked against the pinned scenario artifact. The
-  verifier reported 12 scenarios, 48 facts, 486 verified properties, 220
-  explicit property comparisons, 9 skipped assertions, 9 warnings, and 0
-  failures. The earlier 207 target was one below the initial measured count of
-  208; completing RS-07 added 12, for 220. The manifest records the resolution
-  and the verifier checks the count. The later live probe uses a different build
-  identity and reports 307 MED001 products.
+- The manifest records a 2026-12-05 pinned-artifact result: 12 scenarios, 48
+  facts, 486 verified properties, 220 explicit property comparisons, 9 skipped
+  assertions, 9 warnings, and 0 failures. The pinned artifact is not present in
+  the current checkout. A fresh verifier run against the available local
+  artifact reports those same fact/property counts, 9 warnings, and 0
+  fact-level failures, but exits `FAIL` on two identity mismatches: the manifest
+  expects build `93feaf1f…` / SHA `537b2d7a…`, while the local file is build
+  `6225e7e1…` / SHA `e706aedc…`. Do not describe the current run as a passing
+  pinned-artifact verification.
+- The earlier 207 property-comparison target was a planning estimate. The
+  recorded set contains 220 explicit comparisons: 208 before the RS-07
+  additions, plus 12 added comparisons. This count does not resolve the
+  artifact identity mismatch.
 - The demo storyboard and its evidence-first presentation rules are prepared.
 
-### Waiting on component work or agreement
+### Remaining gaps
 
-1. Cross-component agreements Q3, Q5, Q8, and Q10 remain outstanding; Q4 and
-   the earlier U-09 were countersigned by Person 1 on 2026-12-04, and the
-   2026-12-05 U-09 attachment-lifecycle change was countersigned on 2026-12-05
-   (`tooling/rules/REASONING-RULES.md` §5.1/§6). The owner override waives these
-   for scenario-label acceptance only; it does not resolve them or freeze a
-   disputed runtime contract.
-2. Mocked adapter and deterministic rule tests are present and pass:
-   `packages/api/tests/retrieval-graph-reasoning.test.ts`,
-   `packages/api/tests/retrieval-graph-reasoning-probe.test.ts`, and the
-   `packages/modules/tests/retrieval-reasoning-*.test.ts` files. Structured
-   output/citation unit tests also pass, but full service-level and end-to-end
-   scenario execution remain unverified here. The structured synthetic fixtures
-   are data inputs, not executed reasoning tests.
-3. The live Cypher probe is implemented as
-   `retrieval:graph:reasoning:probe`. The graph was rebuilt from the available
-   nomenclature-only register import and applied before verification; do not
-   rebuild or restart services again unless the projection changes.
-4. Scenario labels are owner-approved through the manifest override. Do not
-   represent pending peer decisions or unrun checks as complete; keep scoring
-   disabled until implementation, scenario-level validation, and the scoring
-   protocol are independently satisfied.
-5. Run the final demo only after the components and integration cases are
-   implemented and verified. Keep `tooling/retrieval-lab/eval/graph-gold/` empty
-   until its separate extraction artifacts and annotations exist.
+- The manifest still records final cross-component decisions for registry-fact
+  provenance, conflict policy, citation identity, and structured-output
+  ownership as unresolved. Existing code implements parts of these contracts;
+  that is not evidence that the policy records have been updated.
+- Mocked adapter and deterministic rule tests cover individual behaviors.
+  Focused offline tests execute the RS-05, RS-06, and RS-12 fixture records.
+  Full service-level and end-to-end scenario execution remain unverified.
+- The live Cypher probe is implemented as
+  `retrieval:graph:reasoning:probe`; the recorded live result is from
+  2026-12-04. It is not a verification of the different local artifact now
+  present.
+- Keep benchmark scoring disabled while live verification and full
+  scenario-pipeline coverage are incomplete. Keep
+  `tooling/retrieval-lab/eval/graph-gold/` empty until its annotation data and
+  measured baseline exist.
 
 ## 10. Known limitations
 
-- The artifact-backed checks validate the pinned scenario artifact; §11
-  separately records the newer live Neo4j probe, adapter path reader, evidence
-  bundle and Person 1's conclusion engine. Build-specific counts must not be
-  interchanged.
-- The local source-derived sample uses the nomenclature catalogue only; the full
-  register may include Pharm'Net-derived fields. The live graph now carries 488
-  clean document parts (343 document ids) and 343 `PUBLISHED_BY` edges.
-- `MENTIONS` is schema-defined but has 0 live edges because extracted mentions
-  require a recorded approval artifact. Do not treat the absence as a negative
-  fact about a document.
-- The synthetic conflict and unpublished-edge fixtures are structured test
-  inputs, but no reasoning component currently consumes them in executable
-  scenario tests.
+- The manifest records checks against the pinned scenario artifact; the
+  verifier's current local run fails the identity comparison. Section 11
+  separately records the 2026-12-04 live Neo4j probe, adapter path reader,
+  evidence bundle, and deterministic conclusion engine. Build-specific counts
+  must not be interchanged.
+- The current local registry artifact uses nomenclature-only inputs; the
+  Pharm'Net CSV is absent from that artifact, though the broader register may
+  include Pharm'Net-derived fields. The 2026-12-04 live graph carried 488 clean
+  document parts (343 document ids) and 343 `PUBLISHED_BY` edges.
+- `MENTIONS` is populated from the approved text-span evidence subset; it is
+  never inferred from co-membership. A document with no approved text span
+  still has no mention edge, and that absence is not a negative fact.
+- The synthetic conflict and unpublished-edge fixtures are executed by focused
+  fixture-driven tests; no full scenario-service run consumes them.
 - Direction, depth, provenance, truncation, and output contracts are implemented
   and tested (1–4 hops; deeper requests return `unsupported_depth`). Scenario
   labels are owner-approved under the override; live and pipeline verification
@@ -1040,12 +1027,19 @@ Run `retrieval:ingest` separately when the hybrid index must also be rebuilt.
 | 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                      |
 | Document edge        | `doc:MED001__SRC_ANPP_RCP__DOC002` → `source:ANPP_RCP`, `PUBLISHED_BY`, valid             |
 | Evidence bundle      | live path plus `REGISTERED_IN` chain reaches `supported` / `V-01`, claim complete         |
-| Scenario verifier    | `reasoning:scenarios:verify` passes against the current artifact                          |
+| Scenario verifier    | Pinned-artifact facts verify; the local rebuild's identity does not match the pin         |
 
-Every returned path passed Person 1's `validateReasoningPath`, carried the build
+Every returned path passed `validateReasoningPath`, carried the build
 id and source provenance, and retained all intermediate nodes and relationships.
 The 2-hop query returned 1 of 72 candidate paths; the 3-hop query 1 of 133; the
 4-hop query 1 of 192. These are honest truncated reads, not completeness claims.
+
+The 2026-12-04 probe used the pinned build `93feaf1f…` (SHA-256
+`537b2d7a…`). The local artifact is now `6225e7e1…` (SHA-256 `e706aedc…`,
+2,781 nodes / 14,438 edges), so `bun run reasoning:scenarios:verify` reports
+the scenario facts with zero fact failures but exits unsuccessfully on the
+`scenario_artifact.build_id` and `artifact_sha256` mismatches. The identity
+mismatch means the local result cannot reproduce the pinned verification.
 
 The complete evidence-bundle path is also live-verified. The bundle command reads
 the path, the `REGISTERED_IN` source chain and the build edge counts, runs
@@ -1084,14 +1078,14 @@ covers the registry-adjacent groups `product`, `organization`, `dose_form`,
 `route` and `therapeutic_class`; clinical, excipient and food groups are not
 approved.
 
-The 2026-12-05 run applied and published:
+The 2026-12-05 publication promoted the approved run, covering:
 
 ```text
 1,746 entity nodes
 5,294 structural relationships
 23,444 Evidence nodes
 38,032 HAS_EVIDENCE edges
-0 MENTIONS edges
+3,344 MENTIONS edges
 ```
 
 All imported entities, relationships, Evidence nodes and attachment edges carry
@@ -1120,11 +1114,20 @@ should pass an end id or cap `maxHops` at 2 unless a full four-hop search is the
 explicit task. One bounded transport retry handles a transient non-JSON response;
 deterministic Cypher errors are never retried.
 
+After a large graph import, the first published-path read can be cold and
+exceed the 10 s client budget; later reads of the same path complete in about
+2 s. A demo should warm the graph with one bundle or probe query before the
+first user-facing request. The hybrid index is populated (7,245 chunks and
+1,596,326 lexical terms); lexical search is live, while dense query embedding
+still requires the external `RETRIEVAL_EMBEDDING_URL` service.
+
 ### Remaining live limits
 
-`MENTIONS` remains unpopulated (0 edges) because extracted entity mentions are
-approval-gated; no document-to-product mention edge is fabricated. Pharm'Net
+`MENTIONS` now has 3,344 published edges derived only from approved text-span
+evidence; no document-to-product mention edge is fabricated. Pharm'Net
 rows are absent, so the live graph has no Pharm'Net-only product fields. The
-scenario verifier passes against the pinned artifact. The owner-approved labels
-remain outside aggregate scoring; RS-07's adapter behavior passes the mocked
-case, but its live result and full pipeline integration remain unverified.
+scenario facts verify against the pinned artifact; the verifier currently fails
+its identity check against the local rebuild (`6225e7e1…`), which is a pin
+mismatch rather than a fact failure. The owner-approved labels remain outside
+aggregate scoring; RS-07's adapter behavior passes the mocked case, but its live
+result and full pipeline integration remain unverified.

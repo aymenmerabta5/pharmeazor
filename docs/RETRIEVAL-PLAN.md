@@ -50,9 +50,12 @@ bottleneck. The 9 arm-misses are a coverage problem, 3 of them Arabic.
 
 ### Chunker audit
 
-Production chunking lives in `packages/modules/src/retrieval/chunk.ts`:
-heading groups are packed into windows of `DEFAULT_MAX_CHARS = 4_096`
-characters (about 1,000 tokens), 15% overlap, minimum group 800 characters.
+The committed 7,245-chunk corpus was produced by the v1 packer in
+`packages/modules/src/retrieval/chunk.ts` before the Phase 1b rewrite: heading
+groups were packed into windows of `DEFAULT_MAX_CHARS = 4_096` characters (about
+1,000 tokens), with 15% overlap and a minimum group of 800 characters. The v2
+chunker in §3 replaces that packer; the audit below measures the corpus that is
+still indexed.
 
 | Measurement (7,245 chunks)                       | Value         |
 | ------------------------------------------------ | ------------- |
@@ -79,7 +82,7 @@ suspected side effect?" and it stays. Measured cost: about 138 tokens,
 
 ## 3. The single chunker (v2)
 
-One implementation. `packages/modules/src/retrieval/chunk.ts` becomes
+One implementation. `packages/modules/src/retrieval/chunk.ts` is
 `chunk-identity-v2`; the Python preview splitter is deleted, not kept in
 sync.
 
@@ -144,8 +147,8 @@ not add it.
    `adverse_reaction_reporting` if the taxonomy is extended), and it keeps
    the contacts verbatim.
 10. Identity: `chunk_uid = sha256(document_uid, structural section path,
-    content)`. Bump `CHUNK_IDENTITY_VERSION` to `chunk-identity-v2` and
-    `SECTION_TAXONOMY_VERSION` with the new labels. `chunk_id` stays the
+    content)`. `CHUNK_IDENTITY_VERSION` is `chunk-identity-v2`, and
+    `SECTION_TAXONOMY_VERSION` carries the new labels. `chunk_id` stays the
     citation key and is preserved through `retrieval_chunk_id_map`.
 11. `section_mixed` already exists in the row and is computed from the
     distinct section codes a window covers

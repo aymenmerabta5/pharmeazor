@@ -317,7 +317,8 @@ prints a stale-graph warning.
 
 This means a pull does not transfer extracted candidates, their mentions, or
 their observations. Those remain approval-gated and travel through
-`retrieval:graph:import` with a recorded approval, as `docs/KG.md` requires.
+`retrieval:graph:import` with a recorded approval, followed by
+`retrieval:graph:publish` for the approved subset, as `docs/KG.md` requires.
 Do not copy the Neo4j volume to work around that gate.
 
 ## Local state

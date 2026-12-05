@@ -3,7 +3,7 @@
 - **Status:** implemented as an offline, artifact-first candidate pipeline.
 - **Taxonomy:** `entity-link-candidate-taxonomy-v0.1` — temporary and not approved.
 - **Source entity taxonomy:** `entity-mention-taxonomy-v0.1`.
-- **Review gate:** Person 1 must review the link groups, identity keys, and conflict rules before canonical entities, resolved links, database persistence, or graph publication are implemented.
+- **Historical review gate:** a domain reviewer was expected to review the link groups, identity keys, and conflict rules before canonical entities, resolved links, database persistence, or graph publication were implemented.
 
 This layer groups candidate mentions and structured observations that appear to
 refer to the same real-world entity. It does not create canonical entities,
@@ -239,7 +239,7 @@ separate approved workflow.
 
 ## 11. Remaining limitations
 
-- The link taxonomy and conflict rules have not been reviewed by Person 1.
+- The link taxonomy and conflict rules had not been reviewed by a domain reviewer at the time this draft was archived.
 - Text mentions rarely carry strong identifiers; many product links rely on
   exact name and source/context compatibility.
 - Same-name products with different strengths/forms but missing context remain

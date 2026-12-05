@@ -1,6 +1,9 @@
 # Contextual Retrieval — chunking and context notes
 
-Status: **chunking and contextualization complete; index and golden set pending.**
+Historical status when this draft was written: chunking and contextualization
+were complete; the index and golden set were still pending. Both have since
+been implemented. See [`../RETRIEVAL.md`](../RETRIEVAL.md) and
+[`../benchmark.md`](../benchmark.md) for current status.
 
 This document is the working contract for the ingest-time half of the retrieval
 pipeline:
