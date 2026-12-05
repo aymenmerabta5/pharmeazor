@@ -315,6 +315,14 @@ jobs:
         # and the daemon binds the project path of the machine that runs the
         # build. The build therefore runs on the runner that owns the daemon,
         # and the image assembles the artifacts it produced.
+        #
+        # The production image is always served behind Caddy, which overwrites
+        # X-Forwarded-For; compose.production.yml sets the same value for the
+        # runtime container. The auth module validates the URL/proxy pair while
+        # Next collects page data, so the production build needs the value too.
+        # The shell value wins over .env.local, which carries the CI default.
+        env:
+          TRUSTED_PROXY: "true"
         run: bun --env-file=.env.local scripts/build-deployment.mjs
       - name: Build the application image
         run: |

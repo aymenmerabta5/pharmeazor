@@ -289,6 +289,12 @@ and are never copied into the image. The overlay script requires
 `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, and `NEXT_PUBLIC_API_URL`, so a
 production build cannot silently fall back to localhost URLs.
 
+The build step also sets `TRUSTED_PROXY=true`. The production image is always
+served behind Caddy, which overwrites `X-Forwarded-For`, and the auth module
+rejects a non-local `BETTER_AUTH_URL` without that flag while Next.js collects
+page data. `compose.production.yml` sets the same value on the runtime
+container, so the build and the deployed topology agree.
+
 The same job runs `scripts/build-deployment.mjs`, which prepares the Eve
 artifacts and packages the Docker sandbox templates that `eve build` created.
 The image build requires `apps/harness/sandbox-images/manifest.json`, so an
