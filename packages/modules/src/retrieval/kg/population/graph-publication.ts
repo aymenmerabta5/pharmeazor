@@ -62,6 +62,25 @@ export const GRAPH_PUBLISHED_RECORD = {
   observationState: GraphObservationState;
 };
 
+/**
+ * Complete lifecycle for extracted evidence before publication.
+ *
+ * The producer writes a valid triple on every `:Evidence` node and every
+ * `HAS_EVIDENCE` edge so a reader can distinguish "not published" from
+ * "missing lifecycle". It is deliberately not the published triple: extracted
+ * mentions remain approval-gated, and only an explicit publication stage may
+ * promote them.
+ */
+export const GRAPH_CANDIDATE_EVIDENCE_RECORD = {
+  publicationState: "unpublished",
+  reviewState: "pending",
+  observationState: "quarantined",
+} as const satisfies {
+  publicationState: GraphPublicationState;
+  reviewState: GraphReviewState;
+  observationState: GraphObservationState;
+};
+
 export interface GraphLifecycleFields {
   readonly publicationState?: unknown;
   readonly reviewState?: unknown;

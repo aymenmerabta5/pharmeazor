@@ -296,6 +296,19 @@ in advance.
   scenario manifest. `MENTIONS` remains 0 because extracted mentions are
   approval-gated; that is a data/approval limit, not an adapter gap.
 
+- **2026-12-05 — Evidence attachment lifecycle and explicit publication
+  (TESTED).** The importer now writes a complete candidate lifecycle
+  (`unpublished/pending/quarantined`) and `schemaVersion = kg-v1` on every
+  `:Evidence` node and `HAS_EVIDENCE` edge. The new
+  `retrieval:graph:publish` stage requires the exact approval hash recorded on
+  the import run and promotes entities, structural relationships, evidence and
+  attachment edges to `published/approved/promoted`. The runtime reasoning
+  reader's live Cypher parameter names were also corrected, and the live reader
+  loaded 305 registry facts without a transport error. The current import
+  artifact is still `blocked_missing_approval`, so no Evidence node is written
+  to the live graph. Tests: `graph-import`, `publish-graph`,
+  `reasoning-graph-bundle`.
+
 ## 6. Pending work (NOT STARTED)
 
 Each item begins only on project-owner approval:
@@ -303,10 +316,10 @@ Each item begins only on project-owner approval:
 - Remaining decisions: structured-output schema (Q10, Person 3 with Person 4),
   graph-read failure behaviour (U-03), search budget numbers (U-06), and the
   Q3/Q5/Q8 sign-offs with Person 3. Q7, Q4, Q9, Q11 and U-09 have
-  graph-adapter decision records, and Person 1 countersigned Q4 and U-09 and
-  decided U-04 — insufficiency is not a verdict, abstention keeps
-  `verdict: null` with the blocking reasons — on 2026-12-04
-  ([`REASONING-RULES.md`](./REASONING-RULES.md) §5.1).
+  graph-adapter decision records, and Person 1 countersigned Q4 and the earlier
+  U-09 behavior and decided U-04 on 2026-12-04. The 2026-12-05 U-09 change
+  (attachment lifecycle plus publication stage) needs a fresh Person 1
+  countersignature ([`REASONING-RULES.md`](./REASONING-RULES.md) §5.1).
 - Project-owner review approval of the remaining REASONING-RULES.md register.
 - An adapter that selects the full R-08 text-span fields
   (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`) from
@@ -314,14 +327,11 @@ Each item begins only on project-owner approval:
   `artifactId`, `quote` and `entityId`.
 - Person 3’s structured-output/citation contract, the LLM explanation of an
   assigned verdict, and the final two-reviewer scenario evaluation.
-- The offline `registry-graph.json` artifact and the graph builder’s CSV
-  inputs (`tooling/retrieval-lab/data/metadata/name_map.csv`,
-  `sources.csv`) are no longer on disk and were never committed, so
-  `retrieval:graph:build` and `reasoning:scenarios:verify` cannot run on
-  this machine until the collection metadata is restored (CHK-118). The
-  committed code, lockfile and manifest records are unaffected; the last
-  recorded verify run passed against the artifact identity in the
-  manifest.
+- The offline `registry-graph.json` artifact and the graph builder's CSV inputs
+  are gitignored but present in the local workspace; `retrieval:graph:build`,
+  `retrieval:graph:apply` and `reasoning:scenarios:verify` pass against the
+  recorded build identity. A clean checkout must regenerate them with the
+  cleaning-lab pipeline, as documented in `docs/sources.md`.
 - `MENTIONS` population once the extraction/approval artifact is recorded; the
   current live graph has 0 `MENTIONS` edges by design, so do not fabricate one.
 
@@ -334,7 +344,7 @@ Each item begins only on project-owner approval:
 | Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                   | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6   |
 | Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                                | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`   |
 | Document `MENTIONS` evidence       | 343 Document nodes and 343 PUBLISHED_BY edges are live-verified; MENTIONS stays 0 because extracted mentions need a recorded approval artifact                   | `retrieval:graph:verify`; `retrieval:graph:reasoning:probe`     |
-| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-06; U-04 is decided and Q4/U-09 are countersigned                                                                    | `tooling/rules/REASONING-RULES.md` §5                           |
+| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-06; U-04 is decided; Q4 and the earlier U-09 are countersigned; the 2026-12-05 U-09 change awaits Person 1           | `tooling/rules/REASONING-RULES.md` §5                           |
 
 ## 8. Files created or modified
 

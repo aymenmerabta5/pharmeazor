@@ -165,6 +165,7 @@ export {
   type UnresolvedLinkCandidate,
 } from "./kg/extraction/index";
 export {
+  GRAPH_CANDIDATE_EVIDENCE_RECORD,
   GRAPH_OBSERVATION_STATES,
   GRAPH_PUBLICATION_STATES,
   GRAPH_PUBLISHED_RECORD,

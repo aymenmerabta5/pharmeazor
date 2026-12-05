@@ -57,6 +57,7 @@
     "retrieval:relationships:export": "bun --conditions=react-server packages/api/src/workers/retrieval/export-relationships.ts",
     "retrieval:links:export": "bun --conditions=react-server packages/api/src/workers/retrieval/export-entity-links.ts",
     "retrieval:graph:import": "bun --conditions=react-server packages/api/src/workers/retrieval/import-graph.ts",
+    "retrieval:graph:publish": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/publish-graph.ts",
     "retrieval:graph:build": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/build-registry-graph.ts",
     "retrieval:graph:apply": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/apply-registry-graph.ts",
     "retrieval:graph:verify": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/verify-registry-graph.ts",

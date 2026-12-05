@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import {
+  GRAPH_CANDIDATE_EVIDENCE_RECORD,
   GRAPH_ENTITY_LABEL,
+  GRAPH_SCHEMA_VERSION,
   graphEntityLabels,
   graphEvidenceId,
   relationshipMapping,
@@ -290,6 +292,16 @@ interface EvidenceRow {
   readonly documentType: string | null;
 }
 
+/**
+ * The producer writes a complete, valid pending lifecycle and a schema version
+ * on every `:Evidence` node and `HAS_EVIDENCE` edge. Publication is a separate,
+ * explicit step; a reader can therefore tell "not published" from "missing".
+ */
+const EVIDENCE_LIFECYCLE = {
+  ...GRAPH_CANDIDATE_EVIDENCE_RECORD,
+  schemaVersion: GRAPH_SCHEMA_VERSION,
+} as const;
+
 function evidenceStatements(
   evidence: readonly EvidenceRow[],
   runId: string,
@@ -305,6 +317,7 @@ function evidenceStatements(
       sourceId: row.sourceId,
       jurisdiction: row.jurisdiction,
       documentType: row.documentType,
+      ...EVIDENCE_LIFECYCLE,
       importRunId: runId,
       importedAt,
     };
@@ -334,7 +347,7 @@ function evidenceStatements(
         path: row.evidence.path,
         rowNumber: row.evidence.rowNumber,
         rowSha256: row.evidence.rowSha256,
-        schemaVersion: row.evidence.schemaVersion,
+        recordSchemaVersion: row.evidence.schemaVersion,
       });
     } else {
       metadataRows.push({
@@ -449,7 +462,9 @@ SET ev.kind = 'text_span', ev.sourceId = row.sourceId, ev.documentId = row.docum
     ev.localStart = row.localStart, ev.localEnd = row.localEnd,
     ev.documentStart = row.documentStart, ev.documentEnd = row.documentEnd,
     ev.quote = row.quote, ev.quoteSha256 = row.quoteSha256,
-    ev.rawContentSha256 = row.rawContentSha256, ev.importRunId = row.importRunId,
+    ev.rawContentSha256 = row.rawContentSha256, ev.publicationState = row.publicationState,
+    ev.reviewState = row.reviewState, ev.observationState = row.observationState,
+    ev.schemaVersion = row.schemaVersion, ev.importRunId = row.importRunId,
     ev.importedAt = row.importedAt
 MERGE (d:Document {documentId: row.documentId})
 SET d.artifactId = row.artifactId, d.documentType = row.documentType,
@@ -460,7 +475,10 @@ MERGE (ev)-[:FROM_DOCUMENT]->(d)
 WITH ev, row
 OPTIONAL MATCH (e:GraphEntity {candidateClusterId: row.entityId})
 FOREACH (_ IN CASE WHEN e IS NULL THEN [] ELSE [1] END |
-  MERGE (e)-[:HAS_EVIDENCE]->(ev)
+  MERGE (e)-[he:HAS_EVIDENCE]->(ev)
+  SET he.publicationState = row.publicationState, he.reviewState = row.reviewState,
+      he.observationState = row.observationState, he.schemaVersion = row.schemaVersion,
+      he.importRunId = row.importRunId, he.importedAt = row.importedAt
 )`;
 }
 
@@ -469,14 +487,19 @@ function structuredEvidenceStatement(): string {
 MERGE (ev:Evidence {evidenceId: row.evidenceId})
 SET ev.kind = 'structured_row', ev.sourceId = row.sourceId, ev.path = row.path,
     ev.rowNumber = row.rowNumber, ev.rowSha256 = row.rowSha256,
-    ev.schemaVersion = row.schemaVersion, ev.importRunId = row.importRunId,
-    ev.importedAt = row.importedAt
+    ev.recordSchemaVersion = row.recordSchemaVersion,
+    ev.publicationState = row.publicationState, ev.reviewState = row.reviewState,
+    ev.observationState = row.observationState, ev.schemaVersion = row.schemaVersion,
+    ev.importRunId = row.importRunId, ev.importedAt = row.importedAt
 MERGE (s:Source {sourceId: row.sourceId})
 MERGE (ev)-[:FROM_SOURCE]->(s)
 WITH ev, row
 OPTIONAL MATCH (e:GraphEntity {candidateClusterId: row.entityId})
 FOREACH (_ IN CASE WHEN e IS NULL THEN [] ELSE [1] END |
-  MERGE (e)-[:HAS_EVIDENCE]->(ev)
+  MERGE (e)-[he:HAS_EVIDENCE]->(ev)
+  SET he.publicationState = row.publicationState, he.reviewState = row.reviewState,
+      he.observationState = row.observationState, he.schemaVersion = row.schemaVersion,
+      he.importRunId = row.importRunId, he.importedAt = row.importedAt
 )`;
 }
 
@@ -485,13 +508,18 @@ function metadataEvidenceStatement(): string {
 MERGE (ev:Evidence {evidenceId: row.evidenceId})
 SET ev.kind = 'metadata', ev.sourceId = row.sourceId, ev.artifactId = row.artifactId,
     ev.field = row.field, ev.contentSha256 = row.contentSha256,
+    ev.publicationState = row.publicationState, ev.reviewState = row.reviewState,
+    ev.observationState = row.observationState, ev.schemaVersion = row.schemaVersion,
     ev.importRunId = row.importRunId, ev.importedAt = row.importedAt
 MERGE (s:Source {sourceId: row.sourceId})
 MERGE (ev)-[:FROM_SOURCE]->(s)
 WITH ev, row
 OPTIONAL MATCH (e:GraphEntity {candidateClusterId: row.entityId})
 FOREACH (_ IN CASE WHEN e IS NULL THEN [] ELSE [1] END |
-  MERGE (e)-[:HAS_EVIDENCE]->(ev)
+  MERGE (e)-[he:HAS_EVIDENCE]->(ev)
+  SET he.publicationState = row.publicationState, he.reviewState = row.reviewState,
+      he.observationState = row.observationState, he.schemaVersion = row.schemaVersion,
+      he.importRunId = row.importRunId, he.importedAt = row.importedAt
 )`;
 }
 
@@ -517,7 +545,7 @@ function safeType(value: string): string {
   return value;
 }
 
-function approvalHash(approval: GraphPopulationApproval): string {
+export function approvalHash(approval: GraphPopulationApproval): string {
   return createHash("sha256").update(JSON.stringify(approval), "utf8").digest("hex");
 }
 

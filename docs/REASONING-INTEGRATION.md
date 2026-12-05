@@ -84,11 +84,22 @@ The model remains an explanation layer only. It never chooses a conflict
 winner, never strengthens an abstention, and never supplies a citation or URL
 that is not in the verified bundle.
 
-## Remaining contract gap
+## Evidence attachment lifecycle
 
-`graph-import.ts` still does not write lifecycle/schema/build fields on
-`:Evidence` or `:HAS_EVIDENCE`, so the full text-span evidence path remains
-fail-closed (U-09 in `tooling/rules/REASONING-RULES.md`). Registry-fact
-reasoning does not depend on those fields; text-span citations do. The runtime
-must not present text-span provenance as verified until the producer supplies
-those fields and the manifest identity is configured.
+As of 2026-12-05 the producer writes a complete lifecycle and schema version on
+every `:Evidence` node and `HAS_EVIDENCE` edge:
+
+- the importer writes `unpublished / pending / quarantined` plus
+  `schemaVersion = kg-v1`;
+- `retrieval:graph:publish -- --run-id <id> --approval <file> --apply`
+  requires the exact approval hash recorded on the import run and promotes the
+  run to `published / approved / promoted`;
+- the reader still gates the attached published `GraphEntity`, so an
+  unpublished attachment is never served.
+
+The text-span path remains fail-closed until an approved import is published
+and the registry manifest identity is configured. Registry-fact reasoning does
+not depend on attachment publication; text-span citations do. Do not present
+text-span provenance as verified before those two conditions hold. Person 1
+countersigned the earlier no-lifecycle behavior on 2026-12-04; the 2026-12-05
+change needs a fresh countersignature.

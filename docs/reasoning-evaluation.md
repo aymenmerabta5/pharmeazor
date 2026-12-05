@@ -962,7 +962,8 @@ and full scenario-pipeline integration are verified.
 ### Waiting on component work or agreement
 
 1. Cross-component agreements Q3, Q5, Q8, and Q10 remain outstanding; Q4 and
-   U-09 were countersigned by Person 1 on 2026-12-04
+   the earlier U-09 were countersigned by Person 1 on 2026-12-04, while the
+   2026-12-05 U-09 attachment-lifecycle change needs a fresh countersignature
    (`tooling/rules/REASONING-RULES.md` §5.1). The owner override waives these
    for scenario-label acceptance only; it does not resolve them or freeze a
    disputed runtime contract.
@@ -1063,6 +1064,31 @@ It returns `verdict: supported`, `verdictId: V-01`, `appliedRule: R-01`,
 `claimStatuses: ["complete"]`, zero conflicts, and the evidence-item edge
 references for `HAS_PRODUCT` and `REGISTERED_IN`. The response is truncated
 (`total: null`, non-null cursor), so it does not claim completeness.
+
+### Evidence attachment lifecycle (2026-12-05)
+
+The producer now writes a complete candidate lifecycle and
+`schemaVersion = kg-v1` on every `:Evidence` node and `HAS_EVIDENCE` edge:
+`unpublished / pending / quarantined`. The explicit publication stage is:
+
+```bash
+bun run retrieval:graph:publish -- --run-id gimp_... --approval approval.json
+bun run retrieval:graph:publish -- --run-id gimp_... --approval approval.json --apply
+```
+
+The publisher requires the exact approval hash recorded on the import run and
+promotes the run's entities, structural relationships, evidence nodes and
+attachment edges to `published / approved / promoted`. Without a recorded
+approval it refuses; the current local artifact is still
+`blocked_missing_approval`, so no Evidence node or `HAS_EVIDENCE` edge is
+applied to the live graph. The live graph therefore still has 0 Evidence nodes,
+0 `HAS_EVIDENCE` edges and 0 `MENTIONS` edges. This is an honest limitation, not
+a missing field in the producer.
+
+The runtime reasoning reader was also exercised against the live registry graph
+after fixing its Cypher parameter names: it loaded 305 facts and returned the
+deterministic `insufficient_evidence` verdict in about 11 s. Text-span evidence
+remains empty until an approved population is published.
 
 ### Latency and query budget
 

@@ -313,6 +313,23 @@ describe("Neo4j graph population", () => {
     expect(fake.statements.some((entry) => entry.statement.includes("CREATE CONSTRAINT"))).toBe(
       true,
     );
+
+    const textEvidence = fake.statements.find((entry) =>
+      entry.statement.includes("SET ev.kind = 'text_span'"),
+    );
+    const textRows = textEvidence?.parameters?.rows as
+      | ReadonlyArray<Readonly<Record<string, unknown>>>
+      | undefined;
+    expect(textRows?.[0]).toMatchObject({
+      publicationState: "unpublished",
+      reviewState: "pending",
+      observationState: "quarantined",
+      schemaVersion: "kg-v1",
+      documentSnapshotId: expect.any(String),
+      quoteSha256: expect.any(String),
+    });
+    expect(textEvidence?.statement).toContain("he.publicationState = row.publicationState");
+    expect(textEvidence?.statement).toContain("he.schemaVersion = row.schemaVersion");
   });
 
   it("rejects a plan when approval is absent or checksums changed", async () => {

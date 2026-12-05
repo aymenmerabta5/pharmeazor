@@ -51,15 +51,15 @@
         "CLAMOXYL",
         "PARACETAMOL PHYSIOPHARM"
       ],
-      "note": "Counts are sample counts, not full-graph counts. The live build described in docs/KG.md has 40 MedicineGroup and 2,101 MedicinalProduct nodes."
+      "note": "Counts are sample counts, not full-graph counts. The live build described in docs/KG.md has 40 MedicineGroup and 2,095 MedicinalProduct nodes."
     }
   },
   "scenario_artifact": {
-    "build_id": "6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd",
-    "artifact_sha256": "e706aedcb777c70166bb820256bd6afb1775b34d75c07bc8ce69623de7e19ee4",
-    "verified_at": "2026-12-04",
-    "verified_by": "Copilot",
-    "purpose": "Pinned full kg-v1 artifact used for scenario fact verification; distinct from the newer Person 2 live-probe build below.",
+    "build_id": "93feaf1f3120479768468135e5615aef4d5aa555170928ec02e599b8a2d1eb3e",
+    "artifact_sha256": "537b2d7ab89643be351de800c693dcbe6e43b1d536f7d9f5bdcb557c972ab771",
+    "verified_at": "2026-12-05",
+    "verified_by": "Person 2 (Chaima)",
+    "purpose": "Pinned full kg-v1 artifact used for scenario fact verification; it is the same artifact used by the live probe below.",
     "verification": {
       "scenarios": 12,
       "verified_facts": 48,
@@ -218,7 +218,7 @@
       "No pending owner decision is represented as signed by that owner.",
       "No unrun scenario-level, service-level, or live pagination test is represented as passing.",
       "RS-07 multi_membership has a mocked adapter implementation and passes its 1/1 diagnostic acceptance check; live graph behavior remains unverified.",
-      "The 93feaf1 live-probe artifact is not present locally; scenario facts are bound to the pinned 6225e7e artifact."
+      "The scenario facts and the live probe are bound to the same 93feaf1 artifact; the artifact is present locally."
     ],
     "diagnostic_score": {
       "scenario_id": "RS-07",

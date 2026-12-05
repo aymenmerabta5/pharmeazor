@@ -247,6 +247,21 @@ Without it the importer reports `blocked_missing_approval` and publishes
 nothing. The current ontology and candidate taxonomies are unapproved; do not
 fabricate an approval and do not treat an example template as one.
 
+The importer writes candidate evidence with a complete but unpublished
+lifecycle (`unpublished/pending/quarantined`) and `schemaVersion = kg-v1` on
+every `:Evidence` node and `HAS_EVIDENCE` edge. Publication is a second,
+explicit step:
+
+```bash
+bun run retrieval:graph:publish -- --run-id gimp_... --approval approval.json
+bun run retrieval:graph:publish -- --run-id gimp_... --approval approval.json --apply
+```
+
+The publisher requires the approval hash recorded on the import run and then
+writes `published/approved/promoted` on the run's entities, structural
+relationships, evidence nodes and attachment edges. It refuses a missing,
+changed or incomplete approval.
+
 Registry facts are not inferences and do not take that gate. Extracted mentions
 are inferences and do.
 

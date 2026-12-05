@@ -42,10 +42,15 @@ import { postgresSourceUrlReader, type SourceUrlReader } from "./source-urls";
  * adapter only supplies structurally valid, lifecycle-tagged facts.
  */
 
+/**
+ * Cypher parameter names used by every published-graph query in this adapter.
+ * They intentionally match `$published`, `$approved`, `$promoted` in the
+ * statements; the property names are not the parameter names.
+ */
 const PUBLISHED = {
-  publicationState: "published",
-  reviewState: "approved",
-  observationState: "promoted",
+  published: "published",
+  approved: "approved",
+  promoted: "promoted",
 } as const;
 
 const STRUCTURAL_EDGE_TYPES: readonly GraphEdgeType[] = [

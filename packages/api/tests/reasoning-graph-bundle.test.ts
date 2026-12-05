@@ -23,6 +23,10 @@ const ALLOWED_URL = "https://example.test/sources/anpp";
 
 class FakeNeo4jClient implements Neo4jClient {
   readonly statements: string[] = [];
+  readonly calls: Array<{
+    readonly statement: string;
+    readonly parameters: Readonly<Record<string, unknown>>;
+  }> = [];
 
   async run(_statements: readonly Neo4jStatement[]): Promise<readonly Neo4jQueryResult[]> {
     return [];
@@ -30,9 +34,10 @@ class FakeNeo4jClient implements Neo4jClient {
 
   async query(
     statement: string,
-    _parameters: Readonly<Record<string, unknown>> = {},
+    parameters: Readonly<Record<string, unknown>> = {},
   ): Promise<readonly Readonly<Record<string, unknown>>[]> {
     this.statements.push(statement);
+    this.calls.push({ statement, parameters });
     if (statement.includes("evidence.evidenceId IN $evidenceIds")) {
       return [
         {
@@ -145,6 +150,33 @@ class FakeNeo4jClient implements Neo4jClient {
 }
 
 describe("Neo4j reasoning evidence reader", () => {
+  it("passes the published lifecycle as the Cypher parameter names", async () => {
+    const client = new FakeNeo4jClient();
+    const reader = createNeo4jReasoningEvidenceReader({
+      client,
+      sourceUrls: {
+        async load() {
+          return new Map([["SANTE_MSP", [ALLOWED_URL]]]);
+        },
+      },
+      warn: () => undefined,
+    });
+    await reader.loadBundle({
+      question: "What is the registration status of DOLIPRANE?",
+      principalId: "user_1",
+    });
+
+    const lifecycleCalls = client.calls.filter((call) => call.statement.includes("$published"));
+    expect(lifecycleCalls.length).toBeGreaterThan(0);
+    for (const call of lifecycleCalls) {
+      expect(call.parameters).toMatchObject({
+        published: "published",
+        approved: "approved",
+        promoted: "promoted",
+      });
+    }
+  });
+
   it("drops text evidence when the graph contract omits evidence lifecycle", async () => {
     const client = new FakeNeo4jClient();
     const reader = createNeo4jReasoningEvidenceReader({
