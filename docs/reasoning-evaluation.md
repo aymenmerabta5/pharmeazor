@@ -962,9 +962,9 @@ and full scenario-pipeline integration are verified.
 ### Waiting on component work or agreement
 
 1. Cross-component agreements Q3, Q5, Q8, and Q10 remain outstanding; Q4 and
-   the earlier U-09 were countersigned by Person 1 on 2026-12-04, while the
-   2026-12-05 U-09 attachment-lifecycle change needs a fresh countersignature
-   (`tooling/rules/REASONING-RULES.md` §5.1). The owner override waives these
+   the earlier U-09 were countersigned by Person 1 on 2026-12-04, and the
+   2026-12-05 U-09 attachment-lifecycle change was countersigned on 2026-12-05
+   (`tooling/rules/REASONING-RULES.md` §5.1/§6). The owner override waives these
    for scenario-label acceptance only; it does not resolve them or freeze a
    disputed runtime contract.
 2. Mocked adapter and deterministic rule tests are present and pass:

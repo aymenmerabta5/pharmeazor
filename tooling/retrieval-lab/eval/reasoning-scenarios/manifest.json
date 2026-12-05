@@ -442,13 +442,16 @@
     "scenario_approval": "approved_with_owner_override"
   },
   "decision_record": {
-    "version": "person-2-decisions-2026-12-04",
+    "version": "person-2-decisions-2026-12-04-amended-2026-12-05",
     "recorded_at": "2026-12-04",
+    "amended_at": "2026-12-05",
     "recorded_by": "Person 2 (Chaima)",
     "scope": "Contract decisions only; the owner override separately approves scenario labels, and benchmark scoring remains disabled.",
     "signatures": {
       "person_2": "2026-12-04",
+      "person_2_u09_change": "2026-12-05",
       "person_1": "2026-12-04",
+      "person_1_u09_change": "2026-12-05",
       "person_3_pending": ["Q3", "Q5", "Q8"]
     },
     "decisions": [
@@ -498,7 +501,9 @@
         "id": "U-09",
         "topic": "Evidence and HAS_EVIDENCE lifecycle",
         "status": "accepted",
-        "behavior": "Gate the attached published GraphEntity; the attachment carries no lifecycle triple and is never fabricated or mutated."
+        "behavior": "The importer writes unpublished/pending/quarantined plus schemaVersion kg-v1 on every :Evidence node and HAS_EVIDENCE edge; the approval-gated retrieval:graph:publish step requires the exact approval hash recorded on the import run and promotes an approved run to published/approved/promoted; readers still gate the attached published GraphEntity; HAS_EVIDENCE remains outside the nine structural kg-v1 edge types.",
+        "amended_at": "2026-12-05",
+        "supersedes": "The 2026-12-04 no-lifecycle behavior: the attachment carried no lifecycle triple and readers gated only the attached GraphEntity."
       }
     ]
   },

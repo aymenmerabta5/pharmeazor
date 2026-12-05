@@ -3,9 +3,10 @@
  *
  * A graph record may enter retrieval only when all three lifecycle fields agree
  * with `GRAPH_PUBLISHED_RECORD`. The importer deliberately writes candidate
- * records (`reviewState: "approved_candidate"`, `observationState:
- * "quarantined"`) and no publication state at all, so a strict reader is safe
- * and inert until a separate publication stage promotes reviewed records.
+ * records (`publicationState: "unpublished"`, `reviewState: "pending"`,
+ * `observationState: "quarantined"`) with a complete but unpublished
+ * lifecycle, so a strict reader is safe and inert until a separate
+ * publication stage promotes reviewed records.
  *
  * The vocabulary mirrors the archived `docs/archive/GRAPH_SCHEMA.md` section
  * 2.5 and the live contract in `docs/KG.md`. Keep the reader and the eventual

@@ -101,5 +101,6 @@ The text-span path remains fail-closed until an approved import is published
 and the registry manifest identity is configured. Registry-fact reasoning does
 not depend on attachment publication; text-span citations do. Do not present
 text-span provenance as verified before those two conditions hold. Person 1
-countersigned the earlier no-lifecycle behavior on 2026-12-04; the 2026-12-05
-change needs a fresh countersignature.
+countersigned the earlier no-lifecycle behavior on 2026-12-04 and
+countersigned this 2026-12-05 change the same day
+(`tooling/rules/REASONING-RULES.md` §5.1/§6).

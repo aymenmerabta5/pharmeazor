@@ -338,3 +338,29 @@ attached published `GraphEntity` and never fabricates attachment
 lifecycle. The register's remaining open items are U-03, U-05, U-06, U-07
 and the Person 3 agreements of U-08. No scenario label was promoted: the
 manifest stays `awaiting_manual_review` with scoring disabled.
+
+## 7. Addendum — 2026-12-05 (fresh U-09 countersignature)
+
+On 2026-12-05 the owner directed the producer to write the attachment
+lifecycle explicitly. Person 2 implemented it in commit `7584b0f`: the
+importer writes `unpublished/pending/quarantined` plus
+`schemaVersion = kg-v1` on every `:Evidence` node and `HAS_EVIDENCE` edge,
+and a new approval-gated `retrieval:graph:publish` stage refuses a
+missing run, a non-completed run, an unapproved artifact and an approval
+hash that does not match the one recorded on the import run before it
+writes `published/approved/promoted`. Readers and the R-08 validator
+still gate the attached published `GraphEntity`; `HAS_EVIDENCE` remains
+outside the nine structural `kg-v1` edge types.
+
+Person 1 (adem) countersigned that change on 2026-12-05 after
+re-verifying the implemented behaviour against fresh runs (CHK-119 to
+CHK-121): `packages/api` 228 pass / 1199 assertions, `packages/modules`
+299 pass / 1470 assertions. One stale code comment that contradicted the
+constant beside it (`graph-publication.ts` described
+`reviewState: "approved_candidate"` and "no publication state at all")
+was corrected to the implemented `unpublished/pending/quarantined`
+triple; no behavior changed. The earlier 2026-12-04 U-09 countersignature
+applied to the superseded no-lifecycle behavior and is kept as history.
+No scenario label was promoted: the manifest stays
+`awaiting_manual_review` with scoring disabled, and its `decision_record`
+now carries the superseding U-09 behavior with the fresh signature dates.

@@ -496,6 +496,44 @@ validation, the LLM explanation of an assigned verdict, and adapter
 integration (the traversal and claim feeds that would drive the R-11
 detector, the R-12 audit and the R-13 engine with live graph rows and
 build counts). The rules specification is still IN PROGRESS; after the
-2026-12-04 Person 1 decisions its open register items are U-03, U-05,
-U-06, U-07 and the Person 3 agreements of U-08 (Q4, U-04 and U-09 are
-decided — REASONING-RULES.md §5.1/§6).
+2026-12-04 Person 1 decisions and the 2026-12-05 U-09 countersignature its
+open register items are U-03, U-05, U-06, U-07 and the Person 3
+agreements of U-08 (Q4, U-04 and both U-09 behaviors are decided —
+REASONING-RULES.md §5.1/§6).
+
+## Entry 13 — fresh Person 1 countersignature for the 2026-12-05 U-09 change
+
+The owner directed the producer (Person 2) on 2026-12-05 to write the
+evidence-attachment lifecycle explicitly; Person 2 implemented it in
+commit `7584b0f` ("feat(graph): publish evidence lifecycle and unblock
+live reasoning"):
+
+- the importer writes the candidate triple
+  `unpublished/pending/quarantined` plus `schemaVersion = kg-v1` on every
+  `:Evidence` node and `HAS_EVIDENCE` edge, from the shared
+  `GRAPH_CANDIDATE_EVIDENCE_RECORD` vocabulary;
+- a new `retrieval:graph:publish` stage requires an approved artifact
+  whose hash matches the `approvalSha256` recorded on a completed import
+  run, then writes `published/approved/promoted` plus the schema version
+  on entities, structural relationships, evidence nodes and attachment
+  edges, and reports published counts;
+- readers and the R-08 validator still gate the attached published
+  `GraphEntity`, and `HAS_EVIDENCE` stays outside the nine structural
+  `kg-v1` edge types.
+
+Person 1 (adem) countersigned the change on 2026-12-05 after fresh
+verification: `packages/api` 228 pass / 1199 assertions (including
+publish-graph's "blocks a different approval and an incomplete run" and
+"writes the published lifecycle and schema on all four record kinds"),
+`packages/modules` 299 pass / 1470 assertions. No application behavior
+was changed by the countersignature itself; one stale code comment in
+`graph-publication.ts` (it described `reviewState: "approved_candidate"`
+and "no publication state at all", contradicting the constant beside it)
+was corrected to the implemented triple and disclosed. The countersignature
+is recorded in `REASONING-RULES.md` §5/§5.1/§6, README §6/§7,
+`VALIDATION-REPORT.md` §7, `docs/REASONING-INTEGRATION.md`,
+`docs/reasoning-evaluation.md`, and the scenario manifest's
+`decision_record` (superseding U-09 behavior, `amended_at` 2026-12-05,
+`person_2_u09_change` and `person_1_u09_change` signature dates). No
+scenario label was promoted: the manifest stays `awaiting_manual_review`
+with scoring disabled. Checks: CHK-119 to CHK-121.
