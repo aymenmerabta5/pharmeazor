@@ -114,10 +114,6 @@ it. Do not infer a mention from co-membership in a dossier. The approved
 evidence publication stage derives `MENTIONS` only from a published
 `:Evidence` text span and its `FROM_DOCUMENT` link; it creates no mention
 without that evidence.
-it. Do not infer a mention from co-membership in a dossier. The approved
-evidence publication stage derives `MENTIONS` only from a published
-`:Evidence` text span and its `FROM_DOCUMENT` link; it creates no mention
-without that evidence.
 
 ### Combination products
 
@@ -166,24 +162,18 @@ lifecycle gate on every node, counts products without a substance edge, and
 counts nodes that carry dossier ids. A mismatch exits non-zero. Nothing is
 repaired.
 
-The 2026-12-04 nomenclature-only build, with the clean document metadata
-imported by `retrieval:import:documents`, produces 40 `MedicineGroup`, 2,095
-`MedicinalProduct`, 208 `Substance`, 341 `Organization`, 30
-`TherapeuticClass`, 51 `DoseForm`, 343 `Document` and 8 `Source` nodes, plus
-2,360 `HAS_PRODUCT`, 2,698 `CONTAINS_SUBSTANCE`, 2,095 `HAS_DOSE_FORM`, 990
-`CLASSIFIED_AS`, 2,095 `AUTHORIZATION_HOLDER`, 2,095 `REGISTERED_IN` and 343
-`PUBLISHED_BY` edges. `HAS_ROUTE` is zero in the registry projection; the
-approved evidence publication adds 3,344 published `MENTIONS` edges. These
-numbers are reported by the build and worker, not hardcoded in code - read
-`manifest.json` rather than trusting this paragraph. `retrieval:import:documents`
-writes document metadata only; it does not chunk or embed, and it does not
-fabricate `MENTIONS`.
-`PUBLISHED_BY` edges. `HAS_ROUTE` is zero in the registry projection; the
-approved evidence publication adds 3,344 published `MENTIONS` edges. These
-numbers are reported by the build and worker, not hardcoded in code - read
-`manifest.json` rather than trusting this paragraph. `retrieval:import:documents`
-writes document metadata only; it does not chunk or embed, and it does not
-fabricate `MENTIONS`.
+The 2026-12-05 nomenclature-only build, with the clean document metadata
+imported by `retrieval:import:documents` and the precomputed corpus artifact,
+produces 40 `MedicineGroup`, 2,095 `MedicinalProduct`, 208 `Substance`, 341
+`Organization`, 30 `TherapeuticClass`, 51 `DoseForm`, 383 `Document` and 8
+`Source` nodes, plus 2,360 `HAS_PRODUCT`, 2,698 `CONTAINS_SUBSTANCE`, 2,095
+`HAS_DOSE_FORM`, 990 `CLASSIFIED_AS`, 2,095 `AUTHORIZATION_HOLDER`, 2,095
+`REGISTERED_IN` and 343 `PUBLISHED_BY` edges. `HAS_ROUTE` is zero in the
+registry projection; the approved evidence publication adds 3,344 published
+`MENTIONS` edges. These numbers are reported by the build and worker, not
+hardcoded in code - read `manifest.json` rather than trusting this paragraph.
+`retrieval:import:documents` writes document metadata only; it does not chunk or
+embed, and it does not fabricate `MENTIONS`.
 
 ## Retrieval integration
 

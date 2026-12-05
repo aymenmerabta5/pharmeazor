@@ -112,17 +112,14 @@ attachment publication. The lifecycle decision is recorded in
 
 The scenario dataset is pinned to the build recorded in
 `tooling/rules/eval/reasoning-scenarios/manifest.json`
-(`93feaf1f…`, SHA-256 `537b2d7a…`, 3,116 nodes / 12,676 edges). The scenario
-manifest records verification of 48 facts, 486 properties, 220 explicit
-comparisons, 9 skipped assertions, 9 warnings, and 0 fact failures for that
-build.
+(`ea87ae00…`, SHA-256 `37020c85…`, 3,156 nodes / 12,676 edges, 383 document
+nodes). The scenario manifest records verification of 48 facts, 486
+properties, 220 explicit comparisons, 9 skipped assertions, 9 warnings, and 0
+fact failures for that build.
 
 The local registry artifact currently in
-`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is a different
-build (`6225e7e1…`, SHA-256 `e706aedc…`, 2,781 nodes / 14,438 edges, 2,101
-products / 40 medicine groups). A fresh `bun run reasoning:scenarios:verify`
-reports 48 facts, 486 properties, 220 explicit comparisons, 9 skipped
-assertions, 9 warnings, and 0 fact-level failures for this local artifact, but
-exits unsuccessfully because both its build ID and SHA differ from the pin.
-This confirms the local facts only; it does not reproduce the manifest's
-pinned-artifact verification.
+`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is the same
+build (`ea87ae00…`, SHA-256 `37020c85…`, 3,156 nodes / 12,676 edges, 383
+document nodes). A fresh `bun run reasoning:scenarios:verify` passes against
+this artifact: 48 facts, 486 properties, 220 explicit comparisons, 9 skipped
+assertions, 9 warnings, and 0 fact-level failures.

@@ -286,14 +286,14 @@ in advance.
   preservation, truncation, publication diagnostics, evidence bundles and a
   read-only live probe are implemented. Mocked suites pass and live 1-, 2-, 3-
   and 4-hop paths were validated against the applied registry graph. The live
-  graph now also carries 343 document nodes and 343 `PUBLISHED_BY` edges
-  (`retrieval:import:documents`; 488 clean parts), and a document edge passed
-  the path validator. `retrieval:graph:reasoning:bundle` reaches `supported` /
-  `V-01` with a complete claim and the registry-chain evidence, and
+  graph now also carries 383 document nodes and 343 `PUBLISHED_BY` edges
+  (`retrieval:import:documents`; 528 indexed document rows across 383 document
+  ids), and a document edge passed the path validator.
+  `retrieval:graph:reasoning:bundle` reaches `supported` / `V-01` with a
+  complete claim and the registry-chain evidence, and
   `retrieval:graph:reasoning:benchmark` measured the four-hop query budget.
-  `reasoning:scenarios:verify` passed against the artifact current at the time;
-  the checkout's later rebuild no longer matches the pinned identity (see
-  section 10). Decision records are in
+  `reasoning:scenarios:verify` passes against the applied artifact and the
+  manifest pin (see section 10). Decision records are in
   [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the scenario manifest. `MENTIONS` is now populated from the approved evidence
   subset; no document-to-entity mention is inferred without a published text
   span.

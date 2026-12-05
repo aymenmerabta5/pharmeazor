@@ -252,8 +252,9 @@ bun run retrieval:graph:verify
 ```
 
 It deliberately does not chunk or embed, so it does not replace
-`retrieval:ingest`. The live 2026-12-04 import selected 488 clean parts and
-produced 343 document ids and 343 `PUBLISHED_BY` edges. The document importer
-creates no `MENTIONS` edges: `MENTIONS` comes only from the approval-gated
-evidence publication, which added 3,344 published edges on 2026-12-05. It is
-never inferred from co-membership.
+`retrieval:ingest`. The live 2026-12-05 graph carries 528 indexed document rows
+across 383 document ids, 383 `Document` nodes and 343 `PUBLISHED_BY` edges; the
+40 document nodes without a publisher edge are keyed by medicine ids rather
+than a source-registry id. The document importer creates no `MENTIONS` edges:
+`MENTIONS` comes only from the approval-gated evidence publication, which added
+3,344 published edges on 2026-12-05. It is never inferred from co-membership.

@@ -47,24 +47,18 @@ described below uses the full artifact, not that sample.
 
 The scenario dataset was created on 2026-12-03. Its manifest records verification
 on 2026-12-05 against build
-`93feaf1f3120479768468135e5615aef4d5aa555170928ec02e599b8a2d1eb3e`,
+`ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`,
 SHA-256
-`537b2d7ab89643be351de800c693dcbe6e43b1d536f7d9f5bdcb557c972ab771`,
-with 2,095 `MedicinalProduct` nodes and 40 `MedicineGroup` nodes. That recorded
-check covers graph data, not reasoning labels or runtime behavior. The pinned
-build lists 10 AUGMENTIN-family products under both MED013 and MED014, and 290
-products under MED001.
+`37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74`,
+with 3,156 nodes, 12,676 edges, 2,095 `MedicinalProduct` nodes and 40
+`MedicineGroup` nodes. That recorded check covers graph data, not reasoning
+labels or runtime behavior. The verified build lists 10 AUGMENTIN-family
+products under both MED013 and MED014, and 307 products under MED001.
 
-The local artifact currently available to the verifier is different:
-`6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd`,
-SHA-256
-`e706aedcb777c70166bb820256bd6afb1775b34d75c07bc8ce69623de7e19ee4`,
-with 2,781 nodes, 14,438 edges, 2,101 products, and 40 medicine groups. The
-recorded 2026-12-04 live probe used the manifest-pinned `93feaf1f…` build and
-reported 307 MED001 products. Keep each count tied to its build. A fresh
-`reasoning:scenarios:verify` run checks the local graph facts but fails overall
-because both local identity values differ from the manifest pin; it is not a
-reproduction of the recorded pinned-artifact verification.
+The same artifact is applied to the live graph. A fresh
+`reasoning:scenarios:verify` run passes with zero failures and matches the
+manifest's build ID and SHA-256 pin, so the recorded check and the local
+artifact are now the same build.
 
 ### Synthetic fixtures are marked
 
@@ -148,7 +142,7 @@ scoreable.
 | RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation` (fallback reason)               | owner-approved; synthetic LLM output       |
 
 “Artifact verified” means checked against the pinned scenario artifact recorded in
-the manifest. The 2026-12-04 live probe in §11 is a separate check of path
+the manifest. The 2026-12-05 live probe in §11 is a separate check of path
 families, document edges, and the evidence bundle; it does not verify every
 scenario expectation.
 
@@ -524,7 +518,6 @@ MedicineGroup is two edges:
 `MedicineGroup -> MedicinalProduct -> {Substance, TherapeuticClass, DoseForm,
 Organization, Source}`. There is no forward edge out of those terminal labels.
 `MENTIONS` is now populated from approved text-span evidence; `HAS_ROUTE` is empty.
-`MENTIONS` is now populated from approved text-span evidence; `HAS_ROUTE` is empty.
 
 If the adapter traverses relationships undirected, longer paths become possible
 through shared hubs (source, class, holder, form), but most of them are
@@ -560,14 +553,13 @@ the adopted limit and has been replaced.
 
 **Input.** "List all products in MED001." Use a limit of 10.
 
-**Graph count (checked against two identified builds; behavior review pending).**
+**Graph count (checked against the applied build; behavior review pending).**
 The earlier 40-product exploratory sample has 27 `HAS_PRODUCT` edges from
-`med:MED001`. The pinned
-scenario artifact has 290; the separate 2026-12-04 live probe reports 307.
-These counts belong to different builds. A limit of 10 truncates either result.
-The adapter contract returns `total = null` when truncated, with a deterministic
-cursor; the owner override approves the label but does not establish live
-pagination behavior.
+`med:MED001`. The pinned scenario artifact and the applied live build both record
+307 products under `med:MED001`. A limit of 10 truncates that result. The adapter
+contract returns `total = null` when truncated, with a deterministic cursor; the
+owner override approves the label but does not establish live pagination
+behavior.
 
 **Expected result.** `supported_truncated` at the adapter-result surface — return
 10 products, `returned = 10`, `total = null` because the read is truncated,
@@ -710,14 +702,14 @@ behavior checks into completed work. The scenarios are not a scored baseline.
 
 - **Recorded — artifact evidence:** The manifest records a pinned-artifact
   verification of all non-skipped graph assertions. RS-07 lists 10
-  AUGMENTIN-family products and their memberships; RS-11 records 290 products
-  under MED001 for that build. The current checkout does not contain the pinned
-  artifact, and a fresh verifier run against the local artifact fails the two
-  identity checks while reporting zero fact-level failures. The 220 explicit
-  comparisons comprise 171 node properties, 9 edge properties, and 40 product
-  properties. The earlier target of 207 was a planning estimate; the initial
-  dataset had 208 comparisons and the RS-07 additions contributed 12. The
-  verifier's 486-property total also includes lifecycle and structural checks.
+  AUGMENTIN-family products and their memberships; RS-11 records 307 products
+  under MED001 for that build. The artifact is present in the current checkout,
+  and a fresh verifier run matches the manifest's build ID and SHA-256 with zero
+  failures. The 220 explicit comparisons comprise 171 node properties, 9 edge
+  properties, and 40 product properties. The earlier target of 207 was a
+  planning estimate; the initial dataset had 208 comparisons and the RS-07
+  additions contributed 12. The verifier's 486-property total also includes
+  lifecycle and structural checks.
 - **Approved — citation fallback check (2026-12-04):** The reasoning output and
   API service tests assert that an out-of-bundle citation produces
   `fallbackReason: "invalid_citation"` and that the model prose is discarded.
@@ -942,17 +934,14 @@ and full scenario-pipeline integration are verified.
   integration has passed.
 - The manifest records a 2026-12-05 pinned-artifact result: 12 scenarios, 48
   facts, 486 verified properties, 220 explicit property comparisons, 9 skipped
-  assertions, 9 warnings, and 0 failures. The pinned artifact is not present in
-  the current checkout. A fresh verifier run against the available local
-  artifact reports those same fact/property counts, 9 warnings, and 0
-  fact-level failures, but exits `FAIL` on two identity mismatches: the manifest
-  expects build `93feaf1f…` / SHA `537b2d7a…`, while the local file is build
-  `6225e7e1…` / SHA `e706aedc…`. Do not describe the current run as a passing
-  pinned-artifact verification.
+  assertions, 9 warnings, and 0 failures. The artifact is present at
+  `tooling/cleaning-lab/output/registry-graph/registry-graph.json`; a fresh
+  verifier run passes with the same counts and matches the manifest's build ID
+  and SHA-256 pin.
 - The earlier 207 property-comparison target was a planning estimate. The
   recorded set contains 220 explicit comparisons: 208 before the RS-07
-  additions, plus 12 added comparisons. This count does not resolve the
-  artifact identity mismatch.
+  additions, plus 12 added comparisons. The artifact identity now matches the
+  manifest pin.
 - The demo storyboard and its evidence-first presentation rules are prepared.
 
 ### Remaining gaps
@@ -966,8 +955,7 @@ and full scenario-pipeline integration are verified.
   Full service-level and end-to-end scenario execution remain unverified.
 - The live Cypher probe is implemented as
   `retrieval:graph:reasoning:probe`; the recorded live result is from
-  2026-12-04. It is not a verification of the different local artifact now
-  present.
+  2026-12-05 and was re-run against the applied artifact.
 - Keep benchmark scoring disabled while live verification and full
   scenario-pipeline coverage are incomplete. Keep
   `tooling/cleaning-lab/eval/graph-gold/` empty until its annotation data and
@@ -975,15 +963,17 @@ and full scenario-pipeline integration are verified.
 
 ## 10. Known limitations
 
-- The manifest records checks against the pinned scenario artifact; the
-  verifier's current local run fails the identity comparison. Section 11
-  separately records the 2026-12-04 live Neo4j probe, adapter path reader,
-  evidence bundle, and deterministic conclusion engine. Build-specific counts
-  must not be interchanged.
+- The manifest records checks against the pinned scenario artifact, and the
+  verifier's current local run matches that identity. Section 11 separately
+  records the 2026-12-05 live Neo4j probe, adapter path reader, evidence
+  bundle, and deterministic conclusion engine. Build-specific counts must not
+  be interchanged.
 - The current local registry artifact uses nomenclature-only inputs; the
   Pharm'Net CSV is absent from that artifact, though the broader register may
-  include Pharm'Net-derived fields. The 2026-12-04 live graph carried 488 clean
-  document parts (343 document ids) and 343 `PUBLISHED_BY` edges.
+  include Pharm'Net-derived fields. The 2026-12-05 live graph carries 528
+  indexed document rows (383 document ids) and 343 `PUBLISHED_BY` edges; the
+  remaining documents are keyed by medicine ids rather than a source-registry
+  id.
 - `MENTIONS` is populated from the approved text-span evidence subset; it is
   never inferred from co-membership. A document with no approved text span
   still has no mention edge, and that absence is not a negative fact.
@@ -997,11 +987,13 @@ and full scenario-pipeline integration are verified.
   separate RS-07 mocked diagnostic pass is not an aggregate metric. The empty
   extraction scaffold remains empty.
 
-## 11. Live probe verification (2026-12-04)
+## 11. Live probe verification (2026-12-05)
 
 The live database was loaded from the available nomenclature catalogue
-(`--nomenclature-only`; the Pharm'Net CSV is absent), the 488 clean document
-parts were imported with `retrieval:import:documents`, the graph was built with
+(`--nomenclature-only`; the Pharm'Net CSV is absent). The 2026-12-04 metadata
+import selected 488 clean parts (343 document ids) with
+`retrieval:import:documents`; the 2026-12-05 corpus artifact ingest added 40
+indexed rows (40 document ids). The graph was built with
 `retrieval:graph:build`, applied with `retrieval:graph:apply -- --apply`, and
 verified with `retrieval:graph:verify`.
 
@@ -1018,29 +1010,28 @@ Run `retrieval:ingest` separately when the hybrid index must also be rebuilt.
 
 | Check                | Result                                                                                    |
 | -------------------- | ----------------------------------------------------------------------------------------- |
-| Build id             | `93feaf1f3120479768468135e5615aef4d5aa555170928ec02e599b8a2d1eb3e`                        |
-| Neo4j nodes / edges  | 3,116 / 12,676, matching the artifact                                                     |
+| Build id             | `ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`                        |
+| Neo4j nodes / edges  | 3,156 / 12,676, matching the artifact                                                     |
 | Lifecycle violations | 0                                                                                         |
-| Documents            | 343 document nodes and 343 `PUBLISHED_BY` edges                                           |
+| Documents            | 383 document nodes and 343 `PUBLISHED_BY` edges                                           |
 | 1-hop                | `med:MED013` → `product:63aef65a893d542ecae75ddb51e5274d`, forward, valid                 |
 | 2-hop                | `med:MED013` → `substance:AMOXICILLINE`, forward/forward, valid                           |
 | 3-hop                | `med:MED013` → `product:bf4a683e7c1381830a108878624eab5f`, forward/forward/reverse, valid |
 | 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                      |
 | Document edge        | `doc:MED001__SRC_ANPP_RCP__DOC002` → `source:ANPP_RCP`, `PUBLISHED_BY`, valid             |
 | Evidence bundle      | live path plus `REGISTERED_IN` chain reaches `supported` / `V-01`, claim complete         |
-| Scenario verifier    | Pinned-artifact facts verify; the local rebuild's identity does not match the pin         |
+| Scenario verifier    | Passes; 48 facts, 486 properties, 0 failures, build ID and SHA-256 match the manifest pin |
 
 Every returned path passed `validateReasoningPath`, carried the build
 id and source provenance, and retained all intermediate nodes and relationships.
 The 2-hop query returned 1 of 72 candidate paths; the 3-hop query 1 of 133; the
 4-hop query 1 of 192. These are honest truncated reads, not completeness claims.
 
-The 2026-12-04 probe used the pinned build `93feaf1f…` (SHA-256
-`537b2d7a…`). The local artifact is now `6225e7e1…` (SHA-256 `e706aedc…`,
-2,781 nodes / 14,438 edges), so `bun run reasoning:scenarios:verify` reports
-the scenario facts with zero fact failures but exits unsuccessfully on the
-`scenario_artifact.build_id` and `artifact_sha256` mismatches. The identity
-mismatch means the local result cannot reproduce the pinned verification.
+The 2026-12-05 probe used build `ea87ae00…` (SHA-256 `37020c85…`), which is
+the applied artifact and the manifest pin. `bun run reasoning:scenarios:verify`
+passes with zero fact failures, and the bundle reaches `supported` / `V-01`.
+The earlier `93feaf1f…` and `6225e7e1…` runs are historical and are not the
+current verification.
 
 The complete evidence-bundle path is also live-verified. The bundle command reads
 the path, the `REGISTERED_IN` source chain and the build edge counts, runs
@@ -1087,7 +1078,6 @@ The 2026-12-05 publication promoted the approved run, covering:
 23,444 Evidence nodes
 38,032 HAS_EVIDENCE edges
 3,344 MENTIONS edges
-3,344 MENTIONS edges
 ```
 
 All imported entities, relationships, Evidence nodes and attachment edges carry
@@ -1111,34 +1101,31 @@ request runs 60. Measured on the local Neo4j 5.26.34 graph with one warm-up and
 | Unbounded 1–4-hop, limit 20    | 60      | 7.62 s | 8.89 s | 8.98 s  |
 | Transport timeout              | —       | —      | —      | 10.00 s |
 
-Unbounded four-hop reads are close to the transport timeout. The request path
-should pass an end id or cap `maxHops` at 2 unless a full four-hop search is the
-explicit task. One bounded transport retry handles a transient non-JSON response;
-deterministic Cypher errors are never retried.
+The 1.92 s / 2.79 s figures were recorded on 2026-12-04, before the 2026-12-05
+rebuild. On 2026-12-05 the same targeted four-hop probe returned a valid,
+truncated path with 247 candidate paths in 16.09 s wall-clock across the path
+and diagnostic batches. A cold four-hop request can exceed the 10 s
+per-request transport budget and abort, and the five-iteration benchmark
+aborted on a non-JSON timeout. The one-, two- and three-hop probes remain
+responsive. Cap `maxHops` at 2 on the request path and pass an end id only for
+an explicit deeper read. One bounded transport retry handles a transient
+non-JSON response; deterministic Cypher errors are never retried.
 
-After a large graph import, the first published-path read can be cold and
-exceed the 10 s client budget; later reads of the same path complete in about
-2 s. A demo should warm the graph with one bundle or probe query before the
-first user-facing request. The hybrid index is populated (7,245 chunks and
-1,596,326 lexical terms); lexical search is live, while dense query embedding
-still requires the external `RETRIEVAL_EMBEDDING_URL` service.
-
-After a large graph import, the first published-path read can be cold and
-exceed the 10 s client budget; later reads of the same path complete in about
-2 s. A demo should warm the graph with one bundle or probe query before the
-first user-facing request. The hybrid index is populated (7,245 chunks and
+After a large graph import, the first published-path (two-hop) read can be cold
+and exceed the 10 s client budget; later reads of the same path complete in
+about 2 s. A demo should warm the graph with one bundle or probe query before
+the first user-facing request. The hybrid index is populated (7,245 chunks and
 1,596,326 lexical terms); lexical search is live, while dense query embedding
 still requires the external `RETRIEVAL_EMBEDDING_URL` service.
 
 ### Remaining live limits
 
-`MENTIONS` now has 3,344 published edges derived only from approved text-span
-evidence; no document-to-product mention edge is fabricated. Pharm'Net
-`MENTIONS` now has 3,344 published edges derived only from approved text-span
-evidence; no document-to-product mention edge is fabricated. Pharm'Net
-rows are absent, so the live graph has no Pharm'Net-only product fields. The
-scenario facts verify against the pinned artifact; the verifier currently fails
-its identity check against the local rebuild (`6225e7e1…`), which is a pin
-mismatch rather than a fact failure. The owner-approved labels remain outside
-aggregate scoring; RS-07's adapter behavior passes the mocked case, but its live
-result and full pipeline integration remain unverified.
+`MENTIONS` has 3,344 published edges derived only from approved text-span
+evidence; no document-to-product mention edge is fabricated. Pharm'Net rows
+are absent, so the live graph has no Pharm'Net-only product fields. The scenario
+facts verify against the applied artifact and the manifest pin. Targeted
+four-hop reads can exceed the 10 s transport budget after the rebuild; the
+valid path is a structural result, not a latency guarantee. The owner-approved
+labels remain outside aggregate scoring; RS-07's adapter behavior passes the
+mocked case, but its live result and full pipeline integration remain
+unverified.
