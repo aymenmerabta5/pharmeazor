@@ -13,6 +13,8 @@ export type {
   AdminOverviewRevenueDay,
   AdminOverviewStatusCount,
 } from "./admin";
+export { EVE_INTERNAL_SIGNATURE_HEADER, EVE_INTERNAL_TIMESTAMP_HEADER } from "./internal-auth";
+export { isRecord } from "./record";
 export { AGENT_QUOTA_WINDOWS, AGENT_QUOTA_WINDOW_MS } from "./agent-quota";
 export type { AgentQuotaSnapshot, AgentQuotaWindow, AgentQuotaWindowUsage } from "./agent-quota";
 export { BILLING_PLAN_IDS } from "./billing";

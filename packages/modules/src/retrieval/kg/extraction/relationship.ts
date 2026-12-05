@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { graphEvidenceSpan } from "../../graph-chunk-validation";
 import type { GraphTextUnit } from "../../graph-chunk-types";
 import { foldKgText } from "../normalize";
@@ -24,6 +23,7 @@ import type {
   MentionCandidateRecord,
   StructuredObservationRecord,
 } from "./types";
+import { sha256 } from "../../hash";
 
 interface TextSegment {
   readonly start: number;
@@ -665,8 +665,4 @@ function supportDiagnostic(
       end: Math.max(subject.evidence.localEnd, object.evidence.localEnd),
     },
   };
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

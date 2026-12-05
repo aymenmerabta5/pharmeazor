@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   GRAPH_CHUNKER_VERSION,
   GRAPH_CHUNKING_PROFILE,
@@ -12,6 +11,7 @@ import {
   type GraphTextUnit,
 } from "./graph-chunk-types";
 import { graphDocumentSnapshotId, graphScopedTextUnitId } from "./graph-identity";
+import { sha256 } from "./hash";
 
 const LEGACY_CHUNK_ID_PATTERN = /^([A-Za-z0-9_.-]+)#([a-z][a-z0-9_]{1,47})-([0-9]+)#([0-9]+)$/u;
 
@@ -430,8 +430,4 @@ function splitSurrogatePair(text: string, offset: number): boolean {
   const previous = text.charCodeAt(offset - 1);
   const next = text.charCodeAt(offset);
   return previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

@@ -19,6 +19,7 @@ import {
   type GraphNode,
 } from "@repo/modules/retrieval";
 import { HttpNeo4jClient, neo4jConfigFromEnv } from "../../adapters/retrieval/neo4j-http";
+import { cliCursor } from "./cli";
 
 const DEFAULT_DIR = "tooling/cleaning-lab/output/registry-graph";
 
@@ -44,15 +45,16 @@ interface Artifact {
 function parseArgs(argv: readonly string[]): Options {
   let dir = DEFAULT_DIR;
   let help = false;
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const arg = cursor.flag;
     if (arg === "--help" || arg === "-h") help = true;
     else if (arg === "--dir") {
-      dir = argv[index + 1] ?? "";
-      index += 1;
+      dir = cursor.value();
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
+    cursor.advance();
   }
   if (!dir) throw new Error("--dir is empty");
   return { dir, help };

@@ -3,6 +3,8 @@ import { createReadStream } from "node:fs";
 import { open, type FileHandle } from "node:fs/promises";
 import { createInterface } from "node:readline";
 
+export { sha256File } from "@repo/modules/retrieval/hash";
+
 export interface JsonlSink {
   readonly checksum: string;
   readonly count: number;
@@ -77,10 +79,4 @@ export async function* readJsonlFile<T>(path: string): AsyncGenerator<T> {
   }
 }
 
-export async function sha256File(path: string): Promise<string> {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) {
-    hash.update(chunk as Buffer);
-  }
-  return hash.digest("hex");
-}
+// sha256File lives in @repo/modules/retrieval/hash; it is re-exported above.

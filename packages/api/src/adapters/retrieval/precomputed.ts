@@ -12,8 +12,6 @@
  * requires the artifact's `text_sha256` to equal the chunker's `contentHash`.
  * A mismatch means the vectors describe different text and the import stops.
  */
-import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
@@ -22,6 +20,7 @@ import {
   type ChunkDraft,
   type NpyDtype,
 } from "@repo/modules/retrieval";
+import { sha256, sha256File } from "@repo/modules/retrieval/hash";
 
 export interface PrecomputedVectorSummary {
   readonly directory: string;
@@ -350,7 +349,7 @@ async function readChunkRows(path: string, manifest: ValidatedManifest): Promise
     }
     const text = requireString(row.text, `chunks.jsonl line ${index + 1} text`);
     const textSha256 = requireSha256(row.text_sha256, `chunks.jsonl line ${index + 1} text_sha256`);
-    if (createHash("sha256").update(text, "utf8").digest("hex") !== textSha256) {
+    if (sha256(text) !== textSha256) {
       throw new Error(`chunks.jsonl line ${index + 1} text does not match its text_sha256`);
     }
     rows.push({
@@ -398,10 +397,4 @@ function requireSha256(value: unknown, name: string): string {
   return value.toLowerCase();
 }
 
-async function sha256File(path: string): Promise<string> {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) {
-    hash.update(chunk as Buffer);
-  }
-  return hash.digest("hex");
-}
+// sha256File is imported from @repo/modules/retrieval/hash.

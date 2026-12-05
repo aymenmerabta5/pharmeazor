@@ -14,13 +14,15 @@
  * when the hybrid index must be updated. This worker only makes the graph
  * input reproducible.
  */
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 
 import { stripFrontMatter } from "@repo/modules/retrieval";
 import { db, pool } from "@repo/database";
 import { retrievalDocuments } from "@repo/database/retrieval";
+import { sha256 } from "@repo/modules/retrieval/hash";
+import { cliCursor } from "./cli";
+import { stringValue, stringArray } from "./json";
 
 export interface ManifestRow extends Record<string, unknown> {
   readonly artifact_id?: unknown;
@@ -110,19 +112,17 @@ export function parseImportDocumentsArgs(
   let dryRun = false;
   const medicineIds: string[] = [];
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const argument = cursor.flag;
     if (argument === "--help") return { help: true };
     if (argument === "--dry-run") {
       dryRun = true;
+      cursor.advance();
       continue;
     }
     if (!argument.startsWith("--")) throw new Error(`Unexpected argument: ${argument}`);
-    const value = argv[index + 1];
-    if (value === undefined || value.startsWith("--")) {
-      throw new Error(`Missing value for ${argument}`);
-    }
-    index += 1;
+    const value = cursor.value();
     switch (argument) {
       case "--root":
         root = required(value, argument);
@@ -147,6 +147,7 @@ export function parseImportDocumentsArgs(
       default:
         throw new Error(`Unknown option: ${argument}`);
     }
+    cursor.advance();
   }
 
   const resolvedRoot = resolve(root);
@@ -330,23 +331,10 @@ function resolveCorpusPath(root: string, outputPath: string): string {
   return target;
 }
 
-function stringValue(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function stringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
-}
-
 function dateValue(value: unknown): Date | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 function required(value: string, flag: string): string {

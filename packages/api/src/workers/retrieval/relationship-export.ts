@@ -6,7 +6,6 @@
  * explicit structured row reference. No canonical entity, entity link,
  * relationship truth, database row, embedding, or retrieval index is produced.
  */
-import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import {
@@ -22,6 +21,8 @@ import {
   type StructuredObservationRecord,
 } from "@repo/modules/retrieval";
 import { createJsonlSink, readJsonlFile, sha256File, type JsonlSink } from "./artifact-jsonl";
+import { sha256 } from "@repo/modules/retrieval/hash";
+import { requiredString } from "./json";
 
 const DEFAULT_GRAPH_DIR = "tooling/cleaning-lab/output/graph-evidence";
 const DEFAULT_ENTITY_DIR = "tooling/cleaning-lab/output/entity-mentions";
@@ -588,15 +589,4 @@ function relationshipRunId(entity: EntityArtifactInput, graph: GraphArtifactInpu
       graph.manifestSha256,
     ].join("\u0000"),
   ).slice(0, 24)}`;
-}
-
-function requiredString(value: unknown, name: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new Error(`Missing ${name}`);
-  }
-  return value;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

@@ -14,7 +14,6 @@
  * guess. The output is deterministic for a given index snapshot; the manifest
  * records the corpus fingerprint so a stale cluster file is visible.
  */
-import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { sql } from "drizzle-orm";
@@ -27,6 +26,7 @@ import {
   type EvidenceCluster,
   type EvidenceGoldRow,
 } from "../retrieval/evidence";
+import { sha256 } from "../shared/hash";
 
 const GOLD_V1 = resolve("packages/benchmark/data/v1/gold_annotations.jsonl");
 const OUTPUT = resolve("packages/benchmark/data/v2/gold_evidence.jsonl");
@@ -39,10 +39,6 @@ interface ChunkRow {
   readonly content_hash: string;
   readonly medicine_ids: string[] | null;
   readonly language: string;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 async function readGold(): Promise<GoldAnnotation[]> {

@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { isRecord } from "@repo/contracts";
 
 type ORPCStatusCode = ConstructorParameters<typeof ORPCError>[0];
 
@@ -16,10 +17,6 @@ interface CodedORPCErrorData {
 interface CodedServiceError extends Error {
   code: string;
   meta?: Record<string, unknown>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 function isCodedServiceError(error: unknown): error is CodedServiceError {

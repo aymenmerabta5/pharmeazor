@@ -2,10 +2,7 @@ import * as React from "react";
 import type { BillingSubscription, UseBillingReturn } from "@repo/kernel";
 import { isLiveSubscription } from "../lib/billing-liveness";
 import { orpcClient } from "../lib/orpc";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "@repo/contracts";
 
 function optionalString(value: unknown): string | null | undefined {
   return value === null || typeof value === "string" ? value : undefined;

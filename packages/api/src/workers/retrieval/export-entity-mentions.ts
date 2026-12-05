@@ -7,6 +7,8 @@
  */
 import { join } from "node:path";
 import { runEntityExtraction, type EntityExportOptions } from "./entity-export";
+import { positiveInteger } from "./json";
+import { cliCursor } from "./cli";
 
 const DEFAULT_ROOT = "tooling/cleaning-lab/output";
 const DEFAULT_METADATA = "tooling/retrieval-lab/data/metadata";
@@ -55,36 +57,30 @@ function parseArgs(args: readonly string[]): CliOptions {
     limit: null as number | null,
     help: false,
   };
-  for (let index = 0; index < args.length; index += 1) {
-    const flag = args[index]!;
-    const next = () => {
-      const value = args[index + 1];
-      if (value === undefined || value.startsWith("--"))
-        throw new Error(`${flag} requires a value`);
-      index += 1;
-      return value;
-    };
+  const cursor = cliCursor(args);
+  while (!cursor.done) {
+    const flag = cursor.flag;
     switch (flag) {
       case "--graph":
-        values.graphDir = next();
+        values.graphDir = cursor.value();
         break;
       case "--root":
-        values.sourceRoot = next();
+        values.sourceRoot = cursor.value();
         break;
       case "--manifest":
-        values.sourceManifest = next();
+        values.sourceManifest = cursor.value();
         break;
       case "--metadata":
-        values.metadataDir = next();
+        values.metadataDir = cursor.value();
         break;
       case "--structured":
-        values.structuredDir = next();
+        values.structuredDir = cursor.value();
         break;
       case "--out":
-        values.out = next();
+        values.out = cursor.value();
         break;
       case "--limit":
-        values.limit = positiveInteger(next(), flag);
+        values.limit = positiveInteger(cursor.value(), flag);
         break;
       case "--dry-run":
         values.dryRun = true;
@@ -96,6 +92,7 @@ function parseArgs(args: readonly string[]): CliOptions {
       default:
         throw new Error(`Unknown argument: ${flag}`);
     }
+    cursor.advance();
   }
   return {
     ...values,
@@ -104,13 +101,6 @@ function parseArgs(args: readonly string[]): CliOptions {
     structuredDir: values.structuredDir || join(values.sourceRoot, "structured"),
     out: values.out || join(values.sourceRoot, "entity-mentions"),
   };
-}
-
-function positiveInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0)
-    throw new Error(`${flag} must be a positive integer`);
-  return parsed;
 }
 
 function helpText(): string {

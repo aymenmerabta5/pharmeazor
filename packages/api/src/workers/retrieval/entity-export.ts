@@ -37,6 +37,8 @@ import {
   type StructuredObservationRecord,
   type StructuredRecordRef,
 } from "@repo/modules/retrieval";
+import { sha256 } from "@repo/modules/retrieval/hash";
+import { requiredString, stringValue, stringArray } from "./json";
 
 const DEFAULT_GRAPH_DIR = "tooling/cleaning-lab/output/graph-evidence";
 const DEFAULT_SOURCE_ROOT = "tooling/cleaning-lab/output";
@@ -1393,27 +1395,7 @@ function parseJsonl<T>(text: string): T[] {
   return rows;
 }
 
-function requiredString(value: unknown, name: string): string {
-  const result = stringValue(value);
-  if (!result) throw new Error(`Missing ${name}`);
-  return result;
-}
-
-function stringValue(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function stringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
-    : [];
-}
-
 function numberValue(value: unknown): number | null {
   const parsed = Number(value);
   return Number.isInteger(parsed) ? parsed : null;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

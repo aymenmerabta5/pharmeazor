@@ -7,6 +7,7 @@ import {
   provenanceForArtifact,
   readExtractions,
 } from "./provenance";
+import { cliCursor } from "./cli";
 
 /**
  * Backfill provenance metadata onto already-ingested documents.
@@ -34,21 +35,20 @@ interface Options {
 function parseOptions(argv: readonly string[]): Options {
   let extractions = DEFAULT_EXTRACTIONS_PATH;
   let dryRun = false;
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const arg = cursor.flag;
     if (arg === "--dry-run") {
       dryRun = true;
     } else if (arg === "--extractions") {
-      const value = argv[index + 1];
-      if (!value) throw new Error("--extractions requires a path");
-      extractions = value;
-      index += 1;
+      extractions = cursor.value();
     } else if (arg === "--help" || arg === "-h") {
       console.log("Usage: backfill-provenance [--extractions <csv>] [--dry-run]");
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
+    cursor.advance();
   }
   return { extractions, dryRun };
 }

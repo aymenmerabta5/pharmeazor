@@ -47,6 +47,7 @@ import { createChargilyPaymentLink } from "./chargily/payment-link";
 import { getChargilyPrice } from "./chargily/price";
 import { verifyChargilyWebhook } from "./chargily/webhook";
 import { listChargilySubscriptions } from "./chargily/subscriptions";
+import { isRecord } from "@repo/contracts";
 
 // Explicit named re-exports (no export *)
 export {
@@ -82,10 +83,6 @@ export { verifyChargilyWebhook } from "./chargily/webhook";
 export { listChargilySubscriptions } from "./chargily/subscriptions";
 
 export type { ChargilyProviderConfig as ChargilyConfig } from "./chargily/client";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function createChargilyProvider(
   config?: ChargilyProviderConfig | Record<string, unknown>,

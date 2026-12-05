@@ -4,7 +4,6 @@
  * This worker prepares a versioned evidence artifact from clean Markdown. It
  * never writes PostgreSQL, embeddings, BM25 postings, or the hybrid index.
  */
-import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import {
@@ -17,6 +16,8 @@ import {
   type GraphTextUnit,
   type ChunkSourceDocument,
 } from "@repo/modules/retrieval";
+import { sha256 } from "@repo/modules/retrieval/hash";
+import { stringValue, stringArray } from "./json";
 
 export interface GraphExportOptions {
   readonly root: string;
@@ -367,18 +368,4 @@ function requiredString(value: unknown, field: string): string {
   const result = stringValue(value);
   if (!result) throw new Error(`Manifest row is missing required ${field}`);
   return result;
-}
-
-function stringValue(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function stringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
-    : [];
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

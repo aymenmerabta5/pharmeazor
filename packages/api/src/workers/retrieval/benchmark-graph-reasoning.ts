@@ -20,6 +20,7 @@ import {
   neo4jConfigFromEnv,
   type Neo4jClient,
 } from "../../adapters/retrieval/neo4j-http";
+import { cliCursor } from "./cli";
 
 export interface BenchmarkOptions {
   readonly startId: string;
@@ -83,15 +84,12 @@ export function parseBenchmarkArgs(
   let warmup = 1;
   let iterations = 10;
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const flag = argv[index]!;
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const flag = cursor.flag;
     if (flag === "--help") return { help: true };
     if (!flag.startsWith("--")) throw new Error(`Unexpected argument: ${flag}`);
-    const value = argv[index + 1];
-    if (value === undefined || value.startsWith("--")) {
-      throw new Error(`Missing value for ${flag}`);
-    }
-    index += 1;
+    const value = cursor.value();
     switch (flag) {
       case "--start-id":
         startId = required(value, flag);
@@ -120,6 +118,7 @@ export function parseBenchmarkArgs(
       default:
         throw new Error(`Unknown option: ${flag}`);
     }
+    cursor.advance();
   }
 
   if (!startId) throw new Error("--start-id is required");

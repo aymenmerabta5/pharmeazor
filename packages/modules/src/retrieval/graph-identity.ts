@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import type { GraphChunkingProfile } from "./graph-chunk-types";
+import { sha256 } from "./hash";
 
 /** Content-addressed snapshot identity for one exact graph document input. */
 export function graphDocumentSnapshotId(
@@ -21,8 +21,4 @@ export function graphScopedTextUnitId(
 ): string {
   const snapshotScope = documentSnapshotId.replace(/^snapshot_/u, "").slice(0, 16);
   return `${profile}:${configHash.slice(0, 16)}:${snapshotScope}:${legacyChunkId}`;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

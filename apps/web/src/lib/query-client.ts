@@ -1,4 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
+import { isRecord } from "@repo/contracts";
 
 export interface ResolvedRpcError {
   applicationCode: string;
@@ -23,10 +24,6 @@ const queryAuthScopes = new WeakMap<QueryClient, QueryAuthScope | null>();
 const queryAuthGenerations = new WeakMap<QueryClient, number>();
 const queryAuthIdentities = new WeakMap<QueryClient, QueryAuthIdentity | null>();
 const queryAuthRefreshListeners = new WeakMap<QueryClient, Set<() => void>>();
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function optionalScopeId(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;

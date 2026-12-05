@@ -7,6 +7,8 @@
  */
 import { join } from "node:path";
 import { runGraphChunkExport, type GraphExportOptions } from "./graph-export";
+import { positiveInteger, nonNegativeInteger } from "./json";
+import { cliCursor } from "./cli";
 
 const DEFAULT_ROOT = "tooling/cleaning-lab/output";
 
@@ -60,43 +62,36 @@ function parseArgs(args: readonly string[]): CliOptions {
     dryRun: false,
     help: false,
   };
-  for (let index = 0; index < args.length; index += 1) {
-    const flag = args[index]!;
-    const next = () => {
-      const value = args[index + 1];
-      if (value === undefined || value.startsWith("--")) {
-        throw new Error(`${flag} requires a value`);
-      }
-      index += 1;
-      return value;
-    };
+  const cursor = cliCursor(args);
+  while (!cursor.done) {
+    const flag = cursor.flag;
     switch (flag) {
       case "--root":
-        values.root = next();
+        values.root = cursor.value();
         break;
       case "--manifest":
-        values.manifest = next();
+        values.manifest = cursor.value();
         break;
       case "--out":
-        values.out = next();
+        values.out = cursor.value();
         break;
       case "--max-chars":
-        values.maxChars = positiveInteger(next(), flag);
+        values.maxChars = positiveInteger(cursor.value(), flag);
         break;
       case "--overlap-chars":
-        values.overlapChars = nonNegativeInteger(next(), flag);
+        values.overlapChars = nonNegativeInteger(cursor.value(), flag);
         break;
       case "--limit":
-        values.limit = positiveInteger(next(), flag);
+        values.limit = positiveInteger(cursor.value(), flag);
         break;
       case "--source":
-        values.sourceIds.push(next());
+        values.sourceIds.push(cursor.value());
         break;
       case "--medicine":
-        values.medicineIds.push(next());
+        values.medicineIds.push(cursor.value());
         break;
       case "--artifact":
-        values.artifactIds.push(next());
+        values.artifactIds.push(cursor.value());
         break;
       case "--dry-run":
         values.dryRun = true;
@@ -108,28 +103,13 @@ function parseArgs(args: readonly string[]): CliOptions {
       default:
         throw new Error(`Unknown argument: ${flag}`);
     }
+    cursor.advance();
   }
   return {
     ...values,
     manifest: values.manifest || join(values.root, "manifest.jsonl"),
     out: values.out || join(values.root, "graph-evidence"),
   };
-}
-
-function positiveInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    throw new Error(`${flag} must be a positive integer`);
-  }
-  return parsed;
-}
-
-function nonNegativeInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 0) {
-    throw new Error(`${flag} must be a non-negative integer`);
-  }
-  return parsed;
 }
 
 function helpText(): string {

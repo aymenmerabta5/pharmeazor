@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   RETRIEVAL_TEXT_HELPER_VERSION,
   SECTION_TAXONOMY_VERSION,
@@ -36,6 +35,7 @@ import {
   type ParsedSection,
   type ParsedTable,
 } from "./graph-markdown";
+import { sha256 } from "./hash";
 
 /**
  * Graph-compatible chunking profile.
@@ -843,8 +843,4 @@ function buildDisplayContent(
     content: `${prefix}${content}`,
     generatedSpans: generated ? [generated] : [],
   };
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

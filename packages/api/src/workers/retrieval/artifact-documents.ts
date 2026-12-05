@@ -16,6 +16,7 @@ import {
   type ChunkSourceDocument,
 } from "@repo/modules/retrieval";
 import type { ArtifactChunk } from "../../adapters/retrieval/precomputed";
+import { stringValue, stringArray } from "./json";
 
 export interface ArtifactManifestRow {
   readonly artifact_id?: unknown;
@@ -55,14 +56,6 @@ export interface LoadedDocument {
   readonly chunks: ChunkDraft[];
 }
 
-function stringValue(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-function stringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
-    : [];
-}
 function dateValue(value: unknown): Date | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const date = new Date(value);

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import {
@@ -24,6 +23,9 @@ import {
   type LinkArtifactInput,
   type RelationshipArtifactInput,
 } from "./graph-artifacts";
+import { sha256 } from "@repo/modules/retrieval/hash";
+import { stringValue } from "./json";
+import { isRecord } from "@repo/contracts";
 
 const DEFAULT_LINK_DIR = "tooling/cleaning-lab/output/entity-links";
 const DEFAULT_RELATIONSHIP_DIR = "tooling/cleaning-lab/output/relationships";
@@ -762,16 +764,4 @@ function sortRecord(value: Readonly<Record<string, number>>): Record<string, num
 
 function numberCount(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
-function stringValue(value: unknown): string | null {
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

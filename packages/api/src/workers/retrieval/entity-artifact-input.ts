@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ENTITY_MENTION_TAXONOMY_VERSION } from "@repo/modules/retrieval";
 import { sha256File } from "./artifact-jsonl";
+import { requiredString } from "./json";
 
 const SUPPORTED_ENTITY_EXTRACTOR_VERSION = "entity-extraction-v1";
 
@@ -105,11 +106,4 @@ export async function readEntityArtifactInput(directory: string): Promise<Entity
     mentionsChecksum,
     observationsChecksum,
   };
-}
-
-function requiredString(value: unknown, name: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new Error(`Missing ${name}`);
-  }
-  return value;
 }

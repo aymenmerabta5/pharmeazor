@@ -5,12 +5,12 @@
  * arm replay the exact passages the retriever returned, and lets the retrieval
  * gate compute recall/precision/MRR/nDCG without a running TEI or Postgres.
  */
-import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { describeFusionPolicy, RETRIEVAL_LIMITS, hnswEfSearch } from "@repo/services/retrieval";
 import { readRetrievalRuntimeConfig } from "../../adapters/retrieval/config";
 import { createRetrievalServiceFromEnv } from "../../composition/retrieval";
+import { sha256 } from "@repo/modules/retrieval/hash";
 
 const DEFAULT_LIMIT = 12;
 const DEFAULT_OUTPUT = resolve("packages/benchmark/data/v1/retrieval-trace.jsonl");
@@ -31,10 +31,6 @@ async function readQuestions(path: string): Promise<QuestionRow[]> {
     .split(/\r?\n/)
     .filter(Boolean)
     .map((line) => JSON.parse(line) as QuestionRow);
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 async function main(): Promise<void> {

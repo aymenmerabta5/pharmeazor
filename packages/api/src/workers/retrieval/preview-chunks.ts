@@ -19,6 +19,8 @@ import {
   type ChunkDraft,
   type ChunkSourceDocument,
 } from "@repo/modules/retrieval";
+import { cliCursor } from "./cli";
+import { stringValue, stringArray } from "./json";
 
 interface ManifestRow {
   readonly artifact_id?: unknown;
@@ -153,48 +155,43 @@ function parseOptions(argv: readonly string[]): PreviewOptions {
   let dryRun = false;
   const medicineIds: string[] = [];
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
-    const next = () => {
-      const value = argv[index + 1];
-      if (!value) throw new Error(`${argument} requires a value`);
-      index += 1;
-      return value;
-    };
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const argument = cursor.flag;
     switch (argument) {
       case "--root":
-        root = next();
+        root = cursor.value();
         break;
       case "--manifest":
-        manifest = next();
+        manifest = cursor.value();
         break;
       case "--out":
-        out = next();
+        out = cursor.value();
         break;
       case "--limit":
-        limit = number(next(), "--limit", 1);
+        limit = number(cursor.value(), "--limit", 1);
         break;
       case "--medicine":
-        for (const value of next().split(",")) {
+        for (const value of cursor.value().split(",")) {
           const id = value.trim();
           if (!/^MED\d{3}$/.test(id)) throw new Error(`Invalid medicine id: ${id}`);
           medicineIds.push(id);
         }
         break;
       case "--artifact":
-        artifactId = next().trim();
+        artifactId = cursor.value().trim();
         break;
       case "--target-tokens":
-        targetTokens = number(next(), "--target-tokens", 100);
+        targetTokens = number(cursor.value(), "--target-tokens", 100);
         break;
       case "--max-tokens":
-        maxTokens = number(next(), "--max-tokens", 100);
+        maxTokens = number(cursor.value(), "--max-tokens", 100);
         break;
       case "--overlap-tokens":
-        overlapTokens = number(next(), "--overlap-tokens", 0);
+        overlapTokens = number(cursor.value(), "--overlap-tokens", 0);
         break;
       case "--notes":
-        notes = next();
+        notes = cursor.value();
         break;
       case "--dry-run":
         dryRun = true;
@@ -221,6 +218,7 @@ function parseOptions(argv: readonly string[]): PreviewOptions {
       default:
         throw new Error(`Unknown option: ${argument}`);
     }
+    cursor.advance();
   }
 
   if (!out && !dryRun) throw new Error("--out is required unless --dry-run is set");
@@ -464,16 +462,6 @@ function safePath(root: string, outputPath: string): string {
     throw new Error(`Manifest path escapes the corpus root: ${outputPath}`);
   }
   return target;
-}
-
-function stringValue(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function stringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
-    : [];
 }
 
 function number(value: string, name: string, minimum: number): number {

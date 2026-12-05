@@ -1,3 +1,4 @@
+import { isRecord } from "@repo/contracts";
 /**
  * Minimal Neo4j HTTP transactional client.
  *
@@ -216,10 +217,6 @@ function parseResult(value: unknown): Neo4jQueryResult {
     return [row];
   });
   return { columns, rows };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isRetryable(error: unknown): boolean {

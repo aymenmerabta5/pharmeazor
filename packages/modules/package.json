@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "exports": {
     ".": "./src/index.ts",
+    "./retrieval/hash": "./src/retrieval/hash.ts",
     "./*": "./src/*/index.ts"
   },
   "scripts": {

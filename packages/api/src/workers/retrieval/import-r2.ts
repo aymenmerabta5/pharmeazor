@@ -29,6 +29,8 @@ import { fileURLToPath } from "node:url";
 import { sql } from "drizzle-orm";
 import { db, pool } from "@repo/database";
 
+import { cliCursor } from "./cli";
+
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const REPO_ROOT = resolve(HERE, "../../../../..");
 const FETCH_SCRIPT = resolve(REPO_ROOT, "tooling/embedding-lab/fetch_artifact.py");
@@ -133,11 +135,12 @@ function parseOptions(argv: readonly string[]): Options {
   let python: string | null = null;
   let json = false;
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const argument = cursor.flag;
     switch (argument) {
       case "--artifact":
-        artifact = resolve(requireValue(argv, ++index, "--artifact"));
+        artifact = resolve(cursor.value());
         break;
       case "--no-pull":
         noPull = true;
@@ -152,7 +155,7 @@ function parseOptions(argv: readonly string[]): Options {
         prune = true;
         break;
       case "--workers": {
-        const value = Number.parseInt(requireValue(argv, ++index, "--workers"), 10);
+        const value = Number.parseInt(cursor.value(), 10);
         if (!Number.isInteger(value) || value < 1) {
           throw new Error("--workers must be a positive integer");
         }
@@ -160,7 +163,7 @@ function parseOptions(argv: readonly string[]): Options {
         break;
       }
       case "--python":
-        python = requireValue(argv, ++index, "--python");
+        python = cursor.value();
         break;
       case "--json":
         json = true;
@@ -172,6 +175,7 @@ function parseOptions(argv: readonly string[]): Options {
       default:
         throw new Error(`unknown option: ${argument}\n\n${usage()}`);
     }
+    cursor.advance();
   }
 
   if (artifact && noPull) {
@@ -181,12 +185,6 @@ function parseOptions(argv: readonly string[]): Options {
     throw new Error("--prune cannot be combined with --dry-run");
   }
   return { artifact, noPull, dryRun, force, prune, workers, python, json };
-}
-
-function requireValue(argv: readonly string[], index: number, flag: string): string {
-  const value = argv[index];
-  if (!value || value.startsWith("--")) throw new Error(`${flag} requires a value`);
-  return value;
 }
 
 /**

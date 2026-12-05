@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { Persister } from "@tanstack/query-persist-client-core";
+import { isRecord } from "@repo/contracts";
 
 const STALE_TIME_MS = 30_000;
 const CACHE_TIME_MS = 24 * 60 * 60 * 1_000;
@@ -19,10 +20,6 @@ const queryAuthScopes = new WeakMap<QueryClient, QueryAuthScope | null>();
 const queryAuthGenerations = new WeakMap<QueryClient, number>();
 const queryAuthIdentities = new WeakMap<QueryClient, QueryAuthIdentity | null>();
 const queryAuthRefreshListeners = new WeakMap<QueryClient, Set<() => void>>();
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function optionalScopeId(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;

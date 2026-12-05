@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { GRAPH_OFFSET_ENCODING } from "../../graph-chunk-types";
 import type {
   EvaluationDocumentProvenance,
@@ -13,12 +12,10 @@ import type {
   GoldEntityRef,
   RawEvaluationIssue,
 } from "./types";
+import { sha256 } from "../../hash";
+export { sha256 };
 
 const SHA256_HEX = /^[a-f0-9]{64}$/u;
-
-export function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
-}
 
 export function isSha256Hex(value: string): boolean {
   return SHA256_HEX.test(value);

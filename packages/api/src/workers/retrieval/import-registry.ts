@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@repo/database";
 import { compactRegistryText as compact, foldRegistryText as fold } from "@repo/services/retrieval";
 
+import { cliCursor } from "./cli";
 import { parseCsv } from "./provenance";
 
 /**
@@ -73,22 +74,17 @@ function parseOptions(argv: readonly string[]): Options {
   let pharmnet = PHARMNET_CSV;
   let dryRun = false;
   let nomenclatureOnly = false;
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const arg = cursor.flag;
     if (arg === "--dry-run") {
       dryRun = true;
     } else if (arg === "--nomenclature-only") {
       nomenclatureOnly = true;
     } else if (arg === "--nomenclature") {
-      const value = argv[index + 1];
-      if (!value) throw new Error("--nomenclature requires a path");
-      nomenclature = value;
-      index += 1;
+      nomenclature = cursor.value();
     } else if (arg === "--pharmnet") {
-      const value = argv[index + 1];
-      if (!value) throw new Error("--pharmnet requires a path");
-      pharmnet = value;
-      index += 1;
+      pharmnet = cursor.value();
     } else if (arg === "--help" || arg === "-h") {
       console.log(
         "Usage: import-registry [--nomenclature <csv>] [--pharmnet <csv>] [--nomenclature-only] [--dry-run]",
@@ -97,6 +93,7 @@ function parseOptions(argv: readonly string[]): Options {
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
+    cursor.advance();
   }
   return { nomenclature, pharmnet, dryRun, nomenclatureOnly };
 }

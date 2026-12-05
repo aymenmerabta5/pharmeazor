@@ -20,6 +20,7 @@ import {
   neo4jConfigFromEnv,
   type Neo4jClient,
 } from "../../adapters/retrieval/neo4j-http";
+import { cliCursor } from "./cli";
 import { approvalHash } from "./graph-import";
 
 export interface PublishGraphOptions {
@@ -239,19 +240,17 @@ export function parsePublishArgs(argv: readonly string[]):
   let runId: string | undefined;
   let approval: string | undefined;
   let apply = false;
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const argument = cursor.flag;
     if (argument === "--help") return { help: true };
     if (argument === "--apply") {
       apply = true;
+      cursor.advance();
       continue;
     }
     if (!argument.startsWith("--")) throw new Error(`Unexpected argument: ${argument}`);
-    const value = argv[index + 1];
-    if (value === undefined || value.startsWith("--")) {
-      throw new Error(`Missing value for ${argument}`);
-    }
-    index += 1;
+    const value = cursor.value();
     switch (argument) {
       case "--run-id":
         runId = required(value, argument);
@@ -262,6 +261,7 @@ export function parsePublishArgs(argv: readonly string[]):
       default:
         throw new Error(`Unknown option: ${argument}`);
     }
+    cursor.advance();
   }
   if (!runId || !approval) throw new Error("--run-id and --approval are required");
   return { runId, approval: resolve(approval), apply };

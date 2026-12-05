@@ -5,6 +5,8 @@
  *   bun run retrieval:links:export
  */
 import { runEntityLinkExtraction, type EntityLinkExportOptions } from "./entity-link-export";
+import { positiveInteger } from "./json";
+import { cliCursor } from "./cli";
 
 const DEFAULT_ENTITIES = "tooling/cleaning-lab/output/entity-mentions";
 const DEFAULT_OUTPUT = "tooling/cleaning-lab/output/entity-links";
@@ -42,25 +44,18 @@ function parseArgs(args: readonly string[]): CliOptions {
     dryRun: false,
     help: false,
   };
-  for (let index = 0; index < args.length; index += 1) {
-    const flag = args[index]!;
-    const next = () => {
-      const value = args[index + 1];
-      if (value === undefined || value.startsWith("--")) {
-        throw new Error(`${flag} requires a value`);
-      }
-      index += 1;
-      return value;
-    };
+  const cursor = cliCursor(args);
+  while (!cursor.done) {
+    const flag = cursor.flag;
     switch (flag) {
       case "--entities":
-        values.entityDir = next();
+        values.entityDir = cursor.value();
         break;
       case "--out":
-        values.out = next();
+        values.out = cursor.value();
         break;
       case "--max-members":
-        values.maxMembers = positiveInteger(next(), flag);
+        values.maxMembers = positiveInteger(cursor.value(), flag);
         break;
       case "--dry-run":
         values.dryRun = true;
@@ -72,20 +67,13 @@ function parseArgs(args: readonly string[]): CliOptions {
       default:
         throw new Error(`Unknown argument: ${flag}`);
     }
+    cursor.advance();
   }
   return {
     ...values,
     entityDir: values.entityDir || DEFAULT_ENTITIES,
     out: values.out || DEFAULT_OUTPUT,
   };
-}
-
-function positiveInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    throw new Error(`${flag} must be a positive integer`);
-  }
-  return parsed;
 }
 
 function helpText(): string {

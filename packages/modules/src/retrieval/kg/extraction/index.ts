@@ -18,6 +18,7 @@ export {
   ROUTE_DEFINITIONS,
 } from "../lexicons";
 export {
+  FOLD_PAIRS,
   foldKgText,
   normalizeConditionKey,
   normalizeDosageForm,

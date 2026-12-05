@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sha256 } from "./hash";
 
 /**
  * Structure-aware Markdown chunking for the clinical corpus.
@@ -1039,8 +1039,4 @@ function headingMatches(normalized: string, keyword: string): boolean {
   if (keyword.length > 6) return normalized.includes(keyword);
   const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b${escaped}\\b`, "u").test(normalized);
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

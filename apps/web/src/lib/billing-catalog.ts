@@ -1,3 +1,4 @@
+import { isRecord } from "@repo/contracts";
 /**
  * The billing catalog as the browser renders it.
  *
@@ -66,10 +67,6 @@ export interface BillingSubscription {
   autoRenew: boolean;
   cancelAtPeriodEnd: boolean;
   customerId: string | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function railName(value: unknown): BillingRail | null {

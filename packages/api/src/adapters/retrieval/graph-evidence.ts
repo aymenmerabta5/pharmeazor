@@ -1,4 +1,5 @@
 import {
+  FOLD_PAIRS,
   GRAPH_PUBLISHED_RECORD,
   GRAPH_SCHEMA_VERSION,
   foldKgText,
@@ -77,73 +78,6 @@ const DEFAULT_LIMITS: GraphEvidenceLimits = {
 };
 
 /**
- * Accent and script folding for the Cypher side of the match.
- *
- * Neo4j has no Unicode normalisation function, so the expression is a static
- * chain of `replace` calls. It mirrors the useful parts of `foldKgText` for
- * the three product languages: French accents and ligatures, and Arabic
- * diacritics plus the alef/ya/ta-marbuta variants. The input expression is
- * always a fixed property path, never user text, so the generated Cypher is
- * static and cannot be injected.
- */
-const FOLDS: ReadonlyArray<readonly [string, string]> = [
-  ["à", "a"],
-  ["á", "a"],
-  ["â", "a"],
-  ["ã", "a"],
-  ["ä", "a"],
-  ["å", "a"],
-  ["ç", "c"],
-  ["è", "e"],
-  ["é", "e"],
-  ["ê", "e"],
-  ["ë", "e"],
-  ["ì", "i"],
-  ["í", "i"],
-  ["î", "i"],
-  ["ï", "i"],
-  ["ñ", "n"],
-  ["ò", "o"],
-  ["ó", "o"],
-  ["ô", "o"],
-  ["õ", "o"],
-  ["ö", "o"],
-  ["ù", "u"],
-  ["ú", "u"],
-  ["û", "u"],
-  ["ü", "u"],
-  ["ý", "y"],
-  ["ÿ", "y"],
-  ["œ", "oe"],
-  ["æ", "ae"],
-  ["أ", "ا"],
-  ["إ", "ا"],
-  ["آ", "ا"],
-  ["ٱ", "ا"],
-  ["ى", "ي"],
-  ["ة", "ه"],
-  ["\u064b", ""],
-  ["\u064c", ""],
-  ["\u064d", ""],
-  ["\u064e", ""],
-  ["\u064f", ""],
-  ["\u0650", ""],
-  ["\u0651", ""],
-  ["\u0652", ""],
-  ["\u0653", ""],
-  ["\u0654", ""],
-  ["\u0655", ""],
-  ["\u0656", ""],
-  ["\u0657", ""],
-  ["\u0658", ""],
-  ["\u0670", ""],
-  ["\u0640", ""],
-  ["’", "'"],
-  ["‘", "'"],
-  ["`", "'"],
-];
-
-/**
  * Quote a value for a Cypher string literal.
  *
  * The fold table contains an apostrophe (`’` normalises to `'`), and an
@@ -155,7 +89,7 @@ function cypherString(value: string): string {
 }
 
 function foldedExpression(expression: string): string {
-  return FOLDS.reduce(
+  return FOLD_PAIRS.reduce(
     (current, [from, to]) => `replace(${current}, ${cypherString(from)}, ${cypherString(to)})`,
     `toLower(${expression})`,
   );

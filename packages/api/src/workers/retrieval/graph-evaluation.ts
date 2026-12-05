@@ -5,7 +5,6 @@
  * carries a timestamp. Neo4j, PostgreSQL, and the Hybrid RAG index are never
  * touched.
  */
-import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import {
@@ -18,6 +17,7 @@ import {
   type GraphEvaluationIdentities,
   type GraphEvaluationOptions,
 } from "./graph-evaluation-input";
+import { sha256 } from "@repo/modules/retrieval/hash";
 
 const DEFAULT_OUTPUT_DIR = "tooling/cleaning-lab/output/graph-evaluation";
 
@@ -108,8 +108,4 @@ export async function runGraphEvaluation(
     "utf8",
   );
   return { ...report, filesWritten: true };
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

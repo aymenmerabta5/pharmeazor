@@ -526,7 +526,7 @@ function stripReferences(text: string): string {
 
 function citationTokensInText(text: string): string[] {
   const tokens: string[] = [];
-  const withoutBrackets = text.replace(BRACKET, (match, inner) => {
+  const withoutBrackets = text.replace(BRACKET, (_match, inner) => {
     for (const part of citationParts(inner)) {
       if (isCitationLike(part)) tokens.push(part);
     }
@@ -1592,8 +1592,4 @@ export function validateReasoningOutput(
     },
   };
   return { ok: true, result };
-}
-
-export function canonicalOutputUrl(value: string): string | null {
-  return canonicalHttpUrl(value);
 }

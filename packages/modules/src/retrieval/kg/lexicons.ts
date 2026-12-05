@@ -246,34 +246,8 @@ export const REGULATORY_STATUS_DEFINITIONS: readonly LexiconDefinition[] = [
   },
 ];
 
-export const DOCUMENT_TYPE_LABELS: Readonly<Record<string, string>> = {
-  smpc: "Summary of Product Characteristics",
-  notice: "Patient information leaflet",
-  label: "Labelling",
-  nomenclature: "Nomenclature",
-  structured_reference: "Structured reference",
-};
-
-export const LANGUAGE_LABELS: Readonly<Record<string, string>> = {
-  fr: "French",
-  en: "English",
-  ar: "Arabic",
-};
-
 export const PRODUCT_TYPE_LABELS: Readonly<Record<string, string>> = {
   GE: "GE",
   RE: "RE",
   BIO: "BIO",
-};
-
-export const SOURCE_KIND_LABELS: Readonly<Record<string, string>> = {
-  name_map: "Name map",
-  nomenclature: "Nomenclature",
-  brand_evidence: "Brand evidence",
-  documents: "Document metadata",
-  sources: "Source registry",
-  manifest: "Corpus manifest",
-  title: "Document title",
-  chunk: "Document chunk",
-  derived: "Derived",
 };

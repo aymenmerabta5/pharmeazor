@@ -26,7 +26,6 @@
  * `export` writes the exact strings the embedding model will receive, so the
  * corpus can be embedded by any BGE-M3 server without re-deriving them.
  */
-import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -35,6 +34,9 @@ import {
   type ChunkDraft,
   type ChunkSourceDocument,
 } from "@repo/modules/retrieval";
+import { sha256 } from "@repo/modules/retrieval/hash";
+import { cliCursor } from "./cli";
+import { stringValue, stringArray, positiveInteger, nonNegativeInteger } from "./json";
 
 const DEFAULT_ROOT = "tooling/cleaning-lab/output";
 const DEFAULT_NOTES = "tooling/cleaning-lab/output/context/notes.jsonl";
@@ -775,60 +777,55 @@ function parseOptions(argv: readonly string[]): Options {
   const sourceIds: string[] = [];
   const artifacts: string[] = [];
 
-  for (let index = 1; index < argv.length; index += 1) {
-    const argument = argv[index]!;
-    const next = () => {
-      const value = argv[index + 1];
-      if (!value) throw new Error(`${argument} requires a value`);
-      index += 1;
-      return value;
-    };
+  const cursor = cliCursor(argv.slice(1));
+  while (!cursor.done) {
+    const argument = cursor.flag;
     switch (argument) {
       case "--root":
-        root = next();
+        root = cursor.value();
         break;
       case "--manifest":
-        manifest = next();
+        manifest = cursor.value();
         break;
       case "--notes":
-        notes = next();
+        notes = cursor.value();
         break;
       case "--packets":
-        packets = next();
+        packets = cursor.value();
         break;
       case "--out":
-        embedInput = next();
+        embedInput = cursor.value();
         break;
       case "--medicine":
-        for (const value of next().split(",")) {
+        for (const value of cursor.value().split(",")) {
           const id = value.trim();
           if (!/^MED\d{3}$/.test(id)) throw new Error(`Invalid medicine id: ${id}`);
           medicineIds.push(id);
         }
         break;
       case "--artifact":
-        artifacts.push(next().trim());
+        artifacts.push(cursor.value().trim());
         break;
       case "--source":
-        sourceIds.push(next().trim());
+        sourceIds.push(cursor.value().trim());
         break;
       case "--body":
-        bodyChars = positiveInteger(next(), "--body");
+        bodyChars = positiveInteger(cursor.value(), "--body");
         break;
       case "--pending-only":
         pendingOnly = true;
         break;
       case "--limit":
-        limit = positiveInteger(next(), "--limit");
+        limit = positiveInteger(cursor.value(), "--limit");
         break;
       case "--target-tokens":
-        targetTokens = positiveInteger(next(), "--target-tokens");
+        targetTokens = positiveInteger(cursor.value(), "--target-tokens");
         break;
       case "--max-tokens":
-        maxTokens = positiveInteger(next(), "--max-tokens");
+        maxTokens = positiveInteger(cursor.value(), "--max-tokens");
         break;
       case "--overlap-tokens":
-        overlapTokens = nonNegativeInteger(next(), "--overlap-tokens");
+        overlapTokens = nonNegativeInteger(cursor.value(), "--overlap-tokens");
         break;
       case "--max-chars":
         throw new Error(
@@ -847,6 +844,7 @@ function parseOptions(argv: readonly string[]): Options {
         }
         throw new Error(`Unknown option: ${argument}`);
     }
+    cursor.advance();
   }
 
   const resolvedRoot = resolve(root);
@@ -900,34 +898,6 @@ function helpText(): string {
     "  --allow-unknown        apply notes whose chunk no longer exists",
     "  --require-context      export fails if any selected chunk has no note",
   ].join("\n");
-}
-
-function positiveInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0)
-    throw new Error(`${flag} must be a positive integer`);
-  return parsed;
-}
-
-function nonNegativeInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 0)
-    throw new Error(`${flag} must be a non-negative integer`);
-  return parsed;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
-}
-
-function stringValue(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function stringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
-    : [];
 }
 
 if (import.meta.main) {

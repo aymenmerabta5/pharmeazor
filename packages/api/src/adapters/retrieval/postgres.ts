@@ -1,6 +1,6 @@
 import { eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@repo/database";
-import { retrievalChunks, retrievalIndexMeta } from "@repo/database/retrieval";
+import { retrievalIndexMeta } from "@repo/database/retrieval";
 import {
   RetrievalError,
   RETRIEVAL_LIMITS,
@@ -294,9 +294,3 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
     }));
   },
 };
-
-/** Used by tests and health checks to confirm the table is reachable. */
-export async function retrievalChunkCount(): Promise<number> {
-  const rows = await db.select({ count: sql<number>`count(*)::int` }).from(retrievalChunks);
-  return Number(rows[0]?.count ?? 0);
-}

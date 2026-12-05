@@ -1,4 +1,10 @@
-import { createHmac } from "node:crypto";
+import {
+  applicationOrigin,
+  configuredInternalSecret,
+  signInternalRequest,
+  INTERNAL_SIGNATURE_HEADER,
+  INTERNAL_TIMESTAMP_HEADER,
+} from "./internal-auth.ts";
 
 /**
  * Signed request to an application-internal route.
@@ -6,44 +12,13 @@ import { createHmac } from "node:crypto";
  * The application services live behind `server-only` in the Next.js process, so
  * the harness cannot import them. It signs the principal it resolved from its
  * own session with the shared `EVE_INTERNAL_AUTH_SECRET`, exactly like
- * `agent/hooks/admission-lifecycle.ts` does for lifecycle callbacks. Keep the
- * envelope and header names in sync with
- * `packages/api/src/retrieval/envelope.ts`.
+ * `agent/hooks/admission-lifecycle.ts` does for lifecycle callbacks.
  *
  * One implementation serves every internal route, so a new route cannot
  * accidentally ship with weaker authentication than the one beside it.
  */
 
 const REQUEST_TIMEOUT_MS = 20_000;
-
-function configuredSecret(): string | null {
-  const value = process.env.EVE_INTERNAL_AUTH_SECRET?.trim();
-  return value && value.length >= 32 && !value.startsWith("REPLACE_WITH") ? value : null;
-}
-
-function applicationOrigin(): string | null {
-  const configured = process.env.BETTER_AUTH_URL?.trim();
-  if (!configured) return null;
-  try {
-    const value = new URL(configured);
-    const loopback =
-      value.hostname === "localhost" ||
-      value.hostname === "127.0.0.1" ||
-      value.hostname === "[::1]";
-    if (
-      value.username ||
-      value.password ||
-      value.search ||
-      value.hash ||
-      (value.protocol !== "https:" && !(value.protocol === "http:" && loopback))
-    ) {
-      return null;
-    }
-    return value.origin;
-  } catch {
-    return null;
-  }
-}
 
 export interface SignedRequestOptions {
   readonly path: string;
@@ -69,7 +44,7 @@ export async function signedInternalPost(options: SignedRequestOptions): Promise
       `${options.label} is unavailable: BETTER_AUTH_URL must be an absolute http(s) URL for this deployment.`,
     );
   }
-  const secret = configuredSecret();
+  const secret = configuredInternalSecret();
   if (!secret) {
     throw new Error(`${options.label} is unavailable: EVE_INTERNAL_AUTH_SECRET is not configured.`);
   }
@@ -79,11 +54,7 @@ export async function signedInternalPost(options: SignedRequestOptions): Promise
     request: options.payload,
   });
   const timestamp = String(Date.now());
-  const signature = createHmac("sha256", secret)
-    .update(timestamp)
-    .update(".")
-    .update(body)
-    .digest("base64url");
+  const signature = signInternalRequest(secret, timestamp, body);
 
   let response: Response;
   try {
@@ -91,8 +62,8 @@ export async function signedInternalPost(options: SignedRequestOptions): Promise
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-GhostInit-Eve-Signature": signature,
-        "X-GhostInit-Eve-Timestamp": timestamp,
+        [INTERNAL_SIGNATURE_HEADER]: signature,
+        [INTERNAL_TIMESTAMP_HEADER]: timestamp,
       },
       body,
       cache: "no-store",

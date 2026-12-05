@@ -17,6 +17,8 @@ import {
 } from "./graph-population";
 import { importGraphPlan } from "./graph-import";
 import { HttpNeo4jClient, neo4jConfigFromEnv } from "../../adapters/retrieval/neo4j-http";
+import { positiveInteger } from "./json";
+import { cliCursor } from "./cli";
 
 const DEFAULT_LINK_DIR = "tooling/cleaning-lab/output/entity-links";
 const DEFAULT_RELATIONSHIP_DIR = "tooling/cleaning-lab/output/relationships";
@@ -100,16 +102,9 @@ function parseArgs(args: readonly string[]): CliOptions {
     help: false,
   };
   let modeFlag: Mode | null = null;
-  for (let index = 0; index < args.length; index += 1) {
-    const flag = args[index]!;
-    const next = () => {
-      const value = args[index + 1];
-      if (value === undefined || value.startsWith("--")) {
-        throw new Error(`${flag} requires a value`);
-      }
-      index += 1;
-      return value;
-    };
+  const cursor = cliCursor(args);
+  while (!cursor.done) {
+    const flag = cursor.flag;
     switch (flag) {
       case "--validate-only":
         setMode("validate");
@@ -121,19 +116,19 @@ function parseArgs(args: readonly string[]): CliOptions {
         setMode("apply");
         break;
       case "--links":
-        values.linkDir = next();
+        values.linkDir = cursor.value();
         break;
       case "--relationships":
-        values.relationshipDir = next();
+        values.relationshipDir = cursor.value();
         break;
       case "--approval":
-        values.approvalPath = next();
+        values.approvalPath = cursor.value();
         break;
       case "--out":
-        values.out = next();
+        values.out = cursor.value();
         break;
       case "--batch-size":
-        values.batchSize = positiveInteger(next(), flag);
+        values.batchSize = positiveInteger(cursor.value(), flag);
         break;
       case "--help":
       case "-h":
@@ -142,6 +137,7 @@ function parseArgs(args: readonly string[]): CliOptions {
       default:
         throw new Error(`Unknown argument: ${flag}`);
     }
+    cursor.advance();
   }
   return {
     ...values,
@@ -157,14 +153,6 @@ function parseArgs(args: readonly string[]): CliOptions {
     }
     modeFlag = mode;
   }
-}
-
-function positiveInteger(value: string, flag: string): number {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    throw new Error(`${flag} must be a positive integer`);
-  }
-  return parsed;
 }
 
 function helpText(): string {

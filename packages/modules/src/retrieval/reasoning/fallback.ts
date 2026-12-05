@@ -6,6 +6,7 @@ import { allEvidenceBlockers, hasVerifiedEvidence } from "./evidence";
 import { conflictSummary, verifiedCitations } from "./output";
 import type { ReasoningResult, ValidatedEvidenceBundle } from "./types";
 import { canonicalHttpUrls } from "./url";
+import { sha256 } from "../hash";
 
 /**
  * Deterministic fallback.
@@ -72,10 +73,6 @@ const MODEL_REJECTION_REASONS = new Set<ReasoningFallbackReason>([
 ]);
 
 const MAX_LINES = 12;
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
-}
 
 function redactedValue(value: string): string {
   return `redacted_${sha256(value).slice(0, 12)}`;

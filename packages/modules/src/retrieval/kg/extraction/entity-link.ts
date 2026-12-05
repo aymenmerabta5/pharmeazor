@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   DOSAGE_FORMS,
   compactKgText,
@@ -32,6 +31,7 @@ import type {
   StructuredObservationRecord,
   TextMentionEvidence,
 } from "./types";
+import { sha256 } from "../../hash";
 
 const MAX_ALIASES = 100;
 const MAX_NAME_KEYS = 50;
@@ -953,10 +953,6 @@ function stringAttribute(
 ): string | null {
   const value = attributes[key];
   return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 class UnionFind {

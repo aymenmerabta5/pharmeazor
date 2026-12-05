@@ -25,6 +25,7 @@ import {
   neo4jConfigFromEnv,
   type Neo4jClient,
 } from "../../adapters/retrieval/neo4j-http";
+import { cliCursor } from "./cli";
 
 export interface ProbeOptions {
   readonly startId?: string;
@@ -98,19 +99,17 @@ export function parseProbeArgs(argv: readonly string[]): ProbeOptions | { readon
   let limit = 20;
   let json = false;
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const flag = argv[index]!;
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const flag = cursor.flag;
     if (flag === "--help") return { help: true };
     if (flag === "--json") {
       json = true;
+      cursor.advance();
       continue;
     }
     if (!flag.startsWith("--")) throw new Error(`Unexpected argument: ${flag}`);
-    const value = argv[index + 1];
-    if (value === undefined || value.startsWith("--")) {
-      throw new Error(`Missing value for ${flag}`);
-    }
-    index += 1;
+    const value = cursor.value();
     switch (flag) {
       case "--start-id":
         startId = requireValue(value, flag);
@@ -139,6 +138,7 @@ export function parseProbeArgs(argv: readonly string[]): ProbeOptions | { readon
       default:
         throw new Error(`Unknown option: ${flag}`);
     }
+    cursor.advance();
   }
 
   if ((startId === undefined) === (term === undefined)) {

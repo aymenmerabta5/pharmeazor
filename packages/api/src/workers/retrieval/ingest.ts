@@ -14,7 +14,6 @@
  *   RETRIEVAL_EMBEDDING_MODEL defaults to BAAI/bge-m3
  *   RETRIEVAL_RERANKER_URL    optional BGE reranker endpoint (TEI /rerank)
  */
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { eq, sql } from "drizzle-orm";
@@ -33,6 +32,7 @@ import {
   type ChunkDraft,
   type ChunkSourceDocument,
 } from "@repo/modules/retrieval";
+import { sha256 } from "@repo/modules/retrieval/hash";
 import {
   LEXICAL_TOKENIZER_VERSION,
   lexicalDocumentLength,
@@ -54,6 +54,8 @@ import {
   readExtractionsIfPresent,
   type ExtractionProvenance,
 } from "./provenance";
+import { cliCursor } from "./cli";
+import { positiveInteger, nonNegativeInteger, stringValue, stringArray } from "./json";
 
 interface ManifestRow {
   readonly artifact_id?: unknown;
@@ -465,49 +467,44 @@ function parseOptions(argv: readonly string[]): IngestOptions {
   let extractions: string | null = DEFAULT_EXTRACTIONS_PATH;
   const medicineIds: string[] = [];
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]!;
-    const next = () => {
-      const value = argv[index + 1];
-      if (!value) throw new Error(`${argument} requires a value`);
-      index += 1;
-      return value;
-    };
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const argument = cursor.flag;
     switch (argument) {
       case "--root":
-        root = next();
+        root = cursor.value();
         break;
       case "--manifest":
-        manifest = next();
+        manifest = cursor.value();
         break;
       case "--limit":
-        limit = positiveInteger(next(), "--limit");
+        limit = positiveInteger(cursor.value(), "--limit");
         break;
       case "--artifact":
-        artifactId = next().trim();
+        artifactId = cursor.value().trim();
         break;
       case "--medicine":
-        for (const value of next().split(",")) {
+        for (const value of cursor.value().split(",")) {
           const id = value.trim();
           if (!/^MED\d{3}$/.test(id)) throw new Error(`Invalid medicine id: ${id}`);
           medicineIds.push(id);
         }
         break;
       case "--target-tokens":
-        targetTokens = positiveInteger(next(), "--target-tokens");
+        targetTokens = positiveInteger(cursor.value(), "--target-tokens");
         break;
       case "--max-tokens":
-        maxTokens = positiveInteger(next(), "--max-tokens");
+        maxTokens = positiveInteger(cursor.value(), "--max-tokens");
         break;
       case "--overlap-tokens":
-        overlapTokens = nonNegativeInteger(next(), "--overlap-tokens");
+        overlapTokens = nonNegativeInteger(cursor.value(), "--overlap-tokens");
         break;
       case "--max-chars":
         throw new Error(
           "--max-chars was replaced by --target-tokens and --max-tokens (chunk-identity-v2)",
         );
       case "--notes":
-        notes = next();
+        notes = cursor.value();
         break;
       case "--no-notes":
         notes = null;
@@ -516,13 +513,13 @@ function parseOptions(argv: readonly string[]): IngestOptions {
         requireContext = true;
         break;
       case "--vectors":
-        vectors = resolve(next());
+        vectors = resolve(cursor.value());
         break;
       case "--vectors-as-source":
         vectorsAsSource = true;
         break;
       case "--extractions":
-        extractions = resolve(next());
+        extractions = resolve(cursor.value());
         break;
       case "--no-provenance":
         extractions = null;
@@ -567,6 +564,7 @@ function parseOptions(argv: readonly string[]): IngestOptions {
       default:
         throw new Error(`Unknown option: ${argument}`);
     }
+    cursor.advance();
   }
 
   if (prune && (limit !== null || medicineIds.length > 0 || artifactId)) {
@@ -952,34 +950,10 @@ async function readContextNotes(path: string | null): Promise<Map<string, string
   return notes;
 }
 
-function stringValue(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function stringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
-    : [];
-}
-
 function dateValue(value: unknown): Date | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function positiveInteger(value: string, name: string): number {
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isInteger(parsed) || parsed < 1)
-    throw new Error(`${name} must be a positive integer`);
-  return parsed;
-}
-
-function nonNegativeInteger(value: string, name: string): number {
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isInteger(parsed) || parsed < 0)
-    throw new Error(`${name} must be a non-negative integer`);
-  return parsed;
 }
 
 function batchOf<T>(items: readonly T[], size: number): T[][] {
@@ -988,10 +962,6 @@ function batchOf<T>(items: readonly T[], size: number): T[][] {
     batches.push(items.slice(index, index + size));
   }
   return batches;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 main()

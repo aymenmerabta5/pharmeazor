@@ -5,7 +5,6 @@
  * emits confident, ambiguous, and unresolved candidate groups. No canonical
  * entity, entity resolution, database row, or graph projection is produced.
  */
-import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import {
@@ -23,6 +22,7 @@ import {
 } from "@repo/modules/retrieval";
 import { createJsonlSink, readJsonlFile, type JsonlSink } from "./artifact-jsonl";
 import { readEntityArtifactInput } from "./entity-artifact-input";
+import { sha256 } from "@repo/modules/retrieval/hash";
 
 const DEFAULT_ENTITY_DIR = "tooling/cleaning-lab/output/entity-mentions";
 const DEFAULT_OUTPUT_DIR = "tooling/cleaning-lab/output/entity-links";
@@ -329,8 +329,4 @@ function linkRunId(entity: Awaited<ReturnType<typeof readEntityArtifactInput>>):
       entity.observationsChecksum,
     ].join("\u0000"),
   ).slice(0, 24)}`;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

@@ -1,5 +1,13 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 import { defineHook } from "eve/hooks";
+
+import {
+  applicationOrigin,
+  configuredInternalSecret,
+  signInternalRequest,
+  INTERNAL_SIGNATURE_HEADER,
+  INTERNAL_TIMESTAMP_HEADER,
+} from "../lib/internal-auth.ts";
 
 const CALLBACK_PATH = "/api/agent/internal/harness-lifecycle";
 const CALLBACK_TIMEOUT_MS = 5_000;
@@ -44,35 +52,6 @@ function evePositionEventId(
   return "evt_" + String(position.line) + "_" + String(position.index) + "_" + session;
 }
 
-function configuredSecret(): string | null {
-  const value = process.env.EVE_INTERNAL_AUTH_SECRET?.trim();
-  return value && value.length >= 32 && !value.startsWith("REPLACE_WITH") ? value : null;
-}
-
-function callbackOrigin(): string | null {
-  const configured = process.env.BETTER_AUTH_URL?.trim();
-  if (!configured) return null;
-  try {
-    const value = new URL(configured);
-    const loopback =
-      value.hostname === "localhost" ||
-      value.hostname === "127.0.0.1" ||
-      value.hostname === "[::1]";
-    if (
-      value.username ||
-      value.password ||
-      value.search ||
-      value.hash ||
-      (value.protocol !== "https:" && !(value.protocol === "http:" && loopback))
-    ) {
-      return null;
-    }
-    return value.origin;
-  } catch {
-    return null;
-  }
-}
-
 function admissionLeaseId(ctx: LifecycleContext): string | undefined {
   for (const principal of [ctx.session.auth.current, ctx.session.auth.initiator]) {
     const attributes = principal?.attributes;
@@ -87,8 +66,8 @@ async function notifyApplication(
   event: { readonly type: string },
   ctx: LifecycleContext,
 ): Promise<void> {
-  const origin = callbackOrigin();
-  const secret = configuredSecret();
+  const origin = applicationOrigin();
+  const secret = configuredInternalSecret();
   if (!origin || !secret) return;
   const compactionSettled =
     event.type === "context.settled" && compactingSessions.has(ctx.session.id);
@@ -116,18 +95,14 @@ async function notifyApplication(
     leaseId: compactingSessions.has(ctx.session.id) ? undefined : admissionLeaseId(ctx),
   });
   const timestamp = String(now);
-  const signature = createHmac("sha256", secret)
-    .update(timestamp)
-    .update(".")
-    .update(body)
-    .digest("base64url");
+  const signature = signInternalRequest(secret, timestamp, body);
   try {
     const response = await fetch(new URL(CALLBACK_PATH, origin), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-GhostInit-Eve-Signature": signature,
-        "X-GhostInit-Eve-Timestamp": timestamp,
+        [INTERNAL_SIGNATURE_HEADER]: signature,
+        [INTERNAL_TIMESTAMP_HEADER]: timestamp,
       },
       body,
       cache: "no-store",

@@ -4,10 +4,7 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orpc } from "../lib/orpc";
 import type { BillingSubscription, UseBillingReturn } from "@repo/kernel";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
+import { isRecord } from "@repo/contracts";
 
 function optionalString(value: unknown): string | null | undefined {
   return value === null || typeof value === "string" ? value : undefined;

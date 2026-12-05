@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 
 import {
+  FOLD_PAIRS,
   GRAPH_EDGE_TYPES,
   GRAPH_NODE_LABELS,
   GRAPH_PUBLISHED_RECORD,
@@ -32,7 +33,7 @@ import {
   type ReasoningConclusionInput,
   type ReasoningGraphPath,
 } from "@repo/modules/retrieval";
-import { claimScopeForSource } from "@repo/contracts";
+import { claimScopeForSource, isRecord } from "@repo/contracts";
 import type { Neo4jClient } from "./neo4j-http";
 
 export const DEFAULT_ENTITY_CANDIDATE_LIMIT = 20;
@@ -89,75 +90,13 @@ export interface GraphEntityResolver {
   resolve(request: GraphEntityResolutionRequest): Promise<GraphEntityResolutionResult>;
 }
 
-/**
- * Neo4j has no Unicode normalisation function, so this static chain mirrors
- * `foldKgText` for the corpus languages. The expression is always applied to a
- * fixed property path; user input remains a parameter.
- */
-const FOLDS: ReadonlyArray<readonly [string, string]> = [
-  ["à", "a"],
-  ["á", "a"],
-  ["â", "a"],
-  ["ã", "a"],
-  ["ä", "a"],
-  ["å", "a"],
-  ["ç", "c"],
-  ["è", "e"],
-  ["é", "e"],
-  ["ê", "e"],
-  ["ë", "e"],
-  ["ì", "i"],
-  ["í", "i"],
-  ["î", "i"],
-  ["ï", "i"],
-  ["ñ", "n"],
-  ["ò", "o"],
-  ["ó", "o"],
-  ["ô", "o"],
-  ["õ", "o"],
-  ["ö", "o"],
-  ["ù", "u"],
-  ["ú", "u"],
-  ["û", "u"],
-  ["ü", "u"],
-  ["ý", "y"],
-  ["ÿ", "y"],
-  ["œ", "oe"],
-  ["æ", "ae"],
-  ["أ", "ا"],
-  ["إ", "ا"],
-  ["آ", "ا"],
-  ["ٱ", "ا"],
-  ["ى", "ي"],
-  ["ة", "ه"],
-  ["\u064b", ""],
-  ["\u064c", ""],
-  ["\u064d", ""],
-  ["\u064e", ""],
-  ["\u064f", ""],
-  ["\u0650", ""],
-  ["\u0651", ""],
-  ["\u0652", ""],
-  ["\u0653", ""],
-  ["\u0654", ""],
-  ["\u0655", ""],
-  ["\u0656", ""],
-  ["\u0657", ""],
-  ["\u0658", ""],
-  ["\u0670", ""],
-  ["\u0640", ""],
-  ["’", "'"],
-  ["‘", "'"],
-  ["`", "'"],
-];
-
 function cypherString(value: string): string {
   return `'${value.replace(/\\/gu, "\\\\").replace(/'/gu, "\\'")}'`;
 }
 
 /** Static, injection-safe mirror of `foldKgText` for a fixed property path. */
 function foldedExpression(expression: string): string {
-  return FOLDS.reduce(
+  return FOLD_PAIRS.reduce(
     (current, [from, to]) => `replace(${current}, ${cypherString(from)}, ${cypherString(to)})`,
     `trim(toLower(${expression}))`,
   );
@@ -494,10 +433,6 @@ function nonEmptyString(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function compareText(left: string, right: string): number {

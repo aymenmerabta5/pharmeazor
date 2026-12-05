@@ -6,6 +6,7 @@ import {
   RELATIONSHIP_TAXONOMY_VERSION,
 } from "@repo/modules/retrieval";
 import { sha256File } from "./artifact-jsonl";
+import { requiredString } from "./json";
 
 interface LinkManifest {
   readonly schemaVersion?: unknown;
@@ -125,11 +126,4 @@ export async function readRelationshipArtifactInput(
     relationshipCandidatesPath,
     relationshipCandidatesSha256,
   };
-}
-
-function requiredString(value: unknown, name: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new Error(`Missing ${name}`);
-  }
-  return value;
 }

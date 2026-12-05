@@ -5,11 +5,7 @@
  * reader and optional live bundle reader without handling credentials.
  */
 import {
-  createNeo4jGraphEntityResolver,
-  createNeo4jGraphPathReader,
   createNeo4jGraphReasoningBundleReader,
-  type GraphEntityResolver,
-  type GraphPathReader,
   type GraphReasoningBundleReader,
   type GraphReasoningBuildContext,
 } from "../adapters/retrieval/graph-reasoning";
@@ -50,22 +46,6 @@ export type {
   GraphReasoningPathDiagnostics,
   GraphPathProvenance,
 } from "../adapters/retrieval/graph-reasoning";
-
-export interface GraphReasoningRuntime {
-  readonly resolver: GraphEntityResolver;
-  readonly pathReader: GraphPathReader;
-}
-
-/** Create the adapter pair from the configured Neo4j target. */
-export function createGraphReasoningRuntimeFromEnv(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): GraphReasoningRuntime {
-  const client = neo4jClientFromEnv(env);
-  return {
-    resolver: createNeo4jGraphEntityResolver(client),
-    pathReader: createNeo4jGraphPathReader(client),
-  };
-}
 
 /** Create a live bundle reader with the graph build identity supplied by the caller. */
 export function createGraphReasoningBundleReaderFromEnv(

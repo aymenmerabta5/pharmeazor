@@ -6,7 +6,6 @@
  * memory-constrained runs; filtered text-scoped records are dropped and counted
  * so a partial run can never look like a full-corpus run.
  */
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import {
@@ -39,6 +38,8 @@ import {
 } from "@repo/modules/retrieval";
 import { readJsonlFile, sha256File } from "./artifact-jsonl";
 import { readEntityArtifactInput } from "./entity-artifact-input";
+import { sha256 } from "@repo/modules/retrieval/hash";
+import { requiredString } from "./json";
 
 export const GRAPH_EVALUATION_GOLD_FILES = {
   entityMentions: "entity-mentions.gold.jsonl",
@@ -677,15 +678,4 @@ function normalizeLimit(value: number | null | undefined): number | null {
     throw new Error("limit must be a positive integer or null");
   }
   return value;
-}
-
-function requiredString(value: unknown, name: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new Error(`Missing ${name}`);
-  }
-  return value;
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

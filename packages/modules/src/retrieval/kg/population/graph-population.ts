@@ -8,6 +8,7 @@ import {
   type LinkGroup,
   type RelationshipSupport,
 } from "../extraction/index";
+import { isRecord } from "@repo/contracts";
 
 /**
  * Temporary graph-population model.
@@ -358,8 +359,4 @@ function requiredText(value: unknown, name: string, issues: string[]): string {
     return "";
   }
   return value.trim();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

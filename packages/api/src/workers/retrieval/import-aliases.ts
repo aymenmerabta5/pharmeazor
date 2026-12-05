@@ -4,6 +4,7 @@ import { db } from "@repo/database";
 import { tokenizeForLexical } from "@repo/services/retrieval/tokenize";
 
 import { textArray } from "../../adapters/retrieval/sql";
+import { cliCursor } from "./cli";
 import { parseCsv } from "./provenance";
 
 /**
@@ -44,23 +45,22 @@ function parseOptions(argv: readonly string[]): Options {
   let csv = DEFAULT_CSV;
   let dryRun = false;
   let prune = false;
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const arg = cursor.flag;
     if (arg === "--dry-run") {
       dryRun = true;
     } else if (arg === "--prune") {
       prune = true;
     } else if (arg === "--csv") {
-      const value = argv[index + 1];
-      if (!value) throw new Error("--csv requires a path");
-      csv = value;
-      index += 1;
+      csv = cursor.value();
     } else if (arg === "--help" || arg === "-h") {
       console.log("Usage: import-aliases [--csv <name_map.csv>] [--dry-run] [--prune]");
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
+    cursor.advance();
   }
   return { csv, dryRun, prune };
 }

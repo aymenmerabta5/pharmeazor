@@ -1,14 +1,11 @@
 "use client";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { isRecord } from "@repo/contracts";
 
 export interface UsePdfOptions {
   endpoint?: string;
   captureOwner?: () => () => boolean;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function requirePdfOwner(isCurrent: () => boolean): void {

@@ -38,7 +38,7 @@ export function looksLikeSecret(key: string): boolean {
 export function redactSecretValues(text: string): string {
   let out = text;
   for (const pattern of SECRET_VALUE_PATTERNS) {
-    out = out.replace(pattern, (match, prefix?: string) =>
+    out = out.replace(pattern, (_match, prefix?: string) =>
       typeof prefix === "string" ? `${prefix}:***@` : "***",
     );
   }

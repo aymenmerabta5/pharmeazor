@@ -6,6 +6,7 @@
  *   bun run retrieval:relationships:export -- --out tooling/cleaning-lab/output/relationships
  */
 import { runRelationshipExtraction, type RelationshipExportOptions } from "./relationship-export";
+import { cliCursor } from "./cli";
 
 const DEFAULT_GRAPH = "tooling/cleaning-lab/output/graph-evidence";
 const DEFAULT_ENTITIES = "tooling/cleaning-lab/output/entity-mentions";
@@ -43,25 +44,18 @@ function parseArgs(args: readonly string[]): CliOptions {
     dryRun: false,
     help: false,
   };
-  for (let index = 0; index < args.length; index += 1) {
-    const flag = args[index]!;
-    const next = () => {
-      const value = args[index + 1];
-      if (value === undefined || value.startsWith("--")) {
-        throw new Error(`${flag} requires a value`);
-      }
-      index += 1;
-      return value;
-    };
+  const cursor = cliCursor(args);
+  while (!cursor.done) {
+    const flag = cursor.flag;
     switch (flag) {
       case "--graph":
-        values.graphDir = next();
+        values.graphDir = cursor.value();
         break;
       case "--entities":
-        values.entityDir = next();
+        values.entityDir = cursor.value();
         break;
       case "--out":
-        values.out = next();
+        values.out = cursor.value();
         break;
       case "--dry-run":
         values.dryRun = true;
@@ -73,6 +67,7 @@ function parseArgs(args: readonly string[]): CliOptions {
       default:
         throw new Error(`Unknown argument: ${flag}`);
     }
+    cursor.advance();
   }
   return {
     ...values,

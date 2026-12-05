@@ -1,4 +1,5 @@
 import { RequestApplicationError } from "./errors";
+import { isRecord } from "@repo/contracts";
 
 const LOCAL_BUCKET_LIMIT = 10_000;
 const MAX_KEY_LENGTH = 512;
@@ -22,10 +23,6 @@ const redisScript = [
 
 function unavailable(message: string): never {
   throw new RequestApplicationError("APPLICATION_RATE_LIMIT_UNAVAILABLE", message);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 function isIpv4Loopback(hostname: string): boolean {

@@ -31,6 +31,7 @@ import {
   type RegistrySourceInput,
 } from "@repo/modules/retrieval";
 
+import { cliCursor } from "./cli";
 import { parseCsv } from "./provenance";
 
 const DEFAULT_NAME_MAP = "tooling/retrieval-lab/data/metadata/name_map.csv";
@@ -91,23 +92,22 @@ function parseArgs(argv: readonly string[]): Options {
   let dryRun = false;
   let allProducts = false;
   let help = false;
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const arg = cursor.flag;
     if (arg === "--dry-run") dryRun = true;
     else if (arg === "--all-products") allProducts = true;
     else if (arg === "--help" || arg === "-h") help = true;
     else if (arg === "--name-map") {
-      nameMap = argv[index + 1] ?? "";
-      index += 1;
+      nameMap = cursor.value();
     } else if (arg === "--sources") {
-      sources = argv[index + 1] ?? "";
-      index += 1;
+      sources = cursor.value();
     } else if (arg === "--out") {
-      out = argv[index + 1] ?? "";
-      index += 1;
+      out = cursor.value();
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
+    cursor.advance();
   }
   if (!nameMap || !sources || !out) throw new Error("A path argument is empty");
   return { nameMap, sources, out, dryRun, allProducts, help };

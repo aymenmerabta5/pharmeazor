@@ -69,15 +69,6 @@ export function observationEntityScope(
   return scopes.rows.get(observationScopeKey(observation.evidence))?.entityScope ?? "not_annotated";
 }
 
-export function observationRelationshipScope(
-  scopes: EvaluationScopes,
-  observation: EvaluationObservation,
-): GoldAnnotationScope {
-  return (
-    scopes.rows.get(observationScopeKey(observation.evidence))?.relationshipScope ?? "not_annotated"
-  );
-}
-
 export function endpointRelationshipScope(
   scopes: EvaluationScopes,
   evidence: EvaluationEntityEvidence,

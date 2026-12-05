@@ -13,11 +13,11 @@
  * chunk identities is reported, not guessed: the map keeps the current row and
  * the audit reports the collision.
  */
-import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, pool } from "@repo/database";
 import { retrievalChunkIdMap, retrievalChunks } from "@repo/database/retrieval";
 import { chunkUidFor } from "@repo/modules/retrieval";
+import { sha256 } from "@repo/modules/retrieval/hash";
 
 interface ChunkRow {
   readonly [key: string]: unknown;
@@ -42,10 +42,6 @@ interface PlannedUpdate {
 }
 
 const LEGACY_ID = /#([a-z][a-z0-9_]*)-(\d+)#(\d+)$/;
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
-}
 
 function legacyOrder(chunkId: string): [number, number, string] {
   const match = LEGACY_ID.exec(chunkId);

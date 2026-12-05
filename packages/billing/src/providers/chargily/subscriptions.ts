@@ -8,10 +8,7 @@ import {
   type ChargilyProviderConfig,
 } from "./client";
 import type { ListSubscriptionsInput, Subscription } from "../interface";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { isRecord } from "@repo/contracts";
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;

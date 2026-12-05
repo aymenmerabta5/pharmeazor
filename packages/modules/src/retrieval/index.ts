@@ -81,6 +81,7 @@ export {
   ROUTE_DEFINITIONS,
   buildMentionLexicon,
   clinicalMentionLexiconSeeds,
+  FOLD_PAIRS,
   foldKgText,
   normalizeConditionKey,
   normalizeDosageForm,

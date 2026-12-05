@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { REASONING_VERDICTS, type ReasoningVerdict } from "@repo/contracts";
 
 import { detectRetrievalInjection, sanitizeRetrievalText } from "../chunk";
@@ -27,6 +25,7 @@ import type {
   ValidatedEvidenceBundle,
 } from "./types";
 import { canonicalHttpUrl, canonicalHttpUrls, urlIsAllowed } from "./url";
+import { sha256 } from "../hash";
 
 /**
  * Validate a graph evidence bundle against the `kg-v1` contract.
@@ -62,10 +61,6 @@ const REGISTRATION_STATUS_VALUES: ReadonlySet<string> = new Set([
 const MAX_QUOTE_CHARS = 8_000;
 const MAX_CLAIM_VALUE_CHARS = 2_000;
 const PROMPT_BOUNDARY = /<\s*\/?\s*(system|assistant|user|evidence_bundle|question)\b/iu;
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
-}
 
 function isNonEmpty(value: unknown, maximum = 2_048): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= maximum;

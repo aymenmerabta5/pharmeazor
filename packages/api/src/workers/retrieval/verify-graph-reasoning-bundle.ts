@@ -20,6 +20,8 @@ import {
   type GraphReasoningClaimRequest,
 } from "../../adapters/retrieval/graph-reasoning";
 import { createGraphReasoningBundleReaderFromEnv } from "../../composition/graph-reasoning";
+import { isRecord } from "@repo/contracts";
+import { cliCursor } from "./cli";
 
 export interface BundleVerificationOptions {
   readonly manifest: string;
@@ -106,15 +108,12 @@ export function parseBundleVerificationArgs(
   let absenceFrom: string | undefined;
   let absenceTo: string | undefined;
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const flag = argv[index]!;
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const flag = cursor.flag;
     if (flag === "--help") return { help: true };
     if (!flag.startsWith("--")) throw new Error(`Unexpected argument: ${flag}`);
-    const argument = argv[index + 1];
-    if (argument === undefined || argument.startsWith("--")) {
-      throw new Error(`Missing value for ${flag}`);
-    }
-    index += 1;
+    const argument = cursor.value();
     switch (flag) {
       case "--manifest":
         manifest = required(argument, flag);
@@ -173,6 +172,7 @@ export function parseBundleVerificationArgs(
       default:
         throw new Error(`Unknown option: ${flag}`);
     }
+    cursor.advance();
   }
 
   if (
@@ -333,10 +333,6 @@ function splitList(value: string, flag: string): string[] {
 function integer(value: string, flag: string): number {
   if (!/^\d+$/u.test(value)) throw new Error(`${flag} must be a non-negative integer`);
   return Number(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 if (import.meta.main) {

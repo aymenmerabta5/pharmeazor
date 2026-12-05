@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { graphEvidenceSpan } from "../../graph-chunk-validation";
 import type { GraphTextUnit } from "../../graph-chunk-types";
 import { foldKgText } from "../normalize";
@@ -13,6 +12,7 @@ import type {
   TextMentionEvidence,
   MatchQuality,
 } from "./types";
+import { sha256 } from "../../hash";
 
 interface PatternRule {
   readonly id: string;
@@ -409,8 +409,4 @@ function safeSlice(value: string, maxLength: number): string {
     end -= 1;
   }
   return value.slice(0, end);
-}
-
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex");
 }

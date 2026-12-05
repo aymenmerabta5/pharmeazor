@@ -28,6 +28,7 @@ import {
 } from "@repo/modules/retrieval";
 import { HttpNeo4jClient, neo4jConfigFromEnv } from "../../adapters/retrieval/neo4j-http";
 import type { Neo4jStatement } from "../../adapters/retrieval/neo4j-http";
+import { cliCursor } from "./cli";
 
 const DEFAULT_DIR = "tooling/cleaning-lab/output/registry-graph";
 const DEFAULT_BATCH_SIZE = 500;
@@ -59,21 +60,21 @@ function parseArgs(argv: readonly string[]): Options {
   let apply = false;
   let batchSize = DEFAULT_BATCH_SIZE;
   let help = false;
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
+  const cursor = cliCursor(argv);
+  while (!cursor.done) {
+    const arg = cursor.flag;
     if (arg === "--apply") apply = true;
     else if (arg === "--help" || arg === "-h") help = true;
     else if (arg === "--dir") {
-      dir = argv[index + 1] ?? "";
-      index += 1;
+      dir = cursor.value();
     } else if (arg === "--batch-size") {
-      const parsed = Number.parseInt(argv[index + 1] ?? "", 10);
+      const parsed = Number.parseInt(cursor.value(), 10);
       if (!Number.isInteger(parsed) || parsed < 1) throw new Error("--batch-size must be positive");
       batchSize = parsed;
-      index += 1;
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
+    cursor.advance();
   }
   if (!dir) throw new Error("--dir is empty");
   return { dir, apply, batchSize, help };

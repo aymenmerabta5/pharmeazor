@@ -287,6 +287,71 @@ export function foldKgText(value: string): string {
     .trim();
 }
 
+/**
+ * `foldKgText` expressed as ordered replacement pairs.
+ *
+ * A caller that cannot run this code on its data — Neo4j has no Unicode
+ * normalisation function — replays the table as a static chain of `replace`
+ * calls instead of keeping its own copy. Keep the order: the Arabic diacritic
+ * removals follow the alef/ya/ta-marbuta substitutions.
+ */
+export const FOLD_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ["à", "a"],
+  ["á", "a"],
+  ["â", "a"],
+  ["ã", "a"],
+  ["ä", "a"],
+  ["å", "a"],
+  ["ç", "c"],
+  ["è", "e"],
+  ["é", "e"],
+  ["ê", "e"],
+  ["ë", "e"],
+  ["ì", "i"],
+  ["í", "i"],
+  ["î", "i"],
+  ["ï", "i"],
+  ["ñ", "n"],
+  ["ò", "o"],
+  ["ó", "o"],
+  ["ô", "o"],
+  ["õ", "o"],
+  ["ö", "o"],
+  ["ù", "u"],
+  ["ú", "u"],
+  ["û", "u"],
+  ["ü", "u"],
+  ["ý", "y"],
+  ["ÿ", "y"],
+  ["œ", "oe"],
+  ["æ", "ae"],
+  ["أ", "ا"],
+  ["إ", "ا"],
+  ["آ", "ا"],
+  ["ٱ", "ا"],
+  ["ى", "ي"],
+  ["ة", "ه"],
+  ["\u064b", ""],
+  ["\u064c", ""],
+  ["\u064d", ""],
+  ["\u064e", ""],
+  ["\u064f", ""],
+  ["\u0650", ""],
+  ["\u0651", ""],
+  ["\u0652", ""],
+  ["\u0653", ""],
+  ["\u0654", ""],
+  ["\u0655", ""],
+  ["\u0656", ""],
+  ["\u0657", ""],
+  ["\u0658", ""],
+  ["\u0670", ""],
+  ["\u0640", ""],
+  ["’", "'"],
+  ["‘", "'"],
+  ["`", "'"],
+];
+
 /** Registry-importer fold: uppercase, accent-stripped, whitespace collapsed. */
 export function foldRegisterKey(value: string): string {
   return value
@@ -517,15 +582,4 @@ export function cleanConditionLabel(value: string, maxChars = 120): string {
   label = words.join(" ").replace(/[\s:;,.\-–—]+$/u, "");
   if (label.length > maxChars) return label.slice(0, maxChars).trim();
   return label;
-}
-
-export function displayJurisdiction(key: string): string {
-  for (const [, candidate, label] of COUNTRY_ALIASES) {
-    if (candidate === key) return label;
-  }
-  return key.replace(/_/g, " ");
-}
-
-export function displaySchedule(key: string): string {
-  return key.replace(/_/g, " ");
 }
