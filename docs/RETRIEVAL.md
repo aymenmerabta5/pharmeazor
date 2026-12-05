@@ -938,6 +938,17 @@ backend until the embedding server answers `/health`. The gate is inside the
 container, so it covers every restart path, and it logs a `startup gate:` line
 that names how long it waited.
 
+### CPU-only host
+
+The compose service reserves an NVIDIA GPU. A CPU TEI image can serve BGE-M3
+without one, but it needs more resident memory than the model file alone
+suggests. On an 8 GB host whose Docker VM is limited to 3.7 GB, a CPU container
+started with `--dtype float16 --pooling cls` exits with code 137 while loading
+the 2.3 GB snapshot. Use a GPU host, or raise the Docker/WSL memory limit above
+roughly 6 GB before starting the CPU image. The downloaded model snapshot in
+`tooling/embedding-lab/models/bge-m3` is reusable; it is gitignored and does not
+need to be downloaded again on a host with enough memory.
+
 Verify the serving contract with:
 
 ```bash
