@@ -313,6 +313,13 @@ in advance.
   text-evidence items for a dose-form question. Tests: `graph-import`,
   `publish-graph`, `reasoning-graph-bundle`.
 
+- **2026-12-05 — Four-hop latency and request cap (TESTED).** Pattern statements
+  now run in concurrent chunks and a supplied end id is bound before expansion.
+  The 20-run targeted four-hop probe measures p50 4.93 s, p95 7.23 s and max
+  9.16 s, down from the 16.09 s one-shot observation. The bundle request path is
+  hard-capped at two hops; a read immediately after a Neo4j restart can still be
+  cold. Tests: `retrieval-graph-reasoning`, `verify-graph-reasoning-bundle`.
+
 ## 6. Pending work (NOT STARTED)
 
 Each item begins only on project-owner approval:

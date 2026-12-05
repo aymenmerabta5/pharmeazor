@@ -942,12 +942,39 @@ that names how long it waited.
 
 The compose service reserves an NVIDIA GPU. A CPU TEI image can serve BGE-M3
 without one, but it needs more resident memory than the model file alone
-suggests. On an 8 GB host whose Docker VM is limited to 3.7 GB, a CPU container
-started with `--dtype float16 --pooling cls` exits with code 137 while loading
-the 2.3 GB snapshot. Use a GPU host, or raise the Docker/WSL memory limit above
-roughly 6 GB before starting the CPU image. The downloaded model snapshot in
-`tooling/embedding-lab/models/bge-m3` is reusable; it is gitignored and does not
-need to be downloaded again on a host with enough memory.
+suggests. The working local recipe is:
+
+1. Give the Docker/WSL VM an integer memory setting in `%USERPROFILE%\.wslconfig`
+   (`memory=6GB`, `swap=4GB`). A decimal value such as `5.5GB` was ignored by
+   WSL 3.0.5 and left the VM at its 3.7 GB default; `6GB` was applied.
+2. Stop unrelated containers, then start Postgres, Neo4j and Redis. The CPU
+   embedding container needs a 4.6 GB limit while the registry graph is live.
+   Set `RETRIEVAL_GRAPH_TIMEOUT_MS=10000` as well: the 3 s default times out on
+   the post-publication graph arm, while 10 s returns 30 graph candidates.
+3. Run the CPU image with float32. The ONNX runtime rejects float16, and the
+   Candle fallback exits 137 while loading the 2.3 GB PyTorch snapshot:
+
+```bash
+docker run -d --name retrieval-embeddings-cpu \
+  --memory 4600m --memory-swap 6g --shm-size 1g \
+  -p 127.0.0.1:8081:80 \
+  -v "$PWD/tooling/embedding-lab/models/bge-m3:/data:ro" \
+  ghcr.io/huggingface/text-embeddings-inference:cpu-1.8 \
+  --model-id /data --port 80 --dtype float32 --pooling cls \
+  --auto-truncate --max-batch-tokens 512 --max-client-batch-size 8
+```
+
+The model loads in roughly 3.5 GB and warms up in about three to four minutes
+on this host. The truncation limit is safe for query embedding, where the query
+is much shorter than a chunk; do not use this query-only server to re-embed the
+corpus, whose chunks require the full 1024-token window. Set
+`RETRIEVAL_EMBEDDING_URL=http://127.0.0.1:8081` locally. A warm live query
+returned three cited chunks with 6.7 s embedding, 1.3 s dense, 1.6 s lexical
+and 3.6 s graph time (30 graph candidates); the reranker remains disabled
+because `RETRIEVAL_RERANKER_URL` is unset. The first query after a server
+restart takes longer because model warm-up is not free.
+The downloaded snapshot in `tooling/embedding-lab/models/bge-m3` is reusable;
+it is gitignored and does not need to be downloaded again.
 
 Verify the serving contract with:
 

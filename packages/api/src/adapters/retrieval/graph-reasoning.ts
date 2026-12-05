@@ -34,7 +34,7 @@ import {
   type ReasoningGraphPath,
 } from "@repo/modules/retrieval";
 import { claimScopeForSource, isRecord } from "@repo/contracts";
-import type { Neo4jClient } from "./neo4j-http";
+import type { Neo4jClient, Neo4jQueryResult, Neo4jStatement } from "./neo4j-http";
 
 export const DEFAULT_ENTITY_CANDIDATE_LIMIT = 20;
 export const MAX_ENTITY_CANDIDATE_LIMIT = 50;
@@ -543,7 +543,28 @@ interface DirectedPatternBranch {
   readonly directions: readonly GraphPathDirection[];
   readonly hopTypes: readonly (readonly GraphEdgeType[])[];
   readonly statement: string;
+  readonly bindEnd: boolean;
   readonly parameters: Readonly<Record<string, unknown>>;
+}
+
+const PATTERN_QUERY_CHUNK_SIZE = 4;
+
+/**
+ * Runs independent pattern statements in small concurrent batches. A four-hop
+ * read expands to sixteen patterns; one HTTP transaction for all sixteen can
+ * exceed the transport budget on a cold graph, while four smaller concurrent
+ * batches stay bounded and preserve the deterministic result order.
+ */
+async function runPatternChunks(
+  client: Neo4jClient,
+  statements: readonly Neo4jStatement[],
+): Promise<readonly Neo4jQueryResult[]> {
+  const chunks: Neo4jStatement[][] = [];
+  for (let index = 0; index < statements.length; index += PATTERN_QUERY_CHUNK_SIZE) {
+    chunks.push(statements.slice(index, index + PATTERN_QUERY_CHUNK_SIZE));
+  }
+  const results = await Promise.all(chunks.map((chunk) => client.run(chunk)));
+  return results.flat();
 }
 
 export function createNeo4jGraphPathReader(client: Neo4jClient): GraphPathReader {
@@ -568,13 +589,19 @@ export function createNeo4jGraphPathReader(client: Neo4jClient): GraphPathReader
         );
       }
 
-      const results = await client.run(
-        branches.map((branch) => ({
-          statement: branch.statement,
-          parameters: branch.parameters,
-        })),
-      );
-      const publication = await readPublicationDiagnostics(client, branches);
+      // The path read and its publication diagnostics are independent. Running
+      // them together keeps a four-hop request inside the transport budget
+      // instead of serializing two full pattern batches.
+      const [results, publication] = await Promise.all([
+        runPatternChunks(
+          client,
+          branches.map((branch) => ({
+            statement: branch.statement,
+            parameters: branch.parameters,
+          })),
+        ),
+        readPublicationDiagnostics(client, branches),
+      ]);
 
       const byKey = new Map<
         string,
@@ -702,7 +729,8 @@ function buildPatternBranches(
         depth,
         directions,
         hopTypes,
-        statement: pathStatement(directions),
+        statement: pathStatement(directions, endId !== null),
+        bindEnd: endId !== null,
         parameters: {
           startId,
           endId,
@@ -748,7 +776,15 @@ function directedPatternTuples(depth: number): readonly (readonly GraphPathDirec
   return tuples;
 }
 
-function pathStatement(directions: readonly GraphPathDirection[]): string {
+function endBinding(bindEnd: boolean): string {
+  return bindEnd
+    ? `MATCH (end:GraphEntity)
+WHERE coalesce(end.id, end.candidateClusterId) = $endId
+`
+    : "";
+}
+
+function pathStatement(directions: readonly GraphPathDirection[], bindEnd: boolean): string {
   let pattern = "(start:GraphEntity)";
   for (const [index, direction] of directions.entries()) {
     const variable = `r${index + 1}`;
@@ -758,7 +794,7 @@ function pathStatement(directions: readonly GraphPathDirection[]): string {
 
   return `MATCH (start:GraphEntity)
 WHERE coalesce(start.id, start.candidateClusterId) = $startId
-MATCH p = ${pattern}
+${endBinding(bindEnd)}MATCH p = ${pattern}
 WHERE all(node IN nodes(p) WHERE
   node:GraphEntity
   AND coalesce(node.id, node.candidateClusterId) IS NOT NULL
@@ -804,7 +840,7 @@ function relationshipPattern(
     : `<-[${variable} WHERE ${predicate}]-`;
 }
 
-function diagnosticStatement(directions: readonly GraphPathDirection[]): string {
+function diagnosticStatement(directions: readonly GraphPathDirection[], bindEnd: boolean): string {
   let pattern = "(start:GraphEntity)";
   for (const [index, direction] of directions.entries()) {
     const variable = `r${index + 1}`;
@@ -821,7 +857,7 @@ function diagnosticStatement(directions: readonly GraphPathDirection[]): string 
 
   return `MATCH (start:GraphEntity)
 WHERE coalesce(start.id, start.candidateClusterId) = $startId
-MATCH p = ${pattern}
+${endBinding(bindEnd)}MATCH p = ${pattern}
 WHERE ($endId IS NULL OR coalesce(end.id, end.candidateClusterId) = $endId)
 RETURN count(*) AS candidatePaths,
   sum(CASE WHEN all(node IN nodes(p) WHERE ${nodePublished})
@@ -842,9 +878,10 @@ async function readPublicationDiagnostics(
   client: Neo4jClient,
   branches: readonly DirectedPatternBranch[],
 ): Promise<PublicationDiagnostics> {
-  const results = await client.run(
+  const results = await runPatternChunks(
+    client,
     branches.map((branch) => ({
-      statement: diagnosticStatement(branch.directions),
+      statement: diagnosticStatement(branch.directions, branch.bindEnd),
       parameters: branch.parameters,
     })),
   );
@@ -1146,6 +1183,13 @@ export interface GraphReasoningBundleReadResult {
   readonly diagnostics: GraphReasoningPathDiagnostics;
 }
 
+/**
+ * User-facing bundle reads are capped at two hops. Deeper reads remain
+ * available through the diagnostic path reader, where the caller can budget
+ * the slower four-hop traversal explicitly.
+ */
+export const MAX_BUNDLE_HOPS = 2;
+
 export interface GraphReasoningBundleReader {
   readBundles(request: GraphReasoningBundleReadRequest): Promise<GraphReasoningBundleReadResult>;
 }
@@ -1320,12 +1364,15 @@ export function createNeo4jGraphReasoningBundleReader(
 
   return {
     async readBundles(request) {
+      if (request.minHops !== undefined && request.minHops > MAX_BUNDLE_HOPS) {
+        throw new Error(`Graph reasoning bundle requests support at most ${MAX_BUNDLE_HOPS} hops`);
+      }
       const paths = await pathReader.findPaths({
         startId: request.startId,
         ...(request.endId === undefined ? {} : { endId: request.endId }),
         relationshipTypes: request.relationshipTypes,
         ...(request.minHops === undefined ? {} : { minHops: request.minHops }),
-        ...(request.maxHops === undefined ? {} : { maxHops: request.maxHops }),
+        maxHops: Math.min(request.maxHops ?? MAX_BUNDLE_HOPS, MAX_BUNDLE_HOPS),
         ...(request.limit === undefined ? {} : { limit: request.limit }),
       });
       if (paths.paths.length === 0) {

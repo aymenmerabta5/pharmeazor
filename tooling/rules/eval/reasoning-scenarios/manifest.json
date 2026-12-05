@@ -111,7 +111,9 @@
         "embedding_model": "BAAI/bge-m3",
         "embedding_revision": "5617a9f61b028005a4858fdac845db406aefb181",
         "lexical_search": "live",
-        "dense_query_embedding": "requires RETRIEVAL_EMBEDDING_URL"
+        "dense_query_embedding": "live on local CPU TEI; 6.7-13s per query",
+        "graph_timeout_ms": 10000,
+        "reranker": "disabled"
       }
     },
     "paths": [
@@ -174,9 +176,9 @@
         "max_hops": 4,
         "query_budget": 32,
         "runs": 20,
-        "p50_ms": 1919.85,
-        "p95_ms": 2785.74,
-        "max_ms": 2966.65
+        "p50_ms": 4925,
+        "p95_ms": 7227.7,
+        "max_ms": 9164.92
       },
       "unbounded_one_to_four_hop": {
         "start_id": "med:MED013",
@@ -189,13 +191,12 @@
         "max_ms": 8981.44
       },
       "timeout_ms": 10000,
-      "note": "Measured against the local Neo4j 5.26.34 graph on 2026-12-04 with one warm-up run. Unbounded one-to-four-hop requests are near the transport timeout; use an end id or a lower max depth on the request path.",
+      "note": "The targeted row was measured against the local Neo4j 5.26.34 graph on 2026-12-05 with one warm-up and 20 runs after pattern statements were split into concurrent chunks and a supplied end id was bound before expansion. The unbounded row remains the 2026-12-04 measurement and was not re-run after that change.",
       "current_observation": {
         "measured_at": "2026-12-05",
-        "targeted_four_hop_wall_clock_ms": 16090,
         "result": "valid truncated path with 247 candidate paths",
-        "benchmark": "the five-iteration run aborted on a non-JSON timeout",
-        "guidance": "Cap maxHops at 2 on the request path; treat four-hop as an explicit diagnostic read."
+        "bundle_request_cap_hops": 2,
+        "cold_start_note": "The first four-hop read immediately after a Neo4j restart can still exceed the 10 s budget while plans and pages warm; the bundle request path is capped at two hops and the diagnostic path should be warmed before use."
       }
     },
     "note": "The live graph was built from the nomenclature catalogue and 528 indexed document rows (383 document ids). Document, PUBLISHED_BY and 3,344 MENTIONS edges are live-verified from the approved evidence subset."

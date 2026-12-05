@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-05T21:28:17.603Z",
-  "lockSha256": "9dcc1fee18adb0671121524cf519690df916f3d9b9359d8f2a9d54d5da25bd0d",
+  "auditedAt": "2026-12-05T23:03:20.101Z",
+  "lockSha256": "c1f3684eb701e0186c3e62f294d54a48deba34d6ca49fa289c59a608109f1750",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -6589,9 +6589,9 @@
     },
     {
       "package": "minimatch",
-      "version": "11.0.9",
-      "publishedAt": "2026-11-16T21:52:08.927Z",
-      "integrity": "sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q=="
+      "version": "11.0.10",
+      "publishedAt": "2026-11-30T19:39:15.988Z",
+      "integrity": "sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw=="
     },
     {
       "package": "minimist",

@@ -555,7 +555,8 @@ class FakeNeo4jPathClient implements Neo4jClient {
   readonly calls: Array<{
     readonly statements: readonly Neo4jStatement[];
   }> = [];
-  private runCount = 0;
+  private pathIndex = 0;
+  private diagnosticIndex = 0;
 
   constructor(
     private readonly rowsFor: (
@@ -570,14 +571,16 @@ class FakeNeo4jPathClient implements Neo4jClient {
 
   async run(statements: readonly Neo4jStatement[]): Promise<readonly Neo4jQueryResult[]> {
     this.calls.push({ statements });
-    const diagnostics = this.runCount > 0;
-    this.runCount += 1;
-    return statements.map((statement, index) => ({
-      columns: [diagnostics ? "diagnostics" : "path"],
-      rows: diagnostics
-        ? this.diagnosticRowsFor(statement.statement, index)
-        : this.rowsFor(statement.statement, index),
-    }));
+    return statements.map((statement) => {
+      const isPath = statement.statement.includes("AS path");
+      const index = isPath ? this.pathIndex++ : this.diagnosticIndex++;
+      return {
+        columns: [isPath ? "path" : "diagnostics"],
+        rows: isPath
+          ? this.rowsFor(statement.statement, index)
+          : this.diagnosticRowsFor(statement.statement, index),
+      };
+    });
   }
 
   async query(): Promise<readonly Readonly<Record<string, unknown>>[]> {
@@ -769,7 +772,10 @@ describe("graph reasoning path reader", () => {
         minHops: depth,
         maxHops: depth,
       });
-      expect(client.calls[0]?.statements).toHaveLength(2 ** depth);
+      const pathStatements = client.calls
+        .flatMap((call) => call.statements)
+        .filter((statement) => statement.statement.includes("AS path"));
+      expect(pathStatements).toHaveLength(2 ** depth);
     }
   });
 
@@ -1598,6 +1604,20 @@ describe("graph reasoning evidence bundle", () => {
     expect(client.queries.some((query) => query.statement.includes("type(r) = $edgeType"))).toBe(
       true,
     );
+  });
+
+  it("caps the bundle request path at two hops", async () => {
+    const client = new FakeBundleClient([]);
+    const reader = createNeo4jGraphReasoningBundleReader(client, { build: BUILD_CONTEXT });
+
+    const result = await reader.readBundles({
+      startId: "med:MED001",
+      relationshipTypes: ["HAS_PRODUCT"],
+      maxHops: 4,
+      claim: CLAIM_REQUEST,
+    });
+
+    expect(result.diagnostics.evaluatedPatterns).toBe(6);
   });
 
   it("returns no bundles and runs no evidence query when the path is absent", async () => {

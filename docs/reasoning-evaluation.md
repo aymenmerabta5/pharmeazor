@@ -1097,35 +1097,37 @@ request runs 60. Measured on the local Neo4j 5.26.34 graph with one warm-up and
 
 | Request                        | Queries | p50    | p95    | Max     |
 | ------------------------------ | ------- | ------ | ------ | ------- |
-| Targeted 4-hop (`substance:1`) | 32      | 1.92 s | 2.79 s | 2.97 s  |
+| Targeted 4-hop (`substance:1`) | 32      | 4.93 s | 7.23 s | 9.16 s  |
 | Unbounded 1–4-hop, limit 20    | 60      | 7.62 s | 8.89 s | 8.98 s  |
 | Transport timeout              | —       | —      | —      | 10.00 s |
 
-The 1.92 s / 2.79 s figures were recorded on 2026-12-04, before the 2026-12-05
-rebuild. On 2026-12-05 the same targeted four-hop probe returned a valid,
-truncated path with 247 candidate paths in 16.09 s wall-clock across the path
-and diagnostic batches. A cold four-hop request can exceed the 10 s
-per-request transport budget and abort, and the five-iteration benchmark
-aborted on a non-JSON timeout. The one-, two- and three-hop probes remain
-responsive. Cap `maxHops` at 2 on the request path and pass an end id only for
-an explicit deeper read. One bounded transport retry handles a transient
-non-JSON response; deterministic Cypher errors are never retried.
+The targeted row is the 2026-12-05 20-run measurement after pattern statements
+were split into concurrent chunks and a supplied end id was bound before
+expansion. It replaces the earlier 1.92 s / 2.79 s measurement. The unbounded
+row is the 2026-12-04 measurement and was not re-run after that change. A
+four-hop read immediately after a Neo4j restart can still be cold and exceed
+the 10 s budget while plans and pages warm; the bundle request path is
+hard-capped at two hops, and the diagnostic path should be warmed before use.
+One bounded transport retry handles a transient non-JSON response;
+deterministic Cypher errors are never retried.
 
 After a large graph import, the first published-path (two-hop) read can be cold
 and exceed the 10 s client budget; later reads of the same path complete in
 about 2 s. A demo should warm the graph with one bundle or probe query before
 the first user-facing request. The hybrid index is populated (7,245 chunks and
-1,596,326 lexical terms); lexical search is live, while dense query embedding
-still requires the external `RETRIEVAL_EMBEDDING_URL` service.
+1,596,326 lexical terms); lexical search is live. Dense query embedding is also
+live through the local CPU TEI server at `127.0.0.1:8081` (9–13 s per query on
+this host); the GPU compose profile remains the production path, and the
+reranker stays disabled until `RETRIEVAL_RERANKER_URL` is configured.
 
 ### Remaining live limits
 
 `MENTIONS` has 3,344 published edges derived only from approved text-span
 evidence; no document-to-product mention edge is fabricated. Pharm'Net rows
 are absent, so the live graph has no Pharm'Net-only product fields. The scenario
-facts verify against the applied artifact and the manifest pin. Targeted
-four-hop reads can exceed the 10 s transport budget after the rebuild; the
-valid path is a structural result, not a latency guarantee. The owner-approved
-labels remain outside aggregate scoring; RS-07's adapter behavior passes the
-mocked case, but its live result and full pipeline integration remain
-unverified.
+facts verify against the applied artifact and the manifest pin. Bundle requests
+are hard-capped at two hops; targeted four-hop diagnostic reads stay within the
+10 s budget after warm-up (p95 7.23 s), though a read immediately after a Neo4j
+restart can still be cold. The owner-approved labels remain outside aggregate
+scoring; RS-07's adapter behavior passes the mocked case, but its live result
+and full pipeline integration remain unverified.

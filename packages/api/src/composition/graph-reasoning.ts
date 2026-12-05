@@ -17,6 +17,7 @@ export {
   GraphReasoningBundleError,
   GraphReasoningDepthError,
   GraphReasoningPatternError,
+  MAX_BUNDLE_HOPS,
   MAX_ENTITY_CANDIDATE_LIMIT,
   MAX_PATH_LIMIT,
   assembleGraphReasoningEvidenceBundle,

@@ -45,3 +45,33 @@ model never chooses a trust anchor.
 - `retrieval_documents.metadata` records source provenance; the current public
   ACL is a corpus-level policy, not a per-row database column. Adding restricted
   sources requires a schema and query change first.
+
+## Technical review checklist
+
+- [x] Corpus inventory: public Algerian register and public official documents;
+      no patient data or restricted tenant collection.
+- [x] Principal resolution: `packages/services/src/retrieval/retrieval.service.ts`
+      rejects an empty actor id and never reads an owner or tenant from the
+      request body.
+- [x] Arm filters: dense and lexical filters are passed into the index queries;
+      the graph arm is queried with the same filter before ranking.
+- [x] Authority provenance: every candidate carries `sourceId`, `authorityLevel`
+      and the citation stamp from the source registry.
+- [x] Evidence gate: `packages/api/src/adapters/retrieval/graph.ts` and
+      `graph-bundle.ts` require `published/approved/promoted`; the reasoning
+      path requires the independent build identity.
+- [x] Population gate: extracted candidates require the recorded approval hash
+      and the explicit `retrieval:graph:publish` stage.
+- [ ] Security-reviewer countersignature.
+
+## Countersignature
+
+- **Status:** pending.
+- **Owner decision (2026-12-05):** the countersignature remains pending and is
+  not waived.
+- **Required role:** security reviewer.
+- **Scope:** the public-corpus ACL, the four trust anchors, and the implementation
+  checklist above.
+- **Recorded by:** project owner as `Project owner`; no personal name is stored.
+- **Note:** this record is not a substitute for the reviewer's independent
+  verification. Do not mark it countersigned until that review is recorded.
