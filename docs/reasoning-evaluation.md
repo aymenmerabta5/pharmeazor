@@ -55,10 +55,15 @@ with 3,156 nodes, 12,676 edges, 2,095 `MedicinalProduct` nodes and 40
 labels or runtime behavior. The verified build lists 10 AUGMENTIN-family
 products under both MED013 and MED014, and 307 products under MED001.
 
-The same artifact is applied to the live graph. A fresh
-`reasoning:scenarios:verify` run passes with zero failures and matches the
-manifest's build ID and SHA-256 pin, so the recorded check and the local
-artifact are now the same build.
+The same artifact is applied to the live graph on the environment that recorded
+the probe. It is not present in this checkout. A fresh
+`bun run reasoning:scenarios:verify` against the local artifact
+(`6225e7e1...`, SHA-256 `e706aedc...`, 2,781 nodes / 14,438 edges, generated
+2026-12-03) fails the two manifest-identity checks while all 48 scenario facts
+still verify (486 properties, 220 explicit comparisons, 9 skipped assertions, 9
+warnings, 0 fact-level failures). The local artifact predates the pinned build
+and has no document nodes; the 48/48 fact result is a check of the local
+artifact, not a reproduction of the `ea87ae...` pin.
 
 ### Synthetic fixtures are marked
 
@@ -687,7 +692,9 @@ behavior checks into completed work. The scenarios are not a scored baseline.
 
 - [x] The manifest records that real IDs resolved on the pinned full `kg-v1`
       artifact; the pinned artifact is not available in the current checkout for
-      reproducing that check.
+      reproducing that check. A fresh local run verifies every scenario fact
+      against the older `6225e7...` artifact but fails the two
+      manifest-identity assertions.
 - [x] Every real path edge is published, approved, and promoted.
 - [x] Every scenario label is in the shared vocabulary and registered on its
       declared scoring surface.
@@ -703,10 +710,12 @@ behavior checks into completed work. The scenarios are not a scored baseline.
 - **Recorded — artifact evidence:** The manifest records a pinned-artifact
   verification of all non-skipped graph assertions. RS-07 lists 10
   AUGMENTIN-family products and their memberships; RS-11 records 307 products
-  under MED001 for that build. The artifact is present in the current checkout,
-  and a fresh verifier run matches the manifest's build ID and SHA-256 with zero
-  failures. The 220 explicit comparisons comprise 171 node properties, 9 edge
-  properties, and 40 product properties. The earlier target of 207 was a
+  under MED001 for that build. The pinned artifact is not present in the
+  current checkout. The local `6225e7...` artifact verifies the same 48 facts
+  and 486 properties with 220 explicit comparisons and 0 fact-level failures,
+  but fails the manifest's build-ID and SHA-256 assertions. The 220 explicit
+  comparisons comprise 171 node properties, 9 edge properties, and 40 product
+  properties. The earlier target of 207 was a
   planning estimate; the initial dataset had 208 comparisons and the RS-07
   additions contributed 12. The verifier's 486-property total also includes
   lifecycle and structural checks.
@@ -934,14 +943,20 @@ and full scenario-pipeline integration are verified.
   integration has passed.
 - The manifest records a 2026-12-05 pinned-artifact result: 12 scenarios, 48
   facts, 486 verified properties, 220 explicit property comparisons, 9 skipped
-  assertions, 9 warnings, and 0 failures. The artifact is present at
-  `tooling/cleaning-lab/output/registry-graph/registry-graph.json`; a fresh
-  verifier run passes with the same counts and matches the manifest's build ID
-  and SHA-256 pin.
+  assertions, 9 warnings, and 0 failures. The pinned artifact
+  (`ea87ae00...`, SHA-256 `37020c85...`) is not present in this checkout. A
+  fresh verifier run on 2026-12-06 against the local artifact
+  (`6225e7e1...`, SHA-256 `e706aedc...`) verifies the same counts with 0
+  fact-level failures but fails the two manifest-identity checks; the run is
+  recorded in `tooling/rules/TEST-RESULTS.md` as CHK-129.
+- A fresh 2026-12-06 component run passes: 105 module tests (474 assertions)
+  across the four reasoning suites and 60 API graph-reasoning/bundle tests
+  (190 assertions). These are component and mocked-adapter checks, not a full
+  scenario-service run, and they do not enable scoring.
 - The earlier 207 property-comparison target was a planning estimate. The
   recorded set contains 220 explicit comparisons: 208 before the RS-07
-  additions, plus 12 added comparisons. The artifact identity now matches the
-  manifest pin.
+  additions, plus 12 added comparisons. The pinned run recorded that identity;
+  the artifact in this checkout does not match it.
 - The demo storyboard and its evidence-first presentation rules are prepared.
 
 ### Remaining gaps
@@ -963,11 +978,12 @@ and full scenario-pipeline integration are verified.
 
 ## 10. Known limitations
 
-- The manifest records checks against the pinned scenario artifact, and the
-  verifier's current local run matches that identity. Section 11 separately
-  records the 2026-12-05 live Neo4j probe, adapter path reader, evidence
-  bundle, and deterministic conclusion engine. Build-specific counts must not
-  be interchanged.
+- The manifest records checks against the pinned scenario artifact
+  (`ea87ae00...`), which is not present in this checkout. The local
+  `6225e7e1...` artifact verifies the same 48 facts but fails the two
+  manifest-identity checks. Section 11 separately records the 2026-12-05 live
+  Neo4j probe, adapter path reader, evidence bundle, and deterministic
+  conclusion engine. Build-specific counts must not be interchanged.
 - The current local registry artifact uses nomenclature-only inputs; the
   Pharm'Net CSV is absent from that artifact, though the broader register may
   include Pharm'Net-derived fields. The 2026-12-05 live graph carries 528
@@ -1008,19 +1024,19 @@ bun run retrieval:graph:verify
 The document import is metadata-only and intentionally does not chunk or embed.
 Run `retrieval:ingest` separately when the hybrid index must also be rebuilt.
 
-| Check                | Result                                                                                    |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| Build id             | `ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`                        |
-| Neo4j nodes / edges  | 3,156 / 12,676, matching the artifact                                                     |
-| Lifecycle violations | 0                                                                                         |
-| Documents            | 383 document nodes and 343 `PUBLISHED_BY` edges                                           |
-| 1-hop                | `med:MED013` → `product:63aef65a893d542ecae75ddb51e5274d`, forward, valid                 |
-| 2-hop                | `med:MED013` → `substance:AMOXICILLINE`, forward/forward, valid                           |
-| 3-hop                | `med:MED013` → `product:bf4a683e7c1381830a108878624eab5f`, forward/forward/reverse, valid |
-| 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                      |
-| Document edge        | `doc:MED001__SRC_ANPP_RCP__DOC002` → `source:ANPP_RCP`, `PUBLISHED_BY`, valid             |
-| Evidence bundle      | live path plus `REGISTERED_IN` chain reaches `supported` / `V-01`, claim complete         |
-| Scenario verifier    | Passes; 48 facts, 486 properties, 0 failures, build ID and SHA-256 match the manifest pin |
+| Check                | Result                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build id             | `ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`                                                                                                                |
+| Neo4j nodes / edges  | 3,156 / 12,676, matching the artifact                                                                                                                                             |
+| Lifecycle violations | 0                                                                                                                                                                                 |
+| Documents            | 383 document nodes and 343 `PUBLISHED_BY` edges                                                                                                                                   |
+| 1-hop                | `med:MED013` → `product:63aef65a893d542ecae75ddb51e5274d`, forward, valid                                                                                                         |
+| 2-hop                | `med:MED013` → `substance:AMOXICILLINE`, forward/forward, valid                                                                                                                   |
+| 3-hop                | `med:MED013` → `product:bf4a683e7c1381830a108878624eab5f`, forward/forward/reverse, valid                                                                                         |
+| 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                                                                                                              |
+| Document edge        | `doc:MED001__SRC_ANPP_RCP__DOC002` → `source:ANPP_RCP`, `PUBLISHED_BY`, valid                                                                                                     |
+| Evidence bundle      | live path plus `REGISTERED_IN` chain reaches `supported` / `V-01`, claim complete                                                                                                 |
+| Scenario verifier    | Pinned `ea87ae00...` check recorded as passing; the local `6225e7e1...` artifact verifies 48 facts, 486 properties and 0 fact failures but fails the two manifest-identity checks |
 
 Every returned path passed `validateReasoningPath`, carried the build
 id and source provenance, and retained all intermediate nodes and relationships.
@@ -1028,10 +1044,12 @@ The 2-hop query returned 1 of 72 candidate paths; the 3-hop query 1 of 133; the
 4-hop query 1 of 192. These are honest truncated reads, not completeness claims.
 
 The 2026-12-05 probe used build `ea87ae00…` (SHA-256 `37020c85…`), which is
-the applied artifact and the manifest pin. `bun run reasoning:scenarios:verify`
-passes with zero fact failures, and the bundle reaches `supported` / `V-01`.
-The earlier `93feaf1f…` and `6225e7e1…` runs are historical and are not the
-current verification.
+the applied artifact and the manifest pin. That artifact is not present in this
+checkout. The local artifact is the earlier `6225e7e1…` build (2,781 nodes /
+14,438 edges), so a fresh `bun run reasoning:scenarios:verify` run fails the two
+identity checks while verifying all 48 facts. The bundle result below was
+recorded on the pinned-build environment and has not been re-run against this
+local artifact.
 
 The complete evidence-bundle path is also live-verified. The bundle command reads
 the path, the `REGISTERED_IN` source chain and the build edge counts, runs

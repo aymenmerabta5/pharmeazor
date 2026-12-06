@@ -117,9 +117,11 @@ nodes). The scenario manifest records verification of 48 facts, 486
 properties, 220 explicit comparisons, 9 skipped assertions, 9 warnings, and 0
 fact failures for that build.
 
-The local registry artifact currently in
-`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is the same
-build (`ea87ae00…`, SHA-256 `37020c85…`, 3,156 nodes / 12,676 edges, 383
-document nodes). A fresh `bun run reasoning:scenarios:verify` passes against
-this artifact: 48 facts, 486 properties, 220 explicit comparisons, 9 skipped
-assertions, 9 warnings, and 0 fact-level failures.
+The local registry artifact in
+`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is a different,
+earlier build (`6225e7e1…`, SHA-256 `e706aedc…`, 2,781 nodes / 14,438 edges,
+generated 2026-12-03). A fresh `bun run reasoning:scenarios:verify` against it
+verifies 48 facts, 486 properties and 220 explicit comparisons with 9 skipped
+assertions, 9 warnings and 0 fact-level failures, but fails the two
+manifest-identity checks. The pinned artifact is not present in this checkout,
+so the recorded verifier run cannot be re-executed against it here.

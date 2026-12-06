@@ -292,8 +292,11 @@ in advance.
   `retrieval:graph:reasoning:bundle` reaches `supported` / `V-01` with a
   complete claim and the registry-chain evidence, and
   `retrieval:graph:reasoning:benchmark` measured the four-hop query budget.
-  `reasoning:scenarios:verify` passes against the applied artifact and the
-  manifest pin (see section 10). Decision records are in
+  `reasoning:scenarios:verify` passed against the applied artifact and the
+  manifest pin on the environment that recorded the probe (CHK-124). The
+  artifact in this checkout is the older `6225e7…` build, which verifies the
+  same 48 facts but fails only the manifest-identity checks (CHK-129). Decision
+  records are in
   [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the scenario manifest. `MENTIONS` is now populated from the approved evidence
   subset; no document-to-entity mention is inferred without a published text
   span.
@@ -844,10 +847,12 @@ and build jobs pass. The package-access cause is recorded in §10.
   and can be deleted once nothing else needs them.
 - The scenario rows remain `real_source_derived_pending_live_verification` as
   a data-status marker, even though the labels are `approved_with_owner_override`
-  under Person 4's 2026-12-04 override. `reasoning:scenarios:verify` runs but
-  fails in this checkout: the locally rebuilt graph artifact does not match the
-  pinned identity, and the four `SANTE_MSP` authority facts assert `2` against
-  the corrected registry's `1` (section 6). Scoring stays disabled and the
+  under the recorded 2026-12-04 project-owner override.
+  `reasoning:scenarios:verify` fails in this checkout on the two
+  manifest-identity checks: the local `6225e7…` artifact verifies all 48 facts
+  with 0 fact-level failures, but it is not the pinned `ea87ae…` build. The
+  2026-12-05 `f3cb1dd6…` rebuild separately failed four `SANTE_MSP`
+  `authorityLevel` checks (2 vs 1, section 6). Scoring stays disabled and the
   manual review protocol is still unsigned (`manifest.json`).
 - The 2026-12-04 architecture analysis was a static source read. The same-day
   graph work added an executed live Neo4j check, an evidence-bundle check and a

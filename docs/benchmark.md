@@ -1047,21 +1047,21 @@ disabled by a recorded owner override: `manifest.json` has `scoring:
 "defined_not_enabled"` with `enabled: false`. **No k/12 is reported.** Reporting
 one would contradict the record.
 
-What the committed record says (2026-12-05, Person 2, pinned artifact
-`ea87ae00...` / `37020c85...`): 12 scenarios, 48 verified facts, 486 verified
+What the committed record says (2026-12-05, recorded by the scenario owner,
+pinned artifact `ea87ae00...` / `37020c85...`): 12 scenarios, 48 verified
+facts, 486 verified
 properties, 220 explicit property comparisons, 9 skipped non-graph assertions,
 0 failures.
 
-That pin is not the current local build. Re-running
-`bun run reasoning:scenarios:verify` against the current artifact
-`f3cb1dd6...` / `69220c9c...` returns **FAIL**:
+That pin is not the artifact in this checkout. A 2026-12-05 local rebuild from
+newer builder inputs (`f3cb1dd6...` / `69220c9c...`, 3,164 nodes / 14,846
+edges) returns **FAIL**:
 
 - 44 facts verified, 482 properties, 220 explicit property comparisons, 9
   skipped assertions.
 - Four `authorityLevel` checks expect 2 and get 1 (`RS-01`, `RS-02`, `RS-05`,
   `RS-09`).
-- The manifest's `build_id` and `artifact_sha256` do not match the current
-  artifact.
+- The manifest's `build_id` and `artifact_sha256` do not match that rebuild.
 - All three builder inputs also differ from the hashes recorded in the manifest:
   `nomenclature_products.jsonl` is `4f4a70b2...` vs `269317d4...`, `name_map.csv`
   is `454259e7...` vs `448922e0...`, and `sources.csv` is `2228f48d...` vs
@@ -1069,13 +1069,22 @@ That pin is not the current local build. Re-running
   same artifact the 48-fact pin verified; the drift in `authorityLevel` is
   consistent with that change.
 
-The per-scenario state is below. The expected verdicts are declared; no
-scenario has an obtained verdict, because the full rule-engine run is what the
-disabled scoring contract would execute. The fact-check column is the read-only
-verifier against the current local artifact, not a verdict, and it must not be
-summed into a k/12.
+The artifact actually present in this checkout is older still:
+`6225e7e1...` / `e706aedc...` (2,781 nodes / 14,438 edges, generated
+2026-12-03). A fresh 2026-12-06 verifier run against it returns 48 facts, 486
+properties, 220 explicit comparisons, 9 skipped assertions and 0 fact-level
+failures, but fails the two manifest-identity checks. That is a different
+result from the `f3cb1dd6` rebuild above, and it is recorded in
+[`reasoning-evaluation.md`](./reasoning-evaluation.md) and
+`tooling/rules/TEST-RESULTS.md` (CHK-129).
 
-| Scenario | Expected verdict (surface)                         | Current artifact fact check                  | Obtained verdict |
+The per-scenario state below is for the `f3cb1dd6` rebuild. The expected
+verdicts are declared; no scenario has an obtained verdict, because the full
+rule-engine run is what the disabled scoring contract would execute. The
+fact-check column is the read-only verifier against that rebuild, not a verdict,
+and it must not be summed into a k/12.
+
+| Scenario | Expected verdict (surface)                         | `f3cb1dd6` rebuild fact check                | Obtained verdict |
 | -------- | -------------------------------------------------- | -------------------------------------------- | ---------------- |
 | RS-01    | `supported` (verdict)                              | **FAIL**: `authorityLevel` 2 vs 1            | not scored       |
 | RS-02    | `supported` (verdict)                              | **FAIL**: `authorityLevel` 2 vs 1            | not scored       |
@@ -1090,10 +1099,11 @@ summed into a k/12.
 | RS-11    | `supported_truncated` (adapter_result)             | pass, 1 warning (sample count)               | not scored       |
 | RS-12    | `invalid_citation` (fallback_reason)               | pass, 1 warning (synthetic note)             | not scored       |
 
-So the 48/48 record is pinned to an artifact that is not the current build, and
-it cannot be reproduced green from the working tree. The four authority-level
-changes need a graph-owner review before the manifest is re-pinned; this
-document does not rewrite the expectations to make the verifier pass.
+So the 48/48 record is pinned to an artifact that is neither the `f3cb1dd6`
+rebuild nor the older `6225e7` artifact in this checkout, and the recorded run
+cannot be re-executed green from this working tree without that artifact. The four authority-level changes in the
+`f3cb1dd6` rebuild need a graph-owner review before the manifest is re-pinned;
+this document does not rewrite the expectations to make the verifier pass.
 
 The separate owner-directed RS-07 diagnostic is 1/1 on a mocked adapter. The
 manifest marks it `included_in_benchmark: false`, so it is not a benchmark
@@ -1133,9 +1143,11 @@ conclusion was rejected".
   is a coverage check, not a precision estimate of the frame; candidate relations
   remain approval-gated.
 - The 12 reasoning scenarios have no score. The committed 48-fact verification
-  is pinned to build `ea87ae00`; the current build `f3cb1dd6` fails six checks.
-  The per-scenario fact check is not a verdict and must not be summed into a
-  k/12. Do not quote 48/48 as a current result.
+  is pinned to build `ea87ae00`; the later `f3cb1dd6` rebuild fails four
+  authority checks plus the identity pin, and the older `6225e7` artifact in
+  this checkout fails only the identity pin while passing all 48 facts. The
+  per-scenario fact check is not a verdict and must not be summed into a k/12.
+  Do not quote 48/48 as a current result.
 - `chunk-identity-v2` is implemented but not indexed. Every Candidate@50 number
   in this document is v1; no v2 Candidate@50 exists yet.
 - The benchmark is not a clinical validation and must not be presented as one.
@@ -1153,7 +1165,7 @@ conclusion was rejected".
 | Candidate@50 = 78.3%, so about 22% of references are not in the 50 candidates                                                                            | **Corrected metric, same conclusion** | V1 current trace: 80.33% macro / 78.69% micro (13 of 61 missing). About one in five references is still missing at 50. See §Retrieval arms.                                                                                                                                                         |
 | 30 randomly drawn relations hand-verified in source text, separating extraction errors from linking errors                                               | Done                                  | §Relation extraction audit: extraction 12/30 (40.0%), linking 2/30 (6.7%), both 1/30 (3.3%), confidently wrong links 2/30.                                                                                                                                                                          |
 | RAG vs GraphRAG at the answer level on the same 50 questions, at least 5 multi-hop, imposed model, LLM-alone reference                                   | Done                                  | §Answer-level review: RAG 41/50 (82%), GraphRAG 39/50 (78%), raw 25/50 (50%); the 9-question multi-hop subset is 9/9 vs 9/9. The ceiling is stated: candidate@50 80.33% macro / 78.69% micro (13 of 61 references missing).                                                                         |
-| Rule engine on the 12 scenarios: expected vs obtained verdict (k/12)                                                                                     | **Blocked by recorded override**      | §Reasoning scenarios: scoring is disabled by the owner override; the pinned 48-fact record exists, but the current build fails 6 checks and no k/12 is scoreable.                                                                                                                                   |
+| Rule engine on the 12 scenarios: expected vs obtained verdict (k/12)                                                                                     | **Blocked by recorded override**      | §Reasoning scenarios: scoring is disabled by the owner override; the pinned 48-fact record exists, but the `f3cb1dd6` rebuild fails 6 checks and the older checkout artifact fails the identity pin, so no k/12 is scoreable.                                                                       |
 | Number of model conclusions rejected server-side on the 50 questions                                                                                     | **Not exercised**                     | §Reasoning scenarios: the benchmark path does not run the application's conclusion gate, so 0 were exercised; this is not a pass.                                                                                                                                                                   |
 | Keep the closed text-excerpt path for every verdict; show unverified excerpts in a separate block, never as verdict proof                                | Done                                  | §Reasoning scenarios and §Relation extraction audit: extracted relations stay candidate-only and approval-gated; the graph arm joins the published register projection on the exact evidence quote; every benchmark citation is checked against the arm's candidate set (0 invalid in 250 answers). |
 | Do not widen the pool before fixing chunking; widen only if the remaining failures come from the pool                                                    | Done for v1; v2 pending               | §Retrieval arms and §Where the gold is lost: the v1 pool stayed at 50; 4 missing references sit at dense rank 49-99, 5 at 158-208, 4 at 964 or absent, and a depth-150 run bought no candidate at 3.2x latency.                                                                                     |
@@ -1163,8 +1175,9 @@ conclusion was rejected".
 and two are open. Closed: the 30-relation table (§Relation extraction audit) and
 the answer-level RAG vs GraphRAG comparison with the LLM-alone reference
 (§Answer-level review). Open: the 12-scenario k/12, because scoring is disabled
-by a recorded owner override and the current verifier fails six checks, and the
-new Candidate@50 after `chunk-identity-v2`, because that chunker is implemented
+by a recorded owner override, the `f3cb1dd6` rebuild fails six checks, and the
+older checkout artifact fails the identity pin, and the new Candidate@50 after
+`chunk-identity-v2`, because that chunker is implemented
 but not indexed. Neither open item is reported as a number. The teacher's two
 method instructions are respected: the v1 pool was not widened before the
 chunking change (depth 150 bought no candidate at 3.2x latency), and verdicts
