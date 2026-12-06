@@ -1062,6 +1062,12 @@ That pin is not the current local build. Re-running
   `RS-09`).
 - The manifest's `build_id` and `artifact_sha256` do not match the current
   artifact.
+- All three builder inputs also differ from the hashes recorded in the manifest:
+  `nomenclature_products.jsonl` is `4f4a70b2...` vs `269317d4...`, `name_map.csv`
+  is `454259e7...` vs `448922e0...`, and `sources.csv` is `2228f48d...` vs
+  `9d6e822d...`. The rebuild is therefore measuring a newer register, not the
+  same artifact the 48-fact pin verified; the drift in `authorityLevel` is
+  consistent with that change.
 
 The per-scenario state is below. The expected verdicts are declared; no
 scenario has an obtained verdict, because the full rule-engine run is what the
