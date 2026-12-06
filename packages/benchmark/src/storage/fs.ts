@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { RunProvenance } from "../config/provenance";
 import type { BenchmarkArm } from "../arms";
+import type { RunStopReason } from "../runner/stop";
 
 export interface CumulativeUsage {
   api_calls: number;
@@ -55,8 +56,8 @@ export interface RunMetadata {
    * the same 429.
    */
   quota_reset_at?: string | null;
-  /** Which daily quota stopped the run, carried across resumes. */
-  quota_stopped?: "requests_per_day" | "tokens_per_day" | null;
+  /** Which quota stopped the run, carried across resumes. */
+  quota_stopped?: RunStopReason | null;
 }
 
 export interface ResponseLine {

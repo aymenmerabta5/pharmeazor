@@ -38,8 +38,31 @@ export interface RateLimiter {
   assertDailyCapacity(estimatedTokens: number): void;
 }
 
+/** A sleep shorter than this can spin without advancing the clock measurably. */
+const MIN_SLEEP_MS = 25;
+/** No single sleep may exceed one window plus this slack. */
+const WINDOW_SLACK_MS = 1_000;
+
 function utcDayKey(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
+}
+
+/**
+ * Minimum spacing between two calls.
+ *
+ * With `pace_by_tokens` the limiter spends the per-minute token budget evenly
+ * over the window instead of firing a burst until the window is full and then
+ * sleeping for the remainder of the minute. The configured interval remains a
+ * floor, and the sliding-window check remains as a backstop when the estimate
+ * undershoots actual usage.
+ */
+export function minimumIntervalMs(config: RateLimitConfig, estimatedTokens: number): number {
+  const floor = config.min_interval_between_calls_ms;
+  if (config.pace_by_tokens !== true || config.max_tokens_per_minute <= 0) return floor;
+
+  const sustainable =
+    (Math.max(estimatedTokens, 0) * config.window_ms) / config.max_tokens_per_minute;
+  return Math.max(floor, sustainable);
 }
 
 /**
@@ -58,6 +81,8 @@ function utcDayKey(now: number): string {
 export function createRateLimiter(
   config: RateLimitConfig,
   now: () => number = Date.now,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  onWait?: (ms: number) => void,
 ): RateLimiter {
   const windowEvents: { ts: number; tokens: number }[] = [];
   const requestTimes: number[] = [];
@@ -89,11 +114,16 @@ export function createRateLimiter(
 
   return {
     async waitForSlot(estimatedTokens: number): Promise<void> {
+      // A non-finite estimate cannot be bounded, and sleeping on it would
+      // either spin or park forever. Reject it before the loop.
+      if (!Number.isFinite(estimatedTokens) || estimatedTokens < 0) {
+        throw new Error("rate limiter needs a finite token estimate");
+      }
       while (true) {
         const current = now();
         rollDay(current);
         const sinceLast = current - lastCallTs;
-        const waitMinInterval = Math.max(0, config.min_interval_between_calls_ms - sinceLast);
+        const waitMinInterval = Math.max(0, minimumIntervalMs(config, estimatedTokens) - sinceLast);
 
         prune(current);
         const windowUsed = windowEvents.reduce((sum, e) => sum + e.tokens, 0);
@@ -110,13 +140,25 @@ export function createRateLimiter(
             : 0;
 
         const waitMs = Math.max(waitMinInterval, waitTokenBudget, waitRequestBudget);
+        if (!Number.isFinite(waitMs)) {
+          throw new Error(
+            "rate limiter produced a non-finite wait; check the rate-limit configuration",
+          );
+        }
         if (waitMs <= 0) {
           lastCallTs = now();
           requestTimes.push(lastCallTs);
           dailyRequests += 1;
           return;
         }
-        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        // Bound one sleep and never spin on a sub-millisecond remainder. The
+        // loop re-evaluates, so a clamped sleep can never overshoot the window.
+        const bounded = Math.min(
+          Math.max(waitMs, MIN_SLEEP_MS),
+          config.window_ms + WINDOW_SLACK_MS,
+        );
+        onWait?.(bounded);
+        await sleep(bounded);
       }
     },
 

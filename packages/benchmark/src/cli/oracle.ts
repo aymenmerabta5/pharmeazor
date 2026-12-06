@@ -1,4 +1,4 @@
-import { getGroqApiKey } from "../config/env";
+import { getGroqApiKeys } from "../config/env";
 import { RAW_GENERATION_V1 } from "../config/generation";
 import { ORACLE_PROMPT_VERSION, ORACLE_SYSTEM_PROMPT_V1 } from "../prompts/oracle/v1";
 import { createGroqClient } from "../providers/groq/client";
@@ -36,7 +36,8 @@ export async function runOracleRun(flags: Record<string, string>): Promise<numbe
     return 1;
   }
 
-  const client = createGroqClient(getGroqApiKey());
+  const apiKeys = getGroqApiKeys();
+  const client = createGroqClient(apiKeys);
   const runId = generateRunId("oracle");
 
   logger.info("starting oracle run", {
@@ -45,6 +46,7 @@ export async function runOracleRun(flags: Record<string, string>): Promise<numbe
     questions_with_evidence: evidence.size,
     model_id: RAW_GENERATION_V1.model_id,
     prompt_version: ORACLE_PROMPT_VERSION,
+    groq_keys: apiKeys.length,
     allow_draft: flags["allow-draft"] === "true",
   });
 
@@ -132,7 +134,7 @@ export async function runOracleResume(flags: Record<string, string>): Promise<nu
     ? selectStoredQuestions(allQuestions, meta.selected_question_ids)
     : allQuestions;
 
-  const client = createGroqClient(getGroqApiKey());
+  const client = createGroqClient(getGroqApiKeys());
   const result = await runOracleBenchmark({
     runId,
     questions,

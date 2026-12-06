@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createGroqClient } from "../../src/providers/groq/client";
 import { RAW_GENERATION_V1 } from "../../src/config/generation";
 import { RAW_SYSTEM_PROMPT_V1 } from "../../src/prompts/raw/v1";
-import { getGroqApiKey } from "../../src/config/env";
+import { getGroqApiKeys } from "../../src/config/env";
 
 /**
  * Live smoke test. Only runs when BENCHMARK_LIVE=1 is set.
@@ -19,8 +19,7 @@ describe("live Groq smoke", () => {
   liveTest(
     "returns a non-empty response for one trivial question",
     async () => {
-      const apiKey = getGroqApiKey();
-      const client = createGroqClient(apiKey);
+      const client = createGroqClient(getGroqApiKeys());
       const result = await client.chat({
         system: RAW_SYSTEM_PROMPT_V1,
         user: "Quelle est la capitale de la France ?",

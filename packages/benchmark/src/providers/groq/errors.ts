@@ -1,5 +1,31 @@
 import { APICallError } from "ai";
 
+/**
+ * Every key in the ring is cooling down after a per-minute 429.
+ *
+ * The wait is short (one provider window at most) and the request can succeed
+ * afterwards, so this is a transient rate limit. It is a distinct type so the
+ * runner can report the wait instead of silently stalling on it.
+ */
+export class GroqRingRateLimitedError extends Error {
+  constructor(public readonly retryAfterMs: number) {
+    super(`every Groq API key is rate limited; retry in ${Math.ceil(retryAfterMs / 1000)}s`);
+    this.name = "GroqRingRateLimitedError";
+  }
+}
+
+/**
+ * Every key is disabled for the rest of the process: rejected credentials or
+ * exhausted daily quota. Waiting cannot help; the run must stop and keep the
+ * remaining questions pending until the operator fixes or adds keys.
+ */
+export class GroqKeyRingExhaustedError extends Error {
+  constructor(public readonly keys: number) {
+    super(`all ${keys} Groq API keys are disabled (rejected or daily quota exhausted)`);
+    this.name = "GroqKeyRingExhaustedError";
+  }
+}
+
 export type ErrorClass = "transient" | "permanent";
 export type LimitKind = "requests" | "tokens";
 export type LimitScope = "minute" | "day";
@@ -120,6 +146,20 @@ export function isDailyQuota(error: ClassifiedError): boolean {
  *   - anything the SDK marks as not retryable
  */
 export function classifyGroqError(err: unknown): ClassifiedError {
+  if (err instanceof GroqKeyRingExhaustedError) {
+    return { class: "permanent", message: err.message, raw: err };
+  }
+  if (err instanceof GroqRingRateLimitedError) {
+    return {
+      class: "transient",
+      status_code: 429,
+      message: err.message,
+      raw: err,
+      retry_after_ms: err.retryAfterMs,
+      limit_kind: "requests",
+      limit_scope: "minute",
+    };
+  }
   if (err instanceof APICallError) {
     const status = err.statusCode;
     if (typeof status === "number") {

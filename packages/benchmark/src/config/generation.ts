@@ -42,6 +42,12 @@ export interface RateLimitConfig {
   window_ms: number;
   target_max_tokens_per_call: number;
   min_interval_between_calls_ms: number;
+  /**
+   * Pace calls so the token window is spent evenly instead of in bursts that
+   * fill it and then sleep. Production enables it; tests that inject a frozen
+   * clock leave it off so they never wait on real timers.
+   */
+  pace_by_tokens?: boolean;
 }
 
 export const RATE_LIMITS_FREE_TIER: RateLimitConfig = Object.freeze({
@@ -52,4 +58,27 @@ export const RATE_LIMITS_FREE_TIER: RateLimitConfig = Object.freeze({
   window_ms: 60_000,
   target_max_tokens_per_call: 4000,
   min_interval_between_calls_ms: 2000,
+  // Spread the token budget over the minute instead of bursting and stalling.
+  pace_by_tokens: true,
 });
+
+/**
+ * Scale the per-account free-tier ceiling by the number of keys in the ring.
+ *
+ * Every Groq key carries its own quota, so a six-key ring may legitimately
+ * spend six times the single-account budget. The per-call pacing
+ * (`min_interval_between_calls_ms`) stays unchanged: it is a safety margin on
+ * request bursts, not a per-account quota.
+ */
+export function scaleRateLimits(config: RateLimitConfig, keyCount: number): RateLimitConfig {
+  const multiplier = Number.isFinite(keyCount) ? Math.max(1, Math.trunc(keyCount)) : 1;
+  if (multiplier === 1) return config;
+
+  return {
+    ...config,
+    max_requests_per_minute: config.max_requests_per_minute * multiplier,
+    max_requests_per_day: config.max_requests_per_day * multiplier,
+    max_tokens_per_minute: config.max_tokens_per_minute * multiplier,
+    max_tokens_per_day: config.max_tokens_per_day * multiplier,
+  };
+}

@@ -3,7 +3,13 @@ import { filterApprovedForScoredRun } from "../dataset/loader";
 import { buildCacheKey, readCache, writeCache, CacheCorruptionError } from "./cache";
 import { createRateLimiter, RateLimitExceededError, type RateLimiter } from "./rate-limit";
 import type { ChatRequest, GroqClient, ChatResult } from "../providers/groq/client";
-import { classifyGroqError, isDailyQuota, type ClassifiedError } from "../providers/groq/errors";
+import {
+  classifyGroqError,
+  GroqKeyRingExhaustedError,
+  isDailyQuota,
+  type ClassifiedError,
+} from "../providers/groq/errors";
+import type { RunStopReason } from "./stop";
 import {
   appendErrorLine,
   appendResponseLine,
@@ -14,7 +20,11 @@ import {
   type CumulativeUsage,
   type RunMetadata,
 } from "../storage/fs";
-import { RATE_LIMITS_FREE_TIER, type GenerationConfig } from "../config/generation";
+import {
+  RATE_LIMITS_FREE_TIER,
+  scaleRateLimits,
+  type GenerationConfig,
+} from "../config/generation";
 import { buildProvenance } from "../config/provenance";
 import { ARM_LABELS, isRetrievalArm, type BenchmarkArm } from "../arms";
 
@@ -37,8 +47,9 @@ export interface ChatBenchmarkInput {
   onProgress?: (event: ChatRunProgress) => void;
   /**
    * Optional rate limiter override. Tests inject a fast/no-op limiter so
-   * retry tests do not pay the production 2 s minimum interval. Production
-   * always falls back to `createRateLimiter(RATE_LIMITS_FREE_TIER)`.
+   * retry tests do not pay the production pacing interval. Production always
+   * falls back to `createRateLimiter(scaleRateLimits(RATE_LIMITS_FREE_TIER,
+   * keyCount))` so the ring's aggregate quota is usable.
    */
   rateLimiter?: RateLimiter;
   /** Base retry delay for transient errors. Tests set 1 ms; production uses 2 s. */
@@ -68,8 +79,12 @@ export interface ChatRunProgress {
   attempt?: number;
   /** ISO instant the provider said the quota resets, on `rate_limited`. */
   quota_reset_at?: string;
+  /** Milliseconds the run is about to wait, on `waiting`. */
+  wait_ms?: number;
+  /** Why the run stopped, on `rate_limited`. */
+  stop_reason?: RunStopReason;
   current_question_id: string;
-  phase: "started" | "cache_hit" | "api_call" | "success" | "error" | "rate_limited";
+  phase: "started" | "cache_hit" | "api_call" | "waiting" | "success" | "error" | "rate_limited";
 }
 
 export interface ChatRunResult {
@@ -84,8 +99,8 @@ export interface ChatRunResult {
   total_tokens: number;
   live_total_tokens: number;
   replay_total_tokens: number;
-  /** `null` when the run finished its selection; otherwise the quota that stopped it. */
-  stopped: null | "requests_per_day" | "tokens_per_day";
+  /** `null` when the run finished its selection; otherwise why it stopped. */
+  stopped: RunStopReason | null;
 }
 
 const MAX_ATTEMPTS = 4;
@@ -93,6 +108,14 @@ const BASE_BACKOFF_MS = 2_000;
 const MAX_BACKOFF_MS = 60_000;
 const BACKOFF_JITTER_MS = 250;
 const ESTIMATE_CEILING_TOKENS = 4000;
+/**
+ * Wall-clock budget for one question, including retries and backoff.
+ *
+ * The provider timeout already bounds one call; this bounds the whole retry
+ * chain so a saturated key ring can never hold a question for longer than a
+ * few minutes. Whatever is left stays pending for a resume.
+ */
+const MAX_QUESTION_MS = 5 * 60_000;
 
 /** The stored selection and the requested selection describe different runs. */
 export class SelectionMismatchError extends Error {
@@ -270,14 +293,18 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
 
   await writeRunMetadata(input.runsDir, input.runId, initialMeta);
 
-  const limiter = input.rateLimiter ?? createRateLimiter(RATE_LIMITS_FREE_TIER);
-
   let answered = selected.filter((q) => alreadyAnswered.has(q.question_id)).length;
   let failed = 0;
   let stopped: ChatRunResult["stopped"] = null;
   let modelRevision: string | null = null;
   let quotaResetAt: string | null = null;
   let dailyQuotaError: ClassifiedError | null = null;
+  let keyRingError: GroqKeyRingExhaustedError | null = null;
+
+  // The limiter's wait callback fires before a sleep, so the CLI can show
+  // "pacing 3.2s" instead of looking hung. Updated at each question.
+  let currentPosition = 0;
+  let currentQuestionId = "";
 
   const emit = (
     event: Omit<ChatRunProgress, "answered" | "failed" | "skipped" | "total" | "pending">,
@@ -292,10 +319,44 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
     });
   };
 
+  const limiter =
+    input.rateLimiter ??
+    createRateLimiter(
+      scaleRateLimits(RATE_LIMITS_FREE_TIER, input.client.keyCount ?? 1),
+      Date.now,
+      (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      (ms) => {
+        emit({
+          position: currentPosition,
+          current_question_id: currentQuestionId,
+          phase: "waiting",
+          wait_ms: Math.round(ms),
+        });
+      },
+    );
+
+  // Pacing tracks what the provider actually returned, not the output ceiling:
+  // pacing on `max_output_tokens` would idle for seconds after calls that
+  // answered in a few hundred tokens. Daily admission still uses the
+  // conservative ceiling.
+  let observedCompletionTokens = 0;
+  let observedCompletionCalls = 0;
+  const pacingEstimate = (systemPrompt: string, userMessage: string): number => {
+    const inputTokens = Math.ceil((systemPrompt.length + userMessage.length) / 4);
+    const completion =
+      observedCompletionCalls > 0
+        ? Math.ceil(observedCompletionTokens / observedCompletionCalls)
+        : input.generation.max_output_tokens;
+    return Math.min(inputTokens + completion, ESTIMATE_CEILING_TOKENS);
+  };
+
   emit({ position: 0, current_question_id: "", phase: "started" });
 
   for (const question of pending) {
     const position = positionById.get(question.question_id) ?? 0;
+    currentPosition = position;
+    currentQuestionId = question.question_id;
+    const questionStartedAt = Date.now();
 
     const userMessage = input.buildUserMessage(question);
     const cacheKey = buildCacheKey({
@@ -366,8 +427,18 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
     let result: ChatResult | null = null;
     let lastError: unknown = null;
     let attempts = 0;
+    let questionTimedOut = false;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      // The whole retry chain is bounded, not just one HTTP call. A question
+      // that cannot finish inside the budget is recorded and the run moves on.
+      if (Date.now() - questionStartedAt > MAX_QUESTION_MS) {
+        lastError = new Error(
+          `question exceeded its ${Math.round(MAX_QUESTION_MS / 1000)}s budget`,
+        );
+        questionTimedOut = true;
+        break;
+      }
       emit({
         position,
         current_question_id: question.question_id,
@@ -384,8 +455,9 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
         // pending questions stay unanswered so a later resume continues them.
         limiter.assertDailyCapacity(estimated);
         // Proactive throttle: hold the request until the free-tier window
-        // has room for this call.
-        await limiter.waitForSlot(estimated);
+        // has room for this call. Pacing uses observed output, so the wait
+        // reflects the provider instead of the output ceiling.
+        await limiter.waitForSlot(pacingEstimate(input.systemPrompt, userMessage));
         // From here on an HTTP request will be made. Count the attempt even
         // if it throws a 429 or 5xx, because the attempt consumed a request
         // slot on Groq's side and belongs in the audit total.
@@ -403,10 +475,19 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
         cumulative.completion_tokens += result.usage.completion_tokens ?? 0;
         cumulative.total_tokens += result.usage.total_tokens ?? 0;
         limiter.recordUsage(result.usage.total_tokens ?? 0);
+        if ((result.usage.completion_tokens ?? 0) > 0) {
+          observedCompletionTokens += result.usage.completion_tokens ?? 0;
+          observedCompletionCalls += 1;
+        }
         break;
       } catch (err) {
         if (err instanceof RateLimitExceededError) {
           stopped = err.kind === "tokens_per_day" ? "tokens_per_day" : "requests_per_day";
+          break;
+        }
+        if (err instanceof GroqKeyRingExhaustedError) {
+          stopped = "groq_keys_exhausted";
+          keyRingError = err;
           break;
         }
         lastError = err;
@@ -427,19 +508,29 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
           classified.retry_after_ms ??
           Math.min(MAX_BACKOFF_MS, (input.backoffBaseMs ?? BASE_BACKOFF_MS) * 2 ** (attempt - 1));
         const jitter = Math.floor(Math.random() * BACKOFF_JITTER_MS);
-        await sleep(Math.min(backoff, MAX_BACKOFF_MS) + jitter);
+        const remaining = Math.max(MAX_QUESTION_MS - (Date.now() - questionStartedAt), 0);
+        const wait = Math.min(Math.min(backoff, MAX_BACKOFF_MS) + jitter, remaining);
+        if (wait > 0) {
+          emit({
+            position,
+            current_question_id: question.question_id,
+            phase: "waiting",
+            wait_ms: Math.round(wait),
+          });
+          await sleep(wait);
+        }
       }
     }
 
     if (stopped) {
-      if (dailyQuotaError) {
+      if (dailyQuotaError || keyRingError) {
         await appendErrorLine(input.runsDir, input.runId, {
           question_id: question.question_id,
           cache_key: cacheKey,
           class: "transient",
-          code: "DAILY_QUOTA",
-          status_code: dailyQuotaError.status_code,
-          message: dailyQuotaError.message,
+          code: keyRingError ? "KEYS_EXHAUSTED" : "DAILY_QUOTA",
+          status_code: dailyQuotaError?.status_code,
+          message: keyRingError?.message ?? dailyQuotaError?.message ?? "quota stopped the run",
           attempts,
           recorded_at: new Date().toISOString(),
         });
@@ -448,6 +539,7 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
           current_question_id: question.question_id,
           phase: "rate_limited",
           quota_reset_at: quotaResetAt ?? undefined,
+          stop_reason: stopped,
         });
       }
       break;
@@ -459,6 +551,7 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
         question_id: question.question_id,
         cache_key: cacheKey,
         class: classified.class,
+        code: questionTimedOut ? "QUESTION_TIMEOUT" : undefined,
         status_code: classified.status_code,
         message: classified.message,
         attempts,

@@ -3,6 +3,7 @@ import type { GroqClient } from "../providers/groq/client";
 import type { RateLimiter } from "./rate-limit";
 import type { GenerationConfig } from "../config/generation";
 import { runChatBenchmark, type ChatRunProgress } from "./chat";
+import type { RunStopReason } from "./stop";
 
 export interface RawRunInput {
   runId: string;
@@ -42,7 +43,7 @@ export interface RawRunResult {
   total_tokens: number;
   live_total_tokens: number;
   replay_total_tokens: number;
-  stopped: null | "requests_per_day" | "tokens_per_day";
+  stopped: RunStopReason | null;
 }
 
 /**

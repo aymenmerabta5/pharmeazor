@@ -181,9 +181,21 @@ export function logProgress(event: ChatRunProgress): void {
     const reset = event.quota_reset_at
       ? ` until ${new Date(event.quota_reset_at).toLocaleString()}`
       : "";
+    const cause =
+      event.stop_reason === "groq_keys_exhausted"
+        ? "every Groq API key is disabled"
+        : "daily quota reached";
     logger.warn(
-      `daily quota reached; stopped at ${event.answered}/${event.total}${reset}. ` +
-        `Resume with the same run id after the reset.`,
+      `${cause}; stopped at ${event.answered}/${event.total}${reset}. ` +
+        `Fix the keys or wait for the reset, then resume with the same run id.`,
+    );
+    return;
+  }
+  if (event.phase === "waiting") {
+    const seconds = ((event.wait_ms ?? 0) / 1000).toFixed(1);
+    logger.info(
+      `[${event.position}/${event.total}] ${event.current_question_id} pacing ${seconds}s ` +
+        `(answered=${event.answered} failed=${event.failed})`,
     );
     return;
   }

@@ -752,13 +752,33 @@ Repeat with `sparse-only-20261130` and `graph-baseline-20261129`. The
 exploratory depth/reserved/expansion traces are local-only (see `.gitignore`);
 the numbers and per-cell commands are in §Fusion, depth and expansion cells.
 
-The generation arms need `GROQ_API_KEY` and consume quota:
+The generation arms need `GROQ_API_KEY` (one account) or `GROQ_API_KEYS`
+(comma-separated) and consume quota. Requests round-robin across the accounts
+and fail over when one is rate limited:
+
+- Proactive pacing spends the ring's aggregate token budget evenly. It is
+  scaled by the number of configured keys, and the estimate follows observed
+  output instead of the output ceiling, so a question never parks silently
+  waiting for a window. Every wait is printed as `pacing Ns`.
+- One HTTP call is bounded at 120 s. A provider connection that never answers
+  is aborted and fails over to the next key.
+- A per-minute 429 cools that key for its `retry-after` and the request tries
+  the next key. When every key is cooling, the run prints the shortest
+  remaining cooldown, waits exactly that long, and retries.
+- A rejected credential (401) or an exhausted daily quota disables that key for
+  the rest of the process. When every key is disabled the run stops with
+  `groq_keys_exhausted` and leaves the remaining questions pending instead of
+  failing them; fix or add keys and resume the same run id. A daily quota stop
+  behaves the same way and records `quota_reset_at`.
+- One question is bounded at 5 minutes across all retries. Whatever cannot
+  finish is recorded as failed and the run moves on; it never hangs.
 
 ```bash
 bun run --cwd packages/benchmark benchmark raw run
 bun run --cwd packages/benchmark benchmark oracle run
 bun run --cwd packages/benchmark benchmark rag run
 bun run --cwd packages/benchmark benchmark rag-rerank run
+bun run --cwd packages/benchmark benchmark rag-graph run
 bun run --cwd packages/benchmark benchmark arms report
 ```
 

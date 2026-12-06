@@ -1,4 +1,4 @@
-import { getGroqApiKey } from "../config/env";
+import { getGroqApiKeys } from "../config/env";
 import { RAW_GENERATION_V1 } from "../config/generation";
 import { RAW_PROMPT_VERSION, RAW_SYSTEM_PROMPT_V1 } from "../prompts/raw/v1";
 import { createGroqClient } from "../providers/groq/client";
@@ -27,7 +27,8 @@ export async function runRawRun(flags: Record<string, string>): Promise<number> 
     return 1;
   }
 
-  const client = createGroqClient(getGroqApiKey());
+  const apiKeys = getGroqApiKeys();
+  const client = createGroqClient(apiKeys);
   const runId = generateRunId("raw");
 
   logger.info("starting raw run", {
@@ -37,6 +38,7 @@ export async function runRawRun(flags: Record<string, string>): Promise<number> 
     model_id: RAW_GENERATION_V1.model_id,
     prompt_version: RAW_PROMPT_VERSION,
     reasoning_effort: RAW_GENERATION_V1.reasoning_effort,
+    groq_keys: apiKeys.length,
     allow_draft: flags["allow-draft"] === "true",
   });
 
@@ -115,7 +117,7 @@ export async function runRawResume(flags: Record<string, string>): Promise<numbe
     );
   }
 
-  const client = createGroqClient(getGroqApiKey());
+  const client = createGroqClient(getGroqApiKeys());
   const result = await runRawBenchmark({
     runId,
     questions,

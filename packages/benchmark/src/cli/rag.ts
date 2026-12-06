@@ -1,4 +1,4 @@
-import { getGroqApiKey } from "../config/env";
+import { getGroqApiKeys } from "../config/env";
 import { RAW_GENERATION_V1 } from "../config/generation";
 import { RAG_PROMPT_VERSION, RAG_SYSTEM_PROMPT_V1 } from "../prompts/rag/v1";
 import { createGroqClient } from "../providers/groq/client";
@@ -57,7 +57,8 @@ async function runRetrievalArm(arm: RetrievalArm, flags: Record<string, string>)
     return 1;
   }
 
-  const client = createGroqClient(getGroqApiKey());
+  const apiKeys = getGroqApiKeys();
+  const client = createGroqClient(apiKeys);
   const runId = generateRunId(arm);
   logger.info(`starting ${arm} run`, {
     run_id: runId,
@@ -67,6 +68,7 @@ async function runRetrievalArm(arm: RetrievalArm, flags: Record<string, string>)
     model_id: RAW_GENERATION_V1.model_id,
     prompt_version: RAG_PROMPT_VERSION,
     config_hash: trace.configHash.slice(0, 12),
+    groq_keys: apiKeys.length,
     allow_draft: flags["allow-draft"] === "true",
   });
 
@@ -156,7 +158,7 @@ async function resumeRetrievalArm(
     ? selectStoredQuestions(allQuestions, meta.selected_question_ids)
     : allQuestions;
 
-  const client = createGroqClient(getGroqApiKey());
+  const client = createGroqClient(getGroqApiKeys());
   const result = await runRagBenchmark({
     runId,
     arm,

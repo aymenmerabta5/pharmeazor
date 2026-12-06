@@ -37,10 +37,11 @@ export { validateDataset, validateDatasetFromFiles } from "./dataset/validate";
 export { hashQuestions, hashSelection } from "./dataset/hash";
 export { sha256 } from "./shared/hash";
 
-export { getGroqApiKey, MissingEnvError } from "./config/env";
+export { getGroqApiKey, getGroqApiKeys, MissingEnvError } from "./config/env";
 export {
   RAW_GENERATION_V1,
   RATE_LIMITS_FREE_TIER,
+  scaleRateLimits,
   type GenerationConfig,
 } from "./config/generation";
 export {
@@ -59,12 +60,20 @@ export {
 } from "./prompts/oracle/v1";
 export {
   createGroqClient,
+  GROQ_REQUEST_TIMEOUT_MS,
   type GroqClient,
   type ChatRequest,
   type ChatResult,
   type ChatUsage,
 } from "./providers/groq/client";
-export { classifyGroqError, type ClassifiedError, type ErrorClass } from "./providers/groq/errors";
+export {
+  classifyGroqError,
+  GroqKeyRingExhaustedError,
+  GroqRingRateLimitedError,
+  type ClassifiedError,
+  type ErrorClass,
+} from "./providers/groq/errors";
+export type { RunStopReason } from "./runner/stop";
 export {
   buildCacheKey,
   readCache,
@@ -74,6 +83,7 @@ export {
 } from "./runner/cache";
 export {
   createRateLimiter,
+  minimumIntervalMs,
   RateLimitExceededError,
   type RateLimiter,
   type RateLimitKind,
