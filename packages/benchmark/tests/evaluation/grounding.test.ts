@@ -30,6 +30,14 @@ describe("parseCitations", () => {
   it("ignores unrelated brackets", () => {
     expect(parseCitations("Voir [1] et [E].")).toEqual([]);
   });
+
+  it("accepts the formatting variants the model emits", () => {
+    expect(
+      parseCitations(
+        "Dose 【E1】, puis [ E2 ], [**E3**] et un marqueur avec espace invisible [E4\u200B].",
+      ),
+    ).toEqual(["E1", "E2", "E3", "E4"]);
+  });
 });
 
 describe("computeGroundingSignals", () => {

@@ -9,6 +9,26 @@ import { extractNumbers } from "./numerical";
 import { CITATION_PATTERN } from "../prompts/oracle/v1";
 
 /**
+ * Rewrites the citation shapes the model actually emits into the canonical
+ * `[E1]` form before matching.
+ *
+ * The prompt asks for `[E1]`, and the model usually complies, but
+ * `openai/gpt-oss-120b` also answers with `【E1】`, `[ E1 ]`, `[**E1**]`, or a
+ * marker carrying zero-width characters. A reader sees the same citation, so
+ * the mechanical checker must too; otherwise a formatting difference is
+ * reported as a missing citation and the validity rate becomes meaningless.
+ */
+function normalizeCitationMarkers(text: string): string {
+  return text
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+    .replace(/【/g, "[")
+    .replace(/】/g, "]")
+    .replace(/［/g, "[")
+    .replace(/］/g, "]")
+    .replace(/\[\s*[*_`]*\s*E\s*(\d{1,2})\s*[*_`]*\s*\]/g, "[E$1]");
+}
+
+/**
  * Parses `[E1]`-style markers, preserving order and de-duplicating.
  *
  * The marker pattern is defined next to the oracle prompt so the prompt text
@@ -16,7 +36,7 @@ import { CITATION_PATTERN } from "../prompts/oracle/v1";
  */
 export function parseCitations(text: string): string[] {
   const out: string[] = [];
-  for (const match of text.matchAll(CITATION_PATTERN)) {
+  for (const match of normalizeCitationMarkers(text).matchAll(CITATION_PATTERN)) {
     const id = `E${match[1]}`;
     if (!out.includes(id)) out.push(id);
   }
