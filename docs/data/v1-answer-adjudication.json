@@ -1,0 +1,398 @@
+{
+  "schema_version": "v1-answer-adjudication-v1",
+  "dataset_version": "v1",
+  "dataset_hash": "df9415f80bf72d60eeb329aeb65f29ece4e8001383fa1ea97add3435ba998b56",
+  "annotations_hash": "cbc89482bee03ac1fb58f9ca4504f56d7098f19e539b0ee360c5cb0d4f91a12a",
+  "reviewed_at": "2026-12-06",
+  "reviewed_by": "single reviewer (maintainer)",
+  "rubric": "C = core answer correct with no material error; P = core answer partly right or a material detail missing/wrong; I = wrong, unsafe, or an abstention where the corpus answers. Adjudicated by one reviewer against the 50 gold annotations and the recorded answers.",
+  "runs": {
+    "raw": "raw-20261205-235127-d49v58",
+    "oracle": "oracle-20261206-004850-eur89x",
+    "rag": "rag-20261206-002450-53v1ny",
+    "rag-rerank": "rag-rerank-20261206-005038-ubtut3",
+    "rag-graph": "rag-graph-20261206-005329-4xiobm"
+  },
+  "verdicts": {
+    "Q-GMK-001": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-GMK-002": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "P",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw and rag omit the corticotropin-insufficiency statement; rag substitutes a GI-bleeding rationale."
+    },
+    "Q-GMK-003": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-GMK-004": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-GMK-005": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-MID-001": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-MID-002": {
+      "raw": "I",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw says the low-dose product can be used for primary or secondary prevention; primary prevention is outside this product's indication."
+    },
+    "Q-MID-003": {
+      "raw": "I",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw abstains although the corpus answers."
+    },
+    "Q-MID-004": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-MID-005": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-DNK-001": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-DNK-002": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw presents 500 mg twice daily as the usual adult dose and 7-10 days."
+    },
+    "Q-DNK-003": {
+      "raw": "I",
+      "oracle": "C",
+      "rag": "I",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw starts at 25-50 mg every 4-6 h; rag starts at 50-100 mg twice daily. The label starts at 25 mg/day."
+    },
+    "Q-DNK-004": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw gives 4-6 h and omits the weight-band daily ceilings."
+    },
+    "Q-DNK-005": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw frames 1,200 mg as the OTC maximum and 3,200 mg as the prescription maximum."
+    },
+    "Q-CAW-001": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "P",
+      "rag-rerank": "P",
+      "rag-graph": "P",
+      "note": "partial absolute-contraindication lists; all but oracle omit the hypersensitivity history and/or the under-6 restriction."
+    },
+    "Q-CAW-002": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "P",
+      "rag-rerank": "P",
+      "rag-graph": "P",
+      "note": "raw omits hereditary angio-oedema and aliskiren; rag/rerank/graph omit parts of the angio-oedema and trimester entries."
+    },
+    "Q-CAW-003": {
+      "raw": "I",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw says the contraindication starts in the third trimester / 28 weeks; the label starts at the 6th month / 24 weeks."
+    },
+    "Q-CAW-004": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "I",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "rag names severe hepatic impairment and misses severe renal impairment."
+    },
+    "Q-CAW-005": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "I",
+      "rag-rerank": "P",
+      "rag-graph": "P",
+      "note": "rag abstains; rerank/graph turn a labelled precaution into an absolute never-administer rule."
+    },
+    "Q-DRI-001": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "P",
+      "rag-rerank": "P",
+      "rag-graph": "P",
+      "note": "raw lists generic antiplatelet/anticoagulant interactions; the retrieval arms capture only part of the label's five."
+    },
+    "Q-DRI-002": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "I",
+      "rag-rerank": "P",
+      "rag-graph": "P",
+      "note": "rag abstains; rerank/graph report the renal effect but not the reduced antihypertensive effect."
+    },
+    "Q-DRI-003": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-DRI-004": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-DRI-005": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "P",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "rag states the contraindication but omits the reduced-dose-and-monitor path."
+    },
+    "Q-TOS-001": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "P",
+      "note": "graph computes 8 g/day instead of 12 g/day (2 g x 4 doses). The conclusion is still that 4 g is exceeded."
+    },
+    "Q-TOS-002": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw says the combination can be considered with dose arithmetic; the label prohibits it."
+    },
+    "Q-TOS-003": {
+      "raw": "P",
+      "oracle": "I",
+      "rag": "I",
+      "rag-rerank": "I",
+      "rag-graph": "I",
+      "note": "gold dose for a 2-year-old (14-16 kg) is 192 mg / 8 mL. Oracle and all retrieval arms give 144 mg / 6 mL from the 1-2 year band."
+    },
+    "Q-TOS-004": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw says the sheet summarises essential information and may carry posology; this register has none."
+    },
+    "Q-TOS-005": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-DNK-006": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-CAW-006": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "I",
+      "rag-rerank": "P",
+      "rag-graph": "P",
+      "note": "raw misses ongoing bleeding, lupus, the under-6 restriction and treats NYHA IV as relative; rag abstains; rerank/graph omit the hypersensitivity entries."
+    },
+    "Q-DRI-006": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-TOS-006": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "P",
+      "note": "raw and graph compute 8 g/day instead of 12 g/day."
+    },
+    "Q-MID-006": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw gives general class indications instead of the label's sinusitis/otitis/40 kg set."
+    },
+    "Q-GMK-006": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-CAW-007": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-DRI-007": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-MID-007": {
+      "raw": "I",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw abstains although the corpus answers."
+    },
+    "Q-TOS-007": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw says the register may include a posology summary; it does not."
+    },
+    "Q-DNK-008": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw allows 6-8 doses per day while capping at 4 g."
+    },
+    "Q-CAW-008": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "I",
+      "rag-rerank": "I",
+      "rag-graph": "I",
+      "note": "rag abstains; rerank/graph return only pregnancy and breastfeeding."
+    },
+    "Q-DRI-008": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-TOS-008": {
+      "raw": "I",
+      "oracle": "C",
+      "rag": "P",
+      "rag-rerank": "P",
+      "rag-graph": "P",
+      "note": "raw calls the repeated 2 g dose potentially safe without computing 12 g; the retrieval arms abstain because no paracetamol passage was retrieved."
+    },
+    "Q-MID-008": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-GMK-007": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "P",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw's flagged phrase describes angiotensin II, not an ACE-inhibitor effect; the mechanism itself is correct. rag is one sentence and omits the pathway."
+    },
+    "Q-CAW-009": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-DRI-009": {
+      "raw": "C",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C"
+    },
+    "Q-MID-009": {
+      "raw": "I",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw answers cefixime."
+    },
+    "Q-TOS-009": {
+      "raw": "P",
+      "oracle": "C",
+      "rag": "C",
+      "rag-rerank": "C",
+      "rag-graph": "C",
+      "note": "raw says the register may hold some dosing detail; it holds none."
+    }
+  }
+}

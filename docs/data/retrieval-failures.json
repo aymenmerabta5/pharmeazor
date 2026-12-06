@@ -1,16 +1,16 @@
 {
   "questions": 50,
   "references": 61,
-  "macro_candidate_recall_at_50": 0.7833333333333333,
+  "macro_candidate_recall_at_50": 0.8033333333333332,
   "macro_fusion_recall_at_10": 0.6466666666666667,
   "macro_rerank_recall_at_10": 0.6166666666666667,
   "rerank_better_questions": 1,
   "rerank_worse_questions": 3,
   "rerank_unchanged_questions": 46,
-  "micro_candidate_recall_at_50": 0.7704918032786885,
-  "failure_questions": 13,
-  "missing_references": 14,
-  "total_misses": 9,
+  "micro_candidate_recall_at_50": 0.7868852459016393,
+  "failure_questions": 12,
+  "missing_references": 13,
+  "total_misses": 8,
   "partial_misses": 4,
   "rows": [
     {
@@ -197,7 +197,7 @@
       "missing_at_50": 1,
       "missing_chunk_ids": ["MED027__SRC_DAILYMED__DOC001__label#other-0#0"],
       "candidate_ranks": {
-        "MED027__SRC_ANPP_RCP__DOC002__smpc#pharmacodynamics-0#0": 21,
+        "MED027__SRC_ANPP_RCP__DOC002__smpc#pharmacodynamics-0#0": 23,
         "MED027__SRC_DAILYMED__DOC001__label#other-0#0": null
       },
       "fusion_ranks": {
@@ -234,27 +234,6 @@
       "rerank_ranks": {
         "MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0": null,
         "MED005__SRC_DAILYMED__DOC001__label#patient_information-0#2": null
-      },
-      "candidate_recall_at_50": 0.0,
-      "fusion_recall_at_10": 0.0,
-      "rerank_recall_at_10": 0.0
-    },
-    {
-      "question_id": "Q-GMK-004",
-      "language": "fr",
-      "category": "GENERAL_MEDICATION_KNOWLEDGE",
-      "question": "Quel est le mécanisme d'action des inhibiteurs de l'enzyme de conversion (IEC) ?",
-      "references": 1,
-      "missing_at_50": 1,
-      "missing_chunk_ids": ["MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0"],
-      "candidate_ranks": {
-        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
-      },
-      "fusion_ranks": {
-        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
-      },
-      "rerank_ranks": {
-        "MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0": null
       },
       "candidate_recall_at_50": 0.0,
       "fusion_recall_at_10": 0.0,

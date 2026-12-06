@@ -10,7 +10,7 @@ condition changes, which is what makes the deltas interpretable:
 | `oracle`     | the question + a curated evidence bundle         | implemented; ceiling, not a product claim |
 | `rag`        | question + recorded passages in **fusion** order | implemented                               |
 | `rag-rerank` | question + recorded passages in **rerank** order | implemented                               |
-| `rag-graph`  | question + passages from a graph retrieval trace | implemented; no reviewed run yet          |
+| `rag-graph`  | question + passages from a graph retrieval trace | implemented; run adjudicated, human 0/50  |
 
 `rag` and `rag-rerank` read the same recorded trace and differ _only_ in passage
 ordering: `rag` sorts by the recorded reciprocal-rank-fusion score, while
@@ -49,15 +49,16 @@ are `VERIFIED`, so `dataset stats` reports `scorable_questions: 50`. Every answe
 fact, retrieval label, and oracle passage is derived from
 `tooling/embedding-lab/output/embeddings/chunks.jsonl` using real chunk ids and
 verbatim text. Dataset sign-off has been reconciled into the strict JSONL fields
-and documented in `data/v1/PHARMACIST_SIGNOFF_README.md`. The historical single
-review scores are preserved in
+and documented in `data/v1/PHARMACIST_SIGNOFF_README.md`. The historical
+single-review scores are preserved in
 [`runs/PROVISIONAL_BASELINES.md`](./runs/PROVISIONAL_BASELINES.md); the measured
-`evidenceGain` was **+52 percentage points** (raw 16% correct, oracle 68%
-correct). The filename is historical. Those are single-review benchmark scores,
-not a clinical recommendation. The per-run artifacts they were computed from
-were cleared when the benchmark moved to five arms, so fresh runs are required
-to reproduce the new deltas. `runs/retrieval-baseline.json` is the CI gate
-reference and is deliberately retained.
+historical `evidenceGain` was **+52 percentage points** (raw 16% correct, oracle
+68% correct). The filename is historical. Those are single-review benchmark
+scores, not a clinical recommendation. The five current runs are committed under
+`runs/` and adjudicated in [`docs/benchmark.md`](../../docs/benchmark.md); their
+human-review field is 0/50, so `arms report` prints `N/A` for human rates.
+`runs/retrieval-baseline.json` is the CI gate reference and is deliberately
+retained.
 
 ## Requirements
 
@@ -247,14 +248,16 @@ the existing strict fields. The literal signature is
 project owner confirmed that reviewer is a licensed pharmacist.
 
 The old per-run artifacts were cleared when the package moved to five arms. The
-single-review scores they produced are preserved as a historical record in
+five-arm runs are now committed under `runs/` and adjudicated in
+[`docs/benchmark.md`](../../docs/benchmark.md): raw 25/50, oracle 49/50,
+rag 36/50, rag-rerank 41/50, rag-graph 39/50. The old single-review scores are
+preserved as a historical record in
 [`runs/PROVISIONAL_BASELINES.md`](./runs/PROVISIONAL_BASELINES.md): raw 8/50
 (16%), oracle 34/50 (68%), and the old RAG arm 23/50 (46%). That RAG number was
 measured with the recorded (reranked) order, which is now the `rag-rerank` arm;
-it must not be quoted as the new fusion-order `rag` result. Response review was
-single review by the benchmark maintainer, not the pharmacist sheet and not a
-second LLM judge. Fresh runs are needed for the five-arm deltas; `benchmark arms
-report` prints `N/A` for arms that have not run.
+it must not be quoted as the new fusion-order `rag` result. The five new runs
+have 0/50 human response reviews; the C/P/I adjudication is a separate
+single-reviewer rubric, so `benchmark arms report` prints `N/A` for human rates.
 
 ## Environment
 
@@ -268,18 +271,22 @@ From the repository root:
 ## Known limitations
 
 - **Single response review.** The historical 150 responses were scored once by
-  the benchmark maintainer. The old RAG review was deterministic-assisted and
-  calibrated against the reviewed oracle arm (68% agreement on oracle). The
-  pharmacist sheet signs off the dataset, not the model answers. `dataset
-  validate` passes with zero errors; six intentional `TRAP_EXPECTS_ANSWER`
-  warnings remain because the curated evidence directly answers those rows.
-  They are documented, not suppressed.
+  the benchmark maintainer. The five current arms were adjudicated once by the
+  maintainer (250 answers) and stored in
+  [`docs/data/v1-answer-adjudication.json`](../../docs/data/v1-answer-adjudication.json);
+  the package's human-review field remains 0/50 for these runs, so `arms report`
+  prints `N/A`. The pharmacist sheet signs off the dataset, not the model
+  answers. `dataset validate` passes with zero errors; six intentional
+  `TRAP_EXPECTS_ANSWER` warnings remain because the curated evidence directly
+  answers those rows. They are documented, not suppressed.
 - **Recorded retrieval.** `rag` and `rag-rerank` do not call a live retriever at
   scoring time; they read `data/v1/retrieval-trace.jsonl` in different orders.
   Regenerate that trace with `bun run retrieval:trace:benchmark` after changing
   the index, embedding model, or retrieval configuration, then re-run the gate
   and the arms. `rag-graph` replays the committed graph trace
-  (`data/v1/retrieval-trace-graph.jsonl`); no reviewed graph run exists yet.
+  (`data/v1/retrieval-trace-graph.jsonl`); its generation run is adjudicated in
+  `docs/benchmark.md` but has no human review, so `graphGain` prints `N/A` in
+  the arms report.
 - **No LLM judge.** Correctness is deterministic signals plus human review. The
   deterministic layer is advisory and conservative by design.
 - **Provider outages are reported, never worked around.** No silent model or

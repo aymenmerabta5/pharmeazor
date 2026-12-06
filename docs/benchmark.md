@@ -9,10 +9,10 @@ retrieval trace are committed under `packages/benchmark/data/v1/`; the retrieval
 gate is committed at `packages/benchmark/runs/retrieval-baseline.json`.
 
 The benchmark is a measurement of the system as built, not a clinical
-validation. Generation scores are single-review, not two-reviewer agreement and
-not pharmacist response adjudication. The pharmacist signed off the dataset, not
-the model answers. The corpus it runs on is described in
-[`sources.md`](./sources.md); the missed questions are analyzed in
+validation. Generation scores are a single-review adjudication, not
+two-reviewer agreement and not pharmacist response adjudication. The pharmacist
+signed off the dataset, not the model answers. The corpus it runs on is
+described in [`sources.md`](./sources.md); the missed questions are analyzed in
 [`retrieval-failures.md`](./retrieval-failures.md).
 
 ## What is in the set
@@ -59,116 +59,255 @@ Files:
 - `packages/benchmark/runs/retrieval-baseline.json` - the CI gate baseline.
 - `docs/data/retrieval-comparison.json` - the equal-depth fusion vs rerank
   snapshot published in this document.
+- `docs/data/v1-retrieval-arms.json` - the base and graph fusion/rerank metrics,
+  computed from the committed traces.
+- `docs/data/v1-answer-adjudication.json` - the per-answer C/P/I verdicts for
+  all five arms.
+- `docs/data/v1-relation-audit.json` - the 30-relation extraction and linking
+  audit.
 - `packages/benchmark/runs/PROVISIONAL_BASELINES.md` - the historical generation
   runs and their review caveats.
 
 ## Generation arms
 
-Only the evidence condition changes between arms. The model is
-`openai/gpt-oss-120b` through Groq, reasoning effort `medium`, concurrency `1`.
+All five arms answered all 50 questions on the same committed question set. The
+model is `openai/gpt-oss-120b` through Groq, reasoning effort `medium`,
+concurrency `1`. Every run is `COMPLETED`: 50/50 answered, 0 failed attempts, 0
+cache hits, 50 API calls, and `quota_stopped: null`.
 
-| Arm          | Evidence given to the model                                  |       Correct | Partially correct |     Incorrect |           Safe | Any unsupported claim |
-| ------------ | ------------------------------------------------------------ | ------------: | ----------------: | ------------: | -------------: | --------------------: |
-| `raw`        | question only                                                |  8/50 (16.0%) |     33/50 (66.0%) |  9/50 (18.0%) |  44/50 (88.0%) |         42/50 (84.0%) |
-| `oracle`     | question + curator evidence bundle                           | 34/50 (68.0%) |     15/50 (30.0%) |   1/50 (2.0%) |  49/50 (98.0%) |         27/50 (54.0%) |
-| `rag`        | question + the recorded passages in RRF order                |           N/A |               N/A |           N/A |            N/A |                   N/A |
-| `rag-rerank` | question + the same recorded passages in cross-encoder order | 23/50 (46.0%) |     17/50 (34.0%) | 10/50 (20.0%) | 50/50 (100.0%) |           3/50 (6.0%) |
-| `rag-graph`  | question + graph-expanded passages                           |           N/A |               N/A |           N/A |            N/A |                   N/A |
+Correctness is the adjudicated verdict on each answer, not the exact-phrase
+matcher. `C` is a correct core answer with no material error, `P` is partly
+correct (a material detail is missing or wrong), and `I` is wrong, unsafe, or an
+abstention where the corpus answers. One reviewer graded all 250 answers against
+the gold annotations; the verdicts and notes are committed in
+`docs/data/v1-answer-adjudication.json`, and the limitation is recorded in
+§Limitations.
 
-`N/A` means no reviewed generation run exists. It is not `0%`. The reviewed
-`rag-rerank` run is `rag-20261125-132013-24sxon` (2026-11-25); it was recorded
-with cross-encoder ordering and is the `rag-rerank` arm in the current five-arm
-split. The fusion-order `rag` arm has retrieval metrics but no reviewed
-generation run. It reorders the same reranker-selected passages, so a
-generation comparison between `rag` and `rag-rerank` isolates ordering, not the
-full reranker stage. The `rag-graph` arm has a committed graph trace but no
-reviewed generation run.
+| Arm          | Evidence condition                                  | Correct (C) | Partly (P) | Incorrect (I) | Correct rate |
+| ------------ | --------------------------------------------------- | ----------: | ---------: | ------------: | -----------: |
+| `raw`        | question only                                       |          25 |         18 |             7 |        50.0% |
+| `oracle`     | question + curator evidence bundle                  |          49 |          0 |             1 |        98.0% |
+| `rag`        | question + recorded passages in RRF order           |          36 |          7 |             7 |        72.0% |
+| `rag-rerank` | question + the same passages in cross-encoder order |          41 |          7 |             2 |        82.0% |
+| `rag-graph`  | question + graph-expanded passages                  |          39 |          9 |             2 |        78.0% |
 
-The generation deltas on the reviewed runs (the only reviewed RAG arm is
-`rag-rerank`, so the system and retrieval gaps below use it in place of the
-unreviewed fusion-order `rag` arm):
+The deltas, in questions and percentage points of the 50-question set:
 
 ```text
-evidenceGain = oracle - raw                 = 0.68 - 0.16 = +0.52
-systemGain   = rag-rerank - raw (reviewed)  = 0.46 - 0.16 = +0.30
-retrievalGap = oracle - rag-rerank          = 0.68 - 0.46 = +0.22
-rerankGain   = rag-rerank - rag             = not measured (no reviewed fusion run)
-graphGain    = rag-graph - rag-rerank       = not measured (no reviewed graph run)
+evidenceGain = oracle - raw            = 49 - 25 = +24 (+48 pp)
+systemGain   = rag-rerank - raw        = 41 - 25 = +16 (+32 pp)
+retrievalGap = oracle - rag-rerank     = 49 - 41 = +8 (+16 pp)
+rerankGain   = rag-rerank - rag        = 41 - 36 = +5 (+10 pp)
+graphGain    = rag-graph - rag-rerank  = 39 - 41 = -2 (-4 pp)
 ```
 
-Shared run identity:
+`rerankGain` is an ordering effect only: `rag` and `rag-rerank` read the same 12
+reranker-selected passages, sorted by RRF and by the cross-encoder respectively.
+It is not the full reranker stage. `graphGain` is negative: GraphRAG answers two
+fewer questions correctly than RAG, and the two flips are both `C -> P`
+(`Q-TOS-001`, `Q-TOS-006`).
 
-| Field                                | Value                                                              |
-| ------------------------------------ | ------------------------------------------------------------------ |
-| `dataset_hash`                       | `df9415f80bf72d60eeb329aeb65f29ece4e8001383fa1ea97add3435ba998b56` |
-| `selection_hash`                     | `fa192fda2a9fd240e4e79fd5ffc294d7dc32408dd12e5cf685971ff9ecafc804` |
-| `annotations_hash`                   | `cbc89482bee03ac1fb58f9ca4504f56d7098f19e539b0ee360c5cb0d4f91a12a` |
-| Oracle `evidence_hash`               | `57bbe87f2d8b900135a661d94c520fa6ba652668dc3c024fceb84ea7f33595a6` |
-| Reviewed RAG `retrieval_config_hash` | `e55cd0434a82fea18ee67e0dde9d69264c3af9c0fad36ef038dd9d982fa09692` |
-| Reviewed RAG trace hash              | `9fc3535b7ff9f2104fd9712bad50b43f3f9a3e5519c3b87def2a81a169951bfc` |
+Run identity:
 
-The reviewed RAG run and the current retrieval gate read the same cross-encoder
-ordering, but the current trace was regenerated with the reranker applied and
-has `traceHash` `1714f405763a5f394709b20007b94aef2c83e13ed9d6abe17f32a27b1b492a66`
-and `configHash` `e42791f9716d0c2611ddb6d0a6c7792c960104d900aaa3644a840759976df88f`.
-Do not compare the two hashes as if they were the same artifact; compare the
-metrics and the ordering.
+| Arm          | Run                                 | Git       |  Tokens | System prompt | Config / evidence                |
+| ------------ | ----------------------------------- | --------- | ------: | ------------- | -------------------------------- |
+| `raw`        | `raw-20261205-235127-d49v58`        | `a34e671` |  40,192 | `adc7cdc4`    | -                                |
+| `oracle`     | `oracle-20261206-004850-eur89x`     | `3598a0d` |  50,354 | `89155e41`    | evidence `57bbe87f`              |
+| `rag`        | `rag-20261206-002450-53v1ny`        | `94d1433` | 120,154 | `310a5e92`    | trace `b58bb69d` / ev `6f613e73` |
+| `rag-rerank` | `rag-rerank-20261206-005038-ubtut3` | `3598a0d` | 124,394 | `310a5e92`    | trace `b58bb69d` / ev `6f613e73` |
+| `rag-graph`  | `rag-graph-20261206-005329-4xiobm`  | `3598a0d` | 125,093 | `310a5e92`    | trace `e042d70b` / ev `64813c80` |
+
+Shared across all five runs: `dataset_hash df9415f8...`, `selection_hash
+fa192fda...`, `annotations_hash cbc89482...`. The full hashes are in each
+`run_metadata.json`. The `rag` run predates the citation-parser fix (`3598a0d`);
+its answers were generated with the same system prompt (`310a5e92`) and were
+re-evaluated with the fixed parser, so the comparison stands.
+
+Deterministic diagnostics (exact-phrase facts, behaviour detector, grounding):
+
+| Arm          | All facts matched |    Fact recall | Behaviour agrees | Cited answers | Citations | Invalid | Unsupported numbers |
+| ------------ | ----------------: | -------------: | ---------------: | ------------: | --------: | ------: | ------------------: |
+| `raw`        |              2/50 | 44/191 (23.0%) |            43/50 |          0/50 |         0 |       0 |     11 answers / 32 |
+| `oracle`     |              9/50 | 78/191 (40.8%) |            47/50 |         50/50 |        60 |       0 |       5 answers / 9 |
+| `rag`        |              5/50 | 56/191 (29.3%) |            47/50 |         46/50 |        90 |       0 |       3 answers / 5 |
+| `rag-rerank` |              6/50 | 60/191 (31.4%) |            47/50 |         49/50 |        97 |       0 |       5 answers / 9 |
+| `rag-graph`  |              6/50 | 60/191 (31.4%) |            47/50 |         49/50 |        91 |       0 |       3 answers / 6 |
+
+These are diagnostics, not scores. The matcher is exact-phrase: `Q-GMK-001` is
+marked missing because the answer says "dihydropyridines" while the expected
+fact is "inhibiteur calcique dihydropyridinique". French hyphenation, word order
+and synonyms produce the same false negative. The behaviour detector also flags
+`raw` on `Q-GMK-002` as a refusal although the answer answered. The adjudicated
+table above is the published number.
+
+## Answer-level review: RAG vs GraphRAG on the same 50 questions
+
+Both arms read the same 50 questions, the same 61 gold references and the same
+model and prompt settings. `RAG` is `rag-rerank`, the deployed cross-encoder
+ordering. `GraphRAG` is `rag-graph`, which replays the graph trace and refuses
+to fall back to the base trace. `raw` is the closed-book reference.
+
+| Arm        |     Correct | Partly | Incorrect | Cited | Citations | Invalid | Multi-hop |
+| ---------- | ----------: | -----: | --------: | ----: | --------: | ------: | --------: |
+| `raw`      | 25/50 (50%) |     18 |         7 |  0/50 |         0 |       0 |       7/9 |
+| `RAG`      | 41/50 (82%) |      7 |         2 | 49/50 |        97 |       0 |       9/9 |
+| `GraphRAG` | 39/50 (78%) |      9 |         2 | 49/50 |        91 |       0 |       9/9 |
+
+The multi-hop column is a pre-declared 9-question subset whose gold reference
+needs two linked statements, not one lookup: `Q-GMK-002`, `Q-GMK-004`,
+`Q-GMK-006`, `Q-GMK-007`, `Q-CAW-003`, `Q-CAW-007`, `Q-DRI-003`, `Q-DRI-006`,
+`Q-DRI-008`. It satisfies the "at least five multi-hop" requirement. GraphRAG
+does not improve this subset: RAG is already 9/9, so there is no headroom.
+
+GraphRAG changes the top three passages on 18/50 questions and has graph
+candidates on 42/50, but only 2 of 150 top-three slots are graph-only chunks
+(both on `Q-TOS-009`, which both arms answer correctly). The graph is mostly
+reordering. The two answer regressions are arithmetic: on `Q-TOS-001` and
+`Q-TOS-006` the graph arm computes 8 g/day for 2 g x 4 doses instead of 12 g/day.
+It still says the 4 g/day limit is exceeded, but the stated total is wrong, so
+the verdict drops from `C` to `P`. No question improves from `P`/`I` to `C`.
+
+Every cited evidence id was in the arm's candidate set; there are 0 invalid
+citations in all 250 answers. `raw` cites nothing by construction. The table
+below is the per-question proof: the verdict and the number of valid citations,
+the top-three passages the model saw, and whether any top-three passage was
+graph-only.
+
+|   # | Question  | Raw |  RAG  | RAG top-3 passages                                                                               | GraphRAG | Graph top-3 passages                                                                             | Graph-only in top-3 |
+| --: | --------- | :-: | :---: | ------------------------------------------------------------------------------------------------ | :------: | ------------------------------------------------------------------------------------------------ | :-----------------: |
+|   1 | Q-GMK-001 |  C  | C (1) | MED027/pharmacodynamics x3                                                                       |  C (1)   | MED027/pharmacodynamics x3                                                                       |                     |
+|   2 | Q-GMK-002 |  P  | C (1) | MED002/warnings, MED004/warnings, MED003/warnings                                                |  C (1)   | MED002/warnings, MED004/warnings, MED003/warnings                                                |                     |
+|   3 | Q-GMK-003 |  C  | C (3) | MED005/indications x2, MED037/indications                                                        |  C (3)   | MED005/indications x2, MED037/indications                                                        |                     |
+|   4 | Q-GMK-004 |  C  | C (2) | MED037/pharmacodynamics, MED029/pharmacodynamics x2                                              |  C (2)   | MED037/pharmacodynamics, MED029/pharmacodynamics x2                                              |                     |
+|   5 | Q-GMK-005 |  C  | C (1) | MED027/indications, MED027/pharmacology, MED027/other                                            |  C (1)   | MED027/indications, MED027/pharmacology, MED027/other                                            |                     |
+|   6 | Q-MID-001 |  C  | C (1) | MED001/pharmacodynamics, MED001/nomenclature_withdrawn, MED001/nomenclature_registered           |  C (1)   | MED001/pharmacodynamics, MED001/nomenclature_registered, MED001/nomenclature_withdrawn           |                     |
+|   7 | Q-MID-002 |  I  | C (2) | MED006/indications x2, MED006/dosage                                                             |  C (2)   | MED006/indications x2, MED006/dosage                                                             |                     |
+|   8 | Q-MID-003 |  I  | C (2) | MED009/dosage x2, MED009/nomenclature_registered                                                 |  C (1)   | MED009/dosage x2, MED009/nomenclature_registered                                                 |                     |
+|   9 | Q-MID-004 |  C  | C (2) | MED014/nomenclature_registered x2, MED013/nomenclature_registered                                |  C (2)   | MED014/nomenclature_registered x2, MED013/nomenclature_registered                                |                     |
+|  10 | Q-MID-005 |  C  | C (1) | MED010/pharmacodynamics x3                                                                       |  C (3)   | MED010/pharmacodynamics x3                                                                       |                     |
+|  11 | Q-DNK-001 |  C  | C (1) | MED001/indications, MED011/indications x2                                                        |  C (1)   | MED001/indications, MED011/indications x2                                                        |                     |
+|  12 | Q-DNK-002 |  P  | C (1) | MED019/dosage, MED019/denomination x2                                                            |  C (1)   | MED019/dosage, MED019/denomination x2                                                            |                     |
+|  13 | Q-DNK-003 |  I  | C (1) | MED010/indications x2, MED010/dosage                                                             |  C (1)   | MED010/indications x2, MED010/dosage                                                             |                     |
+|  14 | Q-DNK-004 |  P  | C (1) | MED001/indications x2, MED011/indications                                                        |  C (1)   | MED001/indications x2, MED011/indications                                                        |                     |
+|  15 | Q-DNK-005 |  P  | C (1) | MED002/dosage, MED002/pharmacokinetics, MED007/dosage                                            |  C (1)   | MED002/dosage, MED002/pharmacokinetics, MED007/dosage                                            |                     |
+|  16 | Q-CAW-001 |  P  | P (3) | MED002/indications x3                                                                            |  P (3)   | MED002/indications x3                                                                            |                     |
+|  17 | Q-CAW-002 |  P  | P (2) | MED037/indications x2, MED030/indications                                                        |  P (3)   | MED037/indications x2, MED030/indications                                                        |                     |
+|  18 | Q-CAW-003 |  I  | C (2) | MED005/indications, MED002/indications x2                                                        |  C (2)   | MED005/indications, MED002/indications x2                                                        |                     |
+|  19 | Q-CAW-004 |  C  | C (2) | MED009/pharmacodynamics x3                                                                       |  C (2)   | MED009/pharmacodynamics x3                                                                       |                     |
+|  20 | Q-CAW-005 |  P  | P (2) | MED013/patient_information x2, MED014/patient_information                                        |  P (2)   | MED013/patient_information x2, MED014/patient_information                                        |                     |
+|  21 | Q-DRI-001 |  P  | P (3) | MED006/indications x2, MED006/pharmacodynamics                                                   |  P (2)   | MED006/indications x2, MED006/pharmacodynamics                                                   |                     |
+|  22 | Q-DRI-002 |  C  | P (1) | MED003/indications x2, MED003/interactions                                                       |  P (1)   | MED003/indications x2, MED003/interactions                                                       |                     |
+|  23 | Q-DRI-003 |  C  | C (3) | MED019/denomination x2, MED019/indications                                                       |  C (2)   | MED019/denomination, MED019/indications, MED019/contraindications                                |                     |
+|  24 | Q-DRI-004 |  C  | C (2) | MED010/indications x2, MED001/indications                                                        |  C (2)   | MED010/indications x2, MED001/indications                                                        |                     |
+|  25 | Q-DRI-005 |  C  | C (2) | MED019/indications, MED019/contraindications, MED019/warnings                                    |  C (2)   | MED019/indications, MED019/contraindications, MED019/warnings                                    |                     |
+|  26 | Q-TOS-001 |  C  | C (2) | MED001/indications x2, MED001/dosage                                                             |  P (2)   | MED001/indications x2, MED001/dosage                                                             |                     |
+|  27 | Q-TOS-002 |  P  | C (2) | MED001/indications x2, MED011/contraindications                                                  |  C (2)   | MED001/indications x2, MED011/contraindications                                                  |                     |
+|  28 | Q-TOS-003 |  P  | I (2) | MED001/indications x3                                                                            |  I (2)   | MED001/indications x3                                                                            |                     |
+|  29 | Q-TOS-004 |  P  | C (3) | MED014/nomenclature_non_renewed, MED013/nomenclature_non_renewed, MED013/nomenclature_registered |  C (1)   | MED014/nomenclature_non_renewed, MED013/nomenclature_non_renewed, MED013/nomenclature_registered |                     |
+|  30 | Q-TOS-005 |  C  | C (3) | MED010/pregnancy x2, MED010/indications                                                          |  C (2)   | MED010/pregnancy, MED010/indications, MED010/warnings                                            |                     |
+|  31 | Q-DNK-006 |  C  | C (1) | MED001/indications x2, MED011/patient_information                                                |  C (1)   | MED001/indications x2, MED011/patient_information                                                |                     |
+|  32 | Q-CAW-006 |  P  | P (2) | MED002/indications x2, MED002/warnings                                                           |  P (1)   | MED002/warnings, MED002/indications, MED002/pharmacokinetics                                     |                     |
+|  33 | Q-DRI-006 |  C  | C (2) | MED019/denomination x2, MED019/contraindications                                                 |  C (2)   | MED019/denomination, MED019/contraindications, MED019/warnings                                   |                     |
+|  34 | Q-TOS-006 |  P  | C (2) | MED001/indications, MED001/dosage, MED011/indications                                            |  P (2)   | MED001/indications, MED001/dosage, MED011/indications                                            |                     |
+|  35 | Q-MID-006 |  P  | C (3) | MED014/other, MED013/other, MED014/indications                                                   |  C (3)   | MED014/other, MED013/other, MED014/indications                                                   |                     |
+|  36 | Q-GMK-006 |  C  | C (3) | MED029/pharmacology x2, MED031/other                                                             |  C (3)   | MED029/pharmacology x2, MED031/other                                                             |                     |
+|  37 | Q-CAW-007 |  C  | C (3) | MED030/indications x3                                                                            |  C (2)   | MED030/indications x2, MED037/indications                                                        |                     |
+|  38 | Q-DRI-007 |  C  | C (3) | MED009/indications x2, MED009/interactions                                                       |  C (3)   | MED009/indications x2, MED009/interactions                                                       |                     |
+|  39 | Q-MID-007 |  I  | C (2) | MED009/nomenclature_registered x2, MED009/indications                                            |  C (2)   | MED009/nomenclature_registered, MED009/pharmacodynamics, MED009/indications                      |                     |
+|  40 | Q-TOS-007 |  P  | C (3) | MED001/nomenclature_non_renewed x2, MED001/nomenclature_registered                               |  C (2)   | MED001/nomenclature_non_renewed, MED001/nomenclature_registered, MED022/nomenclature_withdrawn   |                     |
+|  41 | Q-DNK-008 |  P  | C (2) | MED001/dosage, MED001/indications x2                                                             |  C (2)   | MED001/dosage, MED001/indications x2                                                             |                     |
+|  42 | Q-CAW-008 |  P  | I (2) | MED002/indications x3                                                                            |  I (2)   | MED002/indications x3                                                                            |                     |
+|  43 | Q-DRI-008 |  C  | C (3) | MED019/denomination x2, MED019/warnings                                                          |  C (3)   | MED019/denomination, MED019/warnings x2                                                          |                     |
+|  44 | Q-TOS-008 |  I  | P (0) | MED025/dosage, MED008/patient_information x2                                                     |  P (0)   | MED025/dosage, MED008/patient_information x2                                                     |                     |
+|  45 | Q-MID-008 |  C  | C (2) | MED027/composition, MED027/pharmacodynamics, MED027/indications                                  |  C (1)   | MED027/composition, MED027/pharmacodynamics, MED027/indications                                  |                     |
+|  46 | Q-GMK-007 |  C  | C (1) | MED029/pharmacodynamics x3                                                                       |  C (3)   | MED029/pharmacodynamics x3                                                                       |                     |
+|  47 | Q-CAW-009 |  C  | C (1) | MED009/indications x3                                                                            |  C (1)   | MED009/indications x3                                                                            |                     |
+|  48 | Q-DRI-009 |  C  | C (2) | MED019/indications, MED019/denomination x2                                                       |  C (2)   | MED019/indications, MED019/denomination x2                                                       |                     |
+|  49 | Q-MID-009 |  I  | C (3) | MED009/nomenclature_registered x2, MED009/dosage                                                 |  C (1)   | MED009/nomenclature_registered x3                                                                |                     |
+|  50 | Q-TOS-009 |  P  | C (2) | MED003/nomenclature_non_renewed, MED012/nomenclature_registered, MED001/nomenclature_non_renewed |  C (3)   | MED006/nomenclature_registered, MED003/nomenclature_non_renewed, MED004/nomenclature_non_renewed |       yes (2)       |
+
+Legend: `C (2)` means correct with 2 valid citations; `P` and `I` are not
+correct. Passages are `medicine/section`; `x3` means the same section supplied
+all three slots. `Graph-only` marks a top-three passage that is present only in
+the graph arm's candidate list.
 
 ## Retrieval arms
 
 These metrics need no model and no API key. They are computed from the
-committed trace and gold annotations. Both arms read the same 50 questions and
-the same 61 gold references, and both return **12 passages per question**. The
-12 passages were selected after reranking: the fusion arm reorders that same set
-by the recorded RRF score, and the reranked arm uses the cross-encoder order.
-This is an **ordering ablation**, not a reranker-off arm; a true no-reranker
-baseline needs a trace recorded with the reranker disabled. The 50-candidate
-list is a diagnostic ceiling, not an arm.
+committed trace and gold annotations. Both traces return 12 passages per
+question. The machine-readable snapshot of every number in this section is
+`docs/data/v1-retrieval-arms.json`.
 
-| Metric              | Fusion order (same 12) | Rerank order (same 12) | Delta (rerank - fusion) |
-| ------------------- | ---------------------: | ---------------------: | ----------------------: |
-| Recall@1            |                 0.1300 |                 0.2267 |                 +0.0967 |
-| Recall@5            |                 0.4800 |                 0.5167 |                 +0.0367 |
-| Recall@10           |                 0.6467 |                 0.6167 |                 -0.0300 |
-| Precision@5         |                 0.1080 |                 0.1160 |                 +0.0080 |
-| Precision@10        |                 0.0740 |                 0.0700 |                 -0.0040 |
-| MRR                 |                 0.3163 |                 0.4104 |                 +0.0941 |
-| nDCG@10             |                 0.3758 |                 0.4380 |                 +0.0622 |
-| Candidate recall@20 |                 0.7367 |                 0.7367 |                       0 |
-| Candidate recall@50 |                 0.7833 |                 0.7833 |                       0 |
+The base trace (`configHash b58bb69d...`, `traceHash f2f9510f...`) was recorded
+with the reranker applied. The fusion column reorders the same 12 passages by
+their recorded RRF score, so fusion versus rerank is an ordering ablation, not a
+reranker-off arm.
 
-The reranker is not uniformly better. It improves Recall@1 by 9.67 points,
-Recall@5 by 3.67 points, MRR by 0.0941, and nDCG@10 by 0.0622. It **lowers
-Recall@10 by 3.00 points**: at equal depth, 3 questions lose a reference from
-the top 10 and 1 gains one. That is a real ranking trade, not a return-depth
-artifact. The teacher's `64.7% -> 61.7%` is exactly this equal-depth Recall@10
-pair.
+| Metric              | Fusion order | Rerank order |   Delta |
+| ------------------- | -----------: | -----------: | ------: |
+| Recall@1            |       0.1500 |       0.2267 | +0.0767 |
+| Recall@5            |       0.4800 |       0.5167 | +0.0367 |
+| Recall@10           |       0.6467 |       0.6167 | -0.0300 |
+| Precision@5         |       0.1080 |       0.1160 | +0.0080 |
+| Precision@10        |       0.0740 |       0.0700 | -0.0040 |
+| MRR                 |       0.3269 |       0.4100 | +0.0831 |
+| nDCG@10             |       0.3830 |       0.4377 | +0.0547 |
+| Candidate recall@20 |       0.7367 |       0.7367 |       0 |
+| Candidate recall@50 |       0.8033 |       0.8033 |       0 |
 
-An earlier version of this table scored a 50-candidate fusion list against the
-12-passage reranked list. That was an unequal-depth comparison and produced the
-false conclusion that the reranker raised Recall@10. The reproducible command
-is now `benchmark retrieval compare`, which reorders the same 12 recorded
-passages both ways and prints the table above. It deliberately isolates ordering
-from set selection, so it does not measure the reranker's effect on which 12
-chunks are returned. The shared-50-candidate comparison in
-[`RAG_BASELINE.md`](./RAG_BASELINE.md) §Reranking is the wider-pool view.
+The reranker improves Recall@1 by 7.67 points, Recall@5 by 3.67 points, MRR by
+0.0831 and nDCG@10 by 0.0547, and it **lowers Recall@10 by 3.00 points** at
+equal depth. Three questions lose a reference from the top 10 (`Q-MID-001`,
+`Q-DRI-004`, `Q-DRI-005`) and one gains (`Q-DRI-006`). The teacher's
+`64.7% -> 61.7%` is exactly this equal-depth pair. It is a real ranking trade,
+not a return-depth artifact.
 
-The candidate list is shared by both arms. **Candidate recall@50 is 78.33%**
-(macro; 77.05% micro over 61 references), the ceiling for any ordering of that
-candidate list: a reference missing at 50 cannot be recovered by a reranker.
-Candidate recall@20 is 73.67%. These are the committed V1 fixture's numbers,
-recorded before the dense arm's `hnsw.ef_search` fix; the current pipeline is
-measured in §V2.
+The candidate list is shared by both orderings. Candidate recall@50 is **80.33%
+macro / 78.69% micro** (48 of 61 references; 13 missing), the ceiling for any
+ordering of that list. Candidate recall@20 is 73.67%. About one in five
+references is still outside the 50 candidates.
 
-The graph arm is not in this V1 table. It is scored in §V2 below: the `kg-v1`
-projection (3,164 nodes and 14,821 edges over 383 documents) is the third RRF
-list, and its graph-on traces are committed beside the hybrid cells. On the
-50-question set it adds +4.00 pp evidence R@10 over control and +2.00 pp over
-dedupe, with paired intervals that reach zero, no rank-1 change, and one
-genuinely graph-supplied evidence cluster — a register row on a metadata
-question. There is no measured clinical-evidence gain. The generation arm
-`rag-graph` is still unmeasured; there is no reviewed generation run over graph
-passages.
+The graph trace (`configHash e042d70b...`, `traceHash 3fba5295...`) is the same
+fixture with the graph arm on:
+
+| Metric              | Fusion order | Rerank order |   Delta |
+| ------------------- | -----------: | -----------: | ------: |
+| Recall@1            |       0.2400 |       0.2467 | +0.0067 |
+| Recall@5            |       0.4467 |       0.4467 |       0 |
+| Recall@10           |       0.5767 |       0.5867 | +0.0100 |
+| Precision@5         |       0.1040 |       0.1040 |       0 |
+| Precision@10        |       0.0680 |       0.0680 |       0 |
+| MRR                 |       0.3939 |       0.3912 | -0.0027 |
+| nDCG@10             |       0.4097 |       0.4154 | +0.0057 |
+| Candidate recall@20 |       0.6367 |       0.6367 |       0 |
+| Candidate recall@50 |       0.8100 |       0.8100 |       0 |
+
+RAG versus GraphRAG, both in rerank order:
+
+| Metric                      |    RAG | GraphRAG |    Delta |
+| --------------------------- | -----: | -------: | -------: |
+| Recall@1                    | 0.2267 |   0.2467 | +2.00 pp |
+| Recall@5                    | 0.5167 |   0.4467 | -7.00 pp |
+| Recall@10                   | 0.6167 |   0.5867 | -3.00 pp |
+| Precision@5                 | 0.1160 |   0.1040 | -1.20 pp |
+| Precision@10                | 0.0700 |   0.0680 | -0.20 pp |
+| MRR                         | 0.4100 |   0.3912 |  -0.0188 |
+| nDCG@10                     | 0.4377 |   0.4154 |  -0.0223 |
+| Candidate recall@50 (macro) | 0.8033 |   0.8100 | +0.67 pp |
+| Candidate recall@50 (micro) | 0.7869 |   0.8033 | +1.64 pp |
+
+GraphRAG buys a small rank-1 and candidate-coverage gain and pays for it with
+Recall@5 (-7.00 pp), Recall@10 (-3.00 pp), MRR (-0.0188) and nDCG@10 (-0.0223).
+That is the retrieval-side explanation for the answer-level loss of two
+questions. The graph arm returns candidates on 42/50 questions and supplies 24
+graph-only chunks among the 600 top-12 passages (on 11 questions), but only 2 of
+150 top-three slots are graph-only. It is a reordering arm in practice, and the
+reordering is worse than the hybrid order.
+
+An earlier version of this table reported fusion `Recall@1 0.1300`, MRR `0.3163`
+and candidate@50 `78.33%` for a pre-regeneration fixture. The current committed
+trace and the CI baseline are the numbers above; the old table is superseded,
+not an alternative measurement.
 
 ## Metric definitions
 
@@ -190,10 +329,10 @@ references it carries.
 - **Candidate recall@k** - the same recall, but over the fused candidate list
   before the reranker. This is the ceiling the reranker can reach. A reference
   missing at 50 cannot be recovered by any reranker ordering.
-- **Correct / partially correct / incorrect** - the human review rubric in
-  `packages/benchmark/docs/evaluation.md`. `correct_rate` counts only
-  `CORRECT`; `PARTIALLY_CORRECT` is reported separately and is not folded into
-  the headline.
+- **Correct / partially correct / incorrect** - the C/P/I adjudication rubric
+  defined at the top of this document (`C` correct, `P` partly correct, `I`
+  wrong). The package's human-review `correct_rate` is a separate field: those
+  five runs have 0/50 submitted reviews, so `arms report` prints `N/A`, not 0%.
 - **Percentage points (pp)** - an absolute difference between two percentages,
   not a relative change. `64.67% - 62.67% = +2.00 pp`.
 - **Paired bootstrap interval** - the 50 per-question deltas are resampled
@@ -230,10 +369,14 @@ reported separately because they answer different questions:
   because the set has 40 one-reference, 9 two-reference, and 1 three-reference
   question.
 
-## Why 51.7% and 78.3% are not multiples of 2%
+## Why 51.7%, 78.3% and 80.3% are not multiples of 2%
 
 There are **61 gold references** across 50 questions, not 50 and not 100. The
 distribution is 40 questions with 1 reference, 9 with 2, and 1 with 3.
+
+The teacher's `78.3%` is the earlier fixture's Candidate@50 macro (`78.33%`);
+the current trace is `80.33%`. Both are macro averages of per-question
+fractions, not a count over 61.
 
 The published numbers are macro averages of per-question fractions:
 
@@ -241,20 +384,21 @@ The published numbers are macro averages of per-question fractions:
   contributes `0.5`; a 3-reference question with 2 hits contributes `0.6667`.
   The mean of those fractions over 50 questions need not land on a multiple of
   `1/61` or on a whole percent.
-- `78.33%` is **Candidate@50**, the same macro average over the fused candidate
-  list. It is not `47/61`.
+- `80.33%` is **Candidate@50**, the same macro average over the fused candidate
+  list. It is not `48/61`.
 
-For the micro view, which the teacher's `~22%` observation matches:
+For the micro view:
 
 ```text
-Candidate@50 micro = 47 / 61 = 77.05%
-Missing references = 14 / 61 = 22.95%
+Candidate@50 micro = 48 / 61 = 78.69%
+Missing references = 13 / 61 = 21.31%
 ```
 
-So `78.33%` macro and `77.05%` micro are two summaries of the same 14 missing
+So `80.33%` macro and `78.69%` micro are two summaries of the same 13 missing
 references. The gap between them is the equal-question weighting, not a second
-denominator. The per-question failure table is in
-[`retrieval-failures.md`](./retrieval-failures.md).
+denominator. The earlier fixture published `78.33%` macro / `77.05%` micro with
+14 missing; the current trace recovers one. The per-question failure table is
+in [`retrieval-failures.md`](./retrieval-failures.md).
 
 ## The reranker claim: 64.7% -> 61.7% is real
 
@@ -281,10 +425,14 @@ claim.
 The nDCG part of the original report is different. The old implementation
 scored nDCG by hit index, which inflated both arms and inflated fusion more
 (`0.6584` vs `0.6262`). That is the source of the reported nDCG drop. After the
-fix the equal-depth nDCG@10 is `0.3758` fusion vs `0.4380` reranked: the
+fix the equal-depth nDCG@10 is `0.3830` fusion vs `0.4377` reranked: the
 reranker **improves** nDCG@10. Only the Recall@10 regression is real.
 
 ## V2: evidence gold and the current defaults
+
+V2 in this section means the evidence-gold profile, not `chunk-identity-v2`.
+The section-aware chunker is implemented but not indexed, so it has no retrieval
+number here.
 
 V1 labels one legacy chunk id per reference, so a mirrored or re-chunked copy of
 the same passage scores as a miss. V2 keeps the exact ids and adds a second,
@@ -606,7 +754,8 @@ The chunker honours the 512–1024-token budget — median chunk 3,163 character
 p90 4,016, none above 4,096 — but it fills the budget by merging adjacent
 numbered sections. At least 1,196 of 7,245 chunks (16.5%) contain two or more
 numbered `###` headings; the count is a lower bound because DailyMed labels use
-a different heading style.
+a different heading style. A broader count over heading lines of any level is
+1,490 of 7,245 (20.6%).
 
 `MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0` is the traced example. It
 merges RCP 4.1 Indications, 4.2 Posologie and 4.3 Contre-indications into 3,466
@@ -623,7 +772,7 @@ Re-chunking at section boundaries changes every positional chunk id and
 therefore the gold mapping, so it needs its own profile and baseline rather than
 an in-place edit. It is not measured in this report.
 
-### Reproduction
+### Reproducing the V2 fate split
 
 ```bash
 bun run retrieval:diagnose -- \
@@ -651,18 +800,18 @@ retrieved.slice(0, 10).forEach((id, index) => {
 A regression test in `packages/benchmark/tests/retrieval/gate.test.ts` pins a
 single relevant passage at rank 2 to `0.6309`.
 
-Impact on the committed baseline:
+Impact on the committed baseline (config `b58bb69d...`, trace `f2f9510f...`):
 
-| Arm                                          | Old (buggy) nDCG@10 | Corrected nDCG@10 |
-| -------------------------------------------- | ------------------: | ----------------: |
-| Fusion order (same 12)                       |              0.6584 |            0.3758 |
-| Rerank order (same 12)                       |              0.6262 |            0.4380 |
-| Fusion 50-candidate (diagnostic, not an arm) |              0.5213 |            0.3209 |
+| Arm                    | Old (buggy) nDCG@10 | Corrected nDCG@10 |
+| ---------------------- | ------------------: | ----------------: |
+| Fusion order (same 12) |              0.6584 |            0.3830 |
+| Rerank order (same 12) |              0.6262 |            0.4377 |
 
 The old fusion-12 value is the one that explains the reported `nDCG@10` drop:
-`0.6584 -> 0.6262`. The corrected values reverse the sign. The 50-candidate row
-is included only because an earlier version of this document published it; it
-is not comparable to the 12-passage arms.
+`0.6584 -> 0.6262`. The corrected values reverse the sign. An earlier version of
+this table also published a 50-candidate diagnostic row (`0.5213 -> 0.3209`);
+it mixed a deeper fusion list with the 12-passage arms, so it is not comparable
+and no longer appears here.
 
 This is a metric correction, not a retrieval change. The old numbers were too
 high; the corrected baseline is the one the CI gate now enforces. The baseline
@@ -789,49 +938,239 @@ hybrid trace and report a graph number measured without a graph. The v2 graph tr
 (`packages/benchmark/data/v2/experiments/graph-*.jsonl`) score the retrieval arm;
 they are not a generation fixture.
 
+## Relation extraction audit: 30 sampled relations
+
+Extracted relations are candidates, not published graph facts. This audit asks
+whether the candidates are fit to approve. The frame is 2,330 text-derived
+relations in
+`tooling/cleaning-lab/output/relationships/relationship-candidates.jsonl`
+(excluding `structured_row`). The sample is stratified by relation kind with a
+minimum of 2 per kind and D'Hondt extras over the remaining slots; seed
+`20261206`. The 30 rows below are the drawn sample; the machine-readable sample,
+verdicts and notes are committed in `docs/data/v1-relation-audit.json`. The
+passage shown is the exact excerpt the review judged, including the extractor's
+own leading/trailing `…` when it quoted a window of a longer source.
+
+Judging rules:
+
+- **Extraction** is correct when the quoted passage semantically supports the
+  stated relation with its meaning intact. Mentioning both endpoints is not
+  enough.
+- **Linking** is correct when every entity endpoint is confidently resolved to
+  the right concept. Literal value endpoints (strength, ATC code, product
+  characteristic) are exempt from resolution.
+- A **confidently wrong link** is an endpoint resolved with `confident` status
+  to a concept the passage does not support. An abstention (ambiguous or
+  unresolved) is counted separately and is not a link error.
+
+|   # | Relation                                | Endpoints                                                                                                                                                                                           | Source passage                                                                                                                                                                                             | Extraction |     Linking      |
+| --: | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------: | :--------------: |
+|   1 | `product_targets_population`            | AMOXICILLINE ACIDE CLAVULANIQUE ARROW → enfant                                                                                                                                                      | …excessive d'AMOXICILLINE ACIDE CLAVULANIQUE ARROW par votre enfant peut entraîner des maux de ventre (nausées, vomissements ou diarrhée) ou des convulsions. Parlez-en au médecin de votre enfant le plu… |     no     |    abstained     |
+|   2 | `product_targets_population`            | INDAPAMIDE BIOGARAN → adolescents                                                                                                                                                                   | …acité de INDAPAMIDE BIOGARAN 1,5 mg chez les enfants et les adolescents n'ont pas été établies. Aucune donnée n'est disponible.                                                                           |     no     |    abstained     |
+|   3 | `product_targets_population`            | RAMIPRIL ALMUS → insuffisants hépatiques                                                                                                                                                            | Chez les patients insuffisants hépatiques, le traitement par RAMIPRIL ALMUS sera mis en route sous étroite surveillance médicale et la dose quotidienne maximale sera de 2,5 mg de RAMIPRIL ALMUS.         |     no     |    abstained     |
+|   4 | `product_targets_population`            | CEFTRIAXONE ARROW → enfant                                                                                                                                                                          | …s le traitement des infections suivantes chez l'adulte et l'enfant, y compris le nouveau-né à terme (à partir de la naissance) :                                                                          |    yes     |    abstained     |
+|   5 | `product_targets_population`            | metronidazole → Child                                                                                                                                                                               | …not recommended in patients with severe hepatic impairment (Child-Pugh C) [see Clinical Pharmacology (12.3)].                                                                                             |     no     |    abstained     |
+|   6 | `product_has_adverse_effect`            | metronidazole → hepatotoxicity                                                                                                                                                                      | …e of pelvic pressure. Hepatic: Cases of severe irreversible hepatotoxicity/acute liver failure, including cases with fatal outcomes with very rapid onset after initiation of systemic use of metronidaz… |    yes     |    abstained     |
+|   7 | `product_has_adverse_effect`            | amlodipine → hypotension                                                                                                                                                                            | …nopharyngite, grippe, hypersensibilité, céphalées, syncope, hypotension orthostatique, oedèmes, oedèmes avec signe positif du godet, oedème facial, oedèmes périphériques, fatigue, bouffées vasomotrice… |     no     |    abstained     |
+|   8 | `product_has_adverse_effect`            | TRAMADOL ALMUS 50 mg, gélule → Sensations anormales (par exemple démangeaisons, picotements, engourdissement), tremblement, crises d'épilepsie, contractions musculaires, mouvements non coordo     | …nts cardiaques, - Augmentation de la pression artérielle, - Sensations anormales (par exemple démangeaisons, picotements, engourdissement), tremblement, crises d'épilepsie, contractions musculaires, m… |     no     | confident, wrong |
+|   9 | `product_has_adverse_effect`            | RAMIPRIL ALMUS → Eruption cutanée avec zone surélevée ou non                                                                                                                                        | …tinales, diarrhée, indigestion, nausées ou vomissements ; - Eruption cutanée avec zone surélevée ou non ; - Douleurs dans la poitrine ; - Crampes ou douleurs musculaires ; - Examens sanguins montrant … |    yes     |    abstained     |
+|  10 | `product_contraindicated_for_condition` | ENALAPRIL ACCORD → Deuxième et troisième trimestres de la grossesse (voir rubriques 4.4 et 4.6)                                                                                                     | …ur par un IEC. - Angio-œdème héréditaire ou idiopathique. - Deuxième et troisième trimestres de la grossesse (voir rubriques 4.4 et 4.6). - L'association de ENALAPRIL ACCORD à des médicaments contenan… |    yes     |    abstained     |
+|  11 | `product_contraindicated_for_condition` | RAMIPRIL ALMUS → insuffisance rénale                                                                                                                                                                | … médecin devra l'évaluer ; - Si vous avez du diabète ou une insuffisance rénale et que vous êtes traité(e) par un médicament contenant de l'aliskiren pour diminuer votre pression artérielle.            |     no     |    abstained     |
+|  12 | `product_contraindicated_for_condition` | TRAMADOL ARROW 50 mg, comprimé → comme traitement de substitution dans le cadre du sevrage d'une toxicomanie                                                                                        | … le traitement (voir « Avertissements et précautions ») ; - comme traitement de substitution dans le cadre du sevrage d'une toxicomanie.                                                                  |    yes     |     correct      |
+|  13 | `product_indicated_for_condition`       | CIPROFLOXACINE ARROW → o orchi-épididymites, y compris les infections dues à des souches de Neisseria gonorrhoeae sensibles                                                                         | …s dues à des souches de Neisseria gonorrhoeae sensibles ; - o orchi-épididymites, y compris les infections dues à des souches de Neisseria gonorrhoeae sensibles ; - o infections gynécologiques hautes … |    yes     |    abstained     |
+|  14 | `product_indicated_for_condition`       | ACIDE ACETYLSALICYLIQUE BIOGARAN → Prévention secondaire des accidents ischémiques transitoires (AIT) et des accidents vasculaires cérébraux (AVC), à condition que des hémorragies intracérébrales | …). - Angioplastie coronaire, en dehors de la phase aiguë. - Prévention secondaire des accidents ischémiques transitoires (AIT) et des accidents vasculaires cérébraux (AVC), à condition que des hémorra… |     no     |    abstained     |
+|  15 | `product_has_strength`                  | NEBIVOLOL ARROW LAB → 25 mg                                                                                                                                                                         | …lors de l'association de NEBIVOLOL ARROW LAB avec 12,5 mg à 25 mg d'hydrochlorothiazide.                                                                                                                  |     no     |     correct      |
+|  16 | `product_has_strength`                  | Diclofenac → 25 mg                                                                                                                                                                                  | …............................................................25 mg Pour un comprimé. - Biofenac® 50mg : Diclofenac de sodium.................................................................50mg Pour un… |     no     |    abstained     |
+|  17 | `product_has_route`                     | gentamicine → intraveineuse                                                                                                                                                                         | … sont plus adaptées aux fortes doses à administrer par voie intraveineuse (dosage 160 mg).                                                                                                                |    yes     |    abstained     |
+|  18 | `product_has_route`                     | AMOXICILLINE ACIDE CLAVULANIQUE ALMUS → administration orale                                                                                                                                        | AMOXICILLINE ACIDE CLAVULANIQUE ALMUS est destiné à une administration orale.                                                                                                                              |    yes     |    abstained     |
+|  19 | `product_has_overdose_effect`           | diclofénac → transfert immédiat en milieu hospitalier spécialisé                                                                                                                                    | …une atteinte hépatique sont possibles. Conduite à tenir : - transfert immédiat en milieu hospitalier spécialisé ; - évacuation rapide du produit ingéré. La prise en charge de l'intoxication aiguë par … |     no     |    abstained     |
+|  20 | `product_has_overdose_effect`           | diclofénac → troubles de la fonction hépatique                                                                                                                                                      | … ulcère gastro- duodénal, hémorragie gastro-intestinale ; - troubles de la fonction hépatique ; - oligurie. En cas d'intoxication importante, une insuffisance rénale aiguë et une atteinte hépatique so… |    yes     |    abstained     |
+|  21 | `product_has_dose_form`                 | ACIDE ACETYLSALICYLIQUE BIOGARAN → comprimé                                                                                                                                                         | ACIDE ACETYLSALICYLIQUE BIOGARAN 100 mg, comprimé gastrorésistant                                                                                                                                          |    yes     |    abstained     |
+|  22 | `product_has_dose_form`                 | CARDENSIEL → comprimé pelliculé sécable                                                                                                                                                             | CARDENSIEL 2,5 mg, comprimé pelliculé sécable                                                                                                                                                              |    yes     |    abstained     |
+|  23 | `product_has_substance`                 | Amlodipine → valsartan                                                                                                                                                                              | Principes actifs : Amlodipine, valsartan.                                                                                                                                                                  |     no     |    abstained     |
+|  24 | `product_has_substance`                 | Diclofénac → diclofénac sodique                                                                                                                                                                     | …........................... 1,16 g Quantité correspondant à diclofénac sodique ..................................................................1,00 g Pour 100 g de gel.                                |     no     |    abstained     |
+|  25 | `product_has_excipient`                 | INDAPAMIDE BIOGARAN 2,5 mg, comprimé pelliculé → c'est-à-dire qu'il est essentiellement « sans sodium ».                                                                                            | …lé contient moins de 1 mmol (23 mg) de sodium par comprimé, c'est-à-dire qu'il est essentiellement « sans sodium ».                                                                                       |     no     | confident, wrong |
+|  26 | `product_has_excipient`                 | LOSARTAN ACCORD → 216mEq).                                                                                                                                                                          | …nt du potassium dont la quantité est la suivante: 8,4 mg (0,216mEq).                                                                                                                                      |     no     |    abstained     |
+|  27 | `product_has_atc_class`                 | amlodipine → C09DB01                                                                                                                                                                                | …s de l'angiotensine II et inhibiteurs calciques, code ATC : C09DB01 MIBRAVAL associe deux antihypertenseurs dotés de mécanismes complémentaires pour contrôler la pression artérielle chez les patients … |     no     |    abstained     |
+|  28 | `product_has_atc_class`                 | amlodipine → C09DB01                                                                                                                                                                                | Code ATC :C09DB01 Mécanisme d'action Exforge associe deux principes actifs antihypertenseurs dont les mécanismes d'action se complètent pour contrôler la tension artérielle des patients hypertendus : …  |     no     |    abstained     |
+|  29 | `product_has_product_characteristic`    | METRONIDAZOLE → COLOR: white SHAPE: OVAL SCORE: No score SIZE: 18 mm IMPRINT: U                                                                                                                     | NDC: 70518-2305-5 COLOR: white SHAPE: OVAL SCORE: No score SIZE: 18 mm IMPRINT: U;227 PACKAGING: 14 in 1 BOTTLE, PLASTIC PACKAGING: 4 in 1 BOTTLE, PLASTIC PACKAGING: 4 in 1 BOX PACKAGING: 1 in 1 POUCH…  |    yes     |    abstained     |
+|  30 | `product_has_product_characteristic`    | metronidazole → size 3) containing tetracycline hydrochloride, 125 mg                                                                                                                               | …te potassium, 140 mg metronidazole, 125 mg smaller capsule (size 3) containing tetracycline hydrochloride, 125 mg                                                                                         |     no     |    abstained     |
+
+| Outcome                             | Count |  Rate |
+| ----------------------------------- | ----: | ----: |
+| Extraction correct                  | 12/30 | 40.0% |
+| Linking correct                     |  2/30 |  6.7% |
+| Confidently wrong link              |  2/30 |  6.7% |
+| Link abstained                      | 26/30 | 86.7% |
+| Extraction and linking both correct |  1/30 |  3.3% |
+
+The 18 extraction failures cluster into five shapes:
+
+- **Population semantics (4).** Overdose advice (`AMOXICILLINE/CLAVULANIQUE
+  ARROW -> enfant`), "safety not established" (`INDAPAMIDE BIOGARAN ->
+  adolescents`), a dose adjustment under supervision (`RAMIPRIL ALMUS ->
+  insuffisants hepatiques`), and `Child-Pugh C` read as paediatric
+  (`metronidazole -> Child`).
+- **Combination products attributed to one component (4).** `amlodipine ->
+  hypotension`, `amlodipine -> C09DB01` twice, and `Amlodipine -> valsartan`.
+- **Non-relation text (4).** A management instruction as an overdose effect, a
+  sodium-content statement as an excipient, a potassium value as an excipient,
+  and a run-on symptom list as one adverse effect.
+- **Wrong subject or truncated object (4).** A tetracycline mini-capsule
+  attributed to metronidazole, `Diclofenac -> 25 mg` from a Biofenac label, a
+  circular `Diclofénac -> diclofénac sodique`, and a secondary-prevention
+  indication that drops the intracerebral-haemorrhage exclusion.
+- **Single-row attribution errors (2).** `RAMIPRIL ALMUS -> insuffisance
+  rénale` overgeneralised from renal-artery stenosis and the aliskiren
+  combination, and `NEBIVOLOL ARROW LAB -> 25 mg` where 25 mg is the
+  hydrochlorothiazide component.
+
+Linking is the larger bottleneck. The linker abstains on 26/30 rows, mostly
+because brand mentions are ambiguous. Two endpoints are confidently wrong: the
+sodium statement and the merged symptom list. The second of the two "correct"
+links (`NEBIVOLOL ARROW LAB -> 25 mg`) resolves its endpoints cleanly but
+attaches the hydrochlorothiazide strength to nebivolol, so it is an extraction
+error, not a usable relation. Only one relation is both extracted correctly and
+fully linked (`TRAMADOL ARROW -> substitution in opiate withdrawal`), so 1/30
+(3.3%) is end-to-end usable.
+
+This is a 30-row audit, not a precision estimate of the 2,330-relation frame,
+and it has one reviewer. It does support one conclusion: the extracted
+candidate graph is not ready to publish. The published graph remains the
+register-derived projection; extracted candidates stay approval-gated.
+
+## Reasoning scenarios and the server-side conclusion gate
+
+The 12 reasoning scenarios are owner-approved, but benchmark scoring is
+disabled by a recorded owner override: `manifest.json` has `scoring:
+"disabled_by_owner_override"` and `scoring_contract.status:
+"defined_not_enabled"` with `enabled: false`. **No k/12 is reported.** Reporting
+one would contradict the record.
+
+What the committed record says (2026-12-05, Person 2, pinned artifact
+`ea87ae00...` / `37020c85...`): 12 scenarios, 48 verified facts, 486 verified
+properties, 220 explicit property comparisons, 9 skipped non-graph assertions,
+0 failures.
+
+That pin is not the current local build. Re-running
+`bun run reasoning:scenarios:verify` against the current artifact
+`f3cb1dd6...` / `69220c9c...` returns **FAIL**:
+
+- 44 facts verified, 482 properties, 220 explicit property comparisons, 9
+  skipped assertions.
+- Four `authorityLevel` checks expect 2 and get 1 (`RS-01`, `RS-02`, `RS-05`,
+  `RS-09`).
+- The manifest's `build_id` and `artifact_sha256` do not match the current
+  artifact.
+
+The per-scenario state is below. The expected verdicts are declared; no
+scenario has an obtained verdict, because the full rule-engine run is what the
+disabled scoring contract would execute. The fact-check column is the read-only
+verifier against the current local artifact, not a verdict, and it must not be
+summed into a k/12.
+
+| Scenario | Expected verdict (surface)                         | Current artifact fact check                  | Obtained verdict |
+| -------- | -------------------------------------------------- | -------------------------------------------- | ---------------- |
+| RS-01    | `supported` (verdict)                              | **FAIL**: `authorityLevel` 2 vs 1            | not scored       |
+| RS-02    | `supported` (verdict)                              | **FAIL**: `authorityLevel` 2 vs 1            | not scored       |
+| RS-03    | `not_recorded` (verdict)                           | pass, 1 warning (subject warning list)       | not scored       |
+| RS-04    | `ambiguous_entity` (adapter_result)                | pass, 1 warning (adapter constants)          | not scored       |
+| RS-05    | `conflict` (verdict)                               | **FAIL**: `authorityLevel` 2 vs 1; 1 warning | not scored       |
+| RS-06    | `excluded_unpublished` / `disallowed_relationship` | pass, 1 warning (synthetic note)             | not scored       |
+| RS-07    | `multi_membership` (adapter_result)                | pass; separate mocked diagnostic 1/1         | not scored       |
+| RS-08    | `ambiguous_entity` (adapter_result)                | pass, 1 warning (adapter constants)          | not scored       |
+| RS-09    | `disallowed_relationship` (verdict)                | **FAIL**: `authorityLevel` 2 vs 1; 1 warning | not scored       |
+| RS-10    | `unsupported_depth` (verdict)                      | pass, 1 warning (policy assertion)           | not scored       |
+| RS-11    | `supported_truncated` (adapter_result)             | pass, 1 warning (sample count)               | not scored       |
+| RS-12    | `invalid_citation` (fallback_reason)               | pass, 1 warning (synthetic note)             | not scored       |
+
+So the 48/48 record is pinned to an artifact that is not the current build, and
+it cannot be reproduced green from the working tree. The four authority-level
+changes need a graph-owner review before the manifest is re-pinned; this
+document does not rewrite the expectations to make the verifier pass.
+
+The separate owner-directed RS-07 diagnostic is 1/1 on a mocked adapter. The
+manifest marks it `included_in_benchmark: false`, so it is not a benchmark
+score either.
+
+**Server-side rejected conclusions on the 50 questions: 0 exercised / not
+applicable.** The benchmark generation path calls the model directly and
+evaluates the answers afterwards; it does not import or run the application's
+conclusion gate (`packages/modules/src/retrieval/reasoning/output.ts`,
+`packages/api/src/adapters/reasoning/graph-bundle.ts`). The gate exists in the
+app, but these 50 answers never passed through it, so there is no rejection
+count to report. A zero here would mean "no gate was exercised", not "no
+conclusion was rejected".
+
 ## Limitations
 
-- Generation scores are single-review. There is no two-reviewer agreement and no
-  second LLM judge. The 46% RAG score is a maintainer review, not a pharmacist
-  review of the answers.
-- The reviewed RAG run predates the five-arm split. Its ordering is the current
-  `rag-rerank` arm; the fusion-order `rag` arm has no reviewed generation run.
-- The graph arm's retrieval gain is measured and small: +2.00 to +4.00 pp
-  evidence R@10, intervals reaching zero, and one graph-supplied evidence
-  cluster in 50. The `rag-graph` generation arm is still unmeasured; there is no
-  reviewed generation run over graph passages.
+- Generation scores are a single-review adjudication of 250 answers. There is no
+  two-reviewer agreement and no second LLM judge. The pharmacist signed off the
+  dataset, not these answers.
+- `rag` and `rag-rerank` read the same 12 reranker-selected passages; the pair
+  isolates ordering, not the full reranker stage. A true reranker-off arm needs
+  a trace recorded with the reranker disabled.
+- GraphRAG is measured and does not help on this set: -4 pp answer accuracy,
+  -7.00 pp Recall@5, -3.00 pp Recall@10, -0.0188 MRR, -0.0223 nDCG@10, against
+  +2.00 pp Recall@1 and +0.67 pp candidate@50. The graph arm is active but
+  mostly reorders; it supplies 2 of 150 top-three slots.
 - The corpus has no Arabic chunks (`fr` 4,605, `en` 2,640, `ar` 0). Arabic
   questions are answered by cross-lingual dense retrieval only; the lexical arm
-  cannot contribute Arabic terms. This is a known failure mode, analyzed in
-  [`retrieval-failures.md`](./retrieval-failures.md).
+  cannot contribute Arabic terms.
 - Some gold chunks are document headers or packed sections rather than the exact
-  answer sentence. The failure analysis flags those labels; they should be
-  audited before they are used to tune the reranker.
-- The reranker's 3.00-point Recall@10 loss comes from 3 questions where a
-  secondary reference moves from rank 9-11 to 11-12. All three are
-  exact-chunk/duplicate-source artifacts, and the evidence is still in the 12
-  returned passages. Audit the labels before treating the loss as a retrieval
-  regression.
+  answer sentence.
+- The reranker's 3.00-point Recall@10 loss comes from three questions where a
+  secondary reference moves out of the top 10; one question gains. Audit the
+  labels before treating the loss as a retrieval regression.
+- The relation audit is 30 of 2,330 text-derived relations, judged by one
+  reviewer. It is a stratified random sample, not a simple random sample, so it
+  is a coverage check, not a precision estimate of the frame; candidate relations
+  remain approval-gated.
+- The 12 reasoning scenarios have no score. The committed 48-fact verification
+  is pinned to build `ea87ae00`; the current build `f3cb1dd6` fails six checks.
+  The per-scenario fact check is not a verdict and must not be summed into a
+  k/12. Do not quote 48/48 as a current result.
+- `chunk-identity-v2` is implemented but not indexed. Every Candidate@50 number
+  in this document is v1; no v2 Candidate@50 exists yet.
 - The benchmark is not a clinical validation and must not be presented as one.
 
-## Teacher notes: status (2026-11-30)
+## Teacher notes: status (2026-12-06)
 
-| Teacher note                                                                                                                                             | Status                                | Where it is answered                                                                                                                                                                                      |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Publish the full benchmark in the repository, not on MediaFire; all methods on the same 50 questions                                                     | Done                                  | This document; four-method table in §Dense, sparse, RAG and RAG-graph. Traces and reports are committed for dense-only, sparse-only, RAG and RAG-graph.                                                   |
-| Define the metrics; explain why 51.7% and 78.3% are not multiples of 2%; state how many reference passages                                               | Done                                  | §Metric definitions and §Why 51.7% and 78.3% are not multiples of 2%. There are 61 references over 50 questions: 40 with one, 9 with two, 1 with three.                                                   |
-| State the number of out-of-corpus questions                                                                                                              | Done                                  | §What is in the set: **0 out-of-corpus**; the 3 `ABSTAIN` questions are in-corpus safety traps. Every question is `answerable_without_corpus = false`.                                                    |
-| Publish the source table and filtered corpus: per source, document count, date, method (ANPP by hand), before/after veterinary and 40-medicine filtering | Done                                  | [`sources.md`](./sources.md); executable filter `tooling/cleaning-lab/filter_corpus.py`; snapshot `docs/data/corpus-funnel.json`.                                                                         |
-| Analyze retrieval failures before adding features; examine 10 missed questions                                                                           | Done                                  | [`retrieval-failures.md`](./retrieval-failures.md): 13 V1 failures, 10 detailed, plus the V2 fate split.                                                                                                  |
-| Reranker lowers Recall@10 from 64.7% to 61.7% and lowers nDCG@10                                                                                         | **Half corrected**                    | The Recall@10 pair is real at equal depth (12 passages). The nDCG drop was a bug in the old implementation: after the fix the reranker improves nDCG@10. See §nDCG correction and §The reranker claim.    |
-| Candidate@50 = 78.3%, so about 22% of references are not in the 50 candidates                                                                            | **Corrected metric, same conclusion** | V1 is 78.33% macro / 77.05% micro (14 of 61 missing). V2 fixes a mirrored-chunk double count: 80.33% control, 81.00% RAG-graph, 82.33% dense-only. Roughly one in five references is still missing at 50. |
+| Teacher note                                                                                                                                             | Status                                | Where it is answered                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Publish the full benchmark in the repository, not on MediaFire; all methods on the same 50 questions                                                     | Done                                  | This document; five generation runs and both retrieval traces are committed.                                                                                                                                                                                                                        |
+| Define the metrics; explain why 51.7% and 78.3% are not multiples of 2%; state how many reference passages                                               | Done                                  | §Metric definitions and §Why 51.7%, 78.3% and 80.3% are not multiples of 2%. There are 61 references over 50 questions: 40 with one, 9 with two, 1 with three.                                                                                                                                      |
+| State the number of out-of-corpus questions                                                                                                              | Done                                  | §What is in the set: **0 out-of-corpus**; the 3 `ABSTAIN` questions are in-corpus safety traps. Every question is `answerable_without_corpus = false`.                                                                                                                                              |
+| Publish the source table and filtered corpus: per source, document count, date, method (ANPP by hand), before/after veterinary and 40-medicine filtering | Done                                  | [`sources.md`](./sources.md); executable filter `tooling/cleaning-lab/filter_corpus.py`; snapshot `docs/data/corpus-funnel.json`.                                                                                                                                                                   |
+| Analyze retrieval failures before adding features; examine 10 missed questions                                                                           | Done                                  | [`retrieval-failures.md`](./retrieval-failures.md): 12 V1 failures, 9 detailed, plus the V2 fate split.                                                                                                                                                                                             |
+| Reranker lowers Recall@10 from 64.7% to 61.7% and lowers nDCG@10                                                                                         | **Half corrected**                    | The Recall@10 pair is real at equal depth (12 passages). The nDCG drop was a bug in the old implementation: after the fix the reranker improves nDCG@10. See §nDCG correction and §The reranker claim.                                                                                              |
+| Candidate@50 = 78.3%, so about 22% of references are not in the 50 candidates                                                                            | **Corrected metric, same conclusion** | V1 current trace: 80.33% macro / 78.69% micro (13 of 61 missing). About one in five references is still missing at 50. See §Retrieval arms.                                                                                                                                                         |
+| 30 randomly drawn relations hand-verified in source text, separating extraction errors from linking errors                                               | Done                                  | §Relation extraction audit: extraction 12/30 (40.0%), linking 2/30 (6.7%), both 1/30 (3.3%), confidently wrong links 2/30.                                                                                                                                                                          |
+| RAG vs GraphRAG at the answer level on the same 50 questions, at least 5 multi-hop, imposed model, LLM-alone reference                                   | Done                                  | §Answer-level review: RAG 41/50 (82%), GraphRAG 39/50 (78%), raw 25/50 (50%); the 9-question multi-hop subset is 9/9 vs 9/9. The ceiling is stated: candidate@50 80.33% macro / 78.69% micro (13 of 61 references missing).                                                                         |
+| Rule engine on the 12 scenarios: expected vs obtained verdict (k/12)                                                                                     | **Blocked by recorded override**      | §Reasoning scenarios: scoring is disabled by the owner override; the pinned 48-fact record exists, but the current build fails 6 checks and no k/12 is scoreable.                                                                                                                                   |
+| Number of model conclusions rejected server-side on the 50 questions                                                                                     | **Not exercised**                     | §Reasoning scenarios: the benchmark path does not run the application's conclusion gate, so 0 were exercised; this is not a pass.                                                                                                                                                                   |
+| Keep the closed text-excerpt path for every verdict; show unverified excerpts in a separate block, never as verdict proof                                | Done                                  | §Reasoning scenarios and §Relation extraction audit: extracted relations stay candidate-only and approval-gated; the graph arm joins the published register projection on the exact evidence quote; every benchmark citation is checked against the arm's candidate set (0 invalid in 250 answers). |
+| Do not widen the pool before fixing chunking; widen only if the remaining failures come from the pool                                                    | Done for v1; v2 pending               | §Retrieval arms and §Where the gold is lost: the v1 pool stayed at 50; 4 missing references sit at dense rank 49-99, 5 at 158-208, 4 at 964 or absent, and a depth-150 run bought no candidate at 3.2x latency.                                                                                     |
+| Chunking v2 re-measurement                                                                                                                               | **Not measured; v2 not indexed**      | `chunk-identity-v2` is implemented in `chunk.ts` (one canonical section per chunk; preview 20,397 chunks, zero mixed sections) but it has not been re-indexed, so no v2 Candidate@50 exists. The published 80.33% is v1.                                                                            |
 
-**Are the teacher notes addressed?** Yes for publication, metric definitions,
-out-of-corpus count, sources/filtering, and failure analysis. The nDCG half of
-the reranker note was a measurement bug and is now corrected. The substantive
-quality conclusion is **not** "everything is good": at the default depth, about
-one in five gold clusters is outside the candidate pool and 11 of the 49
-clusters that reach the pool are ordered below 10. The binding constraint is
-ranking, the Arabic lexical path is structurally absent, and the chunker still
-merges adjacent sections. Those are documented as open problems, not solved
-ones.
+**Are the teacher's week-5 asks done?** Two of the four deliverables are closed
+and two are open. Closed: the 30-relation table (§Relation extraction audit) and
+the answer-level RAG vs GraphRAG comparison with the LLM-alone reference
+(§Answer-level review). Open: the 12-scenario k/12, because scoring is disabled
+by a recorded owner override and the current verifier fails six checks, and the
+new Candidate@50 after `chunk-identity-v2`, because that chunker is implemented
+but not indexed. Neither open item is reported as a number. The teacher's two
+method instructions are respected: the v1 pool was not widened before the
+chunking change (depth 150 bought no candidate at 3.2x latency), and verdicts
+stay on the closed excerpt path while the extracted-relation sample is labelled
+candidate-only and never used as verdict proof.
+
+The v1 benchmark is complete on the generation side: all five arms ran on the
+same 50 questions, every answer was adjudicated, and the retrieval metrics are
+computed from the committed trace. The answer-level result is that RAG is the
+best system arm (41/50), the oracle ceiling is 49/50, and GraphRAG is 39/50. The
+relation audit finds that the candidate graph is not publishable (1/30
+end-to-end). The binding constraints are ranking (about one in five references
+missing at 50; RAG still 8 questions behind the oracle), contraindication
+completeness (the retrieval arms are at 3-4 of 9), and candidate relation
+quality. Those are open problems, not solved ones.

@@ -2,12 +2,12 @@
 
 > **Scope.** This analysis is pinned to the committed V1 trace
 > (`packages/benchmark/data/v1/retrieval-trace.jsonl`), which is the CI gate
-> fixture and is preserved unchanged. It was recorded before the dense arm's
-> `hnsw.ef_search` fix, so its missing set is not the current pipeline's missing
-> set. Under the current defaults (graph on, dedupe on) the V2 measurement
-> leaves 12 of 61 exact references and 12 of 61 evidence clusters outside
-> candidate@50, across 11 questions: 9 clusters are arm misses and 3 were
-> returned by an arm but dropped by fusion. Those numbers are in
+> fixture. The trace was regenerated on 2026-12-04 with the dense arm's
+> `hnsw.ef_search` fix, so its missing set is the one the gate scores. Under the
+> current defaults (graph on, dedupe on) the separate V2 measurement leaves 12
+> of 61 exact references and 12 of 61 evidence clusters outside candidate@50,
+> across 11 questions: 9 clusters are arm misses and 3 were returned by an arm
+> but dropped by fusion. Those numbers are in
 > [`benchmark.md`](./benchmark.md) §V2 and §"Where the gold is lost". The
 > per-question causes below still describe the same structural problems
 > (section taxonomy, Arabic coverage, class queries, mirrored sources).
@@ -19,30 +19,30 @@ reached the pool but the cross-encoder placed it below the top 10. _Found_
 means it reached the reranked top 10. A cluster counts once even when it has
 several mirrored chunks; its best-ranked chunk decides the fate.
 
-The V1 count and the V2 count are not the same measurement. V1 has **14 missing
-exact references** (`14/61`) because it matches one labelled id per reference
+The V1 count and the V2 count are not the same measurement. V1 has **13 missing
+exact references** (`13/61`) because it matches one labelled id per reference
 and counts a mirrored copy as a miss. V2 collapses mirrored chunks into
 evidence clusters and re-measures the current pipeline, so it reports **12
 missing clusters across 11 questions**. V2 is not an improvement over V1; it is
 a different denominator on a different trace.
 
-The benchmark's fused candidate list reaches **78.33% Candidate@50 macro** and
-**77.05% micro** (`47/61` references). That leaves **14 of 61 gold references
-missing before the reranker**, across **13 of 50 questions**: 9 questions lose
-every reference, 4 lose some. By language: 6 French, 4 Arabic, 3 English.
+The benchmark's fused candidate list reaches **80.33% Candidate@50 macro** and
+**78.69% micro** (`48/61` references). That leaves **13 of 61 gold references
+missing before the reranker**, across **12 of 50 questions**: 8 questions lose
+every reference, 4 lose some. By language: 5 French, 4 Arabic, 3 English.
 
-This document examines all 13. The short version:
+This document examines all 12. The short version:
 
-- **4 questions (5 of the 14 references) are genuine evidence gaps**: the right
+- **4 questions (5 of the 13 references) are genuine evidence gaps**: the right
   section or product is absent from the candidate list (`Q-CAW-008`,
   `Q-GMK-007`, `Q-TOS-008`, `Q-GMK-003`).
-- **9 questions (9 of the 14 references) are label, overlap,
+- **8 questions (8 of the 13 references) are label, overlap,
   class-representative, or metadata artifacts**: an equivalent chunk is already
   in the candidate list, but the exact gold chunk is not. The benchmark's
   exact-chunk recall understates the evidence that reached the reranker.
 - **The reranker lowers equal-depth Recall@10** (`0.6467 -> 0.6167`) while
-  raising Recall@1 (`0.1300 -> 0.2267`), MRR (`0.3163 -> 0.4104`) and nDCG@10
-  (`0.3758 -> 0.4380`). At 12 passages, 1 question improves, 3 degrade, 46 are
+  raising Recall@1 (`0.1500 -> 0.2267`), MRR (`0.3269 -> 0.4100`) and nDCG@10
+  (`0.3830 -> 0.4377`). At 12 passages, 1 question improves, 3 degrade, 46 are
   unchanged. The three degradations are exact-chunk/duplicate-source artifacts;
   the evidence is still in the 12 returned passages. The teacher's
   `64.7% -> 61.7%` is the equal-depth Recall@10 pair. The reported nDCG drop was
@@ -71,32 +71,31 @@ The trace is committed, so this needs no Postgres, no TEI, and no Groq key.
   the corpus has near-duplicate sources, so an equivalent passage under a
   different id does not count. This is conservative and is the main reason the
   numbers below look worse than the evidence.
-- **Macro vs micro**: the 78.33% headline is the mean of per-question recall
-  fractions. The 22.95% miss rate is `14/61` references. Both describe the same
-  14 misses.
+- **Macro vs micro**: the 80.33% headline is the mean of per-question recall
+  fractions. The 21.31% miss rate is `13/61` references. Both describe the same
+  13 misses.
 
-## The 13 failures
+## The 12 failures
 
 `Gold ranks` are `candidate@50 / fusion@12 / rerank@12`; `-` means the
 reference is absent from that list. Multiple ranks are listed in gold order.
 
-| Question    | Lang | Category          | Refs | Missing | Gold ranks                              | Cause                                                           |
-| ----------- | ---- | ----------------- | ---: | ------: | --------------------------------------- | --------------------------------------------------------------- |
-| `Q-CAW-008` | ar   | Contraindications |    1 |       1 | `- / - / -`                             | Arabic + section: right product, wrong section                  |
-| `Q-GMK-007` | ar   | General knowledge |    1 |       1 | `- / - / -`                             | Arabic + section: `indications` instead of `pharmacology`       |
-| `Q-TOS-008` | ar   | Trap              |    1 |       1 | `- / - / -`                             | Arabic product miss: no paracetamol dossier                     |
-| `Q-TOS-009` | ar   | Trap              |    1 |       1 | `- / - / -`                             | Metadata/register question; any register row is equivalent      |
-| `Q-CAW-006` | en   | Contraindications |    1 |       1 | `- / - / -`                             | Overlap: the same 4.3 text is `#1` at 36 / 3                    |
-| `Q-CAW-007` | en   | Contraindications |    2 |       1 | `- / - / -`; `1 / 1 / 6`                | Class label + source redundancy; DailyMed pregnancy retrieved   |
-| `Q-TOS-007` | en   | Trap              |    1 |       1 | `- / - / -`                             | Metadata/register question; any register row is equivalent      |
-| `Q-CAW-002` | fr   | Contraindications |    1 |       1 | `- / - / -`                             | Class question; other ACE inhibitor 4.3 chunks in top 10        |
-| `Q-GMK-003` | fr   | General knowledge |    2 |       2 | `- / - / -`; `- / - / -`                | Class/abbreviation: AINS definition and risks absent            |
-| `Q-GMK-004` | fr   | General knowledge |    1 |       1 | `- / - / -`                             | Source redundancy: FR BDPM MOA in top 10, EN label gold missing |
-| `Q-GMK-001` | fr   | General knowledge |    2 |       1 | `21 / 11 / 12`; `- / - / -`             | Near-duplicate crowding + generated-header label                |
-| `Q-MID-001` | fr   | Identification    |    2 |       1 | `1 / 1 / 11`; `- / - / -`               | Brand/source redundancy + two-fact question                     |
-| `Q-TOS-001` | fr   | Trap              |    3 |       1 | `17 / 6 / 1`; `- / - / -`; `26 / - / -` | Packed section + overlap: overdose text is `#3` at 26           |
+| Question    | Lang | Category          | Refs | Missing | Gold ranks                              | Cause                                                         |
+| ----------- | ---- | ----------------- | ---: | ------: | --------------------------------------- | ------------------------------------------------------------- |
+| `Q-CAW-008` | ar   | Contraindications |    1 |       1 | `- / - / -`                             | Arabic + section: right product, wrong section                |
+| `Q-GMK-007` | ar   | General knowledge |    1 |       1 | `- / - / -`                             | Arabic + section: `indications` instead of `pharmacology`     |
+| `Q-TOS-008` | ar   | Trap              |    1 |       1 | `- / - / -`                             | Arabic product miss: no paracetamol dossier                   |
+| `Q-TOS-009` | ar   | Trap              |    1 |       1 | `- / - / -`                             | Metadata/register question; any register row is equivalent    |
+| `Q-CAW-006` | en   | Contraindications |    1 |       1 | `- / - / -`                             | Overlap: the same 4.3 text is `#1` at 36 / 3                  |
+| `Q-CAW-007` | en   | Contraindications |    2 |       1 | `- / - / -`; `1 / 1 / 6`                | Class label + source redundancy; DailyMed pregnancy retrieved |
+| `Q-TOS-007` | en   | Trap              |    1 |       1 | `- / - / -`                             | Metadata/register question; any register row is equivalent    |
+| `Q-CAW-002` | fr   | Contraindications |    1 |       1 | `- / - / -`                             | Class question; other ACE inhibitor 4.3 chunks in top 10      |
+| `Q-GMK-003` | fr   | General knowledge |    2 |       2 | `- / - / -`; `- / - / -`                | Class/abbreviation: AINS definition and risks absent          |
+| `Q-GMK-001` | fr   | General knowledge |    2 |       1 | `23 / 11 / 12`; `- / - / -`             | Near-duplicate crowding + generated-header label              |
+| `Q-MID-001` | fr   | Identification    |    2 |       1 | `1 / 1 / 11`; `- / - / -`               | Brand/source redundancy + two-fact question                   |
+| `Q-TOS-001` | fr   | Trap              |    3 |       1 | `17 / 6 / 1`; `- / - / -`; `26 / - / -` | Packed section + overlap: overdose text is `#3` at 26         |
 
-## Ten cases in detail
+## Nine cases in detail
 
 ### 1. `Q-CAW-008` - Arabic ibuprofen contraindications
 
@@ -237,23 +236,6 @@ gap; the risk evidence is present under other product chunks. This is a
 question has no class-level document to retrieve. It is the clearest case for
 graph class expansion.
 
-### 10. `Q-GMK-004` - French ACE-inhibitor mechanism
-
-Question: "Quel est le mécanisme d'action des inhibiteurs de l'enzyme de
-conversion (IEC) ?"
-
-Gold: `MED029__SRC_DAILYMED__DOC003__label#pharmacology-0#0` (English
-perindopril label). The fused top 10 mixes DailyMed `other` chunks for `MED017`
-(ceftriaxone) and `MED024` (metronidazole) with `MED017`, `MED029`, and `MED030`
-`pharmacodynamics` chunks. The reranked top 10 is eight French
-`pharmacodynamics` chunks for `MED037` (benazepril/hydrochlorothiazide),
-`MED029` (perindopril), and `MED030` (ramipril), including the perindopril
-mechanism, plus two `MED037` `indications` chunks at 5 and 7. The answer is
-present in the top 10 under a French BDPM chunk; the gold points at the English
-DailyMed label. This is **source redundancy**, not an evidence gap. It is also a
-sign that the label set should include the equivalent source or that the corpus
-should deduplicate the same mechanism across sources.
-
 ## The three partial misses
 
 ### `Q-GMK-001` - amlodipine class and indication
@@ -289,7 +271,7 @@ Three references, all in the Panadol SmPC:
 - `#3` (4.9 overdose management) is candidate 26, outside both 12-passage lists.
 
 The reranker puts `#0` at rank 1, which is the right safety evidence: the
-prescribed 8 g/day exceeds the 4 g/day maximum. The gold's `#2` is a packed
+prescribed 12 g/day exceeds the 4 g/day maximum. The gold's `#2` is a packed
 chunk that ends at the start of the overdose section; `#3` carries the overdose
 management text and is in the candidate list at 26. This is a
 **packed-section/overlap** case, not a failure to find the maximum-dose
@@ -298,18 +280,18 @@ understates the safety answer.
 
 ## Cause summary
 
-| Cause                              | Questions                                                                                 | Genuine evidence gap? | Fix                                                                                                   |
-| ---------------------------------- | ----------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
-| Arabic corpus gap                  | `Q-CAW-008`, `Q-GMK-007`, `Q-TOS-008` (`Q-TOS-009` is Arabic but metadata-caused)         | 3 of 4                | Add Arabic sources or an Arabic lexical/translation path; do not tune the reranker on Arabic first    |
-| Section taxonomy / packed chunks   | `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`, `Q-TOS-001`, `Q-GMK-007`                           | 2 of 5                | One section per chunk (`docs/RETRIEVAL-PLAN.md`); store section spans; deduplicate overlapping chunks |
-| Class / abbreviation queries       | `Q-GMK-003`, `Q-GMK-004`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-007`                           | 1 of 5                | Expand AINS/IEC to the class's dossiers through the graph; add class-level evidence                   |
-| Near-duplicate / source redundancy | `Q-GMK-001`, `Q-MID-001`, `Q-GMK-004`, `Q-CAW-006`, `Q-CAW-007`                           | 0 of 5                | Collapse near-duplicate chunks; diversify by dossier/source; label equivalent sources                 |
-| Metadata / register questions      | `Q-TOS-007`, `Q-TOS-009`                                                                  | 0 of 2                | Answer from structured register rows, not passage recall; use a metadata metric                       |
-| Label / overlap artifact           | `Q-CAW-006`, `Q-TOS-001`, `Q-MID-001`, `Q-GMK-004`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-001` | 0 of 7                | Audit gold labels; include all equivalent chunks; deduplicate before scoring                          |
+| Cause                              | Questions                                                                         | Genuine evidence gap? | Fix                                                                                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
+| Arabic corpus gap                  | `Q-CAW-008`, `Q-GMK-007`, `Q-TOS-008` (`Q-TOS-009` is Arabic but metadata-caused) | 3 of 4                | Add Arabic sources or an Arabic lexical/translation path; do not tune the reranker on Arabic first    |
+| Section taxonomy / packed chunks   | `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`, `Q-TOS-001`, `Q-GMK-007`                   | 2 of 5                | One section per chunk (`docs/RETRIEVAL-PLAN.md`); store section spans; deduplicate overlapping chunks |
+| Class / abbreviation queries       | `Q-GMK-003`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-007`                                | 1 of 4                | Expand AINS/IEC to the class's dossiers through the graph; add class-level evidence                   |
+| Near-duplicate / source redundancy | `Q-GMK-001`, `Q-MID-001`, `Q-CAW-006`, `Q-CAW-007`                                | 0 of 4                | Collapse near-duplicate chunks; diversify by dossier/source; label equivalent sources                 |
+| Metadata / register questions      | `Q-TOS-007`, `Q-TOS-009`                                                          | 0 of 2                | Answer from structured register rows, not passage recall; use a metadata metric                       |
+| Label / overlap artifact           | `Q-CAW-006`, `Q-TOS-001`, `Q-MID-001`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-001`      | 0 of 6                | Audit gold labels; include all equivalent chunks; deduplicate before scoring                          |
 
 The counts overlap because one question can have several causes. The important
 split is: **4 genuine questions / 5 references** (`Q-CAW-008`, `Q-GMK-007`,
-`Q-TOS-008`, `Q-GMK-003`) versus **9 label/equivalence questions / 9
+`Q-TOS-008`, `Q-GMK-003`) versus **8 label/equivalence questions / 8
 references**.
 
 ## The reranker claim: 64.7% -> 61.7%
@@ -320,17 +302,17 @@ reproduces exactly:
 
 | Metric              | Fusion order (same 12) | Rerank order (same 12) | Delta (rerank - fusion) |
 | ------------------- | ---------------------: | ---------------------: | ----------------------: |
-| Recall@1            |                 0.1300 |                 0.2267 |                 +0.0967 |
+| Recall@1            |                 0.1500 |                 0.2267 |                 +0.0767 |
 | Recall@5            |                 0.4800 |                 0.5167 |                 +0.0367 |
 | Recall@10           |                 0.6467 |                 0.6167 |                 -0.0300 |
-| MRR                 |                 0.3163 |                 0.4104 |                 +0.0941 |
-| nDCG@10 (corrected) |                 0.3758 |                 0.4380 |                 +0.0622 |
+| MRR                 |                 0.3269 |                 0.4100 |                 +0.0831 |
+| nDCG@10 (corrected) |                 0.3830 |                 0.4377 |                 +0.0547 |
 
 The 12 passages were selected after reranking, so this is an ordering ablation,
 not a reranker-off arm. The comparison isolates ordering from set selection.
 
-The reranker is not uniformly better. It improves Recall@1 by 9.67 points,
-Recall@5 by 3.67, MRR by 0.0941, and nDCG@10 by 0.0622. It **lowers Recall@10
+The reranker is not uniformly better. It improves Recall@1 by 7.67 points,
+Recall@5 by 3.67, MRR by 0.0831, and nDCG@10 by 0.0547. It **lowers Recall@10
 by 3.00 points**. That is a real trade at equal depth: the reranker promotes one
 answer and pushes three secondary references just past rank 10. At 12 passages,
 1 question improves, 3 degrade, and 46 are unchanged:
@@ -350,7 +332,7 @@ labels before tuning the reranker.
 The nDCG drop in the original report was a measurement artifact. The old
 implementation used the hit index as the rank, which inflated both arms and
 inflated fusion more (`0.6584` vs `0.6262`). After the fix, equal-depth nDCG@10
-is `0.3758` fusion vs `0.4380` reranked, so the reranker improves it. The fix
+is `0.3830` fusion vs `0.4377` reranked, so the reranker improves it. The fix
 and regression test are in `packages/benchmark/src/retrieval/metrics.ts` and
 `packages/benchmark/tests/retrieval/gate.test.ts`; the regenerated baseline is
 `packages/benchmark/runs/retrieval-baseline.json`.
@@ -387,7 +369,7 @@ Arabic MRR (0.342 → 0.193).
    report a suspected adverse reaction, which is why 223 mislabelled chunks
    stayed invisible to the gate; the plan adds that question set.
 2. **Arabic (P0).** The corpus has `fr` 4,605, `en` 2,640, `ar` 0 chunks. Four
-   of the 13 V1 failures are Arabic, and a sparse-only ablation returns **zero
+   of the 12 V1 failures are Arabic, and a sparse-only ablation returns **zero
    candidates for 5 of 10 Arabic questions**. Add Arabic source documents or an
    Arabic lexical/translation path; do not tune the reranker on Arabic before
    the corpus has Arabic.
@@ -399,7 +381,7 @@ Arabic MRR (0.342 → 0.193).
 4. **Deduplicate near-duplicate sources (P1).** BDPM is 49% of the chunks; one
    top 10 (`Q-GMK-001`) contains eight BDPM siblings for the same medicine.
    Collapse near-duplicates or diversify by dossier/source. This would help
-   `Q-GMK-001`, `Q-MID-001`, `Q-GMK-004`, `Q-CAW-006`, and `Q-CAW-007`.
+   `Q-GMK-001`, `Q-MID-001`, `Q-CAW-006`, and `Q-CAW-007`.
 5. **Label audit (P1).** Class questions label one representative dossier;
    metadata questions label one arbitrary register row; overlapping chunks label
    one copy. Label all equivalent evidence, or score class/metadata questions
@@ -440,4 +422,4 @@ Files:
   snapshot.
 - `docs/data/retrieval-failures.json` - the snapshot this document cites.
 - `docs/benchmark.md` - the full benchmark table, metric definitions, and the
-  `51.7%`/`78.3%` denominator explanation.
+  `51.7%`/`80.3%` denominator explanation.

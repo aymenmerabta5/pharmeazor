@@ -38,6 +38,16 @@ describe("parseCitations", () => {
       ),
     ).toEqual(["E1", "E2", "E3", "E4"]);
   });
+
+  it("accepts source lines, labelled citations and the Arabic marker", () => {
+    expect(
+      parseCitations("Une dose 【E1†L1-L3】, une source [Citation : E2], puis [إ3] et [E4]."),
+    ).toEqual(["E1", "E2", "E3", "E4"]);
+  });
+
+  it("keeps ignoring numbers that are not evidence markers", () => {
+    expect(parseCitations("La dose est de 500 mg [1] sur 2 prises.")).toEqual([]);
+  });
 });
 
 describe("computeGroundingSignals", () => {

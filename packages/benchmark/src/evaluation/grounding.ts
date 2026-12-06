@@ -19,13 +19,24 @@ import { CITATION_PATTERN } from "../prompts/oracle/v1";
  * reported as a missing citation and the validity rate becomes meaningless.
  */
 function normalizeCitationMarkers(text: string): string {
-  return text
-    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
-    .replace(/【/g, "[")
-    .replace(/】/g, "]")
-    .replace(/［/g, "[")
-    .replace(/］/g, "]")
-    .replace(/\[\s*[*_`]*\s*E\s*(\d{1,2})\s*[*_`]*\s*\]/g, "[E$1]");
+  return (
+    text
+      // Zero-width joiners, RTL/LTR marks and other format characters wrap the
+      // marker in the Arabic answers; they carry no meaning for the check.
+      .replace(/\p{Cf}/gu, "")
+      // Arabic-Indic digits appear inside a localized marker.
+      .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+      .replace(/【/g, "[")
+      .replace(/】/g, "]")
+      .replace(/［/g, "[")
+      .replace(/］/g, "]")
+      .replace(
+        // `[E1]`, `[ E1 ]`, `[**E1**]`, `[E1†L1-L3]`, `[Citation : E1]` and the
+        // Arabic marker `[إ1]` all refer to the same supplied passage.
+        /\[\s*[*_`]*(?:(?:citation|source)\s*:?\s*)?(?:E|إ)\s*(\d{1,2})(?:\s*[†:]\s*L?\d+(?:\s*-\s*L?\d+)?)?\s*[*_`]*\]/gi,
+        "[E$1]",
+      )
+  );
 }
 
 /**

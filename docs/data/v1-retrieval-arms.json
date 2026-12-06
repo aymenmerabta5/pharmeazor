@@ -1,0 +1,71 @@
+{
+  "schema_version": "v1-retrieval-arms-v1",
+  "dataset_version": "v1",
+  "questions": 50,
+  "gold_references": 61,
+  "generated_at": "2026-12-06T01:20:32.165Z",
+  "base": {
+    "configHash": "b58bb69dc446e34ed5dd8813004b9257bad13d6f98fdb41e3c7e87a20834d61d",
+    "traceHash": "f2f9510fb9e5e66ceb10fe8bfba21387ad817214ea0494d5408e0e5a80e902a7",
+    "fusion": {
+      "recall@1": 0.15,
+      "recall@5": 0.48,
+      "recall@10": 0.6466666666666666,
+      "recall@20": 0.6766666666666665,
+      "precision@5": 0.10800000000000004,
+      "precision@10": 0.07400000000000004,
+      "mrr": 0.3269300144300144,
+      "ndcg@10": 0.38299572197776527,
+      "candidate_recall@20": 0.7366666666666666,
+      "candidate_recall@50": 0.8033333333333335
+    },
+    "rerank": {
+      "recall@1": 0.22666666666666666,
+      "recall@5": 0.5166666666666667,
+      "recall@10": 0.6166666666666667,
+      "recall@20": 0.6766666666666665,
+      "precision@5": 0.11600000000000005,
+      "precision@10": 0.07000000000000003,
+      "mrr": 0.41001731601731606,
+      "ndcg@10": 0.4376675215813809,
+      "candidate_recall@20": 0.7366666666666666,
+      "candidate_recall@50": 0.8033333333333335
+    },
+    "candidate_micro": {
+      "recall@20": 0.6885245901639344,
+      "recall@50": 0.7868852459016393
+    }
+  },
+  "graph": {
+    "configHash": "e042d70bf384fb9af5526cbfa7452779dcca3ca140a37ed65ff7f236c1025930",
+    "traceHash": "3fba52954672c05c52e39a8524845cfad94b12cb8943a0b34483cae1d53b8e70",
+    "fusion": {
+      "recall@1": 0.24,
+      "recall@5": 0.4466666666666667,
+      "recall@10": 0.5766666666666667,
+      "recall@20": 0.6466666666666666,
+      "precision@5": 0.10400000000000004,
+      "precision@10": 0.06800000000000003,
+      "mrr": 0.3939300144300145,
+      "ndcg@10": 0.4096926633944097,
+      "candidate_recall@20": 0.6366666666666666,
+      "candidate_recall@50": 0.81
+    },
+    "rerank": {
+      "recall@1": 0.24666666666666667,
+      "recall@5": 0.4466666666666667,
+      "recall@10": 0.5866666666666667,
+      "recall@20": 0.6466666666666666,
+      "precision@5": 0.10400000000000004,
+      "precision@10": 0.06800000000000003,
+      "mrr": 0.39118398268398274,
+      "ndcg@10": 0.4154236488450199,
+      "candidate_recall@20": 0.6366666666666666,
+      "candidate_recall@50": 0.81
+    },
+    "candidate_micro": {
+      "recall@20": 0.6065573770491803,
+      "recall@50": 0.8032786885245902
+    }
+  }
+}

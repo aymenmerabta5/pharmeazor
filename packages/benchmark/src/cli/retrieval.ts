@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { logger } from "../shared/logger";
 import { loadGoldAnnotationsFromFile } from "../dataset/gold-loader";
 import { compareRetrievalOrderings, type RetrievalComparison } from "../retrieval/compare";
@@ -152,7 +152,10 @@ export async function runRetrievalCompare(flags: Record<string, string>): Promis
   if (flags.write !== undefined) {
     const path =
       flags.write === "true" ? join(runsDir(), COMPARISON_NAME) : (flags.write as string);
-    await mkdir(dirname(path), { recursive: true });
+    // Bun 1.4.5 raises EEXIST for `mkdir(..., { recursive: true })` on a
+    // relative path containing `..`, even when the directory exists. Resolve
+    // first so the documented `--write ../../docs/data/...` command works.
+    await mkdir(resolve(dirname(path)), { recursive: true });
     await writeFile(path, JSON.stringify(comparison, null, 2) + "\n", "utf8");
     logger.info(`retrieval comparison written {"path":"${path}"}`);
   }
