@@ -973,6 +973,11 @@ returned three cited chunks with 6.7 s embedding, 1.3 s dense, 1.6 s lexical
 and 3.6 s graph time (30 graph candidates); the reranker remains disabled
 because `RETRIEVAL_RERANKER_URL` is unset. The first query after a server
 restart takes longer because model warm-up is not free.
+
+The CPU reranker is not viable on this host. The f16 Candle backend scored only
+8 texts in 108 s, so a 50-candidate pool would take minutes. Keep
+`RETRIEVAL_RERANKER_URL` unset on a CPU-only host; the GPU compose profile is
+required for the cross-encoder.
 The downloaded snapshot in `tooling/embedding-lab/models/bge-m3` is reusable;
 it is gitignored and does not need to be downloaded again.
 

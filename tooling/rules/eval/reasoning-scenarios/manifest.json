@@ -113,7 +113,7 @@
         "lexical_search": "live",
         "dense_query_embedding": "live on local CPU TEI; 6.7-13s per query",
         "graph_timeout_ms": 10000,
-        "reranker": "disabled"
+        "reranker": "disabled; CPU f16 Candle measured 108s for 8 texts"
       }
     },
     "paths": [
