@@ -1041,73 +1041,70 @@ register-derived projection; extracted candidates stay approval-gated.
 
 ## Reasoning scenarios and the server-side conclusion gate
 
-The 12 reasoning scenarios are owner-approved, but benchmark scoring is
-disabled by a recorded owner override: `manifest.json` has `scoring:
-"disabled_by_owner_override"` and `scoring_contract.status:
-"defined_not_enabled"` with `enabled: false`. **No k/12 is reported.** Reporting
-one would contradict the record.
+Scoring is enabled as of 2026-12-07; the owner-approval precondition was removed.
+The scorer is `packages/api/src/workers/retrieval/score-reasoning-scenarios.ts`,
+run as `bun run reasoning:scenarios:score`. It executes each scenario's declared
+surface directly against the read-only graph adapters and writes only an optional
+JSON report.
 
-What the committed record says (2026-12-05, recorded by the scenario owner,
-pinned artifact `ea87ae00...` / `37020c85...`): 12 scenarios, 48 verified
-facts, 486 verified
-properties, 220 explicit property comparisons, 9 skipped non-graph assertions,
-0 failures.
+The 2026-12-07 run
+(`tooling/rules/eval/reasoning-scenarios/results/score-2026-12-07.json`,
+`2026-12-07T15:52:25.183Z`) reports:
 
-That pin is not the artifact in this checkout. A 2026-12-05 local rebuild from
-newer builder inputs (`f3cb1dd6...` / `69220c9c...`, 3,164 nodes / 14,846
-edges) returns **FAIL**:
+- **11/12 scenarios passed**, 1 failed. Scenario score `11/12 = 0.9167`.
+- **12/13 expected labels observed**. Label score `12/13 = 0.9231`.
+- RS-06 is the only failure. It yields `excluded_unpublished` but not
+  `disallowed_relationship`: the unknown `TREATS` edge is rejected by path
+  validation (`unknown-edge-type`) and by the adapter
+  (`edge_type_not_allowed`), so no verdict emitter assigns the label. RS-09
+  produces `disallowed_relationship` for the shared-provenance-hub case, so the
+  label itself is implemented; this fixture does not reach its verdict surface.
 
-- 44 facts verified, 482 properties, 220 explicit property comparisons, 9
-  skipped assertions.
-- Four `authorityLevel` checks expect 2 and get 1 (`RS-01`, `RS-02`, `RS-05`,
-  `RS-09`).
-- The manifest's `build_id` and `artifact_sha256` do not match that rebuild.
-- All three builder inputs also differ from the hashes recorded in the manifest:
-  `nomenclature_products.jsonl` is `4f4a70b2...` vs `269317d4...`, `name_map.csv`
-  is `454259e7...` vs `448922e0...`, and `sources.csv` is `2228f48d...` vs
-  `9d6e822d...`. The rebuild is therefore measuring a newer register, not the
-  same artifact the 48-fact pin verified; the drift in `authorityLevel` is
-  consistent with that change.
+This is a **provisional** result, not a baseline. It scores the local
+`6225e7e1...` / `e706aedc...` artifact (2,781 nodes / 14,438 edges, no document
+nodes), not the pinned `ea87ae00...` / `37020c85...` artifact (3,156 nodes /
+12,676 edges, 383 documents). The report records `identityMatchesPin: false` and
+`provisional: true`. Quote the result only with that artifact identity.
 
-The artifact actually present in this checkout is older still:
-`6225e7e1...` / `e706aedc...` (2,781 nodes / 14,438 edges, generated
-2026-12-03). A fresh 2026-12-06 verifier run against it returns 48 facts, 486
-properties, 220 explicit comparisons, 9 skipped assertions and 0 fact-level
-failures, but fails the two manifest-identity checks. That is a different
-result from the `f3cb1dd6` rebuild above, and it is recorded in
+Two narrower caveats from the same run:
+
+- RS-02 found a valid two-hop path in the first page of 50 paths. The page was
+  truncated because MED001 has additional products; the selected path is valid,
+  but the read did not claim completeness.
+- RS-12 rejected the out-of-bundle citation and returned
+  `fallbackReason: invalid_citation`, but the deterministic fallback kept the
+  verified bundle verdict `supported` rather than `evidence_only` or
+  `insufficient_evidence`. The invalid citation was still rejected, and the
+  scenario's declared fallback surface matched.
+
+The per-scenario result is below. "Observed" is the label the scorer read from
+the declared surface, not a fact-check result.
+
+| Scenario | Expected label (surface)                           | Observed 2026-12-07                                |
+| -------- | -------------------------------------------------- | -------------------------------------------------- |
+| RS-01    | `supported` (verdict)                              | `supported`                                        |
+| RS-02    | `supported` (verdict)                              | `supported` (truncated path page)                  |
+| RS-03    | `not_recorded` (verdict)                           | `not_recorded` (build absence, not real absence)   |
+| RS-04    | `ambiguous_entity` (adapter_result)                | `ambiguous_entity`                                 |
+| RS-05    | `conflict` (verdict)                               | `conflict` (synthetic claims over real artifact)   |
+| RS-06    | `excluded_unpublished` / `disallowed_relationship` | `excluded_unpublished` only (**FAIL**)             |
+| RS-07    | `multi_membership` (adapter_result)                | `multi_membership` (6 candidates, MED013 + MED014) |
+| RS-08    | `ambiguous_entity` (adapter_result)                | `ambiguous_entity` (2 exact candidates)            |
+| RS-09    | `disallowed_relationship` (verdict)                | `disallowed_relationship`                          |
+| RS-10    | `unsupported_depth` (verdict)                      | `unsupported_depth`                                |
+| RS-11    | `supported_truncated` (adapter_result)             | `supported_truncated` (10 of 290 paths)            |
+| RS-12    | `invalid_citation` (fallback_reason)               | `invalid_citation` (fallback kept `supported`)     |
+
+The separate 2026-12-05 pinned-artifact verification remains a graph-data check,
+not a score: 12 scenarios, 48 verified facts, 486 verified properties, 220
+explicit comparisons, 9 skipped non-graph assertions, 0 failures at the pinned
+`ea87ae00...` / `37020c85...` identity. The pinned artifact is absent from this
+checkout, and the local `6225e7...` artifact fails only the two identity
+assertions while passing all 48 facts. The `f3cb1dd6...` rebuild failed four
+`authorityLevel` checks (2 vs 1) and the identity pin; those historical
+measurements are not the current score. See
 [`reasoning-evaluation.md`](./reasoning-evaluation.md) and
-`tooling/rules/TEST-RESULTS.md` (CHK-129).
-
-The per-scenario state below is for the `f3cb1dd6` rebuild. The expected
-verdicts are declared; no scenario has an obtained verdict, because the full
-rule-engine run is what the disabled scoring contract would execute. The
-fact-check column is the read-only verifier against that rebuild, not a verdict,
-and it must not be summed into a k/12.
-
-| Scenario | Expected verdict (surface)                         | `f3cb1dd6` rebuild fact check                | Obtained verdict |
-| -------- | -------------------------------------------------- | -------------------------------------------- | ---------------- |
-| RS-01    | `supported` (verdict)                              | **FAIL**: `authorityLevel` 2 vs 1            | not scored       |
-| RS-02    | `supported` (verdict)                              | **FAIL**: `authorityLevel` 2 vs 1            | not scored       |
-| RS-03    | `not_recorded` (verdict)                           | pass, 1 warning (subject warning list)       | not scored       |
-| RS-04    | `ambiguous_entity` (adapter_result)                | pass, 1 warning (adapter constants)          | not scored       |
-| RS-05    | `conflict` (verdict)                               | **FAIL**: `authorityLevel` 2 vs 1; 1 warning | not scored       |
-| RS-06    | `excluded_unpublished` / `disallowed_relationship` | pass, 1 warning (synthetic note)             | not scored       |
-| RS-07    | `multi_membership` (adapter_result)                | pass; separate mocked diagnostic 1/1         | not scored       |
-| RS-08    | `ambiguous_entity` (adapter_result)                | pass, 1 warning (adapter constants)          | not scored       |
-| RS-09    | `disallowed_relationship` (verdict)                | **FAIL**: `authorityLevel` 2 vs 1; 1 warning | not scored       |
-| RS-10    | `unsupported_depth` (verdict)                      | pass, 1 warning (policy assertion)           | not scored       |
-| RS-11    | `supported_truncated` (adapter_result)             | pass, 1 warning (sample count)               | not scored       |
-| RS-12    | `invalid_citation` (fallback_reason)               | pass, 1 warning (synthetic note)             | not scored       |
-
-So the 48/48 record is pinned to an artifact that is neither the `f3cb1dd6`
-rebuild nor the older `6225e7` artifact in this checkout, and the recorded run
-cannot be re-executed green from this working tree without that artifact. The four authority-level changes in the
-`f3cb1dd6` rebuild need a graph-owner review before the manifest is re-pinned;
-this document does not rewrite the expectations to make the verifier pass.
-
-The separate owner-directed RS-07 diagnostic is 1/1 on a mocked adapter. The
-manifest marks it `included_in_benchmark: false`, so it is not a benchmark
-score either.
+`tooling/rules/TEST-RESULTS.md` (CHK-129, CHK-133).
 
 **Server-side rejected conclusions on the 50 questions: 0 exercised / not
 applicable.** The benchmark generation path calls the model directly and
@@ -1142,12 +1139,13 @@ conclusion was rejected".
   reviewer. It is a stratified random sample, not a simple random sample, so it
   is a coverage check, not a precision estimate of the frame; candidate relations
   remain approval-gated.
-- The 12 reasoning scenarios have no score. The committed 48-fact verification
-  is pinned to build `ea87ae00`; the later `f3cb1dd6` rebuild fails four
-  authority checks plus the identity pin, and the older `6225e7` artifact in
-  this checkout fails only the identity pin while passing all 48 facts. The
-  per-scenario fact check is not a verdict and must not be summed into a k/12.
-  Do not quote 48/48 as a current result.
+- The 12 reasoning scenarios have a provisional score of 11/12 (12/13 labels)
+  against the local `6225e7e1...` artifact. It is not a baseline: the pinned
+  `ea87ae00...` artifact is absent, and the result must be quoted with the local
+  artifact identity. The committed 48-fact verification belongs to the pinned
+  build; the later `f3cb1dd6` rebuild fails four authority checks plus the
+  identity pin, and the older `6225e7` artifact fails only the identity pin
+  while passing all 48 facts. Do not quote 48/48 as a current score.
 - `chunk-identity-v2` is implemented but not indexed. Every Candidate@50 number
   in this document is v1; no v2 Candidate@50 exists yet.
 - The benchmark is not a clinical validation and must not be presented as one.
@@ -1165,24 +1163,24 @@ conclusion was rejected".
 | Candidate@50 = 78.3%, so about 22% of references are not in the 50 candidates                                                                            | **Corrected metric, same conclusion** | V1 current trace: 80.33% macro / 78.69% micro (13 of 61 missing). About one in five references is still missing at 50. See §Retrieval arms.                                                                                                                                                         |
 | 30 randomly drawn relations hand-verified in source text, separating extraction errors from linking errors                                               | Done                                  | §Relation extraction audit: extraction 12/30 (40.0%), linking 2/30 (6.7%), both 1/30 (3.3%), confidently wrong links 2/30.                                                                                                                                                                          |
 | RAG vs GraphRAG at the answer level on the same 50 questions, at least 5 multi-hop, imposed model, LLM-alone reference                                   | Done                                  | §Answer-level review: RAG 41/50 (82%), GraphRAG 39/50 (78%), raw 25/50 (50%); the 9-question multi-hop subset is 9/9 vs 9/9. The ceiling is stated: candidate@50 80.33% macro / 78.69% micro (13 of 61 references missing).                                                                         |
-| Rule engine on the 12 scenarios: expected vs obtained verdict (k/12)                                                                                     | **Blocked by recorded override**      | §Reasoning scenarios: scoring is disabled by the owner override; the pinned 48-fact record exists, but the `f3cb1dd6` rebuild fails 6 checks and the older checkout artifact fails the identity pin, so no k/12 is scoreable.                                                                       |
+| Rule engine on the 12 scenarios: expected vs obtained verdict (k/12)                                                                                     | **Done, provisional**                 | §Reasoning scenarios: 11/12 scenarios and 12/13 labels against the local `6225e7...` artifact; RS-06 misses `disallowed_relationship`. The pinned `ea87ae...` artifact is absent, so the score is provisional and is not a baseline.                                                                |
 | Number of model conclusions rejected server-side on the 50 questions                                                                                     | **Not exercised**                     | §Reasoning scenarios: the benchmark path does not run the application's conclusion gate, so 0 were exercised; this is not a pass.                                                                                                                                                                   |
 | Keep the closed text-excerpt path for every verdict; show unverified excerpts in a separate block, never as verdict proof                                | Done                                  | §Reasoning scenarios and §Relation extraction audit: extracted relations stay candidate-only and approval-gated; the graph arm joins the published register projection on the exact evidence quote; every benchmark citation is checked against the arm's candidate set (0 invalid in 250 answers). |
 | Do not widen the pool before fixing chunking; widen only if the remaining failures come from the pool                                                    | Done for v1; v2 pending               | §Retrieval arms and §Where the gold is lost: the v1 pool stayed at 50; 4 missing references sit at dense rank 49-99, 5 at 158-208, 4 at 964 or absent, and a depth-150 run bought no candidate at 3.2x latency.                                                                                     |
 | Chunking v2 re-measurement                                                                                                                               | **Not measured; v2 not indexed**      | `chunk-identity-v2` is implemented in `chunk.ts` (one canonical section per chunk; preview 20,397 chunks, zero mixed sections) but it has not been re-indexed, so no v2 Candidate@50 exists. The published 80.33% is v1.                                                                            |
 
-**Are the teacher's week-5 asks done?** Two of the four deliverables are closed
-and two are open. Closed: the 30-relation table (§Relation extraction audit) and
-the answer-level RAG vs GraphRAG comparison with the LLM-alone reference
-(§Answer-level review). Open: the 12-scenario k/12, because scoring is disabled
-by a recorded owner override, the `f3cb1dd6` rebuild fails six checks, and the
-older checkout artifact fails the identity pin, and the new Candidate@50 after
-`chunk-identity-v2`, because that chunker is implemented
-but not indexed. Neither open item is reported as a number. The teacher's two
-method instructions are respected: the v1 pool was not widened before the
-chunking change (depth 150 bought no candidate at 3.2x latency), and verdicts
-stay on the closed excerpt path while the extracted-relation sample is labelled
-candidate-only and never used as verdict proof.
+**Are the teacher's week-5 asks done?** Three of the four deliverables are
+closed and one is open. Closed: the 30-relation table (§Relation extraction
+audit), the answer-level RAG vs GraphRAG comparison with the LLM-alone reference
+(§Answer-level review), and the 12-scenario k/12. The scenario result is 11/12
+scenarios and 12/13 labels, measured against the local `6225e7...` artifact and
+reported as provisional because the pinned `ea87ae...` artifact is absent.
+Open: the new Candidate@50 after `chunk-identity-v2`, because that chunker is
+implemented but not indexed. The teacher's two method instructions are
+respected: the v1 pool was not widened before the chunking change (depth 150
+bought no candidate at 3.2x latency), and verdicts stay on the closed excerpt
+path while the extracted-relation sample is labelled candidate-only and never
+used as verdict proof.
 
 The v1 benchmark is complete on the generation side: all five arms ran on the
 same 50 questions, every answer was adjudicated, and the retrieval metrics are

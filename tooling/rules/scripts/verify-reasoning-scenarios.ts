@@ -1155,21 +1155,6 @@ function verifyScenarioLabels(
   const registry = readLabelRegistry(checker, manifest);
   const scoring = manifest.scoring;
   const contract = isRecord(manifest.scoring_contract) ? manifest.scoring_contract : undefined;
-  const ownerOverride = isRecord(manifest.owner_approval_override)
-    ? manifest.owner_approval_override
-    : undefined;
-  const ownerOverrideScenarioIds = new Set(
-    ownerOverride && Array.isArray(ownerOverride.approved_scenarios)
-      ? ownerOverride.approved_scenarios.filter(
-          (scenarioId): scenarioId is string => typeof scenarioId === "string",
-        )
-      : [],
-  );
-  const permitsUnimplementedReview =
-    ownerOverride?.status === "approved" &&
-    ownerOverride.allow_review_of_unimplemented_labels === true &&
-    ownerOverride.scoring_enabled === false &&
-    contract?.enabled === false;
 
   if (!contract) {
     checker.fail("manifest.scoring_contract must be an object");
@@ -1181,15 +1166,37 @@ function verifyScenarioLabels(
     if (!contractStatus) {
       checker.fail("manifest.scoring_contract.status must be a non-empty string");
     }
-    if (manifest.status !== "manually_reviewed" && contract.enabled !== false) {
-      checker.fail(
-        "manifest.scoring_contract.enabled must be false while status is not manually_reviewed",
-      );
-    }
-    if (manifest.status !== "manually_reviewed" && contractStatus !== "defined_not_enabled") {
-      checker.fail(
-        `manifest.scoring_contract.status must be defined_not_enabled while status is ${stable(manifest.status)}`,
-      );
+    if (contract.enabled === true) {
+      if (manifest.status !== "manually_reviewed") {
+        checker.fail(
+          "manifest.scoring_contract.enabled requires manifest.status manually_reviewed",
+        );
+      }
+      if (contractStatus !== "enabled") {
+        checker.fail(
+          `manifest.scoring_contract.status must be enabled while scoring is enabled, got ${stable(contractStatus)}`,
+        );
+      }
+      if (typeof contract.enabled_at !== "string" || contract.enabled_at.length === 0) {
+        checker.fail("manifest.scoring_contract.enabled_at must be a non-empty date");
+      }
+      if (typeof contract.enabled_by !== "string" || contract.enabled_by.length === 0) {
+        checker.fail("manifest.scoring_contract.enabled_by must be a non-empty string");
+      }
+      if (scoring !== "enabled") {
+        checker.fail(`manifest.scoring must be enabled while scoring_contract.enabled is true`);
+      }
+    } else {
+      if (contractStatus !== "defined_not_enabled") {
+        checker.fail(
+          `manifest.scoring_contract.status must be defined_not_enabled while scoring is disabled, got ${stable(contractStatus)}`,
+        );
+      }
+      if (scoring === "enabled") {
+        checker.fail(
+          "manifest.scoring must not be enabled while scoring_contract.enabled is false",
+        );
+      }
     }
     const surfaces = isRecord(contract.surfaces) ? contract.surfaces : undefined;
     if (!surfaces) {
@@ -1254,19 +1261,12 @@ function verifyScenarioLabels(
         );
       }
       if (entry.status === "adopted_not_implemented") {
-        if (
-          scenario.reviewStatus !== "candidate" &&
-          !(permitsUnimplementedReview && ownerOverrideScenarioIds.has(scenario.scenarioId))
-        ) {
+        if (scenario.reviewStatus !== "candidate") {
           checker.fail(
             `scenario ${scenario.scenarioId}: label ${label} is adopted_not_implemented and cannot be reviewed`,
           );
         }
-        if (permitsUnimplementedReview && contract?.enabled !== false) {
-          checker.fail(
-            `scenario ${scenario.scenarioId}: owner override cannot enable scoring for an unimplemented label`,
-          );
-        } else if (scoring !== "disabled_until_manual_review" && contract?.enabled !== false) {
+        if (contract?.enabled !== false) {
           checker.fail(
             `scenario ${scenario.scenarioId}: label ${label} is adopted_not_implemented and cannot be scored`,
           );
@@ -1395,9 +1395,6 @@ function verifyManifest(
       if (scenario.reviewStatus === "reviewed" && !approvedScenarioIds.has(scenario.scenarioId)) {
         checker.fail(`reviewed scenario ${scenario.scenarioId} is absent from the owner override`);
       }
-    }
-    if (ownerOverride.scoring_enabled !== false) {
-      checker.fail("owner override must explicitly keep scoring disabled");
     }
   }
   const artifactEvidence =

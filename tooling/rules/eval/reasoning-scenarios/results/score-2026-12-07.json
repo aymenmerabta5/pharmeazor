@@ -1,0 +1,413 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-07T15:52:25.183Z",
+  "scoringEnabled": true,
+  "artifact": {
+    "path": "C:\\Users\\lahla\\Documents\\pharmeazor\\tooling\\cleaning-lab\\output\\registry-graph\\registry-graph.json",
+    "buildId": "6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd",
+    "sha256": "e706aedcb777c70166bb820256bd6afb1775b34d75c07bc8ce69623de7e19ee4",
+    "nodes": 2781,
+    "edges": 14438,
+    "generatedAt": "2026-12-03T18:54:57.663Z",
+    "provisional": true,
+    "pinnedBuildId": "ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70",
+    "pinnedSha256": "37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74",
+    "identityMatchesPin": false
+  },
+  "summary": {
+    "scenarios": 12,
+    "scored": 12,
+    "passed": 11,
+    "failed": 1,
+    "labelsExpected": 13,
+    "labelsObserved": 12,
+    "score": 0.9166666666666666,
+    "labelScore": 0.9230769230769231
+  },
+  "scenarios": [
+    {
+      "scenarioId": "RS-01",
+      "title": "Supported one-hop membership",
+      "surface": "verdict",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["supported"],
+      "observed": ["supported"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "live Neo4j path reader + evidence bundle + deterministic conclusion engine",
+      "details": {
+        "pathCount": 1,
+        "total": 1,
+        "truncated": false,
+        "pathFound": true,
+        "pathValid": true,
+        "pathDepth": 1,
+        "conclusionRule": "R-01",
+        "conclusionReason": null,
+        "claimStatuses": ["complete"],
+        "bundleTruncated": false
+      },
+      "notes": []
+    },
+    {
+      "scenarioId": "RS-02",
+      "title": "Supported two-hop composition",
+      "surface": "verdict",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["supported"],
+      "observed": ["supported"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "live Neo4j path reader + evidence bundle + deterministic conclusion engine",
+      "details": {
+        "pathCount": 50,
+        "total": null,
+        "truncated": true,
+        "pathFound": true,
+        "pathValid": true,
+        "pathDepth": 2,
+        "conclusionRule": "R-01",
+        "conclusionReason": null,
+        "claimStatuses": ["complete"],
+        "bundleTruncated": true
+      },
+      "notes": []
+    },
+    {
+      "scenarioId": "RS-03",
+      "title": "No path / not recorded",
+      "surface": "verdict",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["not_recorded"],
+      "observed": ["not_recorded"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "deterministic absence detector over the recorded artifact and build edge counts",
+      "details": {
+        "hasRouteEdges": 0,
+        "found": false,
+        "reasonCode": "edge_type_unpopulated",
+        "form": "SUPPOSITOIRE",
+        "issues": ["edge_type_unpopulated"]
+      },
+      "notes": [
+        "The route is absent from the build; the result does not assert that the product has no route in reality."
+      ]
+    },
+    {
+      "scenarioId": "RS-04",
+      "title": "Ambiguous entity",
+      "surface": "adapter_result",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["ambiguous_entity"],
+      "observed": ["ambiguous_entity"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "live Neo4j entity resolver",
+      "details": {
+        "candidateCount": 20,
+        "truncated": true,
+        "exactBasis": true,
+        "candidates": [
+          {
+            "id": "med:MED001",
+            "types": ["MedicineGroup"],
+            "matchBasis": "exact_label"
+          },
+          {
+            "id": "product:0394082f89b4a3dd62ef5c5f14aa3f55",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0502889f6983712b19dc6c1c43133039",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:06b911e8d1042f9c8c418778e8547848",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:082603afc279ea366b142551d4320563",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0929c7ad18dd5727805550af55942f7c",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:094e4f2cd5b22a26742129a7bd3d76b2",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:09a99516ec837cc37fb4a67289668b39",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0a584b4dc092cd5797c1aa357a26304b",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0b02f8998d7f0b509f9891d5dae77f4a",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0b3ee1e0c491b4e2bfdd563558c34ddb",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0b700e7f1c72197ebcadf950cbdb91cd",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0c4134a9f3a0f3a615b436416be2c351",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0d04f00693d66e8f8e6f70cc34710120",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0d387457fadf51ea987a73c45140041d",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0d5d04169e876372b3df96c0b397f793",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0de1832902b1950c04e7b38311f07c03",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0e5f3d1acf23b64585cc5f43e1ee76e5",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:0e98577064b0727336df29e98a8629ed",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          },
+          {
+            "id": "product:126bbff08c1dcaff7ff27349b7cdee99",
+            "types": ["MedicinalProduct"],
+            "matchBasis": "exact_alias"
+          }
+        ],
+        "hasMedicineGroup": true,
+        "hasSubstance": false
+      },
+      "notes": []
+    },
+    {
+      "scenarioId": "RS-05",
+      "title": "Conflicting evidence (synthetic)",
+      "surface": "verdict",
+      "dataStatus": "synthetic_fixture",
+      "expected": ["conflict"],
+      "observed": ["conflict"],
+      "missing": [],
+      "passed": true,
+      "provisional": false,
+      "method": "deterministic claim audit over the synthetic RS-05 fixture",
+      "details": {
+        "fixture": "SYN-RS-05-conflicting-registration-status",
+        "claimStatuses": ["complete", "complete"],
+        "conflicts": 1,
+        "values": ["registered", "withdrawn"],
+        "winner": null,
+        "resolution": null
+      },
+      "notes": [
+        "The claims are synthetic fixture data; the product identity and source nodes are real artifact records."
+      ]
+    },
+    {
+      "scenarioId": "RS-06",
+      "title": "Unpublished and disallowed relationship (synthetic)",
+      "surface": "verdict",
+      "dataStatus": "synthetic_fixture",
+      "expected": ["excluded_unpublished", "disallowed_relationship"],
+      "observed": ["excluded_unpublished"],
+      "missing": ["disallowed_relationship"],
+      "passed": false,
+      "provisional": false,
+      "method": "deterministic path validation plus live adapter pattern rejection",
+      "details": {
+        "fixture": "SYN-RS-06-unpublished-and-disallowed-edges",
+        "excludedUnpublishedVerdict": "excluded_unpublished",
+        "treatsVerdict": null,
+        "treatsReason": "unknown-edge-type",
+        "adapterCode": "edge_type_not_allowed",
+        "partial": true
+      },
+      "notes": [
+        "The unpublished CLASSIFIED_AS edge is a synthetic fixture path, not a published graph edge.",
+        "The engine returns an abstention for the unknown TREATS edge (unknown-edge-type); the live adapter rejects the pattern with edge_type_not_allowed. No verdict emitter produced disallowed_relationship for this fixture."
+      ]
+    },
+    {
+      "scenarioId": "RS-07",
+      "title": "Ambiguous dossier / valid multi-membership",
+      "surface": "adapter_result",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["multi_membership"],
+      "observed": ["multi_membership"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "live Neo4j entity resolver with complete dossier-membership evidence",
+      "details": {
+        "candidateCount": 6,
+        "truncated": false,
+        "productCount": 6,
+        "dossierIds": ["med:MED013", "med:MED014"],
+        "hasBothDossiers": true,
+        "membershipCount": 12
+      },
+      "notes": [
+        "The resolver matches the exact label AUGMENTIN. Brand variants such as AUGMENTIN ENFANT are separate labels; the scenario's 10-product fixture set includes them."
+      ]
+    },
+    {
+      "scenarioId": "RS-08",
+      "title": "Near-name collision",
+      "surface": "adapter_result",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["ambiguous_entity"],
+      "observed": ["ambiguous_entity"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "live Neo4j entity resolver",
+      "details": {
+        "candidateCount": 2,
+        "truncated": false,
+        "candidates": [
+          {
+            "id": "product:9526130248d7e384941a0a3bb9305b34",
+            "brand": "ACTIFED",
+            "matchBasis": "exact_label"
+          },
+          {
+            "id": "product:9dd946c406011ef80453dcbcbbedaec7",
+            "brand": "ACTIFED",
+            "matchBasis": "exact_label"
+          }
+        ],
+        "hasActifedale": false
+      },
+      "notes": []
+    },
+    {
+      "scenarioId": "RS-09",
+      "title": "Shared-hub false path",
+      "surface": "verdict",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["disallowed_relationship"],
+      "observed": ["disallowed_relationship"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "deterministic path validation over the recorded provenance hub",
+      "details": {
+        "failureCode": "edge_type_not_allowed",
+        "adapterCode": "edge_type_not_allowed",
+        "sharedSource": "source:SANTE_MSP",
+        "edgeCount": 2
+      },
+      "notes": ["The two REGISTERED_IN edges share the provenance-only source:SANTE_MSP hub."]
+    },
+    {
+      "scenarioId": "RS-10",
+      "title": "Depth policy (5 hops)",
+      "surface": "verdict",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["unsupported_depth"],
+      "observed": ["unsupported_depth"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "live Neo4j path reader depth guard",
+      "details": {
+        "requestedDepth": 5,
+        "maxDepth": 4,
+        "code": "unsupported_depth",
+        "message": "Requested reasoning depth 5 exceeds the adopted maximum of 4"
+      },
+      "notes": ["Requested reasoning depth 5 exceeds the adopted maximum of 4"]
+    },
+    {
+      "scenarioId": "RS-11",
+      "title": "Truncated result",
+      "surface": "adapter_result",
+      "dataStatus": "real_source_derived_pending_live_verification",
+      "expected": ["supported_truncated"],
+      "observed": ["supported_truncated"],
+      "missing": [],
+      "passed": true,
+      "provisional": true,
+      "method": "live Neo4j bounded path reader",
+      "details": {
+        "returned": 10,
+        "total": null,
+        "truncated": true,
+        "cursor": "med:MED001\u0000product:0929c7ad18dd5727805550af55942f7c\u0002HAS_PRODUCT\u0000med:MED001\u0000product:0929c7ad18dd5727805550af55942f7c",
+        "candidatePaths": 290
+      },
+      "notes": [
+        "The bound is 10 paths. total is null because the read is truncated; the adapter does not claim completeness."
+      ]
+    },
+    {
+      "scenarioId": "RS-12",
+      "title": "Invalid LLM citation (synthetic output)",
+      "surface": "fallback_reason",
+      "dataStatus": "synthetic_llm_output_over_real_evidence",
+      "expected": ["invalid_citation"],
+      "observed": ["invalid_citation"],
+      "missing": [],
+      "passed": true,
+      "provisional": false,
+      "method": "evidence-bundle validation + model-output citation validation + deterministic fallback",
+      "details": {
+        "fixture": "SYN-RS-12-invalid-citation",
+        "validationOk": false,
+        "failureReason": "invalid_citation",
+        "invalidCitations": ["class:N02BE01"],
+        "fallbackReason": "invalid_citation",
+        "finalVerdict": "supported",
+        "bundleBlockers": []
+      },
+      "notes": [
+        "class:N02BE01 is real, but it is not in the RS-02 evidence bundle; the citation is invalid by membership, not by existence.",
+        "The synthetic model output cites the class and is replaced by the deterministic fallback.",
+        "The fallback returns the verified bundle verdict supported rather than evidence_only or insufficient_evidence; the invalid citation was still rejected and the label matched."
+      ]
+    }
+  ],
+  "notes": [
+    "This report is a provisional score against the named artifact when identityMatchesPin is false; it is not a live-verified baseline.",
+    "The scorer is read-only: it writes only the optional JSON report and never mutates Neo4j or the artifact."
+  ]
+}

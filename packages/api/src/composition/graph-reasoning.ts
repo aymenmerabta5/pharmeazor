@@ -5,7 +5,11 @@
  * reader and optional live bundle reader without handling credentials.
  */
 import {
+  createNeo4jGraphEntityResolver,
+  createNeo4jGraphPathReader,
   createNeo4jGraphReasoningBundleReader,
+  type GraphEntityResolver,
+  type GraphPathReader,
   type GraphReasoningBundleReader,
   type GraphReasoningBuildContext,
 } from "../adapters/retrieval/graph-reasoning";
@@ -54,6 +58,25 @@ export function createGraphReasoningBundleReaderFromEnv(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): GraphReasoningBundleReader {
   return createNeo4jGraphReasoningBundleReader(neo4jClientFromEnv(env), { build });
+}
+
+/**
+ * Create the read-only resolver and path reader from the environment.
+ *
+ * Callers that only need entity resolution or path reads do not have to handle
+ * Neo4j credentials; the provider detail stays in this composition.
+ */
+export function createGraphReasoningAdaptersFromEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): {
+  readonly resolver: GraphEntityResolver;
+  readonly pathReader: GraphPathReader;
+} {
+  const client = neo4jClientFromEnv(env);
+  return {
+    resolver: createNeo4jGraphEntityResolver(client),
+    pathReader: createNeo4jGraphPathReader(client),
+  };
 }
 
 function neo4jClientFromEnv(env: Readonly<Record<string, string | undefined>>): HttpNeo4jClient {
