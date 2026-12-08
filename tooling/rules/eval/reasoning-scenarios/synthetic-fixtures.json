@@ -24,7 +24,7 @@
           "field": "registrationStatus",
           "value": "registered",
           "source_id": "SANTE_MSP",
-          "authority_level": 2,
+          "authority_level": 1,
           "row_reference": "201/03 B 007/00/24",
           "gate": {
             "publicationState": "published",

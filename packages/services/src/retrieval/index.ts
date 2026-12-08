@@ -2,6 +2,10 @@ import "server-only";
 
 export type {
   GraphRetrievalStatus,
+  InteractionEntry,
+  InteractionLookupInput,
+  InteractionPage,
+  InteractionSeverity,
   RankedCandidate,
   RegistryLookupInput,
   RegistryPage,
@@ -64,7 +68,21 @@ export {
   expandQueryTerms,
   type QueryExpansion,
 } from "./expand";
-export type { AliasMatch, AliasPort, RegistryPort } from "./ports";
+export type { AliasMatch, AliasPort, InteractionPort, RegistryPort } from "./ports";
+export {
+  INTERACTION_ABSENCE_NOTICE,
+  INTERACTION_DISCLAIMER,
+  INTERACTION_LIMITS,
+  InteractionError,
+  createInteractionService,
+  foldInteractionText,
+  isInteractionError,
+  normalizeInteractionRequest,
+  type InteractionLookupRequest,
+  type InteractionLookupResult,
+  type InteractionService,
+  type InteractionServiceDependencies,
+} from "./interactions";
 export {
   hasArabicScript,
   planQueryVariants,

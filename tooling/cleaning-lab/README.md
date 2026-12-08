@@ -194,13 +194,14 @@ the collection lab is picked up automatically. `config.yaml` only relabels the
 cleaning-specific `tier`; identity, authority and jurisdiction are never
 overridden there.
 
-| Rank | Tier                             | Sources                                    |
-| ---: | -------------------------------- | ------------------------------------------ |
-|    1 | `official_algerian_smpc`         | `ANPP_RCP`, `ANPP_SITE`                    |
-|    1 | `official_algerian_nomenclature` | `SANTE_MSP`                                |
-|    2 | `nomenclature_register`          | `PHARMNET_CATALOG`                         |
-|    3 | `foreign_institutional`          | `BDPM_FR`, `DAILYMED`, `EMA`               |
-|    4 | `algerian_professional`          | `PHARMNET` (under maintenance, superseded) |
+| Rank | Tier                             | Sources                                     |
+| ---: | -------------------------------- | ------------------------------------------- |
+|    1 | `official_algerian_smpc`         | `ANPP_RCP`, `ANPP_SITE`                     |
+|    1 | `official_algerian_nomenclature` | `SANTE_MSP`                                 |
+|    3 | `foreign_institutional`          | `BDPM_FR`, `DAILYMED`, `EMA`                |
+|    4 | `algerian_professional`          | `PHARMNET_CATALOG`, `PHARMNET` (superseded) |
+
+Rank 2 is reserved and no source uses it.
 
 Every document carries `authority_level`, `authority_tier`, `source_name` and
 `jurisdiction`. When two sources disagree later, the lower rank wins, and the

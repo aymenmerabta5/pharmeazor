@@ -339,6 +339,17 @@ in advance.
   pinned `ea87ae00...` / `37020c85...`; the result is provisional and is not a
   baseline. See CHK-133.
 
+- **2026-12-09 — Authority alignment (PARTIAL).** `config.yaml` is the
+  canonical source registry; `sources.csv` is its derived cache. Collection-lab
+  gained `check-authority` and `sync-registry [--dry-run]` (wired into `init`
+  and `verify`), and `authority.ts` now reserves level 2: official Algerian is
+  1, foreign institutional is 3, Algerian professional is 4. Scenarios reference
+  `authorityLevel` as `{"fromSource":"SANTE_MSP"}` (protocol v2) and the
+  verifier resolves it from the registry. The local artifact still records
+  `SANTE_MSP = 2`, so `reasoning:scenarios:verify` still fails the four
+  authority assertions plus the two pinned-artifact identity assertions until
+  the graph is rebuilt and re-pinned. See CHK-136 and CHK-137.
+
 ## 6. Pending work (NOT STARTED)
 
 Each item begins only on project-owner approval:

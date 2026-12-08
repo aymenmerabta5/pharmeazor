@@ -20,17 +20,17 @@ the filter, not an ATC class or a product-type column.
 
 Eight sources are registered in
 `tooling/collection-lab/data/metadata/sources.csv`; five contributed clean
-documents. Authority levels are 1 (national agency), 2 (national register), 3
-(foreign reference), 4 (professional site). The table uses the CSV registry's
-`authority_level` values. The parallel source entries in
-`tooling/collection-lab/config.yaml` currently assign different values to
-`SANTE_MSP` (1 rather than 2) and `PHARMNET_CATALOG` (2 rather than 4); the
-repository therefore has conflicting numeric source metadata that still needs
-reconciliation.
+documents. Authority levels are 1 (official Algerian), 2 (reserved), 3
+(foreign institutional reference), 4 (Algerian professional / secondary). The
+ranking is owned by `packages/services/src/retrieval/authority.ts`; the
+collection registry (`config.yaml` and `sources.csv`) must carry the same
+values. The table below shows the canonical assignment. `authority_level` is
+copied into documents, chunks and the graph artifact, so a registry change
+requires re-ingest and a graph rebuild.
 
 | Source             | Authority | Language | Role                                           |
 | ------------------ | --------: | -------- | ---------------------------------------------- |
-| `SANTE_MSP`        |         2 | fr       | Algerian national nomenclature (register rows) |
+| `SANTE_MSP`        |         1 | fr       | Algerian national nomenclature (register rows) |
 | `ANPP_RCP`         |         1 | fr       | Algerian SmPC PDFs (RCP)                       |
 | `ANPP_SITE`        |         1 | fr/ar    | ANPP website; not collected in v1              |
 | `PHARMNET_CATALOG` |         4 | fr       | Pharm'Net public catalogue (register rows)     |

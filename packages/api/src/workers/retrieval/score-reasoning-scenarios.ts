@@ -475,7 +475,7 @@ function buildClaimFact(artifact: Artifact): GraphEvidenceClaim {
     value: "registered",
     sourceId: "SANTE_MSP",
     sourceUrl: null,
-    authorityLevel: 2,
+    authorityLevel: 1,
     rowReference: "201/03 B 007/00/24",
     observedAt: "2026-01-01T00:00:00.000Z",
     subjectLifecycle: PUBLISHED,
@@ -680,7 +680,7 @@ function rs05(context: ScoreContext): ScenarioScore {
     claimId: "SYN-RS-05-C1",
     value: "registered",
     sourceId: "SANTE_MSP",
-    authorityLevel: 2,
+    authorityLevel: 1,
     graph: registryGraph(context.artifact, "SANTE_MSP"),
     build: context.build,
   });

@@ -173,7 +173,7 @@ describe("authority policy", () => {
         sectionCodes: ["nomenclature_registered"],
         content: "**Doliprane 500 mg** · Liste: I · N° enregistrement: 123",
       }),
-      chunk("pharmnet-register", ["MED031"], 2, {
+      chunk("pharmnet-register", ["MED031"], 4, {
         sourceId: "PHARMNET_CATALOG",
         sectionCodes: ["nomenclature_registered"],
         content: "**Doliprane 1000 mg** · Liste: I · N° enregistrement: 456",

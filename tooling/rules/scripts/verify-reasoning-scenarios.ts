@@ -25,6 +25,14 @@ const DEFAULT_ARTIFACT = "tooling/cleaning-lab/output/registry-graph/registry-gr
 const DEFAULT_SCENARIOS = "tooling/rules/eval/reasoning-scenarios/scenarios.jsonl";
 const DEFAULT_MANIFEST = "tooling/rules/eval/reasoning-scenarios/manifest.json";
 const DEFAULT_FIXTURES = "tooling/rules/eval/reasoning-scenarios/synthetic-fixtures.json";
+/**
+ * The source registry. `config.yaml` is canonical; this CSV is its derived
+ * cache, and a scenario resolves its authority references against it.
+ */
+const DEFAULT_REGISTRY = "tooling/collection-lab/data/metadata/sources.csv";
+
+/** A fact property written as `{ "fromSource": "<SOURCE_ID>" }`. */
+const SOURCE_REFERENCE_KEY = "fromSource";
 
 const REAL_STATUSES = new Set([
   "real_source_derived_pending_live_verification",
@@ -62,6 +70,7 @@ interface Options {
   readonly scenarios: string;
   readonly manifest: string;
   readonly fixtures: string;
+  readonly registry: string;
   readonly buildId?: string;
   readonly sha256?: string;
   readonly json: boolean;
@@ -192,6 +201,7 @@ function parseArgs(argv: readonly string[]): Options {
     scenarios: DEFAULT_SCENARIOS,
     manifest: DEFAULT_MANIFEST,
     fixtures: DEFAULT_FIXTURES,
+    registry: DEFAULT_REGISTRY,
     buildId: undefined as string | undefined,
     sha256: undefined as string | undefined,
     json: false,
@@ -213,6 +223,7 @@ function parseArgs(argv: readonly string[]): Options {
     else if (arg === "--scenarios") options.scenarios = valueAt((index += 1), arg);
     else if (arg === "--manifest") options.manifest = valueAt((index += 1), arg);
     else if (arg === "--fixtures") options.fixtures = valueAt((index += 1), arg);
+    else if (arg === "--registry") options.registry = valueAt((index += 1), arg);
     else if (arg === "--build-id") options.buildId = valueAt((index += 1), arg);
     else if (arg === "--sha256") options.sha256 = valueAt((index += 1), arg);
     else if (arg === "--json") options.json = true;
@@ -235,6 +246,7 @@ function usage(): string {
     `  --scenarios <path>  scenarios.jsonl (default: ${DEFAULT_SCENARIOS})`,
     `  --manifest <path>   manifest.json (default: ${DEFAULT_MANIFEST})`,
     `  --fixtures <path>   synthetic-fixtures.json (default: ${DEFAULT_FIXTURES})`,
+    `  --registry <path>   sources.csv for authority references (default: ${DEFAULT_REGISTRY})`,
     "  --build-id <id>     require this build id",
     "  --sha256 <hash>     require this artifact sha256",
     "  --json              machine-readable output",
@@ -421,6 +433,122 @@ function loadScenarios(text: string): readonly Scenario[] {
 
   if (scenarios.length === 0) throw new Error("scenarios.jsonl contains no scenarios");
   return scenarios;
+}
+
+/** Minimal RFC 4180 reader: quoted fields may contain commas and newlines. */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quoted) {
+      if (char === '"') {
+        if (text[index + 1] === '"') {
+          field += '"';
+          index += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        field += char;
+      }
+      continue;
+    }
+    if (char === '"') {
+      quoted = true;
+    } else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n") {
+      row.push(field.replace(/\r$/u, ""));
+      rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += char;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field.replace(/\r$/u, ""));
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * Read `source_id -> authority_level` from the collection registry.
+ *
+ * The registry is required, not optional: if it is missing, a scenario's
+ * authority reference cannot be resolved, and silently falling back to the
+ * artifact would make the check tautological.
+ */
+function loadRegistry(text: string, path: string): ReadonlyMap<string, string> {
+  const [header, ...rows] = parseCsv(text);
+  if (!header) throw new Error(`${path}: registry is empty`);
+  const index = new Map(header.map((name, position) => [name.trim(), position]));
+  for (const required of ["source_id", "authority_level"]) {
+    if (!index.has(required)) {
+      throw new Error(`${path}: registry is missing the ${required} column`);
+    }
+  }
+  const registry = new Map<string, string>();
+  for (const [rowIndex, row] of rows.entries()) {
+    const sourceId = (row[index.get("source_id")!] ?? "").trim();
+    if (!sourceId) continue;
+    const level = (row[index.get("authority_level")!] ?? "").trim();
+    if (!level) {
+      throw new Error(`${path}: row ${rowIndex + 2} has no authority_level for ${sourceId}`);
+    }
+    registry.set(sourceId, level);
+  }
+  if (registry.size === 0) throw new Error(`${path}: registry has no source rows`);
+  return registry;
+}
+
+/**
+ * Resolve `{ "fromSource": "<SOURCE_ID>" }` property values against the
+ * registry, in place. Returns how many references were resolved.
+ *
+ * A real-registry authority number must never be hard-coded in a scenario:
+ * it drifts the moment the registry changes. Synthetic fixtures keep literal
+ * numbers because they are not the real registry.
+ */
+function resolveSourceReferences(
+  scenarios: readonly Scenario[],
+  registry: ReadonlyMap<string, string>,
+): number {
+  let resolved = 0;
+  for (const scenario of scenarios) {
+    for (const [factIndex, fact] of scenario.verifiedFacts.entries()) {
+      const properties = fact.properties;
+      if (!isRecord(properties)) continue;
+      for (const [key, value] of Object.entries(properties)) {
+        if (!isRecord(value)) continue;
+        const keys = Object.keys(value);
+        if (keys.length !== 1 || keys[0] !== SOURCE_REFERENCE_KEY) continue;
+        const context = `${scenario.scenarioId}.verified_facts[${factIndex}].properties.${key}`;
+        const sourceId = value[SOURCE_REFERENCE_KEY];
+        if (typeof sourceId !== "string" || sourceId.length === 0) {
+          throw new Error(`${context}: ${SOURCE_REFERENCE_KEY} must be a source id`);
+        }
+        const level = registry.get(sourceId);
+        if (level === undefined) {
+          throw new Error(`${context}: source ${sourceId} is not in the registry`);
+        }
+        const numeric = Number(level);
+        if (!Number.isInteger(numeric)) {
+          throw new Error(
+            `${context}: registry level '${level}' for ${sourceId} is not an integer`,
+          );
+        }
+        properties[key] = numeric;
+        resolved += 1;
+      }
+    }
+  }
+  return resolved;
 }
 
 function checkProperty(
@@ -1495,10 +1623,13 @@ async function main(): Promise<void> {
   const scenarioPath = resolve(options.scenarios);
   const manifestPath = resolve(options.manifest);
   const fixturePath = resolve(options.fixtures);
+  const registryPath = resolve(options.registry);
 
   const artifactText = await readText(artifactPath);
   const artifact = loadArtifact(parseJson(artifactText, artifactPath), artifactText);
+  const registry = loadRegistry(await readText(registryPath), registryPath);
   const scenarios = loadScenarios(await readText(scenarioPath));
+  const resolvedSourceReferences = resolveSourceReferences(scenarios, registry);
   const manifest = parseJson(await readText(manifestPath), manifestPath);
   const fixtures = parseJson(await readText(fixturePath), fixturePath);
 
@@ -1525,6 +1656,8 @@ async function main(): Promise<void> {
     },
     dataset: {
       scenarios: scenarios.length,
+      registry: registryPath,
+      resolvedSourceReferences,
       counts: countByStatus(scenarios),
       verifiedFacts: checker.verifiedFacts,
       verifiedProperties: checker.verifiedProperties,
@@ -1549,6 +1682,7 @@ async function main(): Promise<void> {
     console.log(
       `  scenarios: ${scenarios.length} (${result.dataset.counts.real_live_verified ?? 0} live-verified, ${result.dataset.counts.real_source_derived_pending_live_verification ?? 0} pending, ${result.dataset.counts.synthetic_fixture ?? 0} synthetic, ${result.dataset.counts.synthetic_llm_output_over_real_evidence ?? 0} synthetic LLM)`,
     );
+    console.log(`  registry:  ${registryPath} (${resolvedSourceReferences} reference(s) resolved)`);
     console.log(
       `  verified:  ${checker.verifiedFacts} facts, ${checker.verifiedProperties} properties`,
     );

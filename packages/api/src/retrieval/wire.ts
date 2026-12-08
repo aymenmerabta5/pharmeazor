@@ -1,10 +1,15 @@
 import {
   RETRIEVAL_WIRE_VERSION,
   buildCitationStamp,
+  type RetrievalWireInteractionResponse,
   type RetrievalWireRegistryResponse,
   type RetrievalWireResponse,
 } from "@repo/contracts";
-import type { RegistryLookupResult, RetrievalResult } from "@repo/services/retrieval";
+import type {
+  InteractionLookupResult,
+  RegistryLookupResult,
+  RetrievalResult,
+} from "@repo/services/retrieval";
 
 /**
  * Map the service result onto the wire contract.
@@ -117,5 +122,41 @@ export function toRegistryWireResponse(
     truncated: result.truncated,
     includeWithdrawn: result.includeWithdrawn,
     disclaimer: result.disclaimer,
+  };
+}
+
+/**
+ * Map the Thesaurus result onto the wire contract.
+ *
+ * The foreign-source boundary and the "absence is not safety" rule are
+ * attached here, server-side, so neither depends on the model remembering to
+ * add it.
+ */
+export function toInteractionWireResponse(
+  result: InteractionLookupResult,
+): RetrievalWireInteractionResponse {
+  return {
+    ok: true,
+    wireVersion: RETRIEVAL_WIRE_VERSION,
+    a: result.a,
+    b: result.b,
+    interactions: result.interactions.map((entry) => ({
+      pairKey: entry.pairKey,
+      a: entry.a,
+      b: entry.b,
+      severity: entry.severity,
+      severityRank: entry.severityRank,
+      severityLabels: entry.severityLabels,
+      riskText: entry.riskText,
+      sourceId: entry.sourceId,
+      sourceUrl: entry.sourceUrl,
+      edition: entry.edition,
+      medicineIds: entry.medicineIds,
+    })),
+    total: result.total,
+    truncated: result.truncated,
+    disclaimer: result.disclaimer,
+    absenceNotice: result.absenceNotice,
+    noListedInteraction: result.noListedInteraction,
   };
 }

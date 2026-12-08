@@ -256,6 +256,49 @@ export interface RegistryPage {
   readonly truncated: boolean;
 }
 
+/** ANSM's four constraint levels, most severe first. */
+export type InteractionSeverity =
+  | "contre_indication"
+  | "association_deconseillee"
+  | "precaution_emploi"
+  | "a_prendre_en_compte";
+
+/**
+ * One row of the ANSM Thesaurus of drug interactions.
+ *
+ * `severity` is the most severe level the pair carries and `severityLabels`
+ * keeps every ANSM label, so a multi-level entry is never flattened into a
+ * weaker warning. The Thesaurus is a foreign institutional reference: it
+ * supplements the Algerian SmPC and never replaces it.
+ */
+export interface InteractionEntry {
+  readonly pairKey: string;
+  readonly a: string;
+  readonly b: string;
+  readonly severity: string;
+  readonly severityRank: number;
+  readonly severityLabels: readonly string[];
+  readonly riskText: string | null;
+  readonly sourceId: string;
+  readonly sourceUrl: string;
+  readonly edition: string;
+  readonly medicineIds: readonly string[];
+}
+
+export interface InteractionLookupInput {
+  readonly aNorm: string;
+  /** Null lists every interaction involving `aNorm`. */
+  readonly bNorm: string | null;
+  readonly limit: number;
+}
+
+export interface InteractionPage {
+  readonly entries: readonly InteractionEntry[];
+  /** Rows matching the lookup, before the page limit. */
+  readonly total: number;
+  readonly truncated: boolean;
+}
+
 export interface RetrievalResult {
   readonly chunks: readonly RetrievedChunk[];
   /**

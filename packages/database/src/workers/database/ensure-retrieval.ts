@@ -259,6 +259,45 @@ CREATE INDEX IF NOT EXISTS retrieval_products_dci_norm_idx
 CREATE INDEX IF NOT EXISTS retrieval_products_status_idx
   ON retrieval_products (registration_status);
 
+CREATE TABLE IF NOT EXISTS retrieval_interactions (
+  pair_key         text PRIMARY KEY,
+  a_label          text NOT NULL,
+  a_norm           text NOT NULL,
+  a_kind           text NOT NULL,
+  b_label          text NOT NULL,
+  b_norm           text NOT NULL,
+  b_kind           text NOT NULL,
+  severity         text NOT NULL,
+  severity_rank    smallint NOT NULL,
+  severity_labels  text[] NOT NULL DEFAULT '{}',
+  risk_text        text,
+  source_id        text NOT NULL,
+  source_url       text NOT NULL,
+  edition          text NOT NULL,
+  medicine_ids     text[] NOT NULL DEFAULT '{}',
+  updated_at       timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS retrieval_interactions_a_norm_idx
+  ON retrieval_interactions (a_norm);
+CREATE INDEX IF NOT EXISTS retrieval_interactions_b_norm_idx
+  ON retrieval_interactions (b_norm);
+CREATE INDEX IF NOT EXISTS retrieval_interactions_severity_rank_idx
+  ON retrieval_interactions (severity_rank);
+
+CREATE TABLE IF NOT EXISTS retrieval_interaction_classes (
+  substance_norm   text NOT NULL,
+  substance_label  text NOT NULL,
+  class_norm       text NOT NULL,
+  class_label      text NOT NULL,
+  source_id        text NOT NULL,
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (substance_norm, class_norm)
+);
+
+CREATE INDEX IF NOT EXISTS retrieval_interaction_classes_class_norm_idx
+  ON retrieval_interaction_classes (class_norm);
+
 `;
 
 async function main(): Promise<void> {

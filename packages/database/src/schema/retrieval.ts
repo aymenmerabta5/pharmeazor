@@ -318,6 +318,79 @@ export const retrievalProducts = pgTable(
 );
 
 /**
+ * The ANSM Thesaurus of drug interactions, one row per unique pair.
+ *
+ * This is a *foreign institutional* reference (authority level 3): it
+ * supplements the Algerian SmPC and never replaces it. Rows are parsed
+ * offline from the official PDFs by `tooling/cleaning-lab/thesaurus.py` and
+ * imported by `retrieval:import-interactions`; nothing writes them at request
+ * time.
+ *
+ * `severity_rank` follows ANSM's four constraint levels, most severe first:
+ * 1 contre-indication, 2 association déconseillée, 3 précaution d'emploi,
+ * 4 à prendre en compte. A pair that carries several levels keeps the most
+ * severe rank and every label in `severity_labels`, so a warning is never
+ * downgraded.
+ */
+export const retrievalInteractions = pgTable(
+  "retrieval_interactions",
+  {
+    /** Sorted `a_norm|b_norm`, so a mirrored entry cannot create a second row. */
+    pairKey: text("pair_key").primaryKey(),
+    aLabel: text("a_label").notNull(),
+    aNorm: text("a_norm").notNull(),
+    /** `substance` or `class`. */
+    aKind: text("a_kind").notNull(),
+    bLabel: text("b_label").notNull(),
+    bNorm: text("b_norm").notNull(),
+    bKind: text("b_kind").notNull(),
+    severity: text("severity").notNull(),
+    severityRank: smallint("severity_rank").notNull(),
+    severityLabels: text("severity_labels")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    riskText: text("risk_text"),
+    sourceId: text("source_id").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    edition: text("edition").notNull(),
+    medicineIds: text("medicine_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("retrieval_interactions_a_norm_idx").on(table.aNorm),
+    index("retrieval_interactions_b_norm_idx").on(table.bNorm),
+    index("retrieval_interactions_severity_rank_idx").on(table.severityRank),
+  ],
+);
+
+/**
+ * Substance-to-therapeutic-class membership from the Thesaurus class index.
+ *
+ * The Thesaurus states many interactions at class level ("antivitamines K +
+ * ..."). A lookup for a substance must therefore expand to its classes, or it
+ * silently misses the interaction.
+ */
+export const retrievalInteractionClasses = pgTable(
+  "retrieval_interaction_classes",
+  {
+    substanceNorm: text("substance_norm").notNull(),
+    substanceLabel: text("substance_label").notNull(),
+    classNorm: text("class_norm").notNull(),
+    classLabel: text("class_label").notNull(),
+    sourceId: text("source_id").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.substanceNorm, table.classNorm] }),
+    index("retrieval_interaction_classes_class_norm_idx").on(table.classNorm),
+  ],
+);
+
+/**
  * Knowledge-graph entities are a sidecar of retrieval, not a retrieval arm.
  * They live in a separate module so the retrieval contract stays small, but
  * are re-exported here because `schema/index.ts` is generated.
@@ -328,3 +401,5 @@ export * from "./kg";
 export type RetrievalDocumentRow = typeof retrievalDocuments.$inferSelect;
 export type RetrievalChunkRow = typeof retrievalChunks.$inferSelect;
 export type RetrievalChunkTermRow = typeof retrievalChunkTerms.$inferSelect;
+export type RetrievalInteractionRow = typeof retrievalInteractions.$inferSelect;
+export type RetrievalInteractionClassRow = typeof retrievalInteractionClasses.$inferSelect;

@@ -40,10 +40,10 @@ const DESCRIPTORS: Readonly<Record<number, AuthorityDescriptor>> = {
   },
   2: {
     level: 2,
-    label: "Algerian nomenclature register (Pharm'Net)",
+    label: "Reserved authority level",
     official: false,
     description:
-      "Public catalogue of the Algerian nomenclature: brand, DCI, registration number, holder and register status. A name/registration source; it hosts no leaflet and never overrides a level 1 clinical source.",
+      "No current source is assigned level 2. Official Algerian sources are level 1 and non-official Algerian professional sources are level 4; the level stays defined so stored rows from before the alignment keep a stable meaning.",
   },
   3: {
     level: 3,
@@ -90,12 +90,12 @@ export function compareAuthority(left: number, right: number): number {
  */
 export const AUTHORITY_PRECEDENCE =
   "Source authority, lower wins: 1 = ANPP SmPC/leaflet and Ministry of Health nomenclature " +
-  "(official Algerian); 2 = Pharm'Net Algerian nomenclature register (names, registration " +
-  "status); 3 = foreign institutional reference (BDPM/ANSM France, DailyMed US, EMA EU); " +
-  "4 = secondary / non-official. " +
+  "(official Algerian); 2 = reserved (no current source); 3 = foreign institutional reference " +
+  "(BDPM/ANSM France, DailyMed US, EMA EU); 4 = Algerian professional / secondary " +
+  "(Pharm'Net catalogue and other non-official sources). " +
   "When two passages disagree on the same medicine and section, follow the lower number, " +
   "cite the source you followed, and state the discrepancy. Never let a level 3 or 4 " +
-  "source override a level 1 or 2 source.";
+  "source override a level 1 source.";
 
 export interface AuthorityOverlapInput {
   readonly chunkId: string;

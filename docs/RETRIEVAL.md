@@ -223,12 +223,12 @@ re-embed whenever the policy changes.
 
 Lower wins:
 
-| Level | Source                         | Meaning                                         |
-| ----- | ------------------------------ | ----------------------------------------------- |
-| 1     | ANPP, Ministry of Health       | Official Algerian SmPC/leaflet and nomenclature |
-| 2     | Pharm'Net catalogue            | Algerian nomenclature register (names, status)  |
-| 3     | BDPM, DailyMed, EMA            | Foreign institutional reference                 |
-| 4     | Other professional / secondary | Never overrides an official source              |
+| Level | Source                        | Meaning                                                |
+| ----- | ----------------------------- | ------------------------------------------------------ |
+| 1     | ANPP, Ministry of Health      | Official Algerian SmPC/leaflet and nomenclature        |
+| 2     | Reserved                      | No current source                                      |
+| 3     | BDPM, DailyMed, EMA           | Foreign institutional reference                        |
+| 4     | Pharm'Net, other professional | Algerian professional / secondary; never overrides 1-3 |
 
 Every returned chunk carries `authority: { level, tier, label, official,
 description }`, and the citation label includes `(autorité N/4)`. When two
@@ -839,6 +839,34 @@ never an indication, a dose, or a recommendation. A `withdrawn` or
 `non_renewed` status is a safety fact, not noise, and is returned by default.
 `total` reports how many rows match before the page limit, so "how many
 paracetamol products are registered" is answerable without paging.
+
+### Drug interactions (ANSM Thesaurus)
+
+The ANSM Thesaurus of drug interactions is the institutional interaction table:
+a pair and one of four constraint levels (contre-indication, association
+déconseillée, précaution d'emploi, à prendre en compte). It is a **foreign
+institutional reference** (authority level 3): it supplements the Algerian
+SmPC and never replaces it. The last edition is September 2023; ANSM stopped
+updating it and points to the SmPC as the reference.
+
+`tooling/cleaning-lab/thesaurus.py` parses the official PDFs offline (text
+layer, no OCR) into `thesaurus-interactions.jsonl`, `thesaurus-classes.jsonl`
+and a manifest with the input SHA-256 and counts. On the September 2023
+edition it reads 3,218 partner entries, merges the mirrored entries into 1,697
+unique pairs, maps 173 therapeutic classes with 2,086 substance memberships,
+and skips 2 entries whose level was unreadable. `bun run
+retrieval:import-interactions` imports the JSONL into `retrieval_interactions`
+and `retrieval_interaction_classes` (`--dry-run` previews, `--prune` deletes
+rows no longer in the input).
+
+The lookup is deterministic SQL, not a retrieval arm: an input expands to
+itself plus its Thesaurus classes, so `warfarine + paracétamol` finds the
+class-level `antivitamines K + paracétamol` entry. The agent reaches it through
+`check_interaction` → `/api/retrieval/interactions`, which needs no embedding
+server. Every row carries the level, every ANSM label, the risk text, the
+source URL and the edition. An empty result is never a clearance: the response
+always carries an `absenceNotice` saying it is not evidence that the
+combination is safe, and the agent repeats it.
 
 ### Graph arm
 

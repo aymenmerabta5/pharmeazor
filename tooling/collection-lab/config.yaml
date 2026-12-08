@@ -37,14 +37,14 @@ authority:
   levels:
     official_algerian: "1"
     official_nomenclature: "1"
-    nomenclature_register: "2"
     foreign_institutional: "3"
     algerian_professional: "4"
+    algerian_professional_catalogue: "4"
   names:
     "1": "official Algerian (ANPP, Ministry of Health)"
-    "2": "Algerian nomenclature register (Pharm'Net)"
+    "2": "reserved (no current source)"
     "3": "foreign institutional reference"
-    "4": "Algerian professional website (secondary)"
+    "4": "Algerian professional / non-official (secondary)"
 
 compliance:
   decisions:
@@ -201,12 +201,13 @@ sources:
     country: DZ
     language: fr
     source_type: algerian_professional
-    authority_level: "2"
+    authority_level: "4"
     authority_notes: >-
-      Priority source 2: public catalogue of the Algerian nomenclature. A
+      Priority source 4: public catalogue of the Algerian nomenclature. A
       NAME/REGISTER source (commercial name, DCI, nomenclature code,
       registration number, holder, status); it hosts no leaflet and never
-      overrides an ANPP SmPC or the Ministry nomenclature.
+      overrides an ANPP SmPC, the Ministry nomenclature, or a foreign
+      institutional reference.
     jurisdiction: Algeria
     robots_url: "https://pharmnet-dz.com/robots.txt"
     terms_url: "https://pharmnet-dz.com/"

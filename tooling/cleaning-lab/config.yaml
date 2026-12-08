@@ -40,9 +40,10 @@ paths:
 # Authority ranking (lower wins):
 #   1 = official Algerian sources: ANPP SmPC / package leaflet, and the
 #       Ministry of Health nomenclature
-#   2 = Algerian nomenclature register (Pharm'Net catalogue: names and status)
+#   2 = reserved (no current source)
 #   3 = foreign institutional reference (ANSM/BDPM, DailyMed, EMA)
-#   4 = Algerian professional website (secondary only)
+#   4 = Algerian professional website / non-official (Pharm'Net catalogue,
+#       secondary only)
 sources:
   ANPP_RCP:
     tier: official_algerian_smpc

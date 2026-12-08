@@ -336,8 +336,8 @@ export function parseRetrievalSearchResponse(payload: unknown): RetrievalWireRes
     authorityPolicy:
       optionalString(envelope.authorityPolicy) ??
       "Source authority, lower wins: 1 = ANPP SmPC/leaflet and Ministry of Health nomenclature; " +
-        "2 = Pharm'Net Algerian nomenclature register; 3 = foreign institutional reference; " +
-        "4 = secondary.",
+        "2 = reserved; 3 = foreign institutional reference; " +
+        "4 = Algerian professional / secondary.",
     authorityOverlaps: parseOverlaps(envelope.authorityOverlaps),
     diagnostics: {
       embeddingModel: optionalString(diagnostics.embeddingModel) ?? "unknown",
@@ -480,5 +480,103 @@ export function parseRetrievalRegistryResponse(payload: unknown): RetrievalWireR
       optionalString(envelope.disclaimer) ??
       "Register facts only: registration status, dispensing schedule, holder, pack and withdrawal. " +
         "A register row is not an indication, a dose, or a clinical recommendation.",
+  };
+}
+
+/** One ANSM Thesaurus interaction, as it crosses the wire. */
+export interface RetrievalWireInteraction {
+  readonly pairKey: string;
+  readonly a: string;
+  readonly b: string;
+  readonly severity: string;
+  readonly severityRank: number;
+  readonly severityLabels: readonly string[];
+  readonly riskText: string | null;
+  readonly sourceId: string;
+  readonly sourceUrl: string;
+  readonly edition: string;
+  readonly medicineIds: readonly string[];
+}
+
+export interface RetrievalWireInteractionResponse {
+  readonly ok: true;
+  readonly wireVersion: number;
+  readonly a: string;
+  readonly b: string | null;
+  readonly interactions: readonly RetrievalWireInteraction[];
+  /** Rows matching the lookup, before the page limit. */
+  readonly total: number;
+  readonly truncated: boolean;
+  /**
+   * Server-rendered boundary: a foreign institutional reference that
+   * supplements the Algerian SmPC and never replaces it.
+   */
+  readonly disclaimer: string;
+  /**
+   * Server-rendered rule: an absent interaction is not evidence of safety.
+   * The agent repeats it instead of turning "not listed" into reassurance.
+   */
+  readonly absenceNotice: string;
+  readonly noListedInteraction: boolean;
+}
+
+function parseInteraction(entry: unknown, index: number): RetrievalWireInteraction {
+  const interaction = asRecord(entry);
+  if (!interaction) throw new Error(`Interaction response entry ${index} is not an object`);
+  return {
+    pairKey: requireString(interaction.pairKey, `interactions[${index}].pairKey`),
+    a: requireString(interaction.a, `interactions[${index}].a`),
+    b: requireString(interaction.b, `interactions[${index}].b`),
+    severity: requireString(interaction.severity, `interactions[${index}].severity`),
+    severityRank: requireNumber(interaction.severityRank, `interactions[${index}].severityRank`),
+    severityLabels: stringArray(interaction.severityLabels),
+    riskText: optionalString(interaction.riskText),
+    sourceId: requireString(interaction.sourceId, `interactions[${index}].sourceId`),
+    sourceUrl: requireString(interaction.sourceUrl, `interactions[${index}].sourceUrl`),
+    edition: requireString(interaction.edition, `interactions[${index}].edition`),
+    medicineIds: stringArray(interaction.medicineIds),
+  };
+}
+
+/**
+ * Validate and normalise a Thesaurus interaction response.
+ *
+ * The severity level and its source drive a safety statement, so a malformed
+ * payload throws instead of degrading into a pair that reads as safe.
+ */
+export function parseRetrievalInteractionResponse(
+  payload: unknown,
+): RetrievalWireInteractionResponse {
+  const envelope = asRecord(payload);
+  if (!envelope) throw new Error("Interaction response is not an object");
+  if (envelope.ok !== true) {
+    const code = typeof envelope.code === "string" ? `${envelope.code}: ` : "";
+    const message = typeof envelope.error === "string" ? envelope.error : "unknown error";
+    throw new Error(`Interaction lookup failed (${code}${message})`);
+  }
+  if (!Array.isArray(envelope.interactions)) {
+    throw new Error("Interaction lookup returned no interaction list.");
+  }
+  const interactions = envelope.interactions.map(parseInteraction);
+  return {
+    ok: true,
+    wireVersion:
+      typeof envelope.wireVersion === "number" ? envelope.wireVersion : RETRIEVAL_WIRE_VERSION,
+    a: requireString(envelope.a, "a"),
+    b: optionalString(envelope.b),
+    interactions,
+    total:
+      typeof envelope.total === "number" && Number.isFinite(envelope.total)
+        ? envelope.total
+        : interactions.length,
+    truncated: envelope.truncated === true,
+    disclaimer:
+      optionalString(envelope.disclaimer) ??
+      "ANSM Thesaurus of drug interactions: a foreign institutional reference that " +
+        "supplements the Algerian SmPC and never replaces it.",
+    absenceNotice:
+      optionalString(envelope.absenceNotice) ??
+      "No listed interaction is not evidence that the combination is safe.",
+    noListedInteraction: envelope.noListedInteraction === true || interactions.length === 0,
   };
 }

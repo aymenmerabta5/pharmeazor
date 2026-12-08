@@ -1,12 +1,15 @@
 import {
+  createInteractionService,
   createRegistryService,
   createRetrievalService,
+  type InteractionService,
   type RegistryService,
   type RetrievalService,
 } from "@repo/services/retrieval";
 import { readRetrievalRuntimeConfig } from "../adapters/retrieval/config";
 import { createHttpEmbeddingAdapter } from "../adapters/retrieval/embedding";
 import { createNeo4jGraphRetrieval } from "../adapters/retrieval/graph";
+import { postgresInteractions } from "../adapters/retrieval/interactions";
 import { postgresRetrievalIndex } from "../adapters/retrieval/postgres";
 import { postgresRegistry } from "../adapters/retrieval/registry";
 import { createHttpRerankerAdapter } from "../adapters/retrieval/reranker";
@@ -62,6 +65,18 @@ export function createRetrievalServiceFromEnv(): RetrievalService {
 export function createRegistryServiceFromEnv(): RegistryService {
   return createRegistryService({
     registry: postgresRegistry,
+    warn: (message, detail) => console.warn(`[retrieval] ${message}`, detail),
+  });
+}
+
+/**
+ * The Thesaurus lookup is also a SQL query, separate from the embedding
+ * pipeline: an interaction question must still answer while the models are
+ * down, and it must never be answered by similarity search.
+ */
+export function createInteractionServiceFromEnv(): InteractionService {
+  return createInteractionService({
+    interactions: postgresInteractions,
     warn: (message, detail) => console.warn(`[retrieval] ${message}`, detail),
   });
 }

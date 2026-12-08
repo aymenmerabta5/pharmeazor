@@ -453,7 +453,7 @@ def parse_pharmnet_catalogue(
     path: Path,
     medicines: list[Medicine],
     *,
-    authority_level: int = 2,
+    authority_level: int = 4,
 ) -> list[dict[str, Any]]:
     """Read the catalogue snapshot and attach the medicine identity.
 
@@ -461,8 +461,9 @@ def parse_pharmnet_catalogue(
     pack, holder and registration dates.  It carries no clinical sections and
     no leaflet URL, so nothing here may be treated as an SmPC.
 
-    It ranks at level 2: a register of the Algerian nomenclature, one notch
-    below the official ministry list, and never a clinical authority.
+    It ranks at level 4: an Algerian professional, non-official source. It is
+    a register, never a clinical authority, and it never overrides the
+    official ministry list or a foreign institutional reference.
     """
     import pandas as pd
 
@@ -563,7 +564,7 @@ def write_pharmnet_outputs(
         "jsonl_path": str(jsonl_path),
         "rows": len(records),
         "source_id": "PHARMNET_CATALOG",
-        "authority_level": 2,
+        "authority_level": 4,
         "medicine_ids": sorted(
             {med for record in records for med in (record.get("medicine_ids") or [])}
         ),

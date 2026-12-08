@@ -33,11 +33,11 @@ export default defineTool({
     "When `published` is `unknown` the source never stated a date: say so, and never substitute the " +
     "extraction date or today's date for it. " +
     "Source authority, lower wins: 1 = ANPP SmPC/leaflet and the Ministry of Health nomenclature " +
-    "(official Algerian); 2 = Pharm'Net Algerian nomenclature register (names and registration " +
-    "status, no leaflets); 3 = foreign institutional reference (BDPM France, DailyMed US, EMA EU); " +
-    "4 = secondary / non-official. " +
+    "(official Algerian); 2 = reserved (no current source); 3 = foreign institutional reference " +
+    "(BDPM France, DailyMed US, EMA EU); 4 = Algerian professional / secondary " +
+    "(Pharm'Net catalogue and other non-official). " +
     "When two passages disagree on the same medicine and section, follow the lower number " +
-    "and cite the source you followed. Never let a level 3 or 4 source override a level 1 or 2 source. " +
+    "and cite the source you followed. Never let a level 3 or 4 source override a level 1 source. " +
     "A register row states a registered name, strength and status, not an indication or a dose: " +
     "never treat it as a dosing recommendation. " +
     "If a query returns nothing for an Algerian brand name, call `lookup_algerian_registry` to " +

@@ -2,6 +2,8 @@
 """PHARMEAZOR collection CLI.
 
   python main.py init
+  python main.py check-authority
+  python main.py sync-registry [--dry-run]
   python main.py import-meds [--csv data/input/targetMeds.csv]
                              [--xlsx data/input/Projet2_Liste_40_medicaments.xlsx]
   python main.py sources
@@ -32,9 +34,10 @@ from config import (
     PROFESSORS_LIST_CSV, QUARANTINE_DIR, RAW_DIR, RECON_DIR, REPORTS_DIR,
     ROOT, SECTION_COVERAGE_CSV, SOURCES_CSV, TARGETS_CSV,
     USAGE_REPORT_CSV, DOCUMENT_COLUMNS, MEDICINE_COLUMNS,
-    SOURCE_COLUMNS, TARGET_COLUMNS, AUTOMATED, MANUAL, EXCLUDED,
+    SOURCE_COLUMNS, TARGET_COLUMNS, AUTOMATED, MANUAL, EXCLUDED, SEED_SOURCES,
 )
 from src.compliance.registry import SourceRegistry
+from src.validation.authority import authority_updates, compare_authority, describe
 from src.storage.store import DocumentStore, read_table, write_table
 from src.utils.logging_setup import get_logger
 from src.utils.rate_limit import RateLimiter
@@ -78,8 +81,76 @@ def cmd_init(_args):
     registry = SourceRegistry()
     added = registry.seed()
     print(f"Initialised data/ tree, empty tables and {added} source registry row(s).")
+    report = compare_authority(_configured_authority(), _registered_authority(registry))
+    if not report.ok:
+        print("WARNING: the source registry disagrees with config.yaml:")
+        for line in describe(report):
+            print(f"   {line}")
+        print("Run: python main.py sync-registry")
     print("Next: python main.py source-audit   (fetch robots.txt evidence)")
     print("      python main.py approve --source <ID> --decision permitted --reviewer <name>")
+
+
+def _configured_authority():
+    """Authority levels declared by config.yaml, the canonical registry."""
+    return {
+        str(source["source_id"]): str(source.get("authority_level", "")).strip()
+        for source in SEED_SOURCES
+    }
+
+
+def _registered_authority(registry):
+    """Authority levels stored in data/metadata/sources.csv."""
+    return {
+        str(row["source_id"]): str(row["authority_level"]).strip()
+        for _, row in registry.all().iterrows()
+    }
+
+
+def cmd_check_authority(_args):
+    """Compare the registry's authority levels with config.yaml."""
+    if not SOURCES_CSV.exists():
+        print(f"source registry not found: {SOURCES_CSV}")
+        print("Run 'python main.py init' or restore the collection data first.")
+        return 1
+    registry = SourceRegistry()
+    report = compare_authority(_configured_authority(), _registered_authority(registry))
+    print(f"authority mismatches       : {len(report.mismatches)}")
+    print(f"configured, not registered : {len(report.missing_registry)}")
+    print(f"registered, not configured : {len(report.unknown_registry)}")
+    for line in describe(report):
+        print(f"   {line}")
+    print("AUTHORITY OK" if report.ok else "AUTHORITY HAS PROBLEMS")
+    return 0 if report.ok else 1
+
+
+def cmd_sync_registry(args):
+    """Copy config.yaml's authority levels into the registry.
+
+    `config.yaml` is canonical; `sources.csv` is a derived cache. Only the
+    authority column is written, never the review or robots fields.
+    """
+    dry_run = getattr(args, "dry_run", False)
+    configured = _configured_authority()
+    if dry_run:
+        if not SOURCES_CSV.exists():
+            print(f"source registry not found: {SOURCES_CSV}")
+            return 1
+        registry = SourceRegistry()
+        updates = authority_updates(configured, _registered_authority(registry))
+        for source_id, (old, new) in sorted(updates.items()):
+            print(f"   {source_id}: {old} -> {new}")
+        print(f"Would update {len(updates)} authority level(s).")
+        return 0
+
+    registry = SourceRegistry()
+    added = registry.seed()
+    updates = authority_updates(configured, _registered_authority(registry))
+    for source_id, (old, new) in sorted(updates.items()):
+        print(f"   {source_id}: {old} -> {new}")
+        registry.update_source(source_id, authority_level=new)
+    print(f"Seeded {added} row(s); updated {len(updates)} authority level(s).")
+    return 0
 
 
 def cmd_import_meds(args):
@@ -924,6 +995,16 @@ def cmd_verify(_args):
     for file_path in list(multi)[:5]:
         print("   two hashes ", file_path)
     ok = not (missing or mismatched or duplicates or multi)
+    if SOURCES_CSV.exists():
+        registry = SourceRegistry()
+        report = compare_authority(_configured_authority(), _registered_authority(registry))
+        print(
+            f"authority drift: {len(report.mismatches)} mismatch(es), "
+            f"{len(report.unknown_registry)} unknown row(s)"
+        )
+        for line in describe(report):
+            print(f"   {line}")
+        ok = ok and report.ok
     print("CORPUS OK" if ok else "CORPUS HAS PROBLEMS")
     return 0 if ok else 1
 
@@ -1546,6 +1627,10 @@ def build_parser():
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("init").set_defaults(func=cmd_init)
+    sub.add_parser("check-authority").set_defaults(func=cmd_check_authority)
+    sync = sub.add_parser("sync-registry")
+    sync.add_argument("--dry-run", action="store_true")
+    sync.set_defaults(func=cmd_sync_registry)
 
     m = sub.add_parser("import-meds")
     m.add_argument("--csv", nargs="*")

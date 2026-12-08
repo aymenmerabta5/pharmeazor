@@ -1,4 +1,6 @@
 import type {
+  InteractionLookupInput,
+  InteractionPage,
   RankedCandidate,
   RegistryLookupInput,
   RegistryPage,
@@ -108,4 +110,15 @@ export interface AliasPort {
  */
 export interface RegistryPort {
   lookupProducts(input: RegistryLookupInput): Promise<RegistryPage>;
+}
+
+/**
+ * Deterministic lookup over the ANSM Thesaurus of drug interactions.
+ *
+ * Like the register, this is a row question ("is this pair listed, at which
+ * level"), not a similarity search. The adapter must expand a substance to its
+ * Thesaurus classes before matching, or class-level interactions are missed.
+ */
+export interface InteractionPort {
+  lookupInteractions(input: InteractionLookupInput): Promise<InteractionPage>;
 }

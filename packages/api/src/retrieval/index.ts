@@ -1,16 +1,22 @@
 import "server-only";
 
 export {
+  createInteractionServiceFromEnv,
   createRegistryServiceFromEnv,
   createRetrievalServiceFromEnv,
 } from "../composition/retrieval";
 export { handleRetrievalSearch } from "./http";
+export { handleInteractionLookup } from "./interaction-http";
 export { handleRegistryLookup } from "./registry-http";
 export {
+  InteractionError,
+  isInteractionError,
   isRetrievalError,
   RegistryError,
   isRegistryError,
   RetrievalError,
+  type InteractionLookupRequest,
+  type InteractionLookupResult,
   type RegistryLookupRequest,
   type RegistryLookupResult,
   type RegistryProduct,

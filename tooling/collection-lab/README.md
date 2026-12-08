@@ -67,7 +67,9 @@ every unapproved source, and every decision is written to
 
 | command                                                                                           | what it does                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init`                                                                                            | creates `data/` and seeds the source registry                                                                                                                                                                                            |
+| `init`                                                                                            | creates `data/` and seeds the source registry; warns when the registry disagrees with `config.yaml`                                                                                                                                      |
+| `check-authority`                                                                                 | compares the authority levels in `data/metadata/sources.csv` with `config.yaml`; exits nonzero on drift                                                                                                                                  |
+| `sync-registry [--dry-run]`                                                                       | copies `config.yaml`'s authority levels into the registry (only that column; `config.yaml` is canonical)                                                                                                                                 |
 | `import-meds --csv/--xlsx ...`                                                                    | loads the professor's list into `data/input/medicines.csv` (merges by default, `--replace` to overwrite)                                                                                                                                 |
 | `sources`                                                                                         | shows the registry with authority, mode and review state                                                                                                                                                                                 |
 | `source-audit`                                                                                    | fetches `robots.txt` and stores the rules as review evidence                                                                                                                                                                             |
@@ -166,8 +168,14 @@ This table is the seed of the name-normalisation component (brief, feature 3).
 ## 5. Sources
 
 Authority levels: **1** official Algerian (ANPP SmPC/leaflet and the Ministry
-of Health nomenclature), **2** Algerian nomenclature register (Pharm'Net
-catalogue), **3** foreign institutional, **4** Algerian professional.
+of Health nomenclature), **2** reserved (no current source), **3** foreign
+institutional, **4** Algerian professional / non-official (Pharm'Net
+catalogue).
+
+`config.yaml` is the source of truth for these levels. `sources.csv` is seeded
+from it at `init` and is never re-synced automatically, so run `python main.py
+check-authority` after any change (and `sync-registry` to apply it). `python
+main.py verify` runs the same check.
 
 | id                 | source                                                   | level | mode                           | what it gives today                                                                                                                                                                                                                                                                        |
 | ------------------ | -------------------------------------------------------- | ----- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -177,7 +185,7 @@ catalogue), **3** foreign institutional, **4** Algerian professional.
 | `BDPM_FR`          | Base de données publique des médicaments (France)        | 3     | automated                      | **ANSM product pages** (full SmPC + patient notice, server-rendered) and the official register extracts (products, holder, dosage)                                                                                                                                                         |
 | `DAILYMED`         | DailyMed / NLM (US)                                      | 3     | automated                      | FDA approved labels (SPL) as PDF, several per DCI (queried under the English INN)                                                                                                                                                                                                          |
 | `EMA`              | EMA EPAR product information                             | 3     | automated                      | works for centrally authorised medicines; these generics have no EPAR                                                                                                                                                                                                                      |
-| `PHARMNET_CATALOG` | pharmnet-dz.com (catalogue of the Algerian nomenclature) | 2     | automated                      | **register source**: commercial name, DCI, nomenclature code, registration number, form, dosage, holder, status — no leaflets, never a clinical authority                                                                                                                                  |
+| `PHARMNET_CATALOG` | pharmnet-dz.com (catalogue of the Algerian nomenclature) | 4     | automated                      | **register source**: commercial name, DCI, nomenclature code, registration number, form, dosage, holder, status — no leaflets, never a clinical authority                                                                                                                                  |
 | `PHARMNET`         | pharmnet.dz                                              | 4     | manual                         | was under maintenance during reconnaissance; superseded by `PHARMNET_CATALOG`                                                                                                                                                                                                              |
 
 ### Official first, foreign as a complement
