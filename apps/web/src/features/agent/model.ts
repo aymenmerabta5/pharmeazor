@@ -416,7 +416,7 @@ export type AgentCallState =
   | "rejected"
   | "cancelled";
 
-export type AgentCallCountNoun = "passage" | "row" | "result";
+export type AgentCallCountNoun = "passage" | "row" | "result" | "relation";
 
 /**
  * A fact about a call the trace can state without interpreting it: what was
@@ -519,6 +519,13 @@ function callDetails(part: AgentMessagePartLike): AgentCallDetail[] {
         : value.length;
     details.push({ kind: "count", noun: counted.noun, value: count });
     break;
+  }
+  // A retrieval call also reports the cross-source overlaps it measured. They
+  // are relations the reader can open in the sources panel, so the trace names
+  // them instead of hiding them behind the passage count.
+  const overlaps = output.authorityOverlaps;
+  if (Array.isArray(overlaps) && overlaps.length > 0) {
+    details.push({ kind: "count", noun: "relation", value: overlaps.length });
   }
   return details;
 }

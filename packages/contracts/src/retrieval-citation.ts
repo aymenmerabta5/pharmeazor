@@ -1,14 +1,16 @@
 /**
- * Citation membership validation for the conversational retrieval path.
+ * Citation membership validation, shared by every answer path.
  *
  * `docs/RETRIEVAL.md` makes one citation rule a hard failure: an answer must
  * only cite chunk identifiers that were actually retrieved. The prompt asks
  * the model to follow it, but a prompt is not an access-control or integrity
- * boundary, so the harness checks the finished answer in code.
+ * boundary, so the harness checks the finished answer in code and the browser
+ * shows the same finding on the answer a reader is looking at.
  *
  * This module is deliberately pure: it parses text and compares identifiers
- * against a candidate set. It does not know about Eve, HTTP, or the database,
- * which keeps the rule testable and reusable by the offline benchmark.
+ * against a candidate set. It does not know about Eve, HTTP, React, or the
+ * database, which keeps the rule testable, reusable by the offline benchmark,
+ * and safe to import from a client component.
  */
 
 export interface ParsedCitation {
@@ -45,9 +47,31 @@ const RETRIEVAL_CHUNK_ID =
 
 const BRACKET_TOKEN = /\[([^[\]\n]{1,512})\]/g;
 
+const URL_TOKEN = /https?:\/\/[^\s<>()"'`]+/giu;
+
+const BARE_CHUNK_ID = /[A-Za-z0-9][A-Za-z0-9_.:-]*(?:__[A-Za-z0-9_.:-]+)+(?:#[A-Za-z0-9_.:-]+)+/gu;
+
 /** True when `value` has the current corpus chunk-id shape. */
 export function looksLikeRetrievalChunkId(value: string): boolean {
   return RETRIEVAL_CHUNK_ID.test(value);
+}
+
+/**
+ * Remove citations and URLs from prose before inspecting its numbers.
+ *
+ * A chunk id contains digits (`MED001`, `DOC005`) that are not clinical
+ * claims, and a URL can contain any number at all. The numeric check must see
+ * only what the answer asserts, so the reference surface is stripped first.
+ * The citation stamp beside the id is kept: it is itself grounded evidence,
+ * and the model is required to reproduce it verbatim.
+ */
+export function stripCitationReferences(text: string): string {
+  return text
+    .replace(URL_TOKEN, " ")
+    .replace(BRACKET_TOKEN, (match, inner) =>
+      looksLikeRetrievalChunkId(String(inner).trim()) ? " " : match,
+    )
+    .replace(BARE_CHUNK_ID, " ");
 }
 
 /**

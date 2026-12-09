@@ -67,8 +67,11 @@ function countKey(
   | "traceRowOne"
   | "traceRows"
   | "traceResultOne"
-  | "traceResults" {
+  | "traceResults"
+  | "traceRelationOne"
+  | "traceRelations" {
   if (noun === "passage") return value === 1 ? "tracePassageOne" : "tracePassages";
   if (noun === "row") return value === 1 ? "traceRowOne" : "traceRows";
+  if (noun === "relation") return value === 1 ? "traceRelationOne" : "traceRelations";
   return value === 1 ? "traceResultOne" : "traceResults";
 }

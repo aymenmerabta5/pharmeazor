@@ -20,7 +20,16 @@
  * unchanged.
  */
 
-import { NON_CLAIM_SECTIONS, claimScopeForSource, type ClaimScope } from "@repo/contracts";
+import {
+  NON_CLAIM_SECTIONS,
+  RETRIEVAL_CONFLICT_TYPES,
+  claimScopeForSource,
+  isRetrievalConflictType,
+  type ClaimScope,
+  type RetrievalConflictType,
+} from "@repo/contracts";
+
+import { tokenizeForLexical } from "./tokenize";
 
 export { claimScopeForSource, type ClaimScope };
 
@@ -108,6 +117,8 @@ export interface AuthorityOverlapInput {
   readonly authorityLevel: number;
   /** Chunk body, used only for deterministic numeric evidence. */
   readonly content?: string;
+  /** Regulator publication date, used only to classify a currency conflict. */
+  readonly publicationDate?: string | null;
 }
 
 export interface AuthorityOverlapEntry {
@@ -117,6 +128,105 @@ export interface AuthorityOverlapEntry {
   readonly authorityLevel: number;
   readonly authorityLabel: string;
   readonly claimScope: ClaimScope;
+}
+
+/**
+ * What kind of disagreement two passages have.
+ *
+ * The taxonomy is applied before any resolution so the model is not the one
+ * deciding why sources disagree. A reader can then see which rule decided the
+ * answer: an older official label against a newer foreign one is a currency
+ * conflict, not a proof that the official source is wrong.
+ */
+export const CONFLICT_TYPES = RETRIEVAL_CONFLICT_TYPES;
+
+export type ConflictType = RetrievalConflictType;
+
+export function isConflictType(value: unknown): value is ConflictType {
+  return isRetrievalConflictType(value);
+}
+
+/**
+ * Words that make a sentence a recommendation rather than a fact. Two passages
+ * that recommend different things differ in clinical opinion, not in wording,
+ * and the engine must not present one as a factual correction of the other.
+ */
+const RECOMMENDATION_LANGUAGE =
+  /(?<![\p{L}\p{N}])(?:recommend(?:ed|s|ation)?|first[- ]line|preferred|prefer(?:red|s|able)?|routine|recommand(?:é|ée|és|ées|e|er)?|premi[èe]re\s+intention|pr[ée]f[ée]r(?:é|ée|és|ées|er|able|ence)?|يوصى|يوصي|يفضل|المفضل)(?![\p{L}\p{N}])/iu;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function contentTokens(text: string | undefined): Set<string> {
+  return new Set(tokenizeForLexical(text ?? ""));
+}
+
+/** Jaccard overlap of two token sets; 0 when either side is empty. */
+function similarity(left: ReadonlySet<string>, right: ReadonlySet<string>): number {
+  if (left.size === 0 || right.size === 0) return 0;
+  let shared = 0;
+  for (const token of left) if (right.has(token)) shared += 1;
+  return shared / (left.size + right.size - shared);
+}
+
+function knownDate(value: string | null | undefined): number | null {
+  if (typeof value !== "string" || !ISO_DATE.test(value.slice(0, 10))) return null;
+  const parsed = Date.parse(value.slice(0, 10));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Classify why two passages of one medicine section disagree.
+ *
+ * The rules are ordered and deterministic:
+ *
+ * 1. `numeric` — at least one comparable number appears on one side only. The
+ *    disagreement is measured, not inferred from wording.
+ * 2. `complementary` — the passages share most of their vocabulary, so they
+ *    cover different aspects or one elaborates the other; nothing contradicts.
+ * 3. `opinion` — both sides carry recommendation language. Two different
+ *    recommendations are a difference of clinical judgement.
+ * 4. `freshness` — both dates are known, they differ, and the preferred
+ *    (higher-authority) passage is not the newest. Authority and currency point
+ *    in different directions, which is exactly the case a reader must see.
+ * 5. `authority` — the remaining case: same claim, different wording, and the
+ *    precedence rule decides.
+ */
+export function classifyConflict(input: {
+  readonly entries: readonly AuthorityOverlapInput[];
+  readonly preferred: AuthorityOverlapInput;
+  readonly numericDivergence: readonly string[];
+}): ConflictType {
+  if (input.numericDivergence.length > 0) return "numeric";
+
+  const entries = input.entries;
+  if (entries.length < 2) return "authority";
+
+  const preferredTokens = contentTokens(input.preferred.content);
+  let highestSimilarity = 0;
+  for (const entry of entries) {
+    if (entry.chunkId === input.preferred.chunkId) continue;
+    highestSimilarity = Math.max(
+      highestSimilarity,
+      similarity(preferredTokens, contentTokens(entry.content)),
+    );
+  }
+  if (highestSimilarity >= 0.5) return "complementary";
+
+  const recommending = entries.filter((entry) =>
+    RECOMMENDATION_LANGUAGE.test(entry.content ?? ""),
+  ).length;
+  if (recommending >= 2) return "opinion";
+
+  const preferredDate = knownDate(input.preferred.publicationDate);
+  const dates = entries
+    .map((entry) => knownDate(entry.publicationDate))
+    .filter((date): date is number => date !== null);
+  if (preferredDate !== null && dates.length >= 2) {
+    const newest = Math.max(...dates);
+    if (preferredDate < newest) return "freshness";
+  }
+
+  return "authority";
 }
 
 export interface AuthorityOverlap {
@@ -139,6 +249,8 @@ export interface AuthorityOverlap {
   readonly numericDivergence: readonly string[];
   /** True when at least two clinical passages carried comparable numbers. */
   readonly numbersCompared: boolean;
+  /** Why the passages disagree, decided before the precedence rule is applied. */
+  readonly conflictType: ConflictType;
 }
 
 /** Keep the hint short; a 12-chunk result set cannot produce more than this. */
@@ -321,6 +433,11 @@ export function findAuthorityOverlaps(
         authorityGap,
         numericDivergence: [...differing].sort((a, b) => a.localeCompare(b)),
         numbersCompared,
+        conflictType: classifyConflict({
+          entries: scoped,
+          preferred,
+          numericDivergence: [...differing],
+        }),
       });
     }
   }

@@ -1,6 +1,7 @@
 "use client";
 import type * as React from "react";
 import { Plus } from "lucide-react";
+import type { AgentEvidence } from "../evidence";
 import type { AgentTraceEntry } from "../model";
 import { AgentAnswer } from "./agent-answer";
 import { AgentTrace } from "./agent-trace";
@@ -14,6 +15,7 @@ import { AgentTrace } from "./agent-trace";
 export function AgentTurn({
   text,
   trace,
+  evidence,
   streaming,
   isLast,
   busy,
@@ -22,6 +24,7 @@ export function AgentTurn({
 }: {
   text: string;
   trace: readonly AgentTraceEntry[];
+  evidence: AgentEvidence | null;
   streaming: boolean;
   isLast: boolean;
   busy: boolean;
@@ -38,7 +41,14 @@ export function AgentTurn({
       </span>
       <div className="min-w-0 flex-1">
         <AgentTrace entries={trace} streaming={streaming} />
-        <AgentAnswer text={text} isLast={isLast} busy={busy} onAsk={onAsk} onRetry={onRetry} />
+        <AgentAnswer
+          text={text}
+          evidence={evidence}
+          isLast={isLast}
+          busy={busy}
+          onAsk={onAsk}
+          onRetry={onRetry}
+        />
       </div>
     </div>
   );

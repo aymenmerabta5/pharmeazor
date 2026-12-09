@@ -1,4 +1,10 @@
 import type { ReasoningCitation, ReasoningPayload } from "@repo/contracts";
+import {
+  normalizeNumericDigits,
+  numericClaimSet,
+  significantNumericClaims,
+  unsupportedNumericClaims,
+} from "@repo/contracts";
 
 import type {
   GraphEdgeFact,
@@ -71,9 +77,6 @@ const RAW_GRAPH_ID =
 const RAW_GRAPH_ID_SINGLE = /^(?:med|product|substance|class|org|form|route|doc|source):\S+$/u;
 const BRACKET = /\[([^\]]{1,512})\]/gu;
 const SCRIPT = /<\s*script\b|javascript:/iu;
-const NUMBER = /\d+(?:[.,]\d+)?/gu;
-const UNIT_AFTER =
-  /^\s*(?:milligrammes?|grammes?|millilitres?|litres?|comprimes?|comprimés?|mg|mcg|µg|g|kg|ml|cl|l|%|ui|iu|ملليغرام(?:ات)?|ميليغرام(?:ات)?|مليلتر|ملليلتر|لتر|كيلوغرام(?:ات)?|غرام(?:ات)?|غراما|ملغ|مل|غرام|غ|مغ|٪)(?!\p{L})/iu;
 const URL = /https?:\/\/[^\s<>()"'`]+/giu;
 
 const CLINICAL_NUMERIC_PROPERTY_KEYS: ReadonlySet<string> = new Set([
@@ -490,13 +493,7 @@ const SHORT_GROUNDING_ALLOWED: ReadonlySet<string> = new Set([
   "µg",
 ]);
 
-function normalizeDigits(text: string): string {
-  return text.replace(/[\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]/gu, (character) => {
-    const code = character.charCodeAt(0);
-    const base = code >= 0xff10 ? 0xff10 : code >= 0x06f0 ? 0x06f0 : 0x0660;
-    return String(code - base);
-  });
-}
+const normalizeDigits = normalizeNumericDigits;
 
 function normalizeGroundingText(text: string): string {
   return normalizeDigits(text)
@@ -671,9 +668,7 @@ function itemNumbers(
   }
   const numbers: string[] = [];
   for (const value of values) {
-    for (const match of normalizeDigits(value).matchAll(NUMBER)) {
-      numbers.push(match[0].replace(",", "."));
-    }
+    for (const number of numericClaimSet([value])) numbers.push(number);
   }
   return numbers;
 }
@@ -710,17 +705,7 @@ function numbersForCitations(
 }
 
 function numericClaimsSupported(text: string, allowed: ReadonlySet<string>): string[] {
-  const unsupported: string[] = [];
-  const normalized = normalizeDigits(text);
-  for (const match of normalized.matchAll(NUMBER)) {
-    const value = match[0];
-    const normalizedValue = value.replace(",", ".");
-    const after = normalized.slice((match.index ?? 0) + value.length);
-    const significant = /^\d{2,}$/u.test(value) || /[.,]/u.test(value) || UNIT_AFTER.test(after);
-    if (!significant) continue;
-    if (!allowed.has(normalizedValue)) unsupported.push(value);
-  }
-  return unsupported;
+  return unsupportedNumericClaims(text, allowed);
 }
 
 function groundingTokens(text: string): string[] {
@@ -1103,13 +1088,10 @@ function productNumberContradictions(
   }));
   const allowed = numbersForCitations(bundle, citationIds);
   const contradictions: string[] = [];
-  for (const match of normalized.matchAll(NUMBER)) {
-    const value = match[0];
-    const index = match.index ?? 0;
-    const after = normalized.slice(index + value.length);
-    const significant = /^\d{2,}$/u.test(value) || /[.,]/u.test(value) || UNIT_AFTER.test(after);
-    if (!significant) continue;
-    const normalizedValue = value.replace(",", ".");
+  for (const claim of significantNumericClaims(normalized)) {
+    const value = claim.value;
+    const index = claim.index;
+    const normalizedValue = claim.normalized;
     if (!allowed.has(normalizedValue)) continue;
     const [sentenceStart, sentenceEnd] = sentenceBounds(normalized, index);
     let nearest: { brand: string; numbers: Set<string>; distance: number } | null = null;

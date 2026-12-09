@@ -1,0 +1,244 @@
+import { describe, expect, it } from "bun:test";
+import { evidenceHasBlock, messageEvidence } from "../src/features/agent/evidence";
+import type { AgentMessageLike, AgentMessagePartLike } from "../src/features/agent/model";
+
+const CHUNK_ID = "MED001__SRC_ANPP_RCP__DOC001__smpc#dosage-0#0";
+const OTHER_CHUNK_ID = "MED001__SRC_BDPM_FR__DOC002__rcp#dosage-0#0";
+
+function chunk(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    chunkId: CHUNK_ID,
+    title: "PARACETAMOL 500 mg comprimé",
+    sectionHeading: "Posologie",
+    sectionPath: "smpc > dosage",
+    sectionCodes: ["dosage"],
+    sourceId: "ANPP_RCP",
+    sourceName: "ANPP SmPC",
+    documentType: "smpc",
+    language: "fr",
+    authorityLevel: 1,
+    authority: { level: 1, label: "Official Algerian", official: true },
+    medicineNames: ["Paracétamol"],
+    sourceUrls: ["https://example.test/anpp/paracetamol"],
+    publicationDate: "2021-11-29",
+    collectedAt: "2026-11-21T10:00:00.000Z",
+    extractedAt: "2026-11-21T10:00:00.000Z",
+    citationStamp: "ANPP SmPC · published 2021-11-29 · extracted 2026-11-21",
+    content: "Chez l'enfant de 18 kg, la dose est de 270 mg par prise.",
+    contentTruncated: false,
+    ...overrides,
+  };
+}
+
+function searchPart(
+  chunks: readonly unknown[],
+  overlaps: readonly unknown[] = [],
+): AgentMessagePartLike {
+  return {
+    type: "tool",
+    name: "search_medical_corpus",
+    state: "completed",
+    output: { ok: true, chunks, authorityOverlaps: overlaps },
+  };
+}
+
+function conversation(
+  question: string,
+  answer: string,
+  output: AgentMessagePartLike,
+): AgentMessageLike[] {
+  return [
+    { id: "u1", role: "user", parts: [{ type: "text", text: question }] },
+    { id: "a1", role: "assistant", parts: [output, { type: "text", text: answer }] },
+  ];
+}
+
+describe("agent evidence projection", () => {
+  it("returns null for an answer that never searched the corpus", () => {
+    const messages: AgentMessageLike[] = [
+      { id: "u1", role: "user", parts: [{ type: "text", text: "Bonjour" }] },
+      { id: "a1", role: "assistant", parts: [{ type: "text", text: "Bonjour." }] },
+    ];
+    expect(messageEvidence(messages, "a1", "Bonjour.")).toBeNull();
+  });
+
+  it("keeps the exact passage, authority, dates and cited state", () => {
+    const answer = `Donner 270 mg. [${CHUNK_ID}] ANPP SmPC · published 2021-11-29 · extracted 2026-11-21.`;
+    const evidence = messageEvidence(
+      conversation("Quelle dose pour 18 kg ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence).not.toBeNull();
+    expect(evidence?.searchCount).toBe(1);
+    expect(evidence?.documents).toHaveLength(1);
+    expect(evidence?.documents[0]).toMatchObject({
+      chunkId: CHUNK_ID,
+      sourceName: "ANPP SmPC",
+      sourceUrl: "https://example.test/anpp/paracetamol",
+      authorityLevel: 1,
+      authorityLabel: "Official Algerian",
+      authorityOfficial: true,
+      publicationDate: "2021-11-29",
+      collectedAt: "2026-11-21",
+      cited: true,
+    });
+    expect(evidence?.documents[0]?.excerpt).toContain("18 kg");
+    expect(evidence?.unknownCitations).toEqual([]);
+    expect(evidence?.unsupportedNumbers).toEqual([]);
+    expect(evidenceHasBlock(evidence)).toBe(false);
+  });
+
+  it("marks a retrieved passage the answer did not cite", () => {
+    const answer = "Le corpus ne contient pas cette information.";
+    const evidence = messageEvidence(
+      conversation("Question ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.documents[0]?.cited).toBe(false);
+    expect(evidence?.citedChunkIds).toEqual([]);
+  });
+
+  it("flags a citation the search never returned", () => {
+    const invented = "MED001__SRC_ANPP_RCP__DOC099__smpc#dosage-0#0";
+    const answer = `La dose est de 270 mg. [${invented}]`;
+    const evidence = messageEvidence(
+      conversation("Question ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.unknownCitations).toEqual([invented]);
+    expect(evidenceHasBlock(evidence)).toBe(true);
+  });
+
+  it("flags a clinical number no retrieved passage states", () => {
+    const answer = "Donner 300 mg par prise, soit 900 mg par jour.";
+    const evidence = messageEvidence(
+      conversation("Quelle dose pour 18 kg ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.unsupportedNumbers).toEqual(["300", "900"]);
+    expect(evidenceHasBlock(evidence)).toBe(true);
+  });
+
+  it("grounds a number the user's question stated", () => {
+    const answer = "Pour 12 kg, la dose serait de 12 mg.";
+    const evidence = messageEvidence(
+      conversation("Et pour 12 kg ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.unsupportedNumbers).toEqual([]);
+  });
+
+  it("still flags a number that neither the question nor the passage states", () => {
+    const answer = "Pour 15 kg, la dose serait de 225 mg.";
+    const evidence = messageEvidence(
+      conversation("Et pour 12 kg ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.unsupportedNumbers).toEqual(["15", "225"]);
+  });
+
+  it("does not treat chunk-id digits as clinical numbers", () => {
+    const answer = `Donner 270 mg. [${CHUNK_ID}]`;
+    const evidence = messageEvidence(
+      conversation("Question ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.unsupportedNumbers).toEqual([]);
+  });
+
+  it("does not let an earlier turn's search ground this answer", () => {
+    const messages: AgentMessageLike[] = [
+      { id: "u1", role: "user", parts: [{ type: "text", text: "Première question" }] },
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [searchPart([chunk()]), { type: "text", text: "270 mg." }],
+      },
+      { id: "u2", role: "user", parts: [{ type: "text", text: "Deuxième question" }] },
+      {
+        id: "a2",
+        role: "assistant",
+        parts: [
+          searchPart([chunk({ chunkId: OTHER_CHUNK_ID, content: "Aucune posologie indiquée." })]),
+          { type: "text", text: "La dose est de 270 mg." },
+        ],
+      },
+    ];
+
+    const evidence = messageEvidence(messages, "a2", "La dose est de 270 mg.");
+    expect(evidence?.unsupportedNumbers).toEqual(["270"]);
+    expect(evidence?.documents.map((document) => document.chunkId)).toEqual([OTHER_CHUNK_ID]);
+  });
+
+  it("parses a measured overlap and defaults an unknown type to authority", () => {
+    const overlap = {
+      medicineIds: ["MED001"],
+      sectionCodes: ["dosage"],
+      entries: [
+        {
+          chunkId: CHUNK_ID,
+          sourceName: "ANPP SmPC",
+          authorityLevel: 1,
+          authorityLabel: "Official Algerian",
+        },
+        {
+          chunkId: OTHER_CHUNK_ID,
+          sourceName: "BDPM",
+          authorityLevel: 3,
+          authorityLabel: "Foreign institutional",
+        },
+      ],
+      preferredChunkId: CHUNK_ID,
+      preferredAuthorityLevel: 1,
+      authorityGap: 2,
+      numericDivergence: ["270", "500"],
+      numbersCompared: true,
+      conflictType: "numeric",
+    };
+    const answer = "La dose est de 270 mg.";
+    const evidence = messageEvidence(
+      conversation(
+        "Question ?",
+        answer,
+        searchPart([chunk()], [overlap, { ...overlap, conflictType: "invented" }]),
+      ),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.conflicts).toHaveLength(1);
+    expect(evidence?.conflicts[0]).toMatchObject({
+      conflictType: "numeric",
+      preferredSourceName: "ANPP SmPC",
+      numericDivergence: ["270", "500"],
+    });
+  });
+
+  it("truncates a long excerpt but keeps the full passage", () => {
+    const long = "a".repeat(400);
+    const answer = `[${CHUNK_ID}]`;
+    const evidence = messageEvidence(
+      conversation("Question ?", answer, searchPart([chunk({ content: long })])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.documents[0]?.excerpt.endsWith("…")).toBe(true);
+    expect(evidence?.documents[0]?.excerptTruncated).toBe(true);
+    expect(evidence?.documents[0]?.content).toBe(long);
+  });
+});

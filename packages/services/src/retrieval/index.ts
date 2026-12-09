@@ -29,11 +29,14 @@ export type {
 export { RetrievalError, isRetrievalError, type RetrievalErrorCode } from "./errors";
 export {
   AUTHORITY_PRECEDENCE,
+  CONFLICT_TYPES,
   authorityDescriptor,
   authorityLabel,
   claimScopeForSource,
+  classifyConflict,
   compareAuthority,
   findAuthorityOverlaps,
+  isConflictType,
   isOfficialAuthority,
   numericClaims,
   type AuthorityDescriptor,
@@ -41,6 +44,7 @@ export {
   type AuthorityOverlapEntry,
   type AuthorityOverlapInput,
   type ClaimScope,
+  type ConflictType,
 } from "./authority";
 export {
   DEFAULT_RRF_K,

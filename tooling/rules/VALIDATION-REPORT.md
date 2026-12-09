@@ -204,7 +204,7 @@ evidence bundle and falls back deterministically on any failure. See
 
 **Current status (2026-12-09):** implemented. `output.ts` validates model
 citations against the evidence bundle, and the conversational corpus path
-validates citation membership in `packages/modules/src/retrieval/citation.ts`
+validates citation membership in `packages/contracts/src/retrieval-citation.ts`
 with the harness `citation-guard` hook. V-12 remains a fallback reason rather
 than a conclusion verdict.
 

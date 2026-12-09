@@ -479,7 +479,26 @@
     "sharedConversationMissingDescription": "تمت إزالة الرابط أو لم يكن موجوداً.",
     "sharedConversationForkFailed": "تعذّر بدء نسخة المحادثة.",
     "sharedConversationQuota": "تم بلوغ حد المساعد في خطتك.",
-    "sharedConversationRate": "طلبات كثيرة جداً. حاول بعد قليل."
+    "sharedConversationRate": "طلبات كثيرة جداً. حاول بعد قليل.",
+    "evidenceCitedCount": "{cited} من {total} من المقاطع المسترجعة مُستشهد بها",
+    "sourceAuthority": "درجة الاعتماد {level} · {label}",
+    "sourceCited": "مُستشهد به",
+    "sourceCollected": "جُمع في {date}",
+    "sourceConflictBody": "اتبع {source} (درجة {level}).",
+    "sourceConflictTitle": "المصادر متعارضة",
+    "sourcePassage": "عرض المقطع كاملاً",
+    "sourcePublished": "نُشر في {date}",
+    "sourceUncited": "غير مُستشهد به في هذه الإجابة",
+    "conflictAuthority": "المصادر تختلف في درجة الاعتماد",
+    "conflictComplementary": "المقاطع تغطي جوانب مختلفة",
+    "conflictFreshness": "المصدر الأعلى اعتماداً هو الأقدم",
+    "conflictNumeric": "المصادر تذكر أرقاماً مختلفة",
+    "conflictOpinion": "المصادر تقدّم توصيات مختلفة",
+    "groundingBlockedTitle": "لم تُقبل الإجابة كمسندة",
+    "groundingUnknownCitations": "تشير هذه الإجابة إلى مقاطع لم تُرجعها عملية البحث: {values}",
+    "groundingUnsupportedNumbers": "تذكر هذه الإجابة أرقاماً غير موجودة في المقاطع المسترجعة: {values}",
+    "traceRelationOne": "علاقة واحدة",
+    "traceRelations": "{count} علاقات"
   },
   "transactionalEmail": {
     "verification": {

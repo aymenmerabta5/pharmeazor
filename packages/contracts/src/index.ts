@@ -36,13 +36,16 @@ export {
   type ReasoningWireResponse,
 } from "./reasoning";
 export {
+  RETRIEVAL_CONFLICT_TYPES,
   RETRIEVAL_WIRE_VERSION,
   buildCitationStamp,
   formatRetrievalDate,
+  isRetrievalConflictType,
   parseRetrievalInteractionResponse,
   parseRetrievalRegistryResponse,
   parseRetrievalSearchResponse,
   type CitationStampInput,
+  type RetrievalConflictType,
   type RetrievalDate,
   type RetrievalWireAuthority,
   type RetrievalWireChunk,
@@ -57,6 +60,23 @@ export {
   type RetrievalWireRegistryResponse,
   type RetrievalWireResponse,
 } from "./retrieval";
+export {
+  extractCitations,
+  looksLikeRetrievalChunkId,
+  stripCitationReferences,
+  validateCitations,
+  type CitationValidation,
+  type ParsedCitation,
+} from "./retrieval-citation";
+export {
+  isSignificantNumericClaim,
+  normalizeNumericDigits,
+  numericClaimSet,
+  numericClaims,
+  significantNumericClaims,
+  unsupportedNumericClaims,
+  type NumericClaim,
+} from "./retrieval-numeric";
 
 export const ErrorCode = {
   UNAUTHORIZED: "UNAUTHORIZED",

@@ -254,6 +254,16 @@ use. `numbersCompared: false` means no comparison was possible. This is
 deterministic evidence, not a verdict: the model still reads both passages and
 applies the precedence rule.
 
+Every overlap also carries a deterministic `conflictType`, decided in
+`packages/services/src/retrieval/authority.ts` before the precedence rule:
+`numeric` (a comparable number appears on one side only), `complementary` (the
+passages share most of their vocabulary and cover different aspects), `opinion`
+(both sides carry recommendation language), `freshness` (the preferred
+higher-authority passage is not the newest), or `authority` (same claim,
+different wording, resolved by precedence). The application decides the label;
+the model only reports it, and a missing field from an older build defaults to
+`authority` rather than dropping the overlap.
+
 The per-source assignment is owned by
 `tooling/collection-lab/config.yaml`; the derived
 `data/metadata/sources.csv` cache is what ingest reads. Changing a level in
@@ -288,12 +298,17 @@ surface. Controls, in the order they must be implemented:
    whether the quoted line came from the original text or the contextual note.
 
 On the conversational corpus path, item 5 is implemented by the pure membership
-check in `packages/modules/src/retrieval/citation.ts` and the
+check in `packages/contracts/src/retrieval-citation.ts` and the
 `apps/harness/agent/hooks/citation-guard.ts` hook. The hook records the chunk
-ids `search_medical_corpus` returned in the turn (including an empty result),
-then validates the finished answer. An out-of-set citation gets one corrective
-continuation; a corrective turn that still fails is logged and left visible
-rather than continued again. The reasoning tool validates its own citations
+ids and numbers `search_medical_corpus` returned in the turn (including an empty
+result), then validates the finished answer: an out-of-set citation and a
+clinical number that no retrieved passage, citation stamp, or the user's
+question states each get one corrective continuation; a corrective turn that
+still fails is logged and left visible rather than continued again. The same
+cheap checks run in the browser on the answer a reader is looking at, so the
+panel marks a passage the answer did not cite and a number no passage contains
+instead of presenting the answer as verified. The reasoning tool validates its
+own citations
 against the evidence bundle in `packages/modules/src/retrieval/reasoning/output.ts`
 before returning.
 

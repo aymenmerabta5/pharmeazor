@@ -2,11 +2,37 @@
 import type * as React from "react";
 import { ExternalLink, ShieldAlert } from "lucide-react";
 import { useSurfaceTranslations } from "@/lib/translations";
+import type { AgentEvidenceConflict, AgentEvidenceDocument } from "../evidence";
 import type { AgentSource } from "../model";
+import { AgentSourceConflicts } from "./agent-source-conflicts";
+import { AgentSourceRow } from "./agent-source-row";
 
-export function AgentSources({ sources }: { sources: readonly AgentSource[] }): React.JSX.Element {
+/**
+ * The passages an answer was built from.
+ *
+ * Every row is a retrieved chunk, not a link the model typed: the exact text,
+ * the source, its authority level, the publication date the regulator stated,
+ * the collection date, and whether the finished answer actually cited it. A
+ * measured overlap between sources is shown above the list with the rule that
+ * resolved it, so a reader can see why one source led.
+ */
+export function AgentSources({
+  documents,
+  conflicts,
+  sources,
+}: {
+  documents: readonly AgentEvidenceDocument[];
+  conflicts: readonly AgentEvidenceConflict[];
+  sources: readonly AgentSource[];
+}): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
-  if (sources.length === 0) {
+  const citedCount = documents.filter((document) => document.cited).length;
+  const documentUrls = new Set(
+    documents.flatMap((document) => (document.sourceUrl ? [document.sourceUrl] : [])),
+  );
+  const extraLinks = sources.filter((source) => !documentUrls.has(source.url));
+
+  if (documents.length === 0 && extraLinks.length === 0) {
     return (
       <div className="mt-6 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/5 px-3.5 py-3 text-xs leading-5 text-muted-foreground">
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
@@ -14,45 +40,51 @@ export function AgentSources({ sources }: { sources: readonly AgentSource[] }): 
       </div>
     );
   }
+
   return (
     <section className="mt-8" aria-label={t("sources")}>
+      {conflicts.length > 0 ? <AgentSourceConflicts conflicts={conflicts} t={t} /> : null}
       <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        {t("sources")} · {sources.length}
+        {t("sources")} · {documents.length}
       </p>
+      {documents.length > 0 ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("evidenceCitedCount", { cited: citedCount, total: documents.length })}
+        </p>
+      ) : null}
       <ul className="mt-2 divide-y divide-border/70 border-y border-border/70">
-        {sources.map((source, index) => (
-          <li key={source.key}>
-            <a
-              href={source.url}
-              target="_blank"
-              rel="noreferrer noopener"
-              aria-label={t("openSource") + ": " + source.label}
-              className="group flex items-center gap-4 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
-                {index + 1}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-foreground">
-                  {source.label}
-                </span>
-                {source.host !== source.label ? (
+        {documents.map((document, index) => (
+          <AgentSourceRow key={document.chunkId} document={document} index={index} t={t} />
+        ))}
+      </ul>
+      {extraLinks.length > 0 ? (
+        <ul className="mt-3 divide-y divide-border/70 border-y border-border/70">
+          {extraLinks.map((source) => (
+            <li key={source.key}>
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label={t("openSource") + ": " + source.label}
+                className="group flex items-center gap-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-foreground">
+                    {source.label}
+                  </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {source.host}
                   </span>
-                ) : null}
-              </span>
-              <span className="hidden rounded-full bg-secondary px-2.5 py-1 text-[0.6875rem] font-medium text-secondary-foreground sm:inline">
-                {t("sourceLinked")}
-              </span>
-              <ExternalLink
-                className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
-                aria-hidden
-              />
-            </a>
-          </li>
-        ))}
-      </ul>
+                </span>
+                <ExternalLink
+                  className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                  aria-hidden
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

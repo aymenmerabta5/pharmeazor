@@ -203,10 +203,19 @@ export {
 export {
   extractCitations,
   looksLikeRetrievalChunkId,
+  stripCitationReferences,
   validateCitations,
   type CitationValidation,
   type ParsedCitation,
-} from "./citation";
+} from "@repo/contracts";
+export {
+  normalizeNumericDigits,
+  numericClaimSet,
+  numericClaims,
+  significantNumericClaims,
+  unsupportedNumericClaims,
+  type NumericClaim,
+} from "@repo/contracts";
 export { assertNormalized, parseNpy, type NpyDtype, type NpyMatrix } from "./npy";
 export * from "./kg/graph/index";
 export * from "./kg/evaluation/index";

@@ -5,7 +5,7 @@
   "configHash": "da9d4f0f32856f66d8abd471444c6741937056ff143142b72be75731232dd4b8",
   "generationPlan": null,
   "generatedBy": "0.1.0",
-  "generatedAt": "2026-11-27T11:56:41.450Z",
+  "generatedAt": "2026-12-09T18:44:38.513Z",
   "files": {
     ".cursor/rules/ghostinit.mdc": {
       "path": ".cursor/rules/ghostinit.mdc",
@@ -17615,8 +17615,8 @@
       "path": "packages/modules/src/index.ts",
       "owner": "domain",
       "lifecycle": "generator-owned",
-      "contentHash": "d8674bd0c4370f3d928621ff5af875d1065dd636d97677c4cdffb4de8393c8a8",
-      "size": 192,
+      "contentHash": "95c5525587bea24a7a071b711474ff00690ab6f5bfcdb8f4298b41a8eeb7dc3e",
+      "size": 238,
       "provenance": {
         "renderer": "resolved-template-compiler.v2",
         "source": "src/templates",
@@ -20787,6 +20787,7 @@
   },
   "modules": [
     "billing",
+    "clinical",
     "identity",
     "retrieval"
   ],

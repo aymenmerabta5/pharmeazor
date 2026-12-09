@@ -21,6 +21,7 @@ function chunk(
     sourceId: string;
     sourceName: string;
     content: string;
+    publicationDate: string | null;
   }> = {},
 ) {
   return {
@@ -31,6 +32,9 @@ function chunk(
     sourceName: overrides.sourceName ?? "Source",
     authorityLevel,
     ...(overrides.content === undefined ? {} : { content: overrides.content }),
+    ...(overrides.publicationDate === undefined
+      ? {}
+      : { publicationDate: overrides.publicationDate }),
   };
 }
 
@@ -261,5 +265,88 @@ describe("authority policy", () => {
 
     expect(overlaps).toHaveLength(8);
     expect(overlaps.every((overlap) => overlap.preferredAuthorityLevel === 1)).toBe(true);
+  });
+});
+
+describe("conflict classification", () => {
+  it("classifies a measured number difference as numeric", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, {
+        sourceId: "ANPP_RCP",
+        sourceName: "ANPP",
+        content: "La dose est de 500 mg par prise.",
+      }),
+      chunk("bdpm-dose", ["MED031"], 3, {
+        sourceId: "BDPM_FR",
+        sourceName: "BDPM",
+        content: "La dose est de 1000 mg par prise.",
+      }),
+    ]);
+
+    expect(overlaps[0]?.conflictType).toBe("numeric");
+  });
+
+  it("classifies near-identical passages as complementary, not a contradiction", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, {
+        content: "Chez l'adulte, la dose est de 500 mg par jour.",
+      }),
+      chunk("bdpm-dose", ["MED031"], 3, {
+        content: "La dose est de 500 mg par jour chez l'adulte.",
+      }),
+    ]);
+
+    expect(overlaps[0]?.conflictType).toBe("complementary");
+  });
+
+  it("classifies two different recommendations as opinion", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, {
+        content: "Chez l'adulte, le traitement de première intention est l'amoxicilline.",
+      }),
+      chunk("bdpm-dose", ["MED031"], 3, {
+        content: "La doxycycline est préférée lorsque la pénicilline est contre-indiquée.",
+      }),
+    ]);
+
+    expect(overlaps[0]?.conflictType).toBe("opinion");
+  });
+
+  it("classifies an older preferred source against a newer one as freshness", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, {
+        content: "Éviter l'association avec les anticoagulants.",
+        publicationDate: "2015-03-01",
+      }),
+      chunk("bdpm-dose", ["MED031"], 3, {
+        content: "Association possible sous surveillance rapprochée.",
+        publicationDate: "2023-09-12",
+      }),
+    ]);
+
+    expect(overlaps[0]?.conflictType).toBe("freshness");
+  });
+
+  it("falls back to authority when nothing measured separates the passages", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, {
+        content: "Éviter l'association avec les anticoagulants.",
+        publicationDate: "2024-01-01",
+      }),
+      chunk("bdpm-dose", ["MED031"], 3, {
+        content: "Association possible sous surveillance rapprochée.",
+        publicationDate: "2023-09-12",
+      }),
+    ]);
+
+    expect(overlaps[0]?.conflictType).toBe("authority");
+  });
+
+  it("never classifies without at least two passages", () => {
+    expect(
+      findAuthorityOverlaps([
+        chunk("anpp-dose", ["MED031"], 1, { content: "La dose est de 500 mg." }),
+      ]),
+    ).toEqual([]);
   });
 });

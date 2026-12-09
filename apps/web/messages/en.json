@@ -479,7 +479,26 @@
     "sharedConversationMissingDescription": "The link was removed or never existed.",
     "sharedConversationForkFailed": "The conversation copy could not be started.",
     "sharedConversationQuota": "The assistant limit for your plan was reached.",
-    "sharedConversationRate": "Too many requests. Try again shortly."
+    "sharedConversationRate": "Too many requests. Try again shortly.",
+    "evidenceCitedCount": "{cited} of {total} retrieved passages cited",
+    "sourceAuthority": "Authority {level} · {label}",
+    "sourceCited": "Cited",
+    "sourceCollected": "Collected {date}",
+    "sourceConflictBody": "Follow {source} (authority {level}).",
+    "sourceConflictTitle": "Sources disagree",
+    "sourcePassage": "Show the full passage",
+    "sourcePublished": "Published {date}",
+    "sourceUncited": "Not cited in this answer",
+    "conflictAuthority": "The sources differ in authority",
+    "conflictComplementary": "The passages cover different aspects",
+    "conflictFreshness": "The higher-authority source is the older one",
+    "conflictNumeric": "The sources state different numbers",
+    "conflictOpinion": "The sources make different recommendations",
+    "groundingBlockedTitle": "Not accepted as grounded",
+    "groundingUnknownCitations": "This answer cites passages the search did not return: {values}",
+    "groundingUnsupportedNumbers": "This answer states numbers no retrieved passage contains: {values}",
+    "traceRelationOne": "1 relation",
+    "traceRelations": "{count} relations"
   },
   "transactionalEmail": {
     "verification": {

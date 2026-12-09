@@ -465,7 +465,26 @@
     "sharedConversationRate": "Too many requests. Try again shortly.",
     "sharedConversationBack": "Open Pharmeazor",
     "sharedConversationDisclaimer": "This is a shared transcript. Verify clinical information against an official source.",
-    "forking": "Starting your copy…"
+    "forking": "Starting your copy…",
+    "evidenceCitedCount": "{cited} of {total} retrieved passages cited",
+    "sourceAuthority": "Authority {level} · {label}",
+    "sourceCited": "Cited",
+    "sourceCollected": "Collected {date}",
+    "sourceConflictBody": "Follow {source} (authority {level}).",
+    "sourceConflictTitle": "Sources disagree",
+    "sourcePassage": "Show the full passage",
+    "sourcePublished": "Published {date}",
+    "sourceUncited": "Not cited in this answer",
+    "conflictAuthority": "The sources differ in authority",
+    "conflictComplementary": "The passages cover different aspects",
+    "conflictFreshness": "The higher-authority source is the older one",
+    "conflictNumeric": "The sources state different numbers",
+    "conflictOpinion": "The sources make different recommendations",
+    "groundingBlockedTitle": "Not accepted as grounded",
+    "groundingUnknownCitations": "This answer cites passages the search did not return: {values}",
+    "groundingUnsupportedNumbers": "This answer states numbers no retrieved passage contains: {values}",
+    "traceRelationOne": "1 relation",
+    "traceRelations": "{count} relations"
   },
   "transactionalEmail": {
     "verification": {

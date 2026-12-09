@@ -1,8 +1,7 @@
 "use client";
+import { useMemo } from "react";
 import type * as React from "react";
-import { Plus, Share2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   Marker,
   MarkerContent,
@@ -14,8 +13,9 @@ import {
 } from "@/components/ui/chat";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
+import { messageEvidence } from "../evidence";
 import { conversationDisplayText, messageText, messageTrace } from "../model";
-import { AgentBrandMark } from "./agent-brand-mark";
+import { AgentChatHeader } from "./agent-chat-header";
 import { AgentComposer } from "./agent-composer";
 import { AgentDropZone } from "./agent-drop-zone";
 import { AgentShareDialog } from "./agent-share-dialog";
@@ -30,47 +30,30 @@ export function AgentChat({
   const t = useSurfaceTranslations("agent");
   const display = conversationDisplayText(conversation.messages);
   const { texts, lastAssistantId, streamingTrace, reasoningTurnIds } = display;
+  // One pass over the transcript per render: a finished answer's evidence is
+  // the same for every message that precedes it, so computing it inside the
+  // map would rescan the whole conversation once per row.
+  const evidenceByMessage = useMemo(() => {
+    const evidence = new Map<string, ReturnType<typeof messageEvidence>>();
+    for (const message of conversation.messages) {
+      if (message.role !== "assistant") continue;
+      const answer = texts.get(message.id) ?? messageText(message);
+      if (!answer) continue;
+      evidence.set(message.id, messageEvidence(conversation.messages, message.id, answer));
+    }
+    return evidence;
+  }, [conversation.messages, texts]);
   return (
     <section className="flex min-h-0 flex-1 flex-col px-4 sm:px-6">
       <AgentDropZone
         onFiles={conversation.addFiles}
         className="flex min-h-0 w-full flex-1 flex-col"
       >
-        <header className="flex h-16 shrink-0 items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <AgentBrandMark className="size-8 rounded-lg lg:hidden" />
-            <h1 className="truncate text-[0.9375rem] font-semibold">
-              {conversation.title ?? t("conversationTitle")}
-            </h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 gap-2 rounded-lg"
-              disabled={!conversation.share.canShare}
-              aria-busy={conversation.share.sharing}
-              aria-label={conversation.share.sharing ? t("sharing") : t("share")}
-              onClick={() => void conversation.share.share()}
-            >
-              <Share2 className="size-4" aria-hidden />
-              <span className="hidden sm:inline">
-                {conversation.share.sharing ? t("sharing") : t("share")}
-              </span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-9 rounded-lg lg:hidden"
-              aria-label={t("newQuestion")}
-              onClick={conversation.newChat}
-            >
-              <Plus className="size-4" aria-hidden />
-            </Button>
-          </div>
-        </header>
+        <AgentChatHeader
+          title={conversation.title}
+          share={conversation.share}
+          onNewChat={conversation.newChat}
+        />
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="min-h-0 flex-1">
             <MessageScrollerViewport className="agent-scrollbar pt-4">
@@ -94,6 +77,7 @@ export function AgentChat({
                       <AgentTurn
                         text={text}
                         trace={trace}
+                        evidence={evidenceByMessage.get(message.id) ?? null}
                         streaming={message.metadata?.status === "streaming"}
                         isLast={message.id === lastAssistantId}
                         busy={conversation.busy}

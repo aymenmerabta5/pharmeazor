@@ -465,7 +465,26 @@
     "sharedConversationRate": "Trop de requêtes. Réessayez dans un instant.",
     "sharedConversationBack": "Ouvrir Pharmeazor",
     "sharedConversationDisclaimer": "Il s’agit d’une transcription partagée. Vérifiez les informations cliniques auprès d’une source officielle.",
-    "forking": "Préparation de votre copie…"
+    "forking": "Préparation de votre copie…",
+    "evidenceCitedCount": "{cited} passages cités sur {total} récupérés",
+    "sourceAuthority": "Autorité {level} · {label}",
+    "sourceCited": "Cité",
+    "sourceCollected": "Collecté le {date}",
+    "sourceConflictBody": "Suivre {source} (autorité {level}).",
+    "sourceConflictTitle": "Les sources divergent",
+    "sourcePassage": "Afficher le passage complet",
+    "sourcePublished": "Publié le {date}",
+    "sourceUncited": "Non cité dans cette réponse",
+    "conflictAuthority": "Les sources diffèrent par leur autorité",
+    "conflictComplementary": "Les passages couvrent des aspects différents",
+    "conflictFreshness": "La source la plus autoritaire est la plus ancienne",
+    "conflictNumeric": "Les sources indiquent des chiffres différents",
+    "conflictOpinion": "Les sources formulent des recommandations différentes",
+    "groundingBlockedTitle": "Réponse non retenue comme étayée",
+    "groundingUnknownCitations": "Cette réponse cite des passages que la recherche n’a pas renvoyés : {values}",
+    "groundingUnsupportedNumbers": "Cette réponse énonce des chiffres absents des passages récupérés : {values}",
+    "traceRelationOne": "1 relation",
+    "traceRelations": "{count} relations"
   },
   "transactionalEmail": {
     "verification": {

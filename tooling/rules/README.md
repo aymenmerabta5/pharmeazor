@@ -26,7 +26,7 @@
   `packages/api/src/workers/retrieval/probe-graph-reasoning.ts`. Named
   query-pattern classification (V-10) remains open; citation validation is
   implemented in the reasoning output validator and, on the conversational
-  corpus path, in `packages/modules/src/retrieval/citation.ts` with the
+  corpus path, in `packages/contracts/src/retrieval-citation.ts` with the
   harness `citation-guard` hook.
 
 ## 1. Status vocabulary

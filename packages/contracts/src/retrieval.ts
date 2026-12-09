@@ -74,6 +74,22 @@ export interface RetrievalWireOverlapEntry {
   readonly claimScope: string;
 }
 
+export const RETRIEVAL_CONFLICT_TYPES = [
+  "numeric",
+  "complementary",
+  "opinion",
+  "freshness",
+  "authority",
+] as const;
+
+export type RetrievalConflictType = (typeof RETRIEVAL_CONFLICT_TYPES)[number];
+
+export function isRetrievalConflictType(value: unknown): value is RetrievalConflictType {
+  return (
+    typeof value === "string" && (RETRIEVAL_CONFLICT_TYPES as readonly string[]).includes(value)
+  );
+}
+
 export interface RetrievalWireOverlap {
   readonly medicineIds: readonly string[];
   readonly sectionCodes: readonly string[];
@@ -84,6 +100,11 @@ export interface RetrievalWireOverlap {
   readonly authorityGap: number;
   readonly numericDivergence: readonly string[];
   readonly numbersCompared: boolean;
+  /**
+   * `numeric`, `complementary`, `opinion`, `freshness`, or `authority`. The
+   * application decides it deterministically; the model only reports it.
+   */
+  readonly conflictType: RetrievalConflictType;
 }
 
 export interface RetrievalWireDiagnostics {
@@ -199,6 +220,13 @@ function dateValue(value: unknown): RetrievalDate {
   return ISO_DATE.test(prefix) ? prefix : null;
 }
 
+function conflictTypeValue(value: unknown): RetrievalConflictType {
+  // An older application build does not send the field; the passage pair is
+  // still a real overlap, so default to the precedence rule rather than
+  // dropping it from the model's view.
+  return isRetrievalConflictType(value) ? value : "authority";
+}
+
 function parseOverlaps(value: unknown): RetrievalWireOverlap[] {
   if (!Array.isArray(value)) return [];
   const overlaps: RetrievalWireOverlap[] = [];
@@ -242,6 +270,7 @@ function parseOverlaps(value: unknown): RetrievalWireOverlap[] {
       authorityGap: requireNumber(overlap.authorityGap, "authorityOverlaps.authorityGap"),
       numericDivergence: stringArray(overlap.numericDivergence),
       numbersCompared: overlap.numbersCompared === true,
+      conflictType: conflictTypeValue(overlap.conflictType),
     });
   }
   return overlaps;

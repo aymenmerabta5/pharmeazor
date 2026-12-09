@@ -170,7 +170,7 @@ operate under, with their sources.
   The reasoning output validator (`reasoning/output.ts`) rejects an
   out-of-bundle citation with the `invalid_citation` fallback reason and
   discards the rejected prose, and the conversational corpus path validates
-  cited chunk ids in `packages/modules/src/retrieval/citation.ts` with the
+  cited chunk ids in `packages/contracts/src/retrieval-citation.ts` with the
   harness `citation-guard` hook. Access control and injection scanning are
   also IMPLEMENTED in retrieval code. `invalid_citation` remains a fallback
   reason rather than a conclusion verdict (V-12).
@@ -461,7 +461,7 @@ retrieval code covers part of the rule).
   against the verified bundle; an unknown id returns the `invalid_citation`
   failure reason and the model prose is discarded in favour of the
   deterministic fallback. The conversational corpus path has its own
-  validator (`packages/modules/src/retrieval/citation.ts`) and harness
+  validator (`packages/contracts/src/retrieval-citation.ts`) and harness
   `citation-guard` hook. `invalid_citation` is a fallback reason; the
   conclusion engine does not emit V-12 (see §4 R-13).
 

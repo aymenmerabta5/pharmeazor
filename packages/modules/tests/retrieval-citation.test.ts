@@ -2,8 +2,10 @@ import { describe, expect, it } from "bun:test";
 import {
   extractCitations,
   looksLikeRetrievalChunkId,
+  stripCitationReferences,
   validateCitations,
 } from "@repo/modules/retrieval";
+import { numericClaimSet, unsupportedNumericClaims } from "@repo/modules/retrieval";
 
 const ANPP_CHUNK = "MED001__SRC_ANPP_RCP__DOC001__smpc#indications-0#0";
 const SANTE_CHUNK = "MED001__SRC_SANTE_MSP__NOMENCLATURE#nomenclature_registered-1#0";
@@ -94,5 +96,43 @@ describe("citation membership validation", () => {
     expect(looksLikeRetrievalChunkId(ANPP_CHUNK)).toBe(true);
     expect(looksLikeRetrievalChunkId("E1")).toBe(false);
     expect(looksLikeRetrievalChunkId("MED001__SRC_ANPP_RCP__DOC001__smpc")).toBe(false);
+  });
+});
+
+describe("citation reference stripping", () => {
+  it("removes a bracketed chunk id and keeps the citation stamp", () => {
+    const answer = `La dose est de 500 mg. [${ANPP_CHUNK}] ANPP SmPC · published 2021-11-29 · extracted 2026-11-21.`;
+    const stripped = stripCitationReferences(answer);
+
+    expect(stripped).not.toContain("MED001");
+    expect(stripped).not.toContain("DOC001");
+    expect(stripped).toContain("500 mg");
+    expect(stripped).toContain("2021-11-29");
+  });
+
+  it("removes a bare chunk id and a URL", () => {
+    const stripped = stripCitationReferences(
+      `${ANPP_CHUNK} https://example.test/doc/2024/11 paracétamol`,
+    );
+
+    expect(stripped).not.toContain("MED001");
+    expect(stripped).not.toContain("2024");
+    expect(stripped).toContain("paracétamol");
+  });
+
+  it("keeps a markdown link label that is not a chunk id", () => {
+    const stripped = stripCitationReferences("[guide 2024](https://example.test)");
+    expect(stripped).toContain("guide 2024");
+    expect(stripped).not.toContain("https://");
+  });
+
+  it("does not let id digits trigger the numeric check", () => {
+    const answer = `Donner 500 mg. [${ANPP_CHUNK}] ANPP SmPC · published 2021-11-29 · extracted 2026-11-21.`;
+    const allowed = numericClaimSet([
+      "La dose est de 500 mg.",
+      "ANPP SmPC · published 2021-11-29 · extracted 2026-11-21",
+    ]);
+
+    expect(unsupportedNumericClaims(stripCitationReferences(answer), allowed)).toEqual([]);
   });
 });
