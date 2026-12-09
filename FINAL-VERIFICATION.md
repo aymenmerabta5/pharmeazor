@@ -29,9 +29,9 @@ green because the change looks correct.
 | -------------------- | ----------------------------------------------------------- | ----------- | ------------------------------------------------------ |
 | Typecheck            | `bun run typecheck`                                         | **PASS**    | 23/23 tasks, no type errors                            |
 | Workspace format     | `bun run format:check`                                      | **PASS**    | 25/25 tasks                                            |
-| Root format          | `bunx --no-install oxfmt --check .`                         | **PASS**    | 1,740 files                                            |
+| Root format          | `bunx --no-install oxfmt --check .`                         | **PASS**    | 1,747 files                                            |
 | Lint (all stages)    | `bun run lint:all`                                          | **PASS**    | All stages green, typecheck 23/23                      |
-| Tests                | `bun run test`                                              | **PASS**    | 1,266 pass, 1 skipped, 0 fail, 11 tasks                |
+| Tests                | `bun run test`                                              | **PASS**    | 1,270 pass, 1 skipped, 0 fail, 11 tasks                |
 | Build                | `bun run build`                                             | **PASS**    | CI Build job passed on `a1ae545`; local network failed |
 | Harness build        | `bun x --cwd apps/harness eve build --skip-sandbox-prewarm` | **PASS**    | Nitro server built, 9.94 MB output                     |
 | Web build            | `bun run --cwd apps/web build`                              | **PASS**    | Next.js 16.4.6, 47 pages, exit 0                       |
@@ -55,9 +55,9 @@ green because the change looks correct.
 Tasks:    23 successful, 23 total
 ```
 
-The merged H2 packages passed: `@repo/modules` (182 files), `@repo/api`
-(363 files), `pharmeazor-eve` (108 files), `mobile` (498 files), and `web`
-(835 files).
+The merged H2 packages passed: `@repo/modules` (183 files), `@repo/api`
+(364 files), `pharmeazor-eve` (109 files), `mobile` (505 files), and `web`
+(836 files).
 
 ## 2. Formatting
 
@@ -67,7 +67,7 @@ passed:
 ```text
 bunx --no-install oxfmt --check .
 All matched files use the correct format.
-Finished in 141ms on 1740 files
+Finished in 153ms on 1747 files
 ```
 
 The first post-merge pass found formatting drift in the regenerated chain result
@@ -107,13 +107,13 @@ before joining, so the spaces carry no meaning; they were trimmed and all 10
 | `@repo/benchmark` | 258 pass, 1 skip, 0 fail (32 files) |
 | `@repo/services`  | 164 pass, 0 fail (16 files)         |
 | `web`             | 76 pass, 0 fail (11 files)          |
-| `mobile`          | 28 pass, 0 fail (6 files)           |
+| `mobile`          | 32 pass, 0 fail (7 files)           |
 | `@repo/billing`   | 18 pass, 0 fail (2 files)           |
 | `@repo/email`     | 3 pass, 0 fail (2 run summaries)    |
 | `@repo/analytics` | 2 pass, 0 fail                      |
 | `@repo/testing`   | 1 pass, 0 fail                      |
 
-Total: **1,266 passed, 1 skipped, 0 failed**. The skipped test is the live Groq
+Total: **1,270 passed, 1 skipped, 0 failed**. The skipped test is the live Groq
 smoke test in `packages/benchmark/tests/smoke/live.test.ts`; it is skipped by
 design without a model endpoint.
 
@@ -312,3 +312,26 @@ the live agent eval, and the model endpoint is the blocker: Groq returned HTTP
 403 in this network, so `docs/AGENT-EVALS.md` claims no score. The human
 annotation and rehearsal items are tracked in `docs/SUBMISSION.md`; this
 verification does not claim them as delivered.
+
+## 10. Addendum — sources panel parity
+
+After the replay above, the corpus evidence projection moved to
+`packages/contracts/src/agent-evidence.ts` and the mobile surface gained the
+sources panel, grounding banner and relation count the web already had. The
+modified tree re-ran the affected gates:
+
+| Gate             | Command                                   | Result              | Evidence                                                  |
+| ---------------- | ----------------------------------------- | ------------------- | --------------------------------------------------------- |
+| Typecheck        | `bun run lint:all` (typecheck stage)      | **PASS**            | 23/23 tasks; contracts 12 files                           |
+| Workspace format | `bun run format:check`                    | **PASS**            | 25/25 tasks                                               |
+| Root format      | `bunx --no-install oxfmt --check .`       | **PASS**            | 1,747 files                                               |
+| Lint             | `bun run lint:all`                        | **PASS**            | 23/23 tasks                                               |
+| Tests            | `bun run test`                            | **PASS**            | 11/11 tasks; mobile 32, web 76, total 1,270               |
+| Architecture     | `bunx --bun ghostinit@0.1.0 check --json` | **PASS**            | 0 blockers, 0 high, 0 medium                              |
+| Generated state  | `bunx --bun ghostinit@0.1.0 sync --check` | **PASS**            | `inSync: true`                                            |
+| Build            | `bun run build`                           | **NOT RUN locally** | Delegated to CI; local sandbox prewarm is network-blocked |
+
+The retrieval, name, chain, scenario and scorer gates were not re-run for this
+addendum: the change touches the presentation projection and mobile rendering,
+not the corpus, embeddings, graph artifact, resolver or scorer. Their recorded
+results above remain the evidence for those layers.

@@ -250,12 +250,19 @@ describe("validated reasoning display", () => {
 
 describe("agent conversation reducer", () => {
   test("replaces a streamed assistant turn instead of appending it again", () => {
-    const first = conversationReducer([], { kind: "assistant", id: 2, text: "Hel", trace: [] });
+    const first = conversationReducer([], {
+      kind: "assistant",
+      id: 2,
+      text: "Hel",
+      trace: [],
+      evidence: null,
+    });
     const second = conversationReducer(first, {
       kind: "assistant",
       id: 2,
       text: "Hello",
       trace: [],
+      evidence: null,
     });
     expect(second).toHaveLength(1);
     expect(second[0]?.text).toBe("Hello");

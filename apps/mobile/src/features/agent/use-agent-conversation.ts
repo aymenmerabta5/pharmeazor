@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { useAuthOwnedMutation } from "@/hooks/use-auth-owned-mutation";
 import { invokeAgent, type EveSessionCursor } from "./mutations";
+import { evidenceFromTrace, type AgentEvidence } from "./evidence";
 import { agentDisplayText, agentTrace, conversationReducer, type AgentTraceStep } from "./model";
 
 /** A turn that settled, either because Eve finished it or because the person stopped it. */
@@ -12,6 +13,7 @@ interface QueuedAssistantUpdate {
   readonly id: number;
   readonly text: string;
   readonly trace: readonly AgentTraceStep[];
+  readonly evidence: AgentEvidence | null;
 }
 
 export function useAgentConversation(waitingMessage: string, errorMessage: string) {
@@ -54,6 +56,7 @@ export function useAgentConversation(waitingMessage: string, errorMessage: strin
           id: update.id,
           text: update.text,
           trace: update.trace,
+          evidence: update.evidence,
         });
       };
       try {
@@ -61,10 +64,12 @@ export function useAgentConversation(waitingMessage: string, errorMessage: strin
           signal: active.signal,
           onUpdate: (snapshot) => {
             if (!isCurrent() || active.signal.aborted) return;
+            const text = agentDisplayText(snapshot.trace, snapshot.message);
             queued.current = {
               id: assistantId,
-              text: agentDisplayText(snapshot.trace, snapshot.message),
+              text,
               trace: agentTrace(snapshot.trace),
+              evidence: evidenceFromTrace(snapshot.trace, text, message),
             };
             if (frame.current === null) frame.current = requestAnimationFrame(publish);
           },
@@ -74,11 +79,13 @@ export function useAgentConversation(waitingMessage: string, errorMessage: strin
         session.current = result.session;
         // The final snapshot settles every step, even when the transport
         // delivered the turn in one batch and no update was published.
+        const text = agentDisplayText(result.trace, result.message || waitingMessage);
         dispatch({
           kind: "assistant",
           id: assistantId,
-          text: agentDisplayText(result.trace, result.message || waitingMessage),
+          text,
           trace: agentTrace(result.trace),
+          evidence: evidenceFromTrace(result.trace, text, message),
         });
         return { stopped: false };
       } catch (error) {

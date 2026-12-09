@@ -1,13 +1,14 @@
 import {
   parseAuthorityOverlaps,
   parseReasoningResponse,
+  type AgentEvidence,
   type RetrievalWireOverlap,
 } from "@repo/contracts";
 import type { EveTraceEntry } from "@/lib/eve-protocol";
 
 export type AgentCallKind = "tool" | "agent" | "skill";
 export type AgentCallState = "requested" | "running" | "completed" | "failed" | "stopped";
-export type AgentCallCountNoun = "passage" | "row" | "result";
+export type AgentCallCountNoun = "passage" | "row" | "result" | "relation";
 
 /** A fact about a call the transcript can state without interpreting it. */
 export type AgentCallDetail =
@@ -42,6 +43,8 @@ export interface ChatMessage {
   readonly role: "assistant" | "user";
   readonly text: string;
   readonly trace?: readonly AgentTraceStep[];
+  /** The retrieved passages and grounding findings behind this turn. */
+  readonly evidence?: AgentEvidence | null;
 }
 export interface AgentSuggestion {
   readonly key: string;
@@ -50,7 +53,13 @@ export interface AgentSuggestion {
 }
 export type ConversationEvent =
   | { kind: "user"; id: number; text: string }
-  | { kind: "assistant"; id: number; text: string; trace: readonly AgentTraceStep[] };
+  | {
+      kind: "assistant";
+      id: number;
+      text: string;
+      trace: readonly AgentTraceStep[];
+      evidence: AgentEvidence | null;
+    };
 
 export interface AgentShareTranscriptEntry {
   readonly role: "user" | "assistant";
@@ -152,6 +161,7 @@ export function conversationReducer(
     role: "assistant",
     text: event.text,
     trace: event.trace,
+    evidence: event.evidence,
   };
   // A streaming turn always updates its newest bubble, so the common path
   // replaces the last entry instead of remapping the whole transcript.
@@ -229,6 +239,13 @@ function callDetails(entry: Extract<EveTraceEntry, { type: "call" }>): AgentCall
         : value.length;
     details.push({ kind: "count", noun: counted.noun, value: count });
     break;
+  }
+  // A retrieval call also reports the cross-source overlaps it measured. They
+  // are relations the reader can open in the sources panel, so the trace names
+  // them instead of hiding them behind the passage count.
+  const overlaps = output.authorityOverlaps;
+  if (Array.isArray(overlaps) && overlaps.length > 0) {
+    details.push({ kind: "count", noun: "relation", value: overlaps.length });
   }
   return details;
 }

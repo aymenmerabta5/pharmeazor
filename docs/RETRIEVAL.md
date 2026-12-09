@@ -305,9 +305,12 @@ result), then validates the finished answer: an out-of-set citation and a
 clinical number that no retrieved passage, citation stamp, or the user's
 question states each get one corrective continuation; a corrective turn that
 still fails is logged and left visible rather than continued again. The same
-cheap checks run in the browser on the answer a reader is looking at, so the
-panel marks a passage the answer did not cite and a number no passage contains
-instead of presenting the answer as verified. The reasoning tool validates its
+cheap checks run on the answer a reader is looking at, so the panel marks a
+passage the answer did not cite and a number no passage contains instead of
+presenting the answer as verified. The projection is
+`packages/contracts/src/agent-evidence.ts`; web and mobile render the same
+evidence panel with the exact passage, authority, publication and collection
+dates, cited state, and measured conflicts. The reasoning tool validates its
 own citations
 against the evidence bundle in `packages/modules/src/retrieval/reasoning/output.ts`
 before returning.

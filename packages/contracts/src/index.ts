@@ -78,6 +78,16 @@ export {
   unsupportedNumericClaims,
   type NumericClaim,
 } from "./retrieval-numeric";
+export {
+  agentEvidenceFromOutputs,
+  agentToolOutput,
+  evidenceHasBlock,
+  type AgentConflictType,
+  type AgentEvidence,
+  type AgentEvidenceConflict,
+  type AgentEvidenceConflictEntry,
+  type AgentEvidenceDocument,
+} from "./agent-evidence";
 
 export const ErrorCode = {
   UNAUTHORIZED: "UNAUTHORIZED",

@@ -168,3 +168,25 @@ the working dates in this repository; entries are append-only.
 - The follow-up commit fixes both findings, and `lint:all` now passes end to end
   (23/23 typecheck) alongside the workspace and root format checks. Its CI run
   is the remaining check.
+
+## 2026-12-09 — sources panel parity
+
+- Moved the corpus evidence projection into
+  `packages/contracts/src/agent-evidence.ts` (pure, no React, no network) so web
+  and mobile read the same retrieval wire with the same citation, numeric and
+  conflict rules. `apps/web/src/features/agent/evidence.ts` is now a thin
+  message adapter; mobile projects the same evidence from Eve's trace.
+- Mobile now renders the sources panel the web already had: exact excerpt with
+  an expandable full passage, authority badge, regulator publication date,
+  collection date, cited/uncited state, the measured conflict banner with the
+  resolution rule, and a grounding banner for unknown citations or unsupported
+  numbers. Trace rows also name the measured relation count, matching web.
+- Mobile catalogs gained the 21 missing agent keys in EN/FR/AR. Tests cover the
+  shared contract through the web adapter and the mobile trace projection
+  (mobile 32 pass / 7 files; web 76 pass / 11 files).
+- Updated `docs/SUBMISSION.md` (B5 display built, annotation record still
+  missing; B6 sources panel delivered on both surfaces, document-version view
+  still missing) and `docs/RETRIEVAL.md` to name the shared projection.
+- Gates: `bun run test` 11/11 tasks, `lint:all` 23/23, workspace format 25/25,
+  root format 1,747 files, pinned `ghostinit check` 0 findings and
+  `sync --check` in sync. The full build stays delegated to CI, as before.

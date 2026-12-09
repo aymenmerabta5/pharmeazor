@@ -108,11 +108,13 @@ environment.**
 
 ### B5 — Reconcile sources
 
-**Status: not delivered.** No 10 real annotated disagreements are committed.
-The retrieval and citation layers can show two passages and their authority
-levels, but the disagreement annotation, the retained-source decision record,
-and the user-facing "disagreement detected" display are not built. This needs
-real document pairs and a pharmacist's judgement, not generated examples.
+**Status: partial — the display is built, the annotation record is not.**
+The retrieval layers measure cross-source overlaps and classify them
+(`numeric`, `complementary`, `opinion`, `freshness`, `authority`); the web and
+mobile surfaces show both passages, the authority levels, and the rule that
+retained one source. What is missing is the required record of **10 real,
+pharmacist-annotated disagreements** and the retained-source decision log. This
+needs real document pairs and a pharmacist's judgement, not generated examples.
 
 ### B6 — Interface and test set
 
@@ -125,10 +127,17 @@ real document pairs and a pharmacist's judgement, not generated examples.
 - The committed 50-question benchmark is the re-runnable test set, exceeding the
   30-question minimum. `docs/benchmark.md` carries the expected answers and
   reference passages.
-- **Not delivered in this pass:** the full sources panel and document-version
-  view, and their mobile parity. The working tree already contains large
-  in-flight mobile and web changes; layering this work on top would conflict,
-  and the parity rule forbids shipping one surface without the other.
+- **Delivered sources panel, on both surfaces:** every answer lists the
+  retrieved passages with the exact text (expandable), authority level and
+  label, regulator publication date, collection date, cited/uncited state, and
+  the measured conflict banner with the rule that resolved it. A grounding
+  banner marks an answer that cites a passage the search never returned or
+  states a number no retrieved passage contains. The projection lives once in
+  `packages/contracts/src/agent-evidence.ts`, so web and mobile apply the same
+  rule.
+- **Not delivered:** the document-version comparison view (source history over
+  time). The corpus records `publicationDate`, `collectedAt` and `extractedAt`,
+  but there is no side-by-side version UI.
 
 ### C — Data and sources
 
