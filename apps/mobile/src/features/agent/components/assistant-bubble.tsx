@@ -69,14 +69,15 @@ export const AssistantBubble = React.memo(function AssistantBubble({
             {/* The evidence panel already lists its measured overlaps; use the
                 wire overlaps only when a turn has no evidence panel. */}
             {message.evidence ? null : <AgentConflicts overlaps={overlaps} t={t} />}
-            {message.evidence ? (
-              <AgentSources
-                documents={message.evidence.documents}
-                conflicts={message.evidence.conflicts}
-                sources={extractAnswerLinks(message.text)}
-                t={t}
-              />
-            ) : null}
+            <AgentSources
+              documents={message.evidence?.documents ?? []}
+              conflicts={message.evidence?.conflicts ?? []}
+              sources={extractAnswerLinks(message.text)}
+              t={t}
+            />
+            <Text className="mt-4 text-xs leading-5 text-muted-foreground">
+              {t("patientContextNote")}
+            </Text>
           </>
         )}
       </View>

@@ -55,7 +55,11 @@ export function AgentSourceRow({
         </Badge>
       </View>
       {document.title || document.sectionHeading ? (
-        <Text numberOfLines={1} className="mt-1.5 text-xs text-muted-foreground">
+        <Text
+          numberOfLines={1}
+          style={{ writingDirection: "auto" }}
+          className="mt-1.5 text-xs text-muted-foreground"
+        >
           {[document.title, document.sectionHeading].filter(Boolean).join(" · ")}
         </Text>
       ) : null}
@@ -65,6 +69,7 @@ export function AgentSourceRow({
         {t("sourceCollected", { date: formatRetrievalDate(document.collectedAt) })}
       </Text>
       <Text
+        style={{ writingDirection: "auto" }}
         className={
           document.cited
             ? "mt-2 text-xs leading-5 text-foreground/85"

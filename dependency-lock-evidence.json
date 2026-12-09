@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-06T13:42:21.683Z",
-  "lockSha256": "9d735215306717e17489b7e6e9d613ca43b4110f23897abc26c3bb38e2ce60fb",
+  "auditedAt": "2026-12-09T23:42:36.873Z",
+  "lockSha256": "6c766c3ec7aef492feccbb867f2ce1a2bfd1f30a510e63fe992fc086882a8bf0",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -1408,6 +1408,24 @@
       "version": "0.3.31",
       "publishedAt": "2025-09-10T20:12:49.468Z",
       "integrity": "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="
+    },
+    {
+      "package": "@json-render/core",
+      "version": "0.24.0",
+      "publishedAt": "2026-12-09T02:08:42.930Z",
+      "integrity": "sha512-RoKG8fNTXJ2ovwT1tvb3f6xyjDrzqZo9LTelZZoYnssuMA50oxTlWyBgjWJNy4TP+C/iFNNaI/Qcv/JPS7Te1w=="
+    },
+    {
+      "package": "@json-render/react",
+      "version": "0.24.0",
+      "publishedAt": "2026-12-09T02:09:47.359Z",
+      "integrity": "sha512-xDz/yA3Uyw1d+dZXRWpXOT84+xBt7qF6DiNZtFVGk5sCXiPElfgaq1ixv260G1/kD3duGupctr4hs+tLpOA1RQ=="
+    },
+    {
+      "package": "@json-render/react-native",
+      "version": "0.24.0",
+      "publishedAt": "2026-12-09T02:09:29.995Z",
+      "integrity": "sha512-pFuF5zFxS4SMiaXvgKT/73fegRA+nmT8OWwliJDodVja0DRqePGhKw8Mt5RfvS5KV3RIzV61OC8CbqKJ0eDLSQ=="
     },
     {
       "package": "@levischuck/tiny-cbor",
