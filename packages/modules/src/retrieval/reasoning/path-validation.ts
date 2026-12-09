@@ -287,6 +287,20 @@ export function validateReasoningPath(path: ReasoningGraphPath): ReasoningPathVa
 
   const firstRelationshipIssue = relationshipIssues[0];
   if (firstRelationshipIssue) {
+    // A type outside kg-v1 is a policy rejection, not a malformed record: the
+    // caller asked for a relationship the approved set does not contain, and
+    // the user-facing verdict is that the relationship is disallowed.
+    if (firstRelationshipIssue.code === "unknown-edge-type") {
+      return failureResult(path, {
+        code: "edge_type_not_allowed",
+        clause: "allowlist",
+        message: firstRelationshipIssue.message,
+        ...(firstRelationshipIssue.subject === undefined
+          ? {}
+          : { subject: firstRelationshipIssue.subject }),
+        verdict: "disallowed_relationship",
+      });
+    }
     return failureResult(path, {
       code: firstRelationshipIssue.code,
       clause: "relationship",

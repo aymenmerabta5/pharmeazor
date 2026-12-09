@@ -1153,11 +1153,17 @@ The 2026-12-07 run
   produces `disallowed_relationship` for the shared-provenance-hub case, so the
   label itself is implemented; this fixture does not reach its verdict surface.
 
-This is a **provisional** result, not a baseline. It scores the local
+This was a **provisional** result, not a baseline: it scored the local
 `6225e7e1...` / `e706aedc...` artifact (2,781 nodes / 14,438 edges, no document
-nodes), not the pinned `ea87ae00...` / `37020c85...` artifact (3,156 nodes /
-12,676 edges, 383 documents). The report records `identityMatchesPin: false` and
-`provisional: true`. Quote the result only with that artifact identity.
+nodes), not the then-pinned `ea87ae00...` / `37020c85...` artifact, and the
+report records `identityMatchesPin: false`.
+
+The 2026-12-09 run
+(`tooling/rules/eval/reasoning-scenarios/results/score-2026-12-09.json`)
+supersedes it: **12/12 scenarios and 13/13 labels** (scores 1.0) against the
+pinned `d13453fd…` / `42a2dd6b…` artifact (`identityMatchesPin: true`,
+`provisional: false`). RS-06 now emits both `excluded_unpublished` and
+`disallowed_relationship`.
 
 Two narrower caveats from the same run:
 
@@ -1232,13 +1238,11 @@ conclusion was rejected".
   reviewer. It is a stratified random sample, not a simple random sample, so it
   is a coverage check, not a precision estimate of the frame; candidate relations
   remain approval-gated.
-- The 12 reasoning scenarios have a provisional score of 11/12 (12/13 labels)
-  against the local `6225e7e1...` artifact. It is not a baseline: the pinned
-  `ea87ae00...` artifact is absent, and the result must be quoted with the local
-  artifact identity. The committed 48-fact verification belongs to the pinned
-  build; the later `f3cb1dd6` rebuild fails four authority checks plus the
-  identity pin, and the older `6225e7` artifact fails only the identity pin
-  while passing all 48 facts. Do not quote 48/48 as a current score.
+- The 12 reasoning scenarios score 12/12 (13/13 labels) against the pinned
+  `d13453fd…` artifact (3,187 nodes / 14,869 edges), re-measured on 2026-12-09.
+  The 2026-12-07 run against the earlier `6225e7…` artifact scored 11/12
+  (12/13); that report is historical. The verifier passes with 48 facts, 486
+  properties and 0 fact-level failures.
 - `chunk-identity-v2` is indexed in a separate database for measurement. Every
   Candidate@50 number in this document is v1. With deterministic notes it ties
   v1-det at 72.00% candidate@50 and gains 8.67 pp evidence@10; with model notes
@@ -1259,7 +1263,7 @@ conclusion was rejected".
 | Candidate@50 = 78.3%, so about 22% of references are not in the 50 candidates                                                                            | **Corrected metric, same conclusion** | V1 current trace: 80.33% macro / 78.69% micro (13 of 61 missing). About one in five references is still missing at 50. See §Retrieval arms.                                                                                                                                                                                           |
 | 30 randomly drawn relations hand-verified in source text, separating extraction errors from linking errors                                               | Done                                  | §Relation extraction audit: extraction 12/30 (40.0%), linking 2/30 (6.7%), both 1/30 (3.3%), confidently wrong links 2/30.                                                                                                                                                                                                            |
 | RAG vs GraphRAG at the answer level on the same 50 questions, at least 5 multi-hop, imposed model, LLM-alone reference                                   | Done                                  | §Answer-level review: RAG 41/50 (82%), GraphRAG 39/50 (78%), raw 25/50 (50%); the 9-question multi-hop subset is 9/9 vs 9/9. The ceiling is stated: candidate@50 80.33% macro / 78.69% micro (13 of 61 references missing).                                                                                                           |
-| Rule engine on the 12 scenarios: expected vs obtained verdict (k/12)                                                                                     | **Done, re-measured**                 | §Reasoning scenarios: 11/12 scenarios and 12/13 labels, re-measured on 2026-12-09 against the pinned `d13453fd…` artifact (3,187 nodes / 14,869 edges); RS-06 misses `disallowed_relationship`. `reasoning:scenarios:verify` passes with 48 facts, 486 properties and 0 fact-level failures.                                          |
+| Rule engine on the 12 scenarios: expected vs obtained verdict (k/12)                                                                                     | **Done**                              | §Reasoning scenarios: 12/12 scenarios and 13/13 labels, re-measured on 2026-12-09 against the pinned `d13453fd…` artifact (3,187 nodes / 14,869 edges). `reasoning:scenarios:verify` passes with 48 facts, 486 properties and 0 fact-level failures.                                                                                  |
 | Number of model conclusions rejected server-side on the 50 questions                                                                                     | **Not exercised**                     | §Reasoning scenarios: the benchmark path does not run the application's conclusion gate, so 0 were exercised; this is not a pass.                                                                                                                                                                                                     |
 | Keep the closed text-excerpt path for every verdict; show unverified excerpts in a separate block, never as verdict proof                                | Done                                  | §Reasoning scenarios and §Relation extraction audit: extracted relations stay candidate-only and approval-gated; the graph arm joins the published register projection on the exact evidence quote; every benchmark citation is checked against the arm's candidate set (0 invalid in 250 answers).                                   |
 | Do not widen the pool before fixing chunking; widen only if the remaining failures come from the pool                                                    | Done for v1; v2 pending               | §Retrieval arms and §Where the gold is lost: the v1 pool stayed at 50; 4 missing references sit at dense rank 49-99, 5 at 158-208, 4 at 964 or absent, and a depth-150 run bought no candidate at 3.2x latency.                                                                                                                       |
@@ -1269,9 +1273,9 @@ conclusion was rejected".
 of them with a remaining scenario failure. Closed: the 30-relation table (§Relation extraction
 audit), the answer-level RAG vs GraphRAG comparison with the LLM-alone
 reference (§Answer-level review), and the Candidate@50 re-measurement after
-`chunk-identity-v2` for both note profiles. The 12-scenario k/12 is 11/12
-scenarios and 12/13 labels, re-measured on 2026-12-09 against the pinned
-`d13453fd…` artifact; RS-06 does not emit `disallowed_relationship`. The teacher's
+`chunk-identity-v2` for both note profiles. The 12-scenario k/12 is 12/12
+scenarios and 13/13 labels, re-measured on 2026-12-09 against the pinned
+`d13453fd…` artifact. The teacher's
 two method instructions are respected: the v1 pool was not widened before the
 chunking change (depth 150 bought no candidate at 3.2x latency), and verdicts
 stay on the closed excerpt path while the extracted-relation sample is

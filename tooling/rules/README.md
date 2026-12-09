@@ -355,8 +355,8 @@ in advance.
   rebuilt from the corrected registry (`d13453fd…` / `42a2dd6b…`, 3,187 nodes /
   14,869 edges), applied and verified in Neo4j with 0 mismatches, published to
   R2, and re-pinned by owner override. `reasoning:scenarios:verify` now passes
-  with 0 fact-level failures; the scorer stays at 11/12 because RS-06 does not
-  emit `disallowed_relationship`. See CHK-136 to CHK-140.
+  with 0 fact-level failures, and the RS-06 fix brings the scorer to 12/12
+  scenarios and 13/13 labels. See CHK-136 to CHK-141.
 
 ## 6. Pending work (NOT STARTED)
 
@@ -886,15 +886,13 @@ and build jobs pass. The package-access cause is recorded in §10.
 - The scenario rows remain `real_source_derived_pending_live_verification` as
   a data-status marker, even though the labels are `approved_with_owner_override`
   under the recorded 2026-12-04 project-owner override.
-  `reasoning:scenarios:verify` fails in this checkout only on the two
-  manifest-identity checks: the local `6225e7…` artifact verifies all 48 facts
-  with 0 fact-level failures, but it is not the pinned `ea87ae…` build. The
-  2026-12-05 `f3cb1dd6…` rebuild separately failed four `SANTE_MSP`
-  `authorityLevel` checks (2 vs 1, section 6); that historical result is not
-  the current artifact. Scoring is enabled and the 2026-12-07 run scores 11/12
-  scenarios and 12/13 labels against the local artifact; the score is
-  provisional, and the manual review protocol is still unsigned
-  (`manifest.json`).
+  `reasoning:scenarios:verify` passes against the pinned `d13453fd…` artifact
+  (48 facts, 486 properties, 0 fact-level failures; CHK-140). The earlier
+  `6225e7…` artifact and the 2026-12-05 `f3cb1dd6…` rebuild (four `SANTE_MSP`
+  `authorityLevel` checks, 2 vs 1) are historical results, not the current
+  artifact. Scoring is enabled and the 2026-12-09 run scores 12/12 scenarios
+  and 13/13 labels against the pinned artifact; the manual review protocol is
+  still unsigned (`manifest.json`).
 - The 2026-12-04 architecture analysis was a static source read. The same-day
   graph work added an executed live Neo4j check, an evidence-bundle check and a
   document-edge check; PostgreSQL was also queried for the document import.

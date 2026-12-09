@@ -299,7 +299,7 @@ describe("reasoning path validation", () => {
     expect(result.failure?.verdict).toBeNull();
   });
 
-  it("rejects an unknown edge type", () => {
+  it("rejects an unknown edge type as a disallowed relationship", () => {
     const unknownEdge: GraphEdge = {
       ...containsSubstance,
       type: "NOT_A_REAL_EDGE" as GraphEdgeType,
@@ -308,9 +308,9 @@ describe("reasoning path validation", () => {
     const result = validateReasoningPath(path);
 
     expect(result.valid).toBe(false);
-    expect(result.failure?.code).toBe("unknown-edge-type");
-    expect(result.failure?.clause).toBe("relationship");
-    expect(result.failure?.verdict).toBeNull();
+    expect(result.failure?.code).toBe("edge_type_not_allowed");
+    expect(result.failure?.clause).toBe("allowlist");
+    expect(result.failure?.verdict).toBe("disallowed_relationship");
   });
 
   it("rejects a declared edge label that does not match the nodes", () => {

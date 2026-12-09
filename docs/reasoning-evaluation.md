@@ -1,6 +1,6 @@
 # Reasoning evaluation — scenario matrix and interface questions
 
-- **Status:** all 12 scenarios are reviewed; scoring is enabled without an owner-approval precondition. The 2026-12-07 run passes 11/12 scenarios (0.9167) and 12/13 labels (0.9231); RS-06 remains the only failure. On 2026-12-09 the artifact was rebuilt from the corrected registry and re-pinned by owner override (build `d13453fd…`, SHA-256 `42a2dd6b…`), and `bun run reasoning:scenarios:verify` passes with 0 fact-level failures.
+- **Status:** all 12 scenarios are reviewed; scoring is enabled without an owner-approval precondition. The 2026-12-09 run against the pinned `d13453fd…` artifact passes 12/12 scenarios and 13/13 labels (scores 1.0); the 2026-12-07 run (11/12, 12/13) is historical. The artifact was rebuilt from the corrected registry and re-pinned by owner override (SHA-256 `42a2dd6b…`), and `bun run reasoning:scenarios:verify` passes with 0 fact-level failures.
 - **Scope:** test and evaluation groundwork for the rule engine, the multi-hop graph adapter, and the LLM integration.
 - **Not in scope:** runtime API design, Cypher implementation, prompt design, or a committed baseline against the pinned artifact.
 
@@ -114,6 +114,12 @@ This is not a baseline. The run scores the local `6225e7e1...` artifact
 pinned `ea87ae00...` / `37020c85...` artifact. The result is labelled
 `provisional: true` in the report and must always be quoted with that artifact
 identity. It is not a live-verified baseline and does not replace the verifier.
+
+The 2026-12-09 run (`results/score-2026-12-09.json`, generated
+`2026-12-09T19:10:10.641Z`) supersedes it: **12/12 scenarios and 13/13 labels**
+(scores 1.0) against the pinned `d13453fd…` / `42a2dd6b…` artifact
+(`identityMatchesPin: true`, `provisional: false`). RS-06 now emits both
+`excluded_unpublished` and `disallowed_relationship`.
 
 ## 3. Behaviour labels and scoring surfaces
 
