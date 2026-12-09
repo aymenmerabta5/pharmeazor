@@ -326,7 +326,7 @@ export function readRetrievalRuntimeConfig(
  * default only turns on when a real URL is present: a placeholder in a fresh
  * `.env.local` must not take retrieval down.
  */
-function graphEnabled(env: NodeJS.ProcessEnv): boolean {
+export function graphEnabled(env: NodeJS.ProcessEnv): boolean {
   const flag = (trimmed(env.RETRIEVAL_GRAPH_ENABLED) ?? "").toLowerCase();
   if (flag === "false") return false;
   if (flag === "true") return true;

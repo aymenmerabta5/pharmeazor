@@ -13,8 +13,12 @@
  */
 
 export interface QueryVariant {
-  /** `original` or `expanded`. */
-  readonly id: "original" | "expanded";
+  /**
+   * `original`, `expanded`, or a caller-supplied label such as a language
+   * code. The label is diagnostic: fusion weights are positional, so the first
+   * variant always carries full weight.
+   */
+  readonly id: string;
   readonly query: string;
 }
 
@@ -159,6 +163,20 @@ export function hasArabicScript(query: string): boolean {
 }
 
 /**
+ * Fold the Arabic spelling variants that real queries mix: tatweel, harakat,
+ * hamza-carrying alef forms, alef maqsura, and ta marbuta. Used only to match
+ * the glossary; the query returned to the caller is never rewritten.
+ */
+function normalizeArabic(text: string): string {
+  return text
+    .replace(/\u0640/g, "")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[\u0622\u0623\u0625\u0671]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/\u0629/g, "\u0647");
+}
+
+/**
  * Build the retrieval variants for a query. Non-Arabic queries get one
  * variant and no extra work. Arabic queries get the original plus a Latin
  * expansion built from the matched domain terms.
@@ -175,10 +193,11 @@ export function planQueryVariants(query: string): QueryPlan {
   }
 
   const matched: string[] = [];
-  let remaining = trimmed;
+  let remaining = normalizeArabic(trimmed);
   for (const [arabic, latin] of ALL_TERMS) {
-    if (!remaining.includes(arabic)) continue;
-    remaining = remaining.split(arabic).join(" ");
+    const key = normalizeArabic(arabic);
+    if (!remaining.includes(key)) continue;
+    remaining = remaining.split(key).join(" ");
     for (const term of latin.split(/\s+/)) {
       if (term && !matched.includes(term)) matched.push(term);
     }

@@ -3,6 +3,7 @@ import {
   chunkMarkdownDocument,
   contextKeyFor,
   detectRetrievalInjection,
+  estimateTokens,
   sanitizeRetrievalText,
   sectionCodeForHeading,
   stripFrontMatter,
@@ -180,6 +181,52 @@ describe("markdown chunking", () => {
         overlapTokens: 300,
       }),
     ).toThrow("below targetTokens");
+  });
+});
+
+const ARABIC_DOCUMENT: ChunkSourceDocument = {
+  ...DOCUMENT,
+  artifactId: "ART_MED031_AR",
+  title: "باراسيتامول 500 ملغ كبسولة",
+  language: "ar",
+  medicineNames: ["باراسيتامول"],
+  inn: "باراسيتامول",
+  brandName: "",
+  strengthForm: "500 ملغ كبسولة",
+};
+
+describe("Arabic chunking", () => {
+  it("maps Arabic headings to the clinical taxonomy", () => {
+    expect(sectionCodeForHeading("الجرعة وطريقة الاستعمال")).toBe("dosage");
+    expect(sectionCodeForHeading("الجرعة الزائدة")).toBe("overdose");
+    expect(sectionCodeForHeading("موانع الاستعمال")).toBe("contraindications");
+    expect(sectionCodeForHeading("دواعي الاستعمال")).toBe("indications");
+    expect(sectionCodeForHeading("التفاعلات الدوائية")).toBe("interactions");
+    expect(sectionCodeForHeading("الحمل والرضاعة")).toBe("pregnancy");
+    expect(sectionCodeForHeading("الآثار الجانبية")).toBe("adverse_effects");
+  });
+
+  it("counts Arabic script at about two characters per token", () => {
+    expect(estimateTokens("ا".repeat(100))).toBe(50);
+    expect(estimateTokens("a".repeat(24))).toBe(10);
+  });
+
+  it("treats Arabic question marks as sentence boundaries", () => {
+    const question = "هل يمكن استعماله أثناء الحمل؟ ";
+    const markdown = `## موانع الاستعمال\n\n${question.repeat(40)}`;
+    const chunks = chunkMarkdownDocument(ARABIC_DOCUMENT, markdown, {
+      targetTokens: 100,
+      maxTokens: 140,
+      overlapTokens: 20,
+    });
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) {
+      const body = chunk.content.slice("## موانع الاستعمال".length).trim();
+      if (body) expect(body.endsWith("؟")).toBe(true);
+      for (const word of chunk.content.split(/\s+/).filter(Boolean)) {
+        expect(markdown.includes(word)).toBe(true);
+      }
+    }
   });
 });
 

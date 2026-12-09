@@ -15,7 +15,7 @@ import { AUTHORITY_PRECEDENCE, authorityDescriptor, findAuthorityOverlaps } from
 import { fuseWithPolicy, resolveFusionPolicy, type FusionPolicy } from "./fusion-policy";
 import type { FusedCandidate } from "./fusion";
 import { aliasCandidateKeys, expandQueryTerms, type QueryExpansion } from "./expand";
-import { planQueryVariants } from "./multilingual";
+import { planQueryVariants, type QueryPlan, type QueryVariant } from "./multilingual";
 import { normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
 import type {
   AliasPort,
@@ -59,6 +59,19 @@ export interface RetrievalServiceDependencies {
 
 export interface SearchOptions {
   readonly signal?: AbortSignal;
+  /**
+   * Explicit query variants for a translation layer or an offline experiment.
+   * When present they replace the built-in Arabic glossary expansion. The
+   * first variant is the primary query and keeps full fusion weight; later
+   * variants are weighted by the fusion policy's `variantWeight`. The caller
+   * is responsible for making every variant ask the same question.
+   */
+  readonly queryVariants?: readonly QueryVariant[];
+  /**
+   * Query used for the cross-encoder. Only takes effect with explicit
+   * variants; without it the original query is used.
+   */
+  readonly rerankQuery?: string;
 }
 
 interface Timings {
@@ -139,17 +152,40 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         }
       }
 
+      // The plan is pure and cheap for a non-Arabic query, and the graph arm
+      // needs its Latin terms, so it is computed before the arm starts.
+      const queryPlan: QueryPlan =
+        options.queryVariants && options.queryVariants.length > 0
+          ? {
+              variants: options.queryVariants,
+              applied: false,
+              terms: [],
+              rerankQuery: options.rerankQuery ?? query,
+            }
+          : variantsEnabled
+            ? planQueryVariants(query)
+            : {
+                variants: [{ id: "original", query }],
+                applied: false,
+                terms: [],
+                rerankQuery: query,
+              };
+
       // The graph arm does not need the query embedding, so it starts before
       // the embedding call and overlaps both hybrid arms. A graph outage is
       // contained here: retrieval continues with dense + lexical + rerank.
       let graphStatus: GraphRetrievalStatus = graph ? "applied" : "disabled";
+      // The graph arm gets the same Latin vocabulary as the lexical arm: brand
+      // aliases plus the Arabic glossary expansion. For a non-Arabic query the
+      // plan adds no terms, so the graph input is unchanged.
+      const graphTerms = [...new Set([...expansion.terms, ...queryPlan.terms])];
       const graphCandidatesPromise: Promise<RankedCandidate[]> = graph
         ? (async () => {
             const startedAt = now();
             try {
               const candidates = await graph.search({
                 query,
-                terms: expansion.terms,
+                terms: graphTerms,
                 limit: RETRIEVAL_LIMITS.graphCandidates,
                 filter,
               });
@@ -168,19 +204,17 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           })()
         : Promise.resolve([]);
 
-      const queryPlan = variantsEnabled
-        ? planQueryVariants(query)
-        : {
-            variants: [{ id: "original" as const, query }],
-            applied: false,
-            terms: [],
-            rerankQuery: query,
-          };
-
       let queryEmbedding: number[];
       const embeddingStartedAt = now();
       try {
-        queryEmbedding = await dependencies.embedding.embedQuery(query, options.signal);
+        // The first variant is the primary query. With built-in variants it is
+        // always the request query; an explicit translation list may supply a
+        // different first string, and embedding the request text instead would
+        // silently search a vector the caller never asked for.
+        queryEmbedding = await dependencies.embedding.embedQuery(
+          queryPlan.variants[0]!.query,
+          options.signal,
+        );
       } catch (cause) {
         if (isRetrievalError(cause)) throw cause;
         throw new RetrievalError("RETRIEVAL_EMBEDDING_FAILED", "Query embedding failed", { cause });
@@ -338,9 +372,11 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         : { kept: loadedOrdered, dropped: 0 };
       const ordered = deduped.kept;
 
-      let rerankStatus: RetrievalResult["diagnostics"]["rerank"] = reranker
-        ? "applied"
-        : "disabled";
+      // Reranking only runs on a pool with something to order; with a single
+      // candidate (or none) the reranker is never applied, so it is not
+      // reported as applied.
+      let rerankStatus: RetrievalResult["diagnostics"]["rerank"] =
+        reranker && ordered.length > 1 ? "applied" : "disabled";
       let reranked: Array<{ candidate: (typeof ordered)[number]; score?: number }> = ordered.map(
         (candidate) => ({ candidate }),
       );
@@ -351,11 +387,14 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           // A cross-encoder has never seen the Algerian brand either, so an
           // expanded query is reranked with the substance terms included. The
           // brand stays in the string; the substance is what anchors the score.
-          const rerankQuery = queryPlan.applied
-            ? queryPlan.rerankQuery
-            : expansion.expandedTerms.length > 0
-              ? expansion.terms.join(" ")
-              : query;
+          const rerankQuery =
+            options.queryVariants && options.queryVariants.length > 0
+              ? queryPlan.rerankQuery
+              : queryPlan.applied
+                ? queryPlan.rerankQuery
+                : expansion.expandedTerms.length > 0
+                  ? expansion.terms.join(" ")
+                  : query;
           const ranked = await reranker.rerank({
             query: rerankQuery,
             documents: ordered.map((candidate) => candidate.contextualizedContent),
@@ -582,12 +621,22 @@ function citationLabel(candidate: {
   readonly authorityLevel: number;
 }): string {
   // The rank is part of the citation, so it must survive truncation: a long
-  // section heading may be cut, the authority marker may not.
+  // source name or section heading may be cut, the authority marker may not.
   const rank = `autorité ${candidate.authorityLevel}/4`;
   const prefix = `${candidate.sourceName} · ${candidate.documentType} · `;
   const suffix = ` (${rank})`;
-  const room = 180 - prefix.length - suffix.length;
-  if (room <= 0) return `${prefix}${suffix}`.slice(0, 180);
+  const budget = Math.max(0, 180 - suffix.length);
+  const room = budget - prefix.length;
+  if (room <= 0) {
+    // No room for the heading. Shorten the prefix instead, so the authority
+    // suffix is always kept.
+    const ellipsis = budget > 3 ? "..." : "";
+    const shortened =
+      prefix.length > budget
+        ? `${prefix.slice(0, Math.max(0, budget - ellipsis.length))}${ellipsis}`
+        : prefix;
+    return `${shortened}${suffix}`;
+  }
   const heading =
     candidate.sectionHeading.length > room
       ? `${candidate.sectionHeading.slice(0, Math.max(0, room - 3))}...`

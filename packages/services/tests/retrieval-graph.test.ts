@@ -93,6 +93,30 @@ describe("optional graph retrieval arm", () => {
     expect(result.chunks[0]?.scores.graph).toBeUndefined();
   });
 
+  it("passes the Arabic glossary expansion to the graph arm", async () => {
+    const calls: string[][] = [];
+    const service = createRetrievalService({
+      index: index([candidate("a")]),
+      embedding,
+      graph: graph(async (input) => {
+        calls.push([...input.terms]);
+        return [];
+      }),
+    });
+
+    await service.search(PRINCIPAL, { query: "ما هي الجرعة اليومية القصوى للباراسيتامول؟" });
+
+    const terms = calls[0] ?? [];
+    expect(terms).toContain("dose");
+    expect(terms).toContain("paracetamol");
+    expect(new Set(terms).size).toBe(terms.length);
+
+    // A Latin query has no glossary expansion, so the graph input stays the
+    // tokenized query it always was.
+    await service.search(PRINCIPAL, { query: "paracetamol indications" });
+    expect(calls[1]).toEqual(["paracetamol", "indications"]);
+  });
+
   it("fuses a graph-only chunk and exposes its graph score", async () => {
     const service = createRetrievalService({
       index: index([candidate("a"), candidate("g")], {

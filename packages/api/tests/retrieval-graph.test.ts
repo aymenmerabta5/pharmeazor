@@ -50,6 +50,7 @@ function entityRow(
     label,
     aliases: [],
     isSeed,
+    schemaVersion: "kg-v1",
     ...PUBLISHED,
     ...overrides,
   };
@@ -133,6 +134,17 @@ describe("published graph evidence reader", () => {
     expect(evidence[0]?.score).toBe(1);
     expect(client.calls).toHaveLength(2);
     expect(client.calls[1]?.parameters.entityIds).toEqual(["e1"]);
+  });
+
+  it("drops published entities written under another schema version", async () => {
+    const client = new FakeNeo4jClient(
+      [entityRow("e1", "Paracétamol", true, { schemaVersion: "kg-v0" })],
+      [evidenceRow("e1", "ev1", "art1", "Doliprane est indiqué.")],
+    );
+
+    const evidence = await readPublishedGraphEvidence(client, { terms: ["paracetamol"] });
+
+    expect(evidence).toEqual([]);
   });
 
   it("drops evidence whose Evidence node or HAS_EVIDENCE edge is not published", async () => {
@@ -436,9 +448,8 @@ describe("graph dossier anchors", () => {
         entityId: "substance:PARACETAMOL",
         score: 1,
         medicineIds: ["MED001", "MED031"],
-        sourceIds: [],
       },
-      { entityId: "product:dolko", score: 0.5, medicineIds: ["MED031"], sourceIds: [] },
+      { entityId: "product:dolko", score: 0.5, medicineIds: ["MED031"] },
     ]);
   });
 
@@ -450,8 +461,8 @@ describe("graph dossier anchors", () => {
     ];
     const ranked = bridgeGraphAnchors(
       [
-        { entityId: "e1", score: 0.5, medicineIds: ["MED001"], sourceIds: [] },
-        { entityId: "e2", score: 0.9, medicineIds: ["MED031"], sourceIds: [] },
+        { entityId: "e1", score: 0.5, medicineIds: ["MED001"] },
+        { entityId: "e2", score: 0.9, medicineIds: ["MED031"] },
       ],
       chunks,
       10,

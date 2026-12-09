@@ -335,6 +335,28 @@ the gate is on the delta. Run the unchanged pipeline three times to learn the
 run-to-run spread before setting a tolerance. Absolute targets picked in
 advance either always pass or always fail.
 
+### Query variants and translation
+
+`SearchOptions.queryVariants` accepts explicit variants. The first variant is
+the primary query and keeps full fusion weight; later variants are multiplied
+by the fusion policy's `variantWeight` (default `1`). `rerankQuery` overrides
+the cross-encoder query. Without explicit variants, `planQueryVariants` keeps
+the deterministic Arabic glossary expansion, and `RETRIEVAL_QUERY_VARIANTS`
+decides whether it runs.
+
+This is the seam for a translation layer: translate the question into the
+corpus languages, pass the original plus the translations as variants, and hold
+the rerank query fixed. The service still owns embedding, the dense and lexical
+arms, RRF, dedupe, and reranking; no adapter or route changes. The variants are
+evaluation and translation inputs, not a way to widen authorization: every arm
+receives the same filter, and the principal is still resolved server-side.
+
+Measured on the ten Arabic questions (V1 index, 2026-12-06): the French
+translation raises candidate evidence@50 from 60% to 90% and evidence R@10 from
+50% to 70%; English reaches 80% and 70%; the combined equal-weight arm reaches
+90% and 70% with candidate@20 at 80%. n = 10, so the cells are directional. See
+[`packages/benchmark/data/v2/experiments/arabic-multilingual/`](../packages/benchmark/data/v2/experiments/arabic-multilingual/README.md).
+
 ### Evidence gold V2 and the measured 2x2
 
 V1 gold labels one legacy chunk id per reference. When the same passage is
@@ -517,13 +539,16 @@ section, so 1,490 of 7,245 chunks carried more than one numbered heading and
 deletions, the v2 algorithm, contextual-retrieval changes, the Arabic layers,
 and the per-phase gates. Phase 1b now implements `chunk-identity-v2` in
 `chunk.ts`: one canonical section per chunk, a token budget calibrated to
-BGE-M3, repeated table headers, and an isolated ADR-reporting block. A
-read-only preview over the committed clean corpus produced 20,397 chunks with
-zero mixed sections and zero chunks above the 1,024-token estimate; the
-preview is not yet re-counted with the BGE-M3 tokenizer, and it has not been
-re-indexed, so no retrieval metric has changed yet. Steps 1–4 below describe
-the target pipeline; the plan describes how the current one gets there without
-measuring the defect as if it were the change.
+BGE-M3, repeated table headers, and an isolated ADR-reporting block. The first
+read-only preview produced 20,397 chunks; a heading-detector fix (DailyMed body
+cross-reference tails were accepted as headings) removed 65 of them, and the
+final corpus produces 20,332 chunks with zero mixed sections. That corpus is
+indexed in a separate database and measured against a V1 clone with identical
+deterministic notes: candidate@50 ties at 72.00%, evidence R@10 rises 42.67% →
+51.33%, and rerank p50 falls from 1,914 to 941 ms. The remaining cell is V2
+with model notes. See [`benchmark.md`](./benchmark.md) §V2. Steps 1–4 below
+describe the target pipeline; the plan describes how the current one gets
+there without measuring the defect as if it were the change.
 
 1. **Index.** `pgvector` + BM25 postings schema, structure-aware chunking, stable
    chunk IDs and content hashes, incremental re-embedding.
@@ -672,6 +697,34 @@ identity on the section code. The Markdown chunker and
 same corpus through the other path therefore produces different `chunk_uid`
 values for the same text, which the history table records as a move rather than
 a silent rewrite. Citations are unaffected: they use `chunk_id`.
+
+### Section-aware chunking (`chunk-identity-v2`)
+
+`CHUNK_IDENTITY_VERSION` is `chunk-identity-v2` in this checkout, but the live
+index was built with the legacy chunker. V2 is a separate profile, not an
+in-place rewrite: it changes every positional id and therefore needs its own
+gold mapping and baseline.
+
+The V2 chunker splits at section boundaries and never merges RCP 4.1, 4.2, and
+4.3. It packs only consecutive subsections of the same top-level section and
+canonical code, up to the 800-token soft target. The preview over the same 528
+documents has 20,332 chunks, zero mixed sections, a median of 366 tokens, and
+1,590 chunks under 40 tokens. Tiny chunks are not crowding the candidate pool:
+they were 2.1% of V2 candidates against 7.8% of the index, and only one of the
+22 labels missed at candidate@50 had all its descendants tiny.
+
+Measured with deterministic notes on both sides, so chunking is the only
+change: V2 evidence R@10 51.33% vs V1 42.67%, candidate@50 72.0% on both, and
+rerank p50 941 ms vs 1,914 ms. The paired evidence@10 interval at n = 50 is
+−4.33 to +21.67, so this is a favorable direction, not a proven win. The first
+V2 run compared V2-deterministic with V1-model and was confounded by the loss
+of 7,147 model notes; V1-model vs V1-deterministic costs 20.0 pp evidence@10,
+which is larger than the chunking effect. With model notes V2 reaches 43.00%
+evidence@10 and 65.33% candidate@50, below V1-model on both, so the chunking
+gain does not survive the note change and the note profile stays the open
+lever. Exact-id recall is not comparable: one V1 label becomes 208 V2 exact ids
+across 39 labels. Full record:
+[`packages/benchmark/data/v2/experiments/chunk-identity-v2/`](../packages/benchmark/data/v2/experiments/chunk-identity-v2/README.md).
 
 ### Commands
 
@@ -897,7 +950,9 @@ observationState = "promoted"
 The Cypher predicate is the first gate and `isPublishedGraphRecord` re-checks
 every returned row in TypeScript, so a future query edit cannot widen what is
 served. Candidate, quarantined, superseded, and retracted records never enter
-the candidate set. A one-hop neighbour scores half the strongest seed.
+the candidate set. Entities and relationships must also carry the reader's
+`GRAPH_SCHEMA_VERSION`; the lifecycle triple alone does not identify the
+property vocabulary. A one-hop neighbour scores half the strongest seed.
 
 **Seed terms.** The seed is a substring test on folded labels and aliases, not a
 scored lexical search, so the graph drops terms that cannot name an entity:
@@ -918,8 +973,12 @@ lookup key. Graph anchors also carry the dossier ids they resolved to
 (`medicineIds`), and the structural bridge selects the chunks of those dossiers.
 The anchor resolves the dossier; the query terms order the passages inside it:
 first by distinct matching terms in `retrieval_chunk_terms`, then
-`authority_level ASC, ordinal ASC`; chunks that match no term follow. A
-chunk reachable from several anchors takes the strongest anchor score. The
+`authority_level ASC, ordinal ASC, chunk_id ASC`; chunks that match no term
+follow. The chunk budget is split evenly across the resolved dossiers, with the
+remainder going to the highest-ranked anchors, so one huge dossier cannot
+consume every row before the others are read. A chunk that belongs to several
+dossiers is returned once, at its best rank. A chunk reachable from several
+anchors takes the strongest anchor score. The
 anchor bridge is what makes a registry-only graph useful: a brand the corpus
 never spells out still reaches the right dossier, without inventing evidence
 that does not exist. Both bridges apply every `RetrievalFilter`, the active

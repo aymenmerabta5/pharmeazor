@@ -5,6 +5,7 @@ import {
   computeEvidenceMetrics,
   evidenceKeyFor,
   indexEvidenceGold,
+  labelEvidenceKeyFor,
   normalizeEvidenceText,
   parseEvidenceGoldJsonl,
   type EvidenceGoldRow,
@@ -100,11 +101,13 @@ describe("EvidenceGoldRowSchema", () => {
     );
   });
 
-  it("refuses duplicate questions and a chunk in two clusters", () => {
+  it("refuses duplicate questions and records a chunk that covers two labels", () => {
     const row = goldRow("Q-1", [A], [{ key: evidenceKeyFor("t"), ids: [A] }]);
     expect(() => indexEvidenceGold([row, row])).toThrow(/duplicate evidence gold row/);
 
-    const conflicting = goldRow(
+    // A V2 chunk can cover the overlap of two V1 labels. It carries both keys
+    // and a hit on it credits both, so this is legal rather than a conflict.
+    const overlapping = goldRow(
       "Q-2",
       [A],
       [
@@ -112,7 +115,8 @@ describe("EvidenceGoldRowSchema", () => {
         { key: evidenceKeyFor("u"), ids: [A] },
       ],
     );
-    expect(() => indexEvidenceGold([conflicting])).toThrow(/two evidence clusters/);
+    const indexed = indexEvidenceGold([overlapping]);
+    expect(indexed.keysByChunkId.get(A)).toEqual([evidenceKeyFor("t"), evidenceKeyFor("u")]);
   });
 });
 
@@ -289,5 +293,45 @@ describe("computeEvidenceMetrics", () => {
       traceHash: "trace",
     });
     expect(withExtra.questions).toBe(2);
+  });
+});
+
+describe("label-group gold (cross-version)", () => {
+  // One V1 label becomes two V2 chunks. The label is one unit of evidence, so
+  // finding either piece counts once, and finding both is still one hit.
+  const V1_LABEL = "MED001__SRC#indications-0#0";
+  const V2_A = "MED001__SRC#indications-0#0";
+  const V2_B = "MED001__SRC#indications-0#1";
+  const key = labelEvidenceKeyFor(V1_LABEL);
+  const gold = indexEvidenceGold([
+    {
+      schema_version: EVIDENCE_GOLD_SCHEMA_VERSION,
+      question_id: "Q-1",
+      exact_chunk_ids: [V2_A, V2_B],
+      evidence: [{ evidence_key: key, chunk_ids: [V2_A, V2_B], artifact_ids: ["MED001__SRC"] }],
+    },
+  ]);
+
+  it("derives a stable key from the V1 label, not from V2 text", () => {
+    expect(labelEvidenceKeyFor(V1_LABEL)).toBe(key);
+    expect(labelEvidenceKeyFor(`${V1_LABEL}b`)).not.toBe(key);
+  });
+
+  it("counts either descendant as the labelled evidence", () => {
+    const metrics = computeEvidenceMetrics({
+      rows: [
+        traceRow("Q-1", [chunk(V2_B, "MED001__SRC", 1), chunk(V2_A, "MED001__SRC", 2)], [V2_B]),
+      ],
+      gold,
+      languageByQuestion: new Map([["Q-1", "fr"]]),
+      configHash: "cfg",
+      traceHash: "trace",
+    });
+    expect(metrics.averages["evidence_recall@1"]).toBe(1);
+    expect(metrics.averages["exact_recall@1"]).toBe(0.5);
+    expect(metrics.averages["exact_recall@5"]).toBe(1);
+    // Two descendants of one label are one duplicate evidence slot.
+    expect(metrics.diversity.duplicate_slots_top12).toBe(1);
+    expect(metrics.diversity.duplicate_share_candidates50).toBe(0);
   });
 });

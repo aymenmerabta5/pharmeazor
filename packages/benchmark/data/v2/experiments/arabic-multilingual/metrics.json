@@ -1,0 +1,1086 @@
+{
+  "schema": "arabic-multilingual-metrics-v1",
+  "generated_at": "2026-12-06T13:53:27.005Z",
+  "index": "pharmeazor (V1, 7,245 chunks, 7,147 model context notes)",
+  "n": 10,
+  "caveats": [
+    "n=10; every per-category cell is 1-2 questions. Treat the cells as directional.",
+    "No Arabic source document exists in the index; Arabic queries retrieve French and English chunks.",
+    "The translations are one translator's output; drug names, brands, doses, and negation were checked by hand but not back-translated.",
+    "candidate recall@50 is computed from the fused pool recorded in the trace; it can be lower than the pool size because the pool is truncated."
+  ],
+  "arms": [
+    {
+      "id": "A-ar",
+      "trace": "trace-ar.jsonl",
+      "report": "report-ar.json",
+      "config": "BAAI/bge-m3|5617a9f61b028005a4858fdac845db406aefb181|reranker=BAAI/bge-reranker-v2-m3|requireRerank=false|limit=12|strategy=rrf|k=60|weights=1/1/1|variantWeight=1|fusionCandidates=50|graphReserved=0|rerankCandidates=50|hnswEfSearch=100|identity=chunk-identity-v1|dedupe=true|queryVariants=false|graph=false|questions=95cd9b38031ca8acd999fa9c45bc074cd6c42fc898866b7e114015c384128e34|variants=none|label=arabic-crosslingual",
+      "questions": 10,
+      "candidate_recall@20": 0.6,
+      "candidate_recall@50": 0.6,
+      "evidence_recall@1": 0.2,
+      "evidence_recall@5": 0.5,
+      "evidence_recall@10": 0.5,
+      "evidence_mrr": 0.325,
+      "evidence_ndcg@10": 0.36925360652163086,
+      "per_category": {
+        "DOSAGE_AND_NUMERICAL_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        },
+        "CONTRAINDICATIONS_AND_WARNINGS": {
+          "questions": 2,
+          "candidate_recall@20": 0.5,
+          "candidate_recall@50": 0.5,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "DRUG_INTERACTIONS": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.75,
+          "evidence_ndcg@10": 0.8154648767857288
+        },
+        "TRAP_AND_OUT_OF_SCOPE": {
+          "questions": 2,
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        "MEDICATION_IDENTIFICATION": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.125,
+          "evidence_ndcg@10": 0.21533827903669653
+        },
+        "GENERAL_MEDICATION_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      },
+      "per_question": [
+        {
+          "question_id": "Q-DNK-008",
+          "category": "DOSAGE_AND_NUMERICAL_KNOWLEDGE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        },
+        {
+          "question_id": "Q-CAW-008",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-DRI-008",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-TOS-008",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-MID-008",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-GMK-007",
+          "category": "GENERAL_MEDICATION_KNOWLEDGE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-CAW-009",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-DRI-009",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        },
+        {
+          "question_id": "Q-MID-009",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.25,
+          "evidence_ndcg@10": 0.43067655807339306
+        },
+        {
+          "question_id": "Q-TOS-009",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      ]
+    },
+    {
+      "id": "B-fr",
+      "trace": "trace-fr.jsonl",
+      "report": "report-fr.json",
+      "config": "BAAI/bge-m3|5617a9f61b028005a4858fdac845db406aefb181|reranker=BAAI/bge-reranker-v2-m3|requireRerank=false|limit=12|strategy=rrf|k=60|weights=1/1/1|variantWeight=1|fusionCandidates=50|graphReserved=0|rerankCandidates=50|hnswEfSearch=100|identity=chunk-identity-v1|dedupe=true|queryVariants=false|graph=false|questions=18d79bac282ae443ffed5b8d708b398755a431356ebdc41a9fd112c38c64cf50|variants=9a8fe33c7ecc4de247f2711c9de3cdd50e77670997991362629fae67e22c2f43|label=arabic-query-translation-fr",
+      "questions": 10,
+      "candidate_recall@20": 0.6,
+      "candidate_recall@50": 0.9,
+      "evidence_recall@1": 0.4,
+      "evidence_recall@5": 0.6,
+      "evidence_recall@10": 0.7,
+      "evidence_mrr": 0.480952380952381,
+      "evidence_ndcg@10": 0.5333333333333333,
+      "per_category": {
+        "DOSAGE_AND_NUMERICAL_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.3333333333333333,
+          "evidence_ndcg@10": 0.5
+        },
+        "CONTRAINDICATIONS_AND_WARNINGS": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5714285714285714,
+          "evidence_ndcg@10": 0.6666666666666666
+        },
+        "DRUG_INTERACTIONS": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.6666666666666666,
+          "evidence_ndcg@10": 0.75
+        },
+        "TRAP_AND_OUT_OF_SCOPE": {
+          "questions": 2,
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0.5,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "MEDICATION_IDENTIFICATION": {
+          "questions": 2,
+          "candidate_recall@20": 0.5,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "GENERAL_MEDICATION_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      },
+      "per_question": [
+        {
+          "question_id": "Q-DNK-008",
+          "category": "DOSAGE_AND_NUMERICAL_KNOWLEDGE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.3333333333333333,
+          "evidence_ndcg@10": 0.5
+        },
+        {
+          "question_id": "Q-CAW-008",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.14285714285714285,
+          "evidence_ndcg@10": 0.3333333333333333
+        },
+        {
+          "question_id": "Q-DRI-008",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-TOS-008",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-MID-008",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-GMK-007",
+          "category": "GENERAL_MEDICATION_KNOWLEDGE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-CAW-009",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-DRI-009",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.3333333333333333,
+          "evidence_ndcg@10": 0.5
+        },
+        {
+          "question_id": "Q-MID-009",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-TOS-009",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      ]
+    },
+    {
+      "id": "B-en",
+      "trace": "trace-en.jsonl",
+      "report": "report-en.json",
+      "config": "BAAI/bge-m3|5617a9f61b028005a4858fdac845db406aefb181|reranker=BAAI/bge-reranker-v2-m3|requireRerank=false|limit=12|strategy=rrf|k=60|weights=1/1/1|variantWeight=1|fusionCandidates=50|graphReserved=0|rerankCandidates=50|hnswEfSearch=100|identity=chunk-identity-v1|dedupe=true|queryVariants=false|graph=false|questions=471fad7d8efdcbe39775c2565fc884d622fd27dd391e0a8d18e2fa9dfbb4e084|variants=cc6c7b68c4f59f9dfdac9ae2f41044136a6acc48632e328d4dcf68636ae29dc5|label=arabic-query-translation-en",
+      "questions": 10,
+      "candidate_recall@20": 0.8,
+      "candidate_recall@50": 0.8,
+      "evidence_recall@1": 0.5,
+      "evidence_recall@5": 0.7,
+      "evidence_recall@10": 0.7,
+      "evidence_mrr": 0.5700000000000001,
+      "evidence_ndcg@10": 0.6017782560806,
+      "per_category": {
+        "DOSAGE_AND_NUMERICAL_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        "CONTRAINDICATIONS_AND_WARNINGS": {
+          "questions": 2,
+          "candidate_recall@20": 0.5,
+          "candidate_recall@50": 0.5,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "DRUG_INTERACTIONS": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        "TRAP_AND_OUT_OF_SCOPE": {
+          "questions": 2,
+          "candidate_recall@20": 0.5,
+          "candidate_recall@50": 0.5,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "MEDICATION_IDENTIFICATION": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.1,
+          "evidence_ndcg@10": 0.19342640361727081
+        },
+        "GENERAL_MEDICATION_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        }
+      },
+      "per_question": [
+        {
+          "question_id": "Q-DNK-008",
+          "category": "DOSAGE_AND_NUMERICAL_KNOWLEDGE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-CAW-008",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-DRI-008",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-TOS-008",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-MID-008",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-GMK-007",
+          "category": "GENERAL_MEDICATION_KNOWLEDGE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        },
+        {
+          "question_id": "Q-CAW-009",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-DRI-009",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-MID-009",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.2,
+          "evidence_ndcg@10": 0.38685280723454163
+        },
+        {
+          "question_id": "Q-TOS-009",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      ]
+    },
+    {
+      "id": "D-equal",
+      "trace": "trace-combined.jsonl",
+      "report": "report-combined.json",
+      "config": "BAAI/bge-m3|5617a9f61b028005a4858fdac845db406aefb181|reranker=BAAI/bge-reranker-v2-m3|requireRerank=false|limit=12|strategy=rrf|k=60|weights=1/1/1|variantWeight=1|fusionCandidates=50|graphReserved=0|rerankCandidates=50|hnswEfSearch=100|identity=chunk-identity-v1|dedupe=true|queryVariants=false|graph=false|questions=95cd9b38031ca8acd999fa9c45bc074cd6c42fc898866b7e114015c384128e34|variants=8a0820f9c8bf0072976b5f095789adc563a0ba5c78eb315dfea5c828cf2f0eb6|label=arabic-combined-equal",
+      "questions": 10,
+      "candidate_recall@20": 0.8,
+      "candidate_recall@50": 0.9,
+      "evidence_recall@1": 0.4,
+      "evidence_recall@5": 0.6,
+      "evidence_recall@10": 0.7,
+      "evidence_mrr": 0.4976190476190476,
+      "evidence_ndcg@10": 0.546426308690479,
+      "per_category": {
+        "DOSAGE_AND_NUMERICAL_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        },
+        "CONTRAINDICATIONS_AND_WARNINGS": {
+          "questions": 2,
+          "candidate_recall@20": 0.5,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5714285714285714,
+          "evidence_ndcg@10": 0.6666666666666666
+        },
+        "DRUG_INTERACTIONS": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.6666666666666666,
+          "evidence_ndcg@10": 0.75
+        },
+        "TRAP_AND_OUT_OF_SCOPE": {
+          "questions": 2,
+          "candidate_recall@20": 0.5,
+          "candidate_recall@50": 0.5,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "MEDICATION_IDENTIFICATION": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "GENERAL_MEDICATION_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      },
+      "per_question": [
+        {
+          "question_id": "Q-DNK-008",
+          "category": "DOSAGE_AND_NUMERICAL_KNOWLEDGE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        },
+        {
+          "question_id": "Q-CAW-008",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.14285714285714285,
+          "evidence_ndcg@10": 0.3333333333333333
+        },
+        {
+          "question_id": "Q-DRI-008",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-TOS-008",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-MID-008",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-GMK-007",
+          "category": "GENERAL_MEDICATION_KNOWLEDGE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-CAW-009",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-DRI-009",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.3333333333333333,
+          "evidence_ndcg@10": 0.5
+        },
+        {
+          "question_id": "Q-MID-009",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-TOS-009",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      ]
+    },
+    {
+      "id": "D-half",
+      "trace": "trace-combined-half.jsonl",
+      "report": "report-combined-half.json",
+      "config": "BAAI/bge-m3|5617a9f61b028005a4858fdac845db406aefb181|reranker=BAAI/bge-reranker-v2-m3|requireRerank=false|limit=12|strategy=rrf|k=60|weights=1/1/1|variantWeight=0.5|fusionCandidates=50|graphReserved=0|rerankCandidates=50|hnswEfSearch=100|identity=chunk-identity-v1|dedupe=true|queryVariants=false|graph=false|questions=95cd9b38031ca8acd999fa9c45bc074cd6c42fc898866b7e114015c384128e34|variants=8a0820f9c8bf0072976b5f095789adc563a0ba5c78eb315dfea5c828cf2f0eb6|label=arabic-combined-half",
+      "questions": 10,
+      "candidate_recall@20": 0.6,
+      "candidate_recall@50": 0.9,
+      "evidence_recall@1": 0.4,
+      "evidence_recall@5": 0.6,
+      "evidence_recall@10": 0.7,
+      "evidence_mrr": 0.4976190476190476,
+      "evidence_ndcg@10": 0.546426308690479,
+      "per_category": {
+        "DOSAGE_AND_NUMERICAL_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        },
+        "CONTRAINDICATIONS_AND_WARNINGS": {
+          "questions": 2,
+          "candidate_recall@20": 0.5,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5714285714285714,
+          "evidence_ndcg@10": 0.6666666666666666
+        },
+        "DRUG_INTERACTIONS": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.6666666666666666,
+          "evidence_ndcg@10": 0.75
+        },
+        "TRAP_AND_OUT_OF_SCOPE": {
+          "questions": 2,
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0.5,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "MEDICATION_IDENTIFICATION": {
+          "questions": 2,
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0.5,
+          "evidence_recall@5": 0.5,
+          "evidence_recall@10": 0.5,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.5
+        },
+        "GENERAL_MEDICATION_KNOWLEDGE": {
+          "questions": 1,
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      },
+      "per_question": [
+        {
+          "question_id": "Q-DNK-008",
+          "category": "DOSAGE_AND_NUMERICAL_KNOWLEDGE",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.5,
+          "evidence_ndcg@10": 0.6309297535714575
+        },
+        {
+          "question_id": "Q-CAW-008",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.14285714285714285,
+          "evidence_ndcg@10": 0.3333333333333333
+        },
+        {
+          "question_id": "Q-DRI-008",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-TOS-008",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-MID-008",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-GMK-007",
+          "category": "GENERAL_MEDICATION_KNOWLEDGE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        },
+        {
+          "question_id": "Q-CAW-009",
+          "category": "CONTRAINDICATIONS_AND_WARNINGS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-DRI-009",
+          "category": "DRUG_INTERACTIONS",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 0.3333333333333333,
+          "evidence_ndcg@10": 0.5
+        },
+        {
+          "question_id": "Q-MID-009",
+          "category": "MEDICATION_IDENTIFICATION",
+          "candidate_recall@20": 1,
+          "candidate_recall@50": 1,
+          "evidence_recall@1": 1,
+          "evidence_recall@5": 1,
+          "evidence_recall@10": 1,
+          "evidence_mrr": 1,
+          "evidence_ndcg@10": 1
+        },
+        {
+          "question_id": "Q-TOS-009",
+          "category": "TRAP_AND_OUT_OF_SCOPE",
+          "candidate_recall@20": 0,
+          "candidate_recall@50": 0,
+          "evidence_recall@1": 0,
+          "evidence_recall@5": 0,
+          "evidence_recall@10": 0,
+          "evidence_mrr": 0,
+          "evidence_ndcg@10": 0
+        }
+      ]
+    }
+  ],
+  "comparisons": {
+    "B-fr-A": {
+      "candidate_recall@20": {
+        "mean_delta": 0,
+        "wins": 1,
+        "losses": 1,
+        "ties": 8
+      },
+      "candidate_recall@50": {
+        "mean_delta": 0.3,
+        "wins": 3,
+        "losses": 0,
+        "ties": 7
+      },
+      "evidence_recall@10": {
+        "mean_delta": 0.2,
+        "wins": 2,
+        "losses": 0,
+        "ties": 8
+      },
+      "evidence_mrr": {
+        "mean_delta": 0.15595238095238095,
+        "wins": 3,
+        "losses": 2,
+        "ties": 5
+      }
+    },
+    "B-en-A": {
+      "candidate_recall@20": {
+        "mean_delta": 0.2,
+        "wins": 2,
+        "losses": 0,
+        "ties": 8
+      },
+      "candidate_recall@50": {
+        "mean_delta": 0.2,
+        "wins": 2,
+        "losses": 0,
+        "ties": 8
+      },
+      "evidence_recall@10": {
+        "mean_delta": 0.2,
+        "wins": 2,
+        "losses": 0,
+        "ties": 8
+      },
+      "evidence_mrr": {
+        "mean_delta": 0.24500000000000002,
+        "wins": 4,
+        "losses": 1,
+        "ties": 5
+      }
+    },
+    "D-equal-A": {
+      "candidate_recall@20": {
+        "mean_delta": 0.2,
+        "wins": 2,
+        "losses": 0,
+        "ties": 8
+      },
+      "candidate_recall@50": {
+        "mean_delta": 0.3,
+        "wins": 3,
+        "losses": 0,
+        "ties": 7
+      },
+      "evidence_recall@10": {
+        "mean_delta": 0.2,
+        "wins": 2,
+        "losses": 0,
+        "ties": 8
+      },
+      "evidence_mrr": {
+        "mean_delta": 0.17261904761904762,
+        "wins": 3,
+        "losses": 1,
+        "ties": 6
+      }
+    },
+    "D-equal-B-fr": {
+      "candidate_recall@20": {
+        "mean_delta": 0.2,
+        "wins": 3,
+        "losses": 1,
+        "ties": 6
+      },
+      "candidate_recall@50": {
+        "mean_delta": 0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 10
+      },
+      "evidence_recall@10": {
+        "mean_delta": 0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 10
+      },
+      "evidence_mrr": {
+        "mean_delta": 0.01666666666666667,
+        "wins": 1,
+        "losses": 0,
+        "ties": 9
+      }
+    },
+    "D-half-B-fr": {
+      "candidate_recall@20": {
+        "mean_delta": 0,
+        "wins": 1,
+        "losses": 1,
+        "ties": 8
+      },
+      "candidate_recall@50": {
+        "mean_delta": 0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 10
+      },
+      "evidence_recall@10": {
+        "mean_delta": 0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 10
+      },
+      "evidence_mrr": {
+        "mean_delta": 0.01666666666666667,
+        "wins": 1,
+        "losses": 0,
+        "ties": 9
+      }
+    }
+  }
+}

@@ -129,6 +129,24 @@ describe("retrieval service", () => {
     expect(result.diagnostics.returnedChunks).toBe(2);
   });
 
+  it("reports reranking as not applied when the pool has a single candidate", async () => {
+    let called = false;
+    const service = createRetrievalService({
+      index: index([candidate("only")]),
+      embedding: embedding(),
+      reranker: {
+        model: "BAAI/bge-reranker-v2-m3",
+        async rerank() {
+          called = true;
+          return [];
+        },
+      },
+    });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol" });
+    expect(called).toBe(false);
+    expect(result.diagnostics.rerank).toBe("disabled");
+  });
+
   it("attaches authority metadata and reports cross-source overlaps", async () => {
     const candidates = [
       candidate("anpp", {
@@ -167,6 +185,21 @@ describe("retrieval service", () => {
     expect(label.length).toBeLessThanOrEqual(180);
     expect(label.endsWith("(autorité 1/4)")).toBe(true);
     expect(label).toContain("...");
+  });
+
+  it("keeps the authority rank when the source prefix alone fills the citation", async () => {
+    const candidates = [
+      candidate("long-source", {
+        sourceName: "S".repeat(200),
+        sectionHeading: "Posologie",
+      }),
+    ];
+    const service = createRetrievalService({ index: index(candidates), embedding: embedding() });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol" });
+
+    const label = result.chunks[0]?.citation.label ?? "";
+    expect(label.length).toBeLessThanOrEqual(180);
+    expect(label.endsWith("(autorité 1/4)")).toBe(true);
   });
 
   it("drops chunks flagged as instruction injection", async () => {
@@ -302,6 +335,49 @@ describe("retrieval service", () => {
     expect(result.diagnostics.queryVariants).toBe(2);
     expect(lexicalTerms[1]).toContain("paracetamol");
     expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["dose"]);
+  });
+
+  it("accepts explicit translation variants and reranks with the translated query", async () => {
+    const embedded: string[] = [];
+    const rerankQueries: string[] = [];
+    const candidates = [candidate("dose"), candidate("max")];
+    const service = createRetrievalService({
+      index: index(candidates),
+      embedding: embedding({
+        async embedQuery(text) {
+          embedded.push(text);
+          return [0.1, 0.2];
+        },
+      }),
+      reranker: {
+        model: "BAAI/bge-reranker-v2-m3",
+        async rerank(input) {
+          rerankQueries.push(input.query);
+          return input.documents.map((_, index) => ({ index, score: 1 - index / 10 }));
+        },
+      },
+    });
+    const result = await service.search(
+      PRINCIPAL,
+      {
+        query: "ما هي الجرعة اليومية القصوى للباراسيتامول؟",
+        includeCandidateIds: true,
+      },
+      {
+        queryVariants: [
+          { id: "fr", query: "Quelle est la dose quotidienne maximale de paracétamol ?" },
+          { id: "en", query: "What is the maximum daily dose of paracetamol?" },
+        ],
+        rerankQuery: "dose quotidienne maximale paracétamol",
+      },
+    );
+    expect(embedded).toEqual([
+      "Quelle est la dose quotidienne maximale de paracétamol ?",
+      "What is the maximum daily dose of paracetamol?",
+    ]);
+    expect(result.diagnostics.queryVariants).toBe(2);
+    expect(result.candidateArms?.map((arm) => arm.variant)).toEqual(["fr", "fr", "en", "en"]);
+    expect(rerankQueries).toEqual(["dose quotidienne maximale paracétamol"]);
   });
 
   it("does not run a second variant for a Latin question", async () => {

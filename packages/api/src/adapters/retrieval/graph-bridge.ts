@@ -77,6 +77,30 @@ function whereClause(conditions: readonly SQL[]): SQL {
   return sql.join([...conditions], sql` AND `);
 }
 
+function integerArray(values: readonly number[]): SQL {
+  if (values.length === 0) return sql`ARRAY[]::int[]`;
+  return sql`ARRAY[${sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  )}]::int[]`;
+}
+
+/**
+ * Split one global row budget evenly across anchors.
+ *
+ * The anchor bridge reads every resolved dossier in one query. One shared
+ * `LIMIT` lets a single huge dossier consume the whole budget and starve the
+ * others, so each anchor gets an equal share instead. The first
+ * `limit % anchorCount` anchors take one extra row, which makes the shares add
+ * up to the budget exactly and never exceed it.
+ */
+export function allocateAnchorLimits(anchorCount: number, limit: number): number[] {
+  if (anchorCount < 1 || limit < 1) return [];
+  const base = Math.floor(limit / anchorCount);
+  const remainder = limit % anchorCount;
+  return Array.from({ length: anchorCount }, (_, index) => base + (index < remainder ? 1 : 0));
+}
+
 export const postgresGraphChunkSource: GraphChunkSource = {
   async loadChunks(query: GraphChunkQuery): Promise<readonly GraphChunkRow[]> {
     if (query.artifactIds.length === 0 || query.quotes.length === 0 || query.limit < 1) return [];
@@ -99,6 +123,7 @@ export const postgresGraphChunkSource: GraphChunkSource = {
       SELECT c.chunk_id, c.artifact_id, c.content
       FROM retrieval_chunks c
       WHERE ${whereClause(conditions)}
+      ORDER BY c.chunk_id ASC
       LIMIT ${query.limit}
     `);
     return result.rows.map((row) => ({
@@ -109,9 +134,15 @@ export const postgresGraphChunkSource: GraphChunkSource = {
   },
 
   async loadChunksByMedicineIds(query: GraphAnchorQuery): Promise<readonly GraphAnchorChunkRow[]> {
-    if (query.medicineIds.length === 0 || query.limit < 1) return [];
+    const anchorIds = [...new Set(query.medicineIds)];
+    if (anchorIds.length === 0 || query.limit < 1) return [];
+    // One shared LIMIT lets the largest dossier fill the cap before the other
+    // anchors are read. Give every anchor its own share of the budget instead;
+    // `anchor_rank` is computed per medicine id, so an anchor can never spend
+    // another anchor's rows.
+    const anchorQuotas = allocateAnchorLimits(anchorIds.length, query.limit);
     const conditions = [
-      sql`c.medicine_ids && ${textArray(query.medicineIds)}`,
+      sql`c.medicine_ids && ${textArray(anchorIds)}`,
       sql`c.embedding_model = ${query.model}`,
       sql`c.injection_risk = false`,
       ...filterConditions(query.filter),
@@ -129,24 +160,52 @@ export const postgresGraphChunkSource: GraphChunkSource = {
       content: string;
       medicine_ids: string[];
     }>(sql`
-      SELECT c.chunk_id, c.artifact_id, c.content, c.medicine_ids,
-             COALESCE(m.matches, 0) AS term_matches
-      FROM retrieval_chunks c
-      LEFT JOIN LATERAL (
-        SELECT count(*)::int AS matches
-        FROM retrieval_chunk_terms t
-        WHERE t.chunk_id = c.chunk_id AND t.term = ANY(${textArray(query.terms)})
-      ) AS m ON true
-      WHERE ${whereClause(conditions)}
-      ORDER BY term_matches DESC, c.authority_level ASC, c.ordinal ASC
+      SELECT chunk_id, artifact_id, content, medicine_ids
+      FROM (
+        SELECT c.chunk_id, c.artifact_id, c.content, c.medicine_ids,
+               c.authority_level, c.ordinal,
+               COALESCE(m.matches, 0) AS term_matches,
+               row_number() OVER (
+                 PARTITION BY anchor.medicine_id
+                 ORDER BY COALESCE(m.matches, 0) DESC,
+                          c.authority_level ASC,
+                          c.ordinal ASC,
+                          c.chunk_id ASC
+               ) AS anchor_rank,
+               anchor.quota AS anchor_quota
+        FROM retrieval_chunks c
+        CROSS JOIN LATERAL unnest(
+          ${textArray(anchorIds)},
+          ${integerArray(anchorQuotas)}
+        ) AS anchor(medicine_id, quota)
+        LEFT JOIN LATERAL (
+          SELECT count(*)::int AS matches
+          FROM retrieval_chunk_terms t
+          WHERE t.chunk_id = c.chunk_id AND t.term = ANY(${textArray(query.terms)})
+        ) AS m ON true
+        WHERE ${whereClause(conditions)}
+          AND anchor.medicine_id = ANY(c.medicine_ids)
+      ) AS ranked
+      WHERE anchor_rank <= anchor_quota
+      ORDER BY term_matches DESC, authority_level ASC, ordinal ASC, chunk_id ASC
       LIMIT ${query.limit}
     `);
-    return result.rows.map((row) => ({
-      chunkId: row.chunk_id,
-      artifactId: row.artifact_id,
-      content: row.content,
-      medicineIds: row.medicine_ids,
-    }));
+    // A chunk can belong to several anchored dossiers and therefore match more
+    // than one partition. The outer order puts the best passage of each chunk
+    // first, so keeping the first row per chunk deduplicates without losing it.
+    const seen = new Set<string>();
+    const rows: GraphAnchorChunkRow[] = [];
+    for (const row of result.rows) {
+      if (seen.has(row.chunk_id)) continue;
+      seen.add(row.chunk_id);
+      rows.push({
+        chunkId: row.chunk_id,
+        artifactId: row.artifact_id,
+        content: row.content,
+        medicineIds: row.medicine_ids,
+      });
+    }
+    return rows;
   },
 };
 

@@ -190,12 +190,15 @@ is never a lookup key.
 `retrieval_chunks` whose `medicine_ids` overlap. The anchor resolves the
 dossier and the query terms order the passages inside it: a chunk matching more
 distinct terms in `retrieval_chunk_terms` comes first, `authority_level ASC,
-ordinal ASC` breaks ties, and the list is capped. A chunk that matches no term
-still appears after the matching ones, because an unknown brand must still
-reach its dossier. A chunk reachable from several anchors takes the strongest
-anchor score. This is what makes a registry-only graph useful: a brand the
-corpus never spells out still reaches the right dossier, without inventing
-evidence that does not exist.
+ordinal ASC, chunk_id ASC` breaks ties, and the list is capped. The cap is
+split evenly across the resolved dossiers, with the remainder going to the
+highest-ranked anchors, so one large dossier cannot starve the others; a chunk
+that belongs to several dossiers is returned once at its best rank. A chunk
+that matches no term still appears after the matching ones, because an unknown
+brand must still reach its dossier. A chunk reachable from several anchors
+takes the strongest anchor score. This is what makes a registry-only graph
+useful: a brand the corpus never spells out still reaches the right dossier,
+without inventing evidence that does not exist.
 
 Seeds are matched on folded labels and aliases. The match is a substring test,
 not a scored lexical search, so the graph drops terms that cannot name an

@@ -33,13 +33,26 @@ every reference, 4 lose some. By language: 5 French, 4 Arabic, 3 English.
 
 This document examines all 12. The short version:
 
-- **4 questions (5 of the 13 references) are genuine evidence gaps**: the right
-  section or product is absent from the candidate list (`Q-CAW-008`,
-  `Q-GMK-007`, `Q-TOS-008`, `Q-GMK-003`).
+- **4 questions (5 of the 13 references) are arm misses**: the right section or
+  product is absent from the candidate list (`Q-CAW-008`, `Q-GMK-007`,
+  `Q-TOS-008`, `Q-GMK-003`).
 - **8 questions (8 of the 13 references) are label, overlap,
   class-representative, or metadata artifacts**: an equivalent chunk is already
   in the candidate list, but the exact gold chunk is not. The benchmark's
   exact-chunk recall understates the evidence that reached the reranker.
+
+The 2026-12-06 Arabic experiment changed the attribution of three of the four
+arm misses. On the same index, a hand-written French translation recovers
+`Q-CAW-008` at candidate rank 1 and `Q-TOS-008` at rank 1 after reranking; an
+English translation recovers `Q-GMK-007` at rank 1. Those three are
+query-language failures, not corpus gaps: the passages are in the index and the
+retriever can return them, but an Arabic query does not reach them. `Q-TOS-009`
+is missed by every arm and remains a metadata/register question. The numbers in
+the tables below were recorded with the Arabic query and are unchanged; the
+translation result is recorded in
+[`benchmark.md`](./benchmark.md) §Arabic query translation and
+[`data/v2/experiments/arabic-multilingual/`](../packages/benchmark/data/v2/experiments/arabic-multilingual/README.md).
+
 - **The reranker lowers equal-depth Recall@10** (`0.6467 -> 0.6167`) while
   raising Recall@1 (`0.1500 -> 0.2267`), MRR (`0.3269 -> 0.4100`) and nDCG@10
   (`0.3830 -> 0.4377`). At 12 passages, 1 question improves, 3 degrade, 46 are
@@ -116,6 +129,11 @@ wrong-medicine crowding at the top. The dense arm finds the right product and
 the nearby warnings/pregnancy sections, but not the contraindications section.
 It is not a product-identification failure.
 
+Translation check (2026-12-06): with the French query the same chunk is
+candidate rank 1 and rerank rank 1; the combined Arabic+French+English query
+recovers it at candidate 21–50 and reranks it to rank 1. The Arabic query is the
+binding constraint here, not the section taxonomy alone.
+
 ### 2. `Q-GMK-007` - Arabic ACE-inhibitor mechanism
 
 Question (translated): "What is the mechanism of action of ACE inhibitors
@@ -130,6 +148,12 @@ chunks. The reranker replaces that noise with `MED031` (enalapril) and `MED029`
 class and the wrong section. `indications` is the dominant section in the index
 (1,656 of 7,245 chunks), which makes this section-intent confusion likely.
 
+Translation check (2026-12-06): the English query finds the `pharmacology`
+chunk and the reranker places it at rank 1. The French query finds it at
+candidate 21–50 but leaves it outside the top 10. The section confusion is
+therefore not inherent to the retriever; it is produced by the Arabic query
+landing on the drug class without the mechanism vocabulary.
+
 ### 3. `Q-TOS-008` - Arabic paracetamol overdose
 
 Question (translated): "Is it safe to take more than the recommended dose of
@@ -140,6 +164,11 @@ chunk with the 4 g/day maximum. The top 10 contain no `MED001` chunk at all;
 they are other medicines (`MED025`, `MED019`, `MED018`). This is a genuine
 Arabic product miss. With zero Arabic chunks, the dense arm has to bridge
 "paracétamol" from Arabic; it fails on this query.
+
+Translation check (2026-12-06): the French and English queries both reach the
+chunk, and the combined arm reranks it to rank 1. This is the clearest
+cross-lingual rescue in the ten-question set; it is a query-language failure,
+not a missing document.
 
 ### 4. `Q-TOS-009` - Arabic Pharm'Net register question
 
@@ -280,14 +309,14 @@ understates the safety answer.
 
 ## Cause summary
 
-| Cause                              | Questions                                                                         | Genuine evidence gap? | Fix                                                                                                   |
-| ---------------------------------- | --------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
-| Arabic corpus gap                  | `Q-CAW-008`, `Q-GMK-007`, `Q-TOS-008` (`Q-TOS-009` is Arabic but metadata-caused) | 3 of 4                | Add Arabic sources or an Arabic lexical/translation path; do not tune the reranker on Arabic first    |
-| Section taxonomy / packed chunks   | `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`, `Q-TOS-001`, `Q-GMK-007`                   | 2 of 5                | One section per chunk (`docs/RETRIEVAL-PLAN.md`); store section spans; deduplicate overlapping chunks |
-| Class / abbreviation queries       | `Q-GMK-003`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-007`                                | 1 of 4                | Expand AINS/IEC to the class's dossiers through the graph; add class-level evidence                   |
-| Near-duplicate / source redundancy | `Q-GMK-001`, `Q-MID-001`, `Q-CAW-006`, `Q-CAW-007`                                | 0 of 4                | Collapse near-duplicate chunks; diversify by dossier/source; label equivalent sources                 |
-| Metadata / register questions      | `Q-TOS-007`, `Q-TOS-009`                                                          | 0 of 2                | Answer from structured register rows, not passage recall; use a metadata metric                       |
-| Label / overlap artifact           | `Q-CAW-006`, `Q-TOS-001`, `Q-MID-001`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-001`      | 0 of 6                | Audit gold labels; include all equivalent chunks; deduplicate before scoring                          |
+| Cause                              | Questions                                                                         | Genuine evidence gap?           | Fix                                                                                                   |
+| ---------------------------------- | --------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Arabic query language              | `Q-CAW-008`, `Q-GMK-007`, `Q-TOS-008` (`Q-TOS-009` is Arabic but metadata-caused) | No: translations recover 3 of 3 | Query translation into FR/EN with variants; keep the rerank query fixed                               |
+| Section taxonomy / packed chunks   | `Q-CAW-006`, `Q-CAW-008`, `Q-CAW-007`, `Q-TOS-001`, `Q-GMK-007`                   | 2 of 5                          | One section per chunk (`docs/RETRIEVAL-PLAN.md`); store section spans; deduplicate overlapping chunks |
+| Class / abbreviation queries       | `Q-GMK-003`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-007`                                | 1 of 4                          | Expand AINS/IEC to the class's dossiers through the graph; add class-level evidence                   |
+| Near-duplicate / source redundancy | `Q-GMK-001`, `Q-MID-001`, `Q-CAW-006`, `Q-CAW-007`                                | 0 of 4                          | Collapse near-duplicate chunks; diversify by dossier/source; label equivalent sources                 |
+| Metadata / register questions      | `Q-TOS-007`, `Q-TOS-009`                                                          | 0 of 2                          | Answer from structured register rows, not passage recall; use a metadata metric                       |
+| Label / overlap artifact           | `Q-CAW-006`, `Q-TOS-001`, `Q-MID-001`, `Q-CAW-002`, `Q-CAW-007`, `Q-GMK-001`      | 0 of 6                          | Audit gold labels; include all equivalent chunks; deduplicate before scoring                          |
 
 The counts overlap because one question can have several causes. The important
 split is: **4 genuine questions / 5 references** (`Q-CAW-008`, `Q-GMK-007`,
@@ -350,9 +379,11 @@ The 2026-11-29/30 cells do not overturn that order, but they add one
 constraint: widening the pool to 100 removes the fusion losses and then loses
 two more clusters to the reranker, and reserved graph slots are a wash at the
 top. Ranking is the binding constraint at the current depth; section boundaries
-and Arabic coverage remain the structural fixes. The Arabic expansion must not
-be fused as a competing full list — it reaches two new clusters and then loses
-Arabic MRR (0.342 → 0.193).
+and the Arabic query path remain the structural fixes. The built-in glossary
+expansion must not be fused as a competing full list — it reaches two new
+clusters and then loses Arabic MRR (0.342 → 0.193). A full query translation is
+a different and measured lever: it raises Arabic candidate@50 from 60% to 90%
+(see §Arabic query translation in `benchmark.md`).
 
 1. **Section taxonomy and chunk overlap (P0).** The chunker packs 4.1-4.9 into
    chunks labelled `indications`. Measured on the committed `embed-input.jsonl`
@@ -368,11 +399,14 @@ Arabic MRR (0.342 → 0.193).
    routing on the current `section_code`. No committed question asks how to
    report a suspected adverse reaction, which is why 223 mislabelled chunks
    stayed invisible to the gate; the plan adds that question set.
-2. **Arabic (P0).** The corpus has `fr` 4,605, `en` 2,640, `ar` 0 chunks. Four
-   of the 12 V1 failures are Arabic, and a sparse-only ablation returns **zero
-   candidates for 5 of 10 Arabic questions**. Add Arabic source documents or an
-   Arabic lexical/translation path; do not tune the reranker on Arabic before
-   the corpus has Arabic.
+2. **Arabic query translation (P0).** The corpus has `fr` 4,605, `en` 2,640,
+   `ar` 0 chunks. Four of the 12 V1 failures are Arabic, and a sparse-only
+   ablation returns **zero candidates for 5 of 10 Arabic questions**. The
+   2026-12-06 experiment shows that translating the query recovers three of the
+   three Arabic arm misses (candidate evidence@50 60% → 90%, evidence R@10
+   50% → 70% on the ten Arabic questions); an Arabic source corpus is still the
+   long-term fix, but it is not required before the translation path. Do not
+   tune the reranker on Arabic first.
 3. **Class/abbreviation expansion (P1).** AINS and IEC queries have no product
    name, and the corpus has no class-level document. Expand the class to its
    dossiers by traversing `CLASSIFIED_AS` from `TherapeuticClass` to

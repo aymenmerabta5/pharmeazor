@@ -149,6 +149,31 @@ def _heading_candidate(text: str) -> tuple[bool, int, str, str]:
     # CLINICAL STUDIES (14.1), and WARNINGS AND" is not a heading.
     if len(candidate) > 40 and re.search(r"\(\d+(?:\.\d+)?\)", candidate):
         return False, 0, "other", candidate
+    # A line that is the tail of a body cross-reference is not a heading even
+    # when it is short: "Precautions (5.4)]", "Clinical Studies (14.1)]:".
+    # A real numbered heading carries its number at the start.
+    if re.search(r"\(\s*\d+(?:\.\d+)+\s*\)", candidate) and not re.match(
+        r"^\d{1,2}(?:\.\d{1,2})*\.?\s+", candidate
+    ):
+        return False, 0, "other", candidate
+    # A fragment that begins mid-sentence ("interactions of clarithromycin
+    # with") is body text. French lettered subheadings ("a) Résumé du profil")
+    # legitimately start lowercase and stay.
+    if (
+        candidate[0].isalpha()
+        and candidate[0].islower()
+        and not re.match(r"^[a-z][).]\s", candidate)
+    ):
+        return False, 0, "other", candidate
+    # A short fragment hanging on a connector ("Pharmacokinetics of") is a
+    # wrapped table header. Numbered and uppercase headings are kept: both
+    # legitimately wrap across a PDF column.
+    if (
+        not re.match(r"^\d{1,2}(?:\.\d{1,2})*\.?\s+", candidate)
+        and len(candidate.split()) <= 4
+        and re.search(r"\b(?:and|or|of|the|with|to|for|by|from|in)$", candidate, re.IGNORECASE)
+    ):
+        return False, 0, "other", candidate
     if is_dose_line(candidate) and classify_heading(candidate) == "other":
         return False, 0, "other", candidate
 

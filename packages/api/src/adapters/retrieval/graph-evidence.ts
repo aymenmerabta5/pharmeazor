@@ -56,7 +56,6 @@ export interface GraphAnchor {
   readonly entityId: string;
   readonly score: number;
   readonly medicineIds: readonly string[];
-  readonly sourceIds: readonly string[];
 }
 
 export interface PublishedGraph {
@@ -68,7 +67,6 @@ interface ScoredEntity {
   readonly score: number;
   readonly isSeed: boolean;
   readonly medicineIds: readonly string[];
-  readonly sourceIds: readonly string[];
 }
 
 const DEFAULT_LIMITS: GraphEvidenceLimits = {
@@ -99,6 +97,7 @@ const ENTITY_QUERY = `MATCH (seed:GraphEntity)
 WHERE seed.publicationState = $published
   AND seed.reviewState = $approved
   AND seed.observationState = $promoted
+  AND seed.schemaVersion = $schemaVersion
 WITH seed,
      [alias IN coalesce(seed.aliases, []) + [coalesce(seed.label, '')] | ${foldedExpression("alias")}] AS foldedAliases
 WITH seed, foldedAliases,
@@ -125,9 +124,11 @@ WHERE neighbor <> seed
   AND neighbor.publicationState = $published
   AND neighbor.reviewState = $approved
   AND neighbor.observationState = $promoted
+  AND neighbor.schemaVersion = $schemaVersion
   AND relationship.publicationState = $published
   AND relationship.reviewState = $approved
   AND relationship.observationState = $promoted
+  AND relationship.schemaVersion = $schemaVersion
 WITH collect(DISTINCT seed) AS seeds,
      [candidate IN collect(DISTINCT neighbor) WHERE candidate IS NOT NULL] AS neighbors
 WITH seeds, [candidate IN neighbors WHERE NOT (candidate IN seeds)] AS neighbors
@@ -136,7 +137,7 @@ RETURN entity.candidateClusterId AS entityId,
        entity.label AS label,
        coalesce(entity.aliases, []) AS aliases,
        coalesce(entity.medicineIds, []) AS medicineIds,
-       coalesce(entity.sourceIds, []) AS sourceIds,
+       entity.schemaVersion AS schemaVersion,
        entity IN seeds AS isSeed,
        entity.publicationState AS publicationState,
        entity.reviewState AS reviewState,
@@ -177,6 +178,7 @@ RETURN entity.candidateClusterId AS entityId,
        relationship.reviewState AS relationshipReviewState,
        relationship.observationState AS relationshipObservationState,
        relationship.schemaVersion AS relationshipSchemaVersion
+ORDER BY entity.candidateClusterId ASC, evidence.evidenceId ASC
 LIMIT $evidenceLimit`;
 
 /**
@@ -384,6 +386,7 @@ export async function readPublishedGraph(
     published: GRAPH_PUBLISHED_RECORD.publicationState,
     approved: GRAPH_PUBLISHED_RECORD.reviewState,
     promoted: GRAPH_PUBLISHED_RECORD.observationState,
+    schemaVersion: GRAPH_SCHEMA_VERSION,
     entityLimit: effective.entityLimit,
     rowLimit: effective.entityLimit + effective.neighborLimit,
   });
@@ -391,6 +394,10 @@ export async function readPublishedGraph(
   const entities = new Map<string, ScoredEntity>();
   for (const row of entityRows) {
     if (!isPublishedGraphRecord(row)) continue;
+    // The lifecycle triple does not cover the schema version, so check it
+    // explicitly: an entity written under another schema may carry ids or
+    // property names this reader does not understand.
+    if (row.schemaVersion !== GRAPH_SCHEMA_VERSION) continue;
     const entityId = stringValue(row.entityId);
     if (!entityId) continue;
     const score = matchScore(terms, stringValue(row.label) ?? "", stringArray(row.aliases));
@@ -400,7 +407,6 @@ export async function readPublishedGraph(
       score: existing ? Math.max(existing.score, score) : score,
       isSeed: existing ? existing.isSeed || isSeed : isSeed,
       medicineIds: unionStrings(existing?.medicineIds, stringArray(row.medicineIds)),
-      sourceIds: unionStrings(existing?.sourceIds, stringArray(row.sourceIds)),
     });
   }
   if (entities.size === 0) return { evidence: [], anchors: [] };
@@ -419,12 +425,11 @@ export async function readPublishedGraph(
   }
 
   const anchors: GraphAnchor[] = [...entities.entries()]
-    .filter(([, entity]) => entity.medicineIds.length > 0 || entity.sourceIds.length > 0)
+    .filter(([, entity]) => entity.medicineIds.length > 0)
     .map(([entityId, entity]) => ({
       entityId,
       score: entity.score,
       medicineIds: entity.medicineIds,
-      sourceIds: entity.sourceIds,
     }))
     .sort((left, right) => right.score - left.score || left.entityId.localeCompare(right.entityId));
 

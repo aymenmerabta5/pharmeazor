@@ -446,7 +446,8 @@ function insideTableRow(text: string, index: number): boolean {
 
 function findInlineBoundaries(segment: Segment): InlineBoundary[] {
   const boundaries: InlineBoundary[] = [];
-  const numbered = /(\d{1,2}(?:\.\d{1,2})+\.?)[ \t]+([A-ZÀ-Ý][^\n(.;:!?]{2,60})/gu;
+  // The title after the number may start in Latin or Arabic script.
+  const numbered = /(\d{1,2}(?:\.\d{1,2})+\.?)[ \t]+([A-ZÀ-Ý\u0600-\u06FF][^\n(.;:!?]{2,60})/gu;
   for (const match of segment.body.matchAll(numbered)) {
     const start = match.index ?? 0;
     if (insideTableRow(segment.body, start)) continue;
@@ -892,7 +893,10 @@ function splitTable(block: string, budget: number, maxChars: number): string[] {
 }
 
 function splitOversized(text: string, maxChars: number): string[] {
-  const sentences = text.split(/(?<=[.!?…])\s+/u);
+  // Arabic sentence punctuation is not the Latin set: `؟` question mark, `؛`
+  // semicolon, `۔` full stop. Splitting on them keeps Arabic prose on sentence
+  // boundaries instead of falling through to a word-level cut.
+  const sentences = text.split(/(?<=[.!?…؟؛۔])\s+/u);
   const pieces: string[] = [];
   let current = "";
   const flush = () => {
@@ -960,7 +964,7 @@ function applyOverlap(parts: readonly string[], overlapChars: number, maxChars: 
  * the corpus already knows for certain. The model-written note replaces it
  * whenever one exists for the chunk.
  */
-function buildDefaultContextNote(
+export function buildDefaultContextNote(
   document: ChunkSourceDocument,
   sectionPath: string,
   _content: string,
@@ -982,44 +986,109 @@ function buildDefaultContextNote(
 const HEADING_CODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   [
     "contraindications",
-    ["contre-indication", "contraindication", "do not use", "ne prenez jamais"],
+    [
+      "contre-indication",
+      "contraindication",
+      "do not use",
+      "ne prenez jamais",
+      "موانع الاستعمال",
+      "مضاد الاستطباب",
+    ],
   ],
-  ["interactions", ["interaction"]],
+  ["interactions", ["interaction", "التفاعلات الدوائية", "التداخلات الدوائية"]],
   [
     "dosage",
-    ["posologie", "mode d'administration", "dosage and administration", "dosage", "directions"],
+    [
+      "posologie",
+      "mode d'administration",
+      "dosage and administration",
+      "dosage",
+      "directions",
+      // Not the bare `الجرعة`: the overdose heading `الجرعة الزائدة` contains
+      // it, and dosage is tested first.
+      "الجرعة و",
+      "الجرعة اليومية",
+      "الجرعات",
+      "طريقة الاستعمال",
+    ],
   ],
-  ["indications", ["indication", "uses"]],
+  ["indications", ["indication", "uses", "دواعي الاستعمال", "الاستطباب"]],
   [
     "warnings",
-    ["mise en garde", "mises en garde", "avertissement", "warning", "precaution", "ask a doctor"],
+    [
+      "mise en garde",
+      "mises en garde",
+      "avertissement",
+      "warning",
+      "precaution",
+      "ask a doctor",
+      "تحذيرات",
+      "احتياطات",
+      "المحاذير",
+    ],
   ],
-  ["pregnancy", ["grossesse", "allaitement", "fertilite", "pregnancy", "nursing"]],
+  [
+    "pregnancy",
+    [
+      "grossesse",
+      "allaitement",
+      "fertilite",
+      "pregnancy",
+      "nursing",
+      "الحمل",
+      "الرضاعة",
+      "الخصوبة",
+    ],
+  ],
   [
     "adverse_effects",
-    ["effet indesirable", "effets indesirables", "adverse reaction", "side effect"],
+    [
+      "effet indesirable",
+      "effets indesirables",
+      "adverse reaction",
+      "side effect",
+      "الآثار الجانبية",
+      "الأعراض الجانبية",
+      "التأثيرات الجانبية",
+    ],
   ],
-  ["overdose", ["surdosage", "overdosage", "overdose"]],
-  ["pharmacodynamics", ["pharmacodynami"]],
-  ["pharmacokinetics", ["pharmacocineti", "pharmacokinetic"]],
-  ["pharmacology", ["pharmacolog", "clinical pharmacology"]],
-  ["composition", ["composition", "formule"]],
-  ["denomination", ["denomination", "name of the medicinal product"]],
-  ["nomenclature_registered", ["produits enregistres", "registered products"]],
-  ["nomenclature_non_renewed", ["produits non renouveles", "non renewed products"]],
-  ["nomenclature_withdrawn", ["produits retires", "withdrawn products"]],
-  ["storage", ["conservation", "stockage", "storage", "shelf life"]],
-  ["package", ["emballage", "presentation", "package", "how supplied"]],
-  ["excipients", ["excipient"]],
+  ["overdose", ["surdosage", "overdosage", "overdose", "الجرعة الزائدة", "التسمم الدوائي"]],
+  ["pharmacodynamics", ["pharmacodynami", "الديناميكا الدوائية", "التأثير الدوائي"]],
+  ["pharmacokinetics", ["pharmacocineti", "pharmacokinetic", "الحركية الدوائية"]],
+  ["pharmacology", ["pharmacolog", "clinical pharmacology", "علم الأدوية"]],
+  ["composition", ["composition", "formule", "التركيب", "المكونات"]],
+  ["denomination", ["denomination", "name of the medicinal product", "التسمية"]],
+  ["nomenclature_registered", ["produits enregistres", "registered products", "المنتجات المسجلة"]],
+  [
+    "nomenclature_non_renewed",
+    ["produits non renouveles", "non renewed products", "المنتجات غير المجددة"],
+  ],
+  ["nomenclature_withdrawn", ["produits retires", "withdrawn products", "المنتجات المسحوبة"]],
+  ["storage", ["conservation", "stockage", "storage", "shelf life", "التخزين", "الحفظ"]],
+  ["package", ["emballage", "presentation", "package", "how supplied", "التعبئة", "العلبة"]],
+  ["excipients", ["excipient", "السواغات", "المواد المساعدة"]],
   [
     "patient_information",
-    ["patient information", "notice patient", "information patient", "patient counseling"],
+    [
+      "patient information",
+      "notice patient",
+      "information patient",
+      "patient counseling",
+      "نشرة المريض",
+      "معلومات المريض",
+    ],
   ],
   [
     "administrative",
-    ["information administrative", "administrative", "marketing authorization", "titulaire"],
+    [
+      "information administrative",
+      "administrative",
+      "marketing authorization",
+      "titulaire",
+      "معلومات إدارية",
+    ],
   ],
-  ["revision", ["mise a jour", "revision"]],
+  ["revision", ["mise a jour", "revision", "تاريخ المراجعة"]],
   ["pharmaceutical_data", ["donnees pharmaceutiques", "pharmaceutical data"]],
 ];
 
@@ -1035,8 +1104,17 @@ export function sectionCodeForHeading(heading: string): string {
 }
 
 function headingMatches(normalized: string, keyword: string): boolean {
-  if (keyword.includes(" ")) return normalized.includes(keyword);
-  if (keyword.length > 6) return normalized.includes(keyword);
-  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Fold the keyword exactly like the heading: NFKD decomposition removes the
+  // Arabic hamza marks, so `الزائدة` and its normalized heading form match.
+  const folded = keyword
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase();
+  if (folded.includes(" ")) return normalized.includes(folded);
+  if (folded.length > 6) return normalized.includes(folded);
+  // `\b` is built on the ASCII word class, so it never matches around Arabic
+  // letters. Non-ASCII keywords are matched as substrings instead.
+  if (/\P{ASCII}/u.test(folded)) return normalized.includes(folded);
+  const escaped = folded.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`\\b${escaped}\\b`, "u").test(normalized);
 }

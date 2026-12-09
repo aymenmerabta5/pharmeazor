@@ -28,6 +28,24 @@ export const EVIDENCE_GOLD_SCHEMA_VERSION = "retrieval-gold-v2" as const;
 export const EVIDENCE_NORMALIZATION_VERSION = "evidence-normalization-v1" as const;
 
 /**
+ * Cross-version gold construction. `gold_evidence.jsonl` clusters chunks whose
+ * normalized raw text is byte-identical. That text identity cannot survive a
+ * re-chunk: one V1 passage becomes several V2 chunks, so a V2 file built the
+ * same way would divide a single label across several clusters and score a
+ * retriever that found the passage as if it had found one piece of many.
+ *
+ * `gold_evidence-v2labels.jsonl` keeps one cluster per V1 label instead. Its
+ * key names the label, not a text, and its members are every V2 chunk that
+ * covers that label. A hit on any member is a hit on the labelled evidence, so
+ * the V1 and V2 evidence denominators stay comparable.
+ */
+export const EVIDENCE_GOLD_LABEL_SCHEMA_VERSION = "retrieval-gold-label-v1" as const;
+
+export function labelEvidenceKeyFor(v1ChunkId: string): string {
+  return sha256(`retrieval-gold-label-v1\u0000${v1ChunkId}`);
+}
+
+/**
  * NFKC folds compatibility forms (full-width digits, ligatures) without
  * touching canonical digits. Whitespace runs collapse because the extractor
  * and the mirror differ in line wrapping. Nothing else is rewritten.
@@ -45,7 +63,12 @@ const EVIDENCE_KEY_PATTERN = /^[0-9a-f]{64}$/;
 export const EvidenceClusterSchema = z
   .object({
     evidence_key: z.string().regex(EVIDENCE_KEY_PATTERN, "evidence_key must be a sha256 hex"),
-    /** Every indexed chunk whose normalized raw text equals this evidence. */
+    /**
+     * Every indexed chunk that carries this evidence. For `gold_evidence.jsonl`
+     * these are the chunks whose normalized raw text is byte-identical; for
+     * `gold_evidence-v2labels.jsonl` they are the V2 chunks that cover one V1
+     * label. The file's manifest names the construction.
+     */
     chunk_ids: z.array(z.string().regex(CHUNK_ID_PATTERN)).min(1),
     artifact_ids: z.array(z.string().min(1)).min(1),
   })
@@ -68,13 +91,17 @@ export type EvidenceGoldRow = z.infer<typeof EvidenceGoldRowSchema>;
 export interface EvidenceGoldFile {
   readonly rows: readonly EvidenceGoldRow[];
   readonly byQuestion: ReadonlyMap<string, EvidenceGoldRow>;
-  /** chunk id -> evidence key, for candidate lists that carry ids only. */
-  readonly keyByChunkId: ReadonlyMap<string, string>;
+  /**
+   * chunk id -> every evidence key the chunk carries. More than one is legal
+   * when labelled passages overlap: a V2 chunk can cover the tail of one V1
+   * label and the head of the next. A hit on it credits both labels.
+   */
+  readonly keysByChunkId: ReadonlyMap<string, readonly string[]>;
 }
 
 export function indexEvidenceGold(rows: readonly EvidenceGoldRow[]): EvidenceGoldFile {
   const byQuestion = new Map<string, EvidenceGoldRow>();
-  const keyByChunkId = new Map<string, string>();
+  const keysByChunkId = new Map<string, string[]>();
   for (const row of rows) {
     if (byQuestion.has(row.question_id)) {
       throw new Error(`duplicate evidence gold row for ${row.question_id}`);
@@ -82,15 +109,13 @@ export function indexEvidenceGold(rows: readonly EvidenceGoldRow[]): EvidenceGol
     byQuestion.set(row.question_id, row);
     for (const cluster of row.evidence) {
       for (const chunkId of cluster.chunk_ids) {
-        const existing = keyByChunkId.get(chunkId);
-        if (existing && existing !== cluster.evidence_key) {
-          throw new Error(`chunk ${chunkId} belongs to two evidence clusters in the same question`);
-        }
-        keyByChunkId.set(chunkId, cluster.evidence_key);
+        const existing = keysByChunkId.get(chunkId) ?? [];
+        if (!existing.includes(cluster.evidence_key)) existing.push(cluster.evidence_key);
+        keysByChunkId.set(chunkId, existing);
       }
     }
   }
-  return { rows, byQuestion, keyByChunkId };
+  return { rows, byQuestion, keysByChunkId };
 }
 
 export function parseEvidenceGoldJsonl(text: string): EvidenceGoldRow[] {
@@ -230,20 +255,24 @@ function percentile(sorted: readonly number[], fraction: number): number {
   return sorted[index]!;
 }
 
-function chunkKey(chunk: TraceChunk, gold: EvidenceGoldFile): string {
+function chunkKeys(chunk: TraceChunk, gold: EvidenceGoldFile): readonly string[] {
   // The trace records the raw text, but the committed V1 trace does not; the
   // cluster membership is the authoritative map and is used whenever the id is
   // known. A regenerated trace adds `evidence_key`, which covers chunks that
   // appeared after the gold snapshot.
+  const fromGold = gold.keysByChunkId.get(chunk.chunk_id);
+  if (fromGold) return fromGold;
   const fromTrace = (chunk as { evidence_key?: string }).evidence_key;
-  return gold.keyByChunkId.get(chunk.chunk_id) ?? fromTrace ?? `id:${chunk.chunk_id}`;
+  return fromTrace ? [fromTrace] : [`id:${chunk.chunk_id}`];
 }
 
 function candidateKeys(candidateIds: readonly string[], gold: EvidenceGoldFile): string[] {
   // Deduplicate *after* mapping to the evidence key. Two mirrored chunks of the
   // same passage are one piece of evidence; deduplicating ids first lets both
   // count, which pushes candidate recall above 100% for that cluster.
-  return unique(candidateIds.map((chunkId) => gold.keyByChunkId.get(chunkId) ?? `id:${chunkId}`));
+  return unique(
+    candidateIds.flatMap((chunkId) => gold.keysByChunkId.get(chunkId) ?? [`id:${chunkId}`]),
+  );
 }
 
 function blockFor(rows: readonly QuestionRowMetrics[]): LanguageMetricBlock {
@@ -343,7 +372,7 @@ export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetr
     const exactRelevant = new Set(gold.exact_chunk_ids);
     const exactRetrieved = unique(row.chunks.map((chunk) => chunk.chunk_id));
     const evidenceRelevant = new Set(gold.evidence.map((cluster) => cluster.evidence_key));
-    const evidenceRetrieved = unique(row.chunks.map((chunk) => chunkKey(chunk, input.gold)));
+    const evidenceRetrieved = unique(row.chunks.flatMap((chunk) => chunkKeys(chunk, input.gold)));
     const pool = candidatePoolSize(row);
 
     const rowExact = {
@@ -401,8 +430,14 @@ export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetr
     for (const artifact of artifacts) {
       artifactCounts.set(artifact, (artifactCounts.get(artifact) ?? 0) + 1);
     }
-    const keys = top.map((chunk) => chunkKey(chunk, input.gold));
-    const duplicateCount = keys.length - new Set(keys).size;
+    // A slot repeats evidence only when every key it carries was already seen;
+    // a chunk that overlaps two labels still contributes its second label.
+    const seenKeys = new Set<string>();
+    let duplicateCount = 0;
+    for (const keys of top.map((chunk) => chunkKeys(chunk, input.gold))) {
+      if (keys.every((key) => seenKeys.has(key))) duplicateCount += 1;
+      for (const key of keys) seenKeys.add(key);
+    }
     distinctArtifacts.push(new Set(artifacts).size);
     duplicateSlots.push(duplicateCount);
     maxArtifactShare.push(
@@ -417,13 +452,16 @@ export function computeEvidenceMetrics(input: EvidenceMetricInput): EvidenceMetr
     // deduplicated one, so it can show that the fusion stage is spending
     // slots on the same evidence.
     const candidates = row.candidate_chunk_ids ?? [];
-    const candidateKeysList = candidates.map(
-      (chunkId) => input.gold.keyByChunkId.get(chunkId) ?? `id:${chunkId}`,
-    );
+    const seenCandidateKeys = new Set<string>();
+    let duplicateCandidates = 0;
+    for (const keys of candidates.map(
+      (chunkId) => input.gold.keysByChunkId.get(chunkId) ?? [`id:${chunkId}`],
+    )) {
+      if (keys.every((key) => seenCandidateKeys.has(key))) duplicateCandidates += 1;
+      for (const key of keys) seenCandidateKeys.add(key);
+    }
     duplicateCandidateShare.push(
-      candidates.length === 0
-        ? 0
-        : (candidateKeysList.length - new Set(candidateKeysList).size) / candidates.length,
+      candidates.length === 0 ? 0 : duplicateCandidates / candidates.length,
     );
 
     const elapsed = Number((row.diagnostics as { elapsedMs?: number }).elapsedMs ?? 0);

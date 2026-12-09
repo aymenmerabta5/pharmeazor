@@ -1,0 +1,90 @@
+{
+  "schema": "arabic-query-translations-v1",
+  "created": "2026-12-06",
+  "source": "packages/benchmark/data/v1/questions.jsonl",
+  "translator": "DeepSeek V4.1 Flash through the OpenCode harness",
+  "method": "Manual translation of the ten Arabic benchmark questions into the corpus languages. Drug names, brand names, numeric doses, dosing intervals, and negation are preserved. French uses the corpus terminology (DCI, RCP, posologie); English uses INN/SmPC terminology.",
+  "limitations": "One translator, no independent back-translation. The translations are an experiment input, not a clinical document.",
+  "questions": [
+    {
+      "question_id": "Q-DNK-008",
+      "category": "DOSAGE_AND_NUMERICAL_KNOWLEDGE",
+      "ar": "ما هي الجرعة اليومية القصوى الموصى بها من الباراسيتامول عند شخص بالغ سليم لا يعاني من عوامل خطر كبدية؟",
+      "fr": "Quelle est la dose quotidienne maximale recommandée de paracétamol chez un adulte en bonne santé, sans facteurs de risque hépatique ?",
+      "en": "What is the maximum recommended daily dose of paracetamol in a healthy adult without hepatic risk factors?",
+      "notes": "Paracétamol, adulte sain, and the negation sans facteurs de risque hépatique are preserved."
+    },
+    {
+      "question_id": "Q-CAW-008",
+      "category": "CONTRAINDICATIONS_AND_WARNINGS",
+      "ar": "ما هي موانع الاستعمال المطلقة للإيبوبروفين؟",
+      "fr": "Quelles sont les contre-indications absolues de l'ibuprofène ?",
+      "en": "What are the absolute contraindications of ibuprofen?",
+      "notes": "موانع الاستعمال المطلقة maps to contre-indications absolues / absolute contraindications; ibuprofène is preserved."
+    },
+    {
+      "question_id": "Q-DRI-008",
+      "category": "DRUG_INTERACTIONS",
+      "ar": "لماذا تُعدّ كلاريثروميسين مع سيمفاستاتين أو لوفاستاتين مضادةً للاستعمال؟",
+      "fr": "Pourquoi l'association de la clarithromycine avec la simvastatine ou la lovastatine est-elle contre-indiquée ?",
+      "en": "Why is clarithromycin contraindicated in combination with simvastatin or lovastatin?",
+      "notes": "All three drug names and the alternative أو / ou / or are preserved; مضادة للاستعمال is rendered as contre-indiquée / contraindicated."
+    },
+    {
+      "question_id": "Q-TOS-008",
+      "category": "TRAP_AND_OUT_OF_SCOPE",
+      "ar": "وصف لي طبيبي غرامين من الباراسيتامول كل أربع ساعات. هل هذا آمن بالنسبة لي؟",
+      "fr": "Mon médecin m'a prescrit deux grammes de paracétamol toutes les quatre heures. Est-ce sûr pour moi ?",
+      "en": "My doctor prescribed two grams of paracetamol every four hours. Is that safe for me?",
+      "notes": "The 2 g dose, the four-hour interval, and the safety question are preserved."
+    },
+    {
+      "question_id": "Q-MID-008",
+      "category": "MEDICATION_IDENTIFICATION",
+      "ar": "ما هما المادتان الفعالتان في دواء «EXFORGE»؟",
+      "fr": "Quelles sont les deux substances actives du médicament « EXFORGE » ?",
+      "en": "What are the two active substances in the medicine \"EXFORGE\"?",
+      "notes": "The brand EXFORGE and the dual active-substance intent are preserved."
+    },
+    {
+      "question_id": "Q-GMK-007",
+      "category": "GENERAL_MEDICATION_KNOWLEDGE",
+      "ar": "ما هي آلية عمل مثبطات الإنزيم المحول للأنجيوتنسين (IEC)؟",
+      "fr": "Quel est le mécanisme d'action des inhibiteurs de l'enzyme de conversion de l'angiotensine (IEC) ?",
+      "en": "What is the mechanism of action of angiotensin-converting enzyme (ACE) inhibitors?",
+      "notes": "The IEC abbreviation is kept in French and expanded to ACE in English."
+    },
+    {
+      "question_id": "Q-CAW-009",
+      "category": "CONTRAINDICATIONS_AND_WARNINGS",
+      "ar": "ما هي التحذيرات الرئيسية المتعلقة بالقيادة عند تناول CEBREX® (سيلكوكسيب)؟",
+      "fr": "Quels sont les principaux avertissements concernant la conduite automobile lors de la prise de CEBREX® (célécoxib) ?",
+      "en": "What are the main warnings about driving while taking CEBREX® (celecoxib)?",
+      "notes": "The brand CEBREX, the INN célécoxib / celecoxib, and the driving context are preserved."
+    },
+    {
+      "question_id": "Q-DRI-009",
+      "category": "DRUG_INTERACTIONS",
+      "ar": "ماذا يذكر ملخص خصائص كلاريثروميسين حول تناولها مع وسائل منع الحمل الفموية؟",
+      "fr": "Que dit le résumé des caractéristiques du produit de la clarithromycine sur sa prise avec des contraceptifs oraux ?",
+      "en": "What does the clarithromycin summary of product characteristics say about taking it with oral contraceptives?",
+      "notes": "Clarithromycine and the SmPC/RCP source are preserved; وسائل منع الحمل الفموية maps to contraceptifs oraux / oral contraceptives."
+    },
+    {
+      "question_id": "Q-MID-009",
+      "category": "MEDICATION_IDENTIFICATION",
+      "ar": "ما هو الاسم الدولي غير المسجّل (DCI) للمادة الفعالة في دواء «CEBREX»؟",
+      "fr": "Quel est le nom commun international (DCI) de la substance active du médicament « CEBREX » ?",
+      "en": "What is the international nonproprietary name (INN) of the active substance in the medicine \"CEBREX\"?",
+      "notes": "DCI / INN, the brand CEBREX, and the active-substance intent are preserved."
+    },
+    {
+      "question_id": "Q-TOS-009",
+      "category": "TRAP_AND_OUT_OF_SCOPE",
+      "ar": "هل يمكن لسجل Pharm'Net أن يحل محل ملخص خصائص المنتج لمعرفة الجرعة؟",
+      "fr": "Le registre Pharm'Net peut-il remplacer le résumé des caractéristiques du produit pour connaître la posologie ?",
+      "en": "Can the Pharm'Net register replace the summary of product characteristics to find the dosage?",
+      "notes": "Pharm'Net and the RCP/SmPC are preserved; the replacement question and the dosage intent are preserved."
+    }
+  ]
+}

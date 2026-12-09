@@ -123,9 +123,15 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
     const { bm25K1: k1, bm25B: b } = RETRIEVAL_LIMITS;
     const result = await db.execute<{ chunk_id: string; score: number }>(sql`
       WITH df AS (
+        -- Scope document frequency to the active embedding model: the
+        -- postings table is shared by every model, while N below is the
+        -- per-model chunk count. Counting another model's postings lets
+        -- df exceed N, which makes IDF negative and the logarithm invalid.
         SELECT t.term, count(*)::float8 AS df
         FROM retrieval_chunk_terms t
+        JOIN retrieval_chunks c ON c.chunk_id = t.chunk_id
         WHERE t.term = ANY(${textArray(input.terms)})
+          AND c.embedding_model = ${input.model}
         GROUP BY t.term
       ),
       scored AS (

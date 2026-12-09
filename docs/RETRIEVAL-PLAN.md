@@ -193,14 +193,19 @@ chunker on the same corpus produced 7,245 chunks with median 835, 1,859 above
 `preview-chunks.ts` says to re-count with BGE-M3 before accepting the ceiling,
 and no recount artifact is committed yet.
 
-One check is not met. Step 5's 200-token minimum-join is not implemented:
-joining a small leaf section to its parent re-creates a chunk that covers two
-sections, so the preview keeps one leaf section per chunk and under-fills.
-2,525 chunks (12.4%) are under 40 estimated tokens and the median of 236 is
-below the 400–800 target. Phase 2 must choose between an honest parent-label
-join and accepting the fragmentation, and measure that choice on the frozen question
-set. The preview numbers are corpus measurements, not retrieval results; no
-retrieval metric has been re-run.
+One check is not met as originally written. Step 5's 200-token minimum-join is
+not implemented as a blind join: joining a small leaf section to its parent
+re-creates a chunk that covers two sections. Instead `balanceGroups` merges
+only consecutive subsections that share the same top-level section and
+canonical code, up to the 800-token soft target, and never merges across a
+section boundary. On the final corpus 1,590 of 20,332 chunks (7.8%) remain under
+40 estimated tokens; they are isolated section facts rather than merge
+failures. The preview numbers were corpus measurements before the DailyMed
+heading fix and before any index. The final V2 corpus is now indexed in a
+separate database and measured: candidate@50 72.00% (tied with V1-det),
+evidence R@10 51.33% (V1-det 42.67%). See
+[`benchmark.md`](./benchmark.md) §V2 and
+[`data/v2/experiments/chunk-identity-v2/`](../packages/benchmark/data/v2/experiments/chunk-identity-v2/README.md).
 
 A second gap is visible in the labels. 17.0% of v2 chunks carry
 `section_code: "other"`, against 7.7% of v1 rows: 27.8% of DailyMed chunks,
@@ -456,6 +461,13 @@ Each phase is a separate pull request, measured on its own.
 
 Phase 1 is deliberately first because every later measurement on the current
 corpus measures the chunker's defect as much as the change under test.
+
+Phase status (2026-12-06): phase 1 is complete — the V2 corpus is 20,332 chunks
+and is indexed in `pharmeazor_v2`. Phase 2 is complete for the retrieval
+baseline: the label-group gold is committed and the frozen 50 questions were
+run on V1-model, V1-det, and V2-det. V2 model notes and the remaining
+contextualization cell are still open, so the phase-2 baseline is recorded with
+deterministic notes on both sides rather than as a final V2 number.
 
 ## 9. Reporting, per phase
 

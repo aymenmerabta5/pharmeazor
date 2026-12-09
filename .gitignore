@@ -85,6 +85,22 @@ dependency-lock-evidence.json
 # Local editor metadata
 .vscode/
 
+# Retrieval traces are regenerable artifacts, not source, with one exception:
+# `data/v1/retrieval-trace.jsonl` is the CI retrieval gate's input, so it stays
+# committed. Every other trace holds a JSON row per question with the full
+# candidate text (~3 MB per run, ~40 MB for the published set) and is
+# reproduced with `bun run retrieval:trace:benchmark` against the same index,
+# questions and flags. The `report-*.json` written from a trace records the
+# trace path, its hash, the configuration hash and the numbers, and that report
+# is the committed evidence. The small question and variant files an experiment
+# reads are inputs, not traces, and stay tracked.
+/packages/benchmark/data/v1/retrieval-trace*.jsonl
+!/packages/benchmark/data/v1/retrieval-trace.jsonl
+/packages/benchmark/data/v2/retrieval-trace.jsonl
+/packages/benchmark/data/v2/experiments/**/*.jsonl
+!/packages/benchmark/data/v2/experiments/arabic-multilingual/questions-*.jsonl
+!/packages/benchmark/data/v2/experiments/arabic-multilingual/variants-*.jsonl
+
 # Retrieval benchmark artifacts (2026-11-29/30).
 # Committed evidence: the four-method set (dense-only, sparse-only, RAG,
 # RAG-graph) and the corrected candidate-recall reports. The exploratory

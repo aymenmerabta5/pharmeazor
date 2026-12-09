@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { loadQuestionsFromFile } from "../dataset/loader";
 import { hashQuestions } from "../dataset/hash";
 import { CATEGORY_VALUES, type Category, type Question } from "../dataset/schema";
@@ -52,11 +52,27 @@ export function dataV1Path(name: string): string {
   return join(packageRoot(), "data", "v1", name);
 }
 
-/** Trace files the retrieval arms read from the versioned dataset directory. */
+/** Repo root, for operational overrides written relative to the checkout. */
+export function repositoryRoot(): string {
+  return join(packageRoot(), "..", "..");
+}
+
+/**
+ * Trace files the retrieval arms read from the versioned dataset directory.
+ *
+ * The defaults are the committed V1 fixtures. `BENCHMARK_TRACE` and
+ * `BENCHMARK_GRAPH_TRACE` point the generation arms at a trace recorded from
+ * another index (for example the V2 database) without rewriting the fixture the
+ * CI retrieval gate reads. Relative values resolve against the repository root.
+ * Keep both variables set for the run, its evaluation and its arms report: they
+ * resolve the trace again at each step.
+ */
 export function armTracePaths(): ArmTracePaths {
+  const base = process.env.BENCHMARK_TRACE?.trim();
+  const graph = process.env.BENCHMARK_GRAPH_TRACE?.trim();
   return {
-    base: dataV1Path("retrieval-trace.jsonl"),
-    graph: dataV1Path(GRAPH_TRACE_NAME),
+    base: base ? resolve(repositoryRoot(), base) : dataV1Path("retrieval-trace.jsonl"),
+    graph: graph ? resolve(repositoryRoot(), graph) : dataV1Path(GRAPH_TRACE_NAME),
   };
 }
 

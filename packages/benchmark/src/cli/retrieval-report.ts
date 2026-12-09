@@ -4,7 +4,10 @@
  *   bun run retrieval:report:v2 -- --trace packages/benchmark/data/v2/retrieval-trace.jsonl --label candidate
  *
  * Add `--baseline <trace>` to pair the candidate's rerank order against another
- * trace's rerank order over the same gold set.
+ * trace's rerank order over the same gold set. When the baseline ran against a
+ * different index (a re-chunk), pass `--baseline-gold <file>`: the paired deltas
+ * then compare each trace to the labels of its own index. The label sets must
+ * describe the same questions, which `gold_evidence-v2labels.jsonl` guarantees.
  *
  * Reports exact-id and exact-evidence metrics, per language, diversity and
  * latency, and a paired comparison of fusion order against rerank order over
@@ -175,10 +178,14 @@ async function main(): Promise<void> {
   const outPath = resolve(argument("out", DEFAULT_OUT));
   const label = argument("label", "candidate");
   const baselineArg = argument("baseline", "");
+  const baselineGoldArg = argument("baseline-gold", "");
 
   const trace = await loadRetrievalTrace(tracePath);
   const goldText = await readFile(goldPath, "utf8");
   const gold = indexEvidenceGold(parseEvidenceGoldJsonl(goldText));
+  const baselineGold = baselineGoldArg
+    ? indexEvidenceGold(parseEvidenceGoldJsonl(await readFile(resolve(baselineGoldArg), "utf8")))
+    : gold;
   const questions = (await readFile(questionsPath, "utf8"))
     .split(/\r?\n/)
     .filter(Boolean)
@@ -232,7 +239,7 @@ async function main(): Promise<void> {
   );
 
   const baseline = baselineArg
-    ? await loadBaseline(resolve(baselineArg), gold, languageByQuestion)
+    ? await loadBaseline(resolve(baselineArg), baselineGold, languageByQuestion)
     : undefined;
   const baselinePaired = baseline
     ? pairedMetrics.map(([name, field]) =>
@@ -271,6 +278,12 @@ async function main(): Promise<void> {
             path: baseline.path,
             hash: baseline.traceHash,
             configHash: baseline.configHash,
+            gold: {
+              path: resolve(baselineGoldArg || goldPath),
+              hash: baselineGoldArg
+                ? sha256(await readFile(resolve(baselineGoldArg), "utf8"))
+                : sha256(goldText),
+            },
             rerank: baseline.rerank.averages,
           },
           paired_candidate_minus_baseline: baselinePaired,

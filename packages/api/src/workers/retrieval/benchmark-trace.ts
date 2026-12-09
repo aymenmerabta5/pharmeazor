@@ -1,13 +1,20 @@
 /**
  * Record live retrieval results for the 50 benchmark questions.
  *
+ *   bun run retrieval:trace:benchmark --out packages/benchmark/data/v2/retrieval-trace.jsonl
+ *
  * The output is a deterministic retrieval trace. It lets the benchmark's RAG
  * arm replay the exact passages the retriever returned, and lets the retrieval
  * gate compute recall/precision/MRR/nDCG without a running TEI or Postgres.
+ *
+ * `--identity` records which chunk identity the index was built with. It
+ * defaults to the version this checkout's chunker produces; pass
+ * `--identity chunk-identity-v1` when tracing a v1 index that is still live.
  */
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { describeFusionPolicy, RETRIEVAL_LIMITS, hnswEfSearch } from "@repo/services/retrieval";
+import { CHUNK_IDENTITY_VERSION } from "@repo/modules/retrieval";
 import { readRetrievalRuntimeConfig } from "../../adapters/retrieval/config";
 import { createRetrievalServiceFromEnv } from "../../composition/retrieval";
 import { sha256 } from "@repo/modules/retrieval/hash";
@@ -25,12 +32,38 @@ interface QuestionRow {
   readonly question: string;
 }
 
-async function readQuestions(path: string): Promise<QuestionRow[]> {
+interface VariantRow {
+  readonly question_id: string;
+  readonly variants: ReadonlyArray<{ readonly id: string; readonly query: string }>;
+  readonly rerank_query?: string;
+}
+
+async function readJsonl<T>(path: string): Promise<T[]> {
   const text = await readFile(path, "utf8");
   return text
     .split(/\r?\n/)
     .filter(Boolean)
-    .map((line) => JSON.parse(line) as QuestionRow);
+    .map((line) => JSON.parse(line) as T);
+}
+
+async function readVariants(path: string): Promise<Map<string, VariantRow>> {
+  const rows = await readJsonl<VariantRow>(path);
+  const byQuestion = new Map<string, VariantRow>();
+  for (const row of rows) {
+    if (!row.question_id || !Array.isArray(row.variants) || row.variants.length === 0) {
+      throw new Error(`variant row for ${row.question_id || "<missing id>"} has no variants`);
+    }
+    for (const variant of row.variants) {
+      if (!variant.id || !variant.query.trim()) {
+        throw new Error(`variant row for ${row.question_id} has an empty id or query`);
+      }
+    }
+    if (byQuestion.has(row.question_id)) {
+      throw new Error(`duplicate variant row for ${row.question_id}`);
+    }
+    byQuestion.set(row.question_id, row);
+  }
+  return byQuestion;
 }
 
 async function main(): Promise<void> {
@@ -38,7 +71,31 @@ async function main(): Promise<void> {
   const limit = Number(argument("limit", String(DEFAULT_LIMIT)));
   const output = resolve(argument("out", DEFAULT_OUTPUT));
   const configLabel = argument("config-label", "");
-  const questions = await readQuestions("packages/benchmark/data/v1/questions.jsonl");
+  const identity = argument("identity", CHUNK_IDENTITY_VERSION);
+  if (!/^chunk-identity-v\d+$/.test(identity)) {
+    throw new Error(`--identity must look like chunk-identity-vN, got ${identity}`);
+  }
+  const questionsPath = resolve(
+    argument("questions", "packages/benchmark/data/v1/questions.jsonl"),
+  );
+  const questionsText = await readFile(questionsPath, "utf8");
+  const questions = questionsText
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as QuestionRow);
+  const variantsPath = argument("variants", "");
+  const variants = variantsPath
+    ? await readVariants(resolve(variantsPath))
+    : new Map<string, VariantRow>();
+  const questionIds = new Set(questions.map((question) => question.question_id));
+  for (const id of variants.keys()) {
+    if (!questionIds.has(id)) {
+      throw new Error(`variant row ${id} has no matching question in ${questionsPath}`);
+    }
+  }
+  const variantsHash = variantsPath
+    ? sha256(await readFile(resolve(variantsPath), "utf8"))
+    : "none";
   const artifact = JSON.parse(
     await readFile("tooling/embedding-lab/output/embeddings/manifest.json", "utf8"),
   ) as { model?: { repo_id?: string; revision?: string } };
@@ -57,10 +114,12 @@ async function main(): Promise<void> {
     // dense arm can actually reach. A trace that omits it cannot be attributed
     // after the setting changes.
     `hnswEfSearch=${hnswEfSearch(RETRIEVAL_LIMITS.denseCandidates)}`,
-    "identity=chunk-identity-v1",
+    "identity=" + identity,
     `dedupe=${runtime.dedupe}`,
     `queryVariants=${runtime.queryVariants}`,
     `graph=${runtime.graph !== null}`,
+    `questions=${sha256(questionsText)}`,
+    `variants=${variantsHash}`,
     ...(configLabel ? [`label=${configLabel}`] : []),
   ].join("|");
   const configHash = sha256(descriptor);
@@ -108,13 +167,22 @@ async function main(): Promise<void> {
       console.log(`[${position}/${questions.length}] ${question.question_id} cached`);
       continue;
     }
+    const variantRow = variants.get(question.question_id);
     const result = await service.search(
       { actorId: "benchmark-maintainer" },
       { query: question.question, limit, includeCandidateIds: true },
+      variantRow
+        ? {
+            queryVariants: variantRow.variants,
+            ...(variantRow.rerank_query ? { rerankQuery: variantRow.rerank_query } : {}),
+          }
+        : undefined,
     );
     const line = JSON.stringify({
       question_id: question.question_id,
       query: question.question,
+      query_variants: variantRow?.variants ?? null,
+      rerank_query: variantRow?.rerank_query ?? null,
       retrieval_config_hash: configHash,
       config: descriptor,
       authority_policy: result.authorityPolicy,

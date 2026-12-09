@@ -3,8 +3,10 @@ import "server-only";
 import { readFileSync } from "node:fs";
 
 import { GRAPH_EDGE_TYPES, type GraphEdgeType } from "@repo/modules/retrieval";
+import { RetrievalError } from "@repo/services/retrieval";
 import { createGroqReasoningClient } from "../adapters/reasoning/groq";
 import { createNeo4jReasoningEvidenceReader } from "../adapters/reasoning/graph-bundle";
+import { graphEnabled } from "../adapters/retrieval/config";
 import { HttpNeo4jClient, neo4jConfigFromEnv } from "../adapters/retrieval/neo4j-http";
 import type { ReasoningEvidencePort } from "@repo/modules/retrieval";
 import { createReasoningService, type ReasoningService } from "../reasoning/service";
@@ -13,9 +15,11 @@ import type { GraphReasoningBuildContext } from "../adapters/retrieval/graph-rea
 /**
  * Server composition root for graph reasoning.
  *
- * A missing graph or missing Groq key is not an exception: the service returns
- * a validated fallback that says which dependency is unavailable. Nothing here
- * reads a secret into a response or a log line.
+ * A graph that is not enabled or a missing Groq key is not an exception: the
+ * service returns a validated fallback that says which dependency is
+ * unavailable. An explicitly enabled graph without a real Neo4j target is a
+ * configuration error, matching the retrieval adapter's fail-closed switch.
+ * Nothing here reads a secret into a response or a log line.
  */
 
 function positiveInteger(value: string | undefined, fallback: number): number {
@@ -37,8 +41,9 @@ function record(value: unknown): Record<string, unknown> | null {
  */
 function conclusionBuildFromEnv(
   warn: (message: string) => void,
+  env: NodeJS.ProcessEnv,
 ): GraphReasoningBuildContext | null {
-  const path = process.env.RETRIEVAL_GRAPH_MANIFEST?.trim();
+  const path = env.RETRIEVAL_GRAPH_MANIFEST?.trim();
   if (!path) return null;
   try {
     const manifest = record(JSON.parse(readFileSync(path, "utf8")));
@@ -70,31 +75,33 @@ function conclusionBuildFromEnv(
   }
 }
 
-export function createReasoningServiceFromEnv(): ReasoningService {
+export function createReasoningServiceFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): ReasoningService {
   const warn = (message: string): void => console.warn(`[reasoning] ${message}`);
-  const graphEnabled = process.env.RETRIEVAL_GRAPH_ENABLED?.trim().toLowerCase() !== "false";
   let evidence: ReasoningEvidencePort | null = null;
-  if (graphEnabled) {
-    const config = neo4jConfigFromEnv();
-    if (config) {
-      try {
-        evidence = createNeo4jReasoningEvidenceReader({
-          client: new HttpNeo4jClient({
-            ...config,
-            timeoutMs: positiveInteger(process.env.REASONING_GRAPH_TIMEOUT_MS, 3_000),
-          }),
-          warn,
-          conclusionBuild: conclusionBuildFromEnv(warn),
-        });
-      } catch {
-        warn("knowledge graph client configuration is invalid");
-      }
-    } else {
-      warn("knowledge graph is not configured");
+  if (graphEnabled(env)) {
+    const config = neo4jConfigFromEnv(env);
+    if (!config) {
+      throw new RetrievalError(
+        "RETRIEVAL_NOT_CONFIGURED",
+        "Graph reasoning is enabled but NEO4J_HTTP_URL, NEO4J_USER, and NEO4J_PASSWORD are not all set to real values; set RETRIEVAL_GRAPH_ENABLED=false to disable graph reasoning",
+      );
     }
+    if (!/^https?:\/\//i.test(config.url)) {
+      throw new RetrievalError("RETRIEVAL_NOT_CONFIGURED", "NEO4J_HTTP_URL must be an http(s) URL");
+    }
+    evidence = createNeo4jReasoningEvidenceReader({
+      client: new HttpNeo4jClient({
+        ...config,
+        timeoutMs: positiveInteger(env.REASONING_GRAPH_TIMEOUT_MS, 3_000),
+      }),
+      warn,
+      conclusionBuild: conclusionBuildFromEnv(warn, env),
+    });
   }
 
-  const apiKey = process.env.GROQ_API_KEY?.trim();
+  const apiKey = env.GROQ_API_KEY?.trim();
   const model =
     apiKey && !apiKey.startsWith("REPLACE_WITH") ? createGroqReasoningClient({ apiKey }) : null;
   if (!model) warn("GROQ_API_KEY is not configured");
@@ -103,6 +110,6 @@ export function createReasoningServiceFromEnv(): ReasoningService {
     evidence,
     model,
     warn,
-    timeoutMs: positiveInteger(process.env.REASONING_TIMEOUT_MS, 20_000),
+    timeoutMs: positiveInteger(env.REASONING_TIMEOUT_MS, 20_000),
   });
 }
