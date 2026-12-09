@@ -62,6 +62,20 @@ describe("agent evidence projection", () => {
     expect(messageEvidence(messages, "a1", "Bonjour.")).toBeNull();
   });
 
+  it("reports an invented citation even when no tool ran", () => {
+    const invented = "MED001__SRC_ANPP_RCP__DOC099__smpc#dosage-0#0";
+    const answer = `La dose est de 270 mg [${invented}].`;
+    const messages: AgentMessageLike[] = [
+      { id: "u1", role: "user", parts: [{ type: "text", text: "Question ?" }] },
+      { id: "a1", role: "assistant", parts: [{ type: "text", text: answer }] },
+    ];
+    const evidence = messageEvidence(messages, "a1", answer);
+
+    expect(evidence?.unknownCitations).toEqual([invented]);
+    expect(evidence?.searchCount).toBe(0);
+    expect(evidence?.unsupportedNumbers).toEqual([]);
+  });
+
   it("keeps the exact passage, authority, dates and cited state", () => {
     const answer = `Donner 270 mg. [${CHUNK_ID}] ANPP SmPC · published 2021-11-29 · extracted 2026-11-21.`;
     const evidence = messageEvidence(

@@ -100,8 +100,10 @@ environment.**
   retrieved candidate set, and a number must appear verbatim in the cited
   passage or the answer is blocked.
 - The imposed answer format — (a) short answer, (b) explanation, (c) sources
-  with authority and collection date, (d) confidence and limits — is enforced by
-  the harness output contract and checked by the trajectory evals.
+  with authority and collection date, (d) confidence and limits — is required by
+  the harness instructions and checked at runtime by the `citation-guard` hook
+  (one corrective continuation), with the shared parser in
+  `packages/contracts/src/agent-ui.ts` unit-tested.
 - **Blocked:** the live Groq run in this environment returns HTTP 403. The eval
   suite, stubs, and assertions are ready; `docs/AGENT-EVALS.md` records the
   pending `pass^3` run.

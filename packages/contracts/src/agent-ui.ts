@@ -319,6 +319,25 @@ export function parseAgentAnswer(text: string): ParsedAgentAnswer {
   return { preamble: preamble.join("\n").trim(), sections };
 }
 
+const IMPOSED_ANSWER_LETTERS = ["a", "b", "c", "d"] as const;
+
+/**
+ * The imposed (a)-(d) parts an answer is missing.
+ *
+ * The brief fixes four parts on every answer: (a) short answer, (b)
+ * explanation, (c) sources with authority and collection date, (d) confidence
+ * and limits. The labels are localized but the letters are not, so this reads
+ * the parsed ordinals. A part present but empty counts as missing, because an
+ * empty (c) is not a source list.
+ */
+export function missingImposedSections(text: string): AgentAnswerLetter[] {
+  const parsed = parseAgentAnswer(text);
+  return IMPOSED_ANSWER_LETTERS.filter((letter) => {
+    const body = parsed.sections.get(letter);
+    return !body || body.trim().length === 0;
+  });
+}
+
 const markdownLinkPattern = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
 const bareUrlPattern = /https?:\/\/[^\s<>()"']+/g;
 
@@ -563,6 +582,56 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
 
   add("limit", "LimitNotice", {});
 
+  elements["stack"] = { type: "AnswerStack", props: {}, children };
+  return { root: "stack", elements };
+}
+
+/**
+ * The safety blocks of one answer, independent of its prose.
+ *
+ * A full spec is all-or-nothing: one bounds or catalog failure rejects the
+ * whole tree, and the caller falls back to prose. That fallback must not lose
+ * the blocks that carry a warning, an interaction level or a register status,
+ * so they are also composed on their own and validated separately. Returns
+ * null when the turn has nothing safety-bearing to show.
+ */
+export function buildAgentSafetySpec(evidence: AgentEvidence | null): AgentUiSpec | null {
+  if (!evidence) return null;
+  const elements: Record<string, AgentUiElement> = {};
+  const children: string[] = [];
+  const add = (key: string, type: AgentUiBlockType, props: Record<string, unknown>): void => {
+    elements[key] = { type, props, children: [] };
+    children.push(key);
+  };
+
+  if (evidenceHasBlock(evidence)) {
+    add("grounding", "GroundingAlert", {
+      unknownCitations: [...evidence.unknownCitations],
+      unsupportedNumbers: [...evidence.unsupportedNumbers],
+    });
+  }
+
+  for (const [index, lookup] of evidence.interactionLookups.entries()) {
+    if (lookup.interactions.length > 0) {
+      add(`interaction-${index}`, "InteractionAlert", interactionProps(lookup));
+      continue;
+    }
+    if (lookup.noListedInteraction && lookup.absenceNotice) {
+      add(`interaction-absence-${index}`, "InteractionAbsence", {
+        a: lookup.a,
+        b: lookup.b,
+        absenceNotice: lookup.absenceNotice,
+        disclaimer: lookup.disclaimer,
+      });
+    }
+  }
+
+  for (const [index, lookup] of evidence.registryLookups.entries()) {
+    if (lookup.products.length === 0) continue;
+    add(`identity-${index}`, "MedicineIdentity", identityProps(lookup));
+  }
+
+  if (children.length === 0) return null;
   elements["stack"] = { type: "AnswerStack", props: {}, children };
   return { root: "stack", elements };
 }

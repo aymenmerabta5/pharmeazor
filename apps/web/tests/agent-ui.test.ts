@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import {
   AGENT_UI_BLOCK_TYPES,
   buildAgentAnswerSpec,
+  buildAgentSafetySpec,
   extractAnswerLinks,
+  missingImposedSections,
   parseAgentAnswer,
   validateAgentAnswerSpec,
   type AgentEvidence,
@@ -172,6 +174,39 @@ describe("parseAgentAnswer", () => {
   });
 });
 
+describe("missingImposedSections", () => {
+  const complete = [
+    "**(a) Short answer.** 270 mg.",
+    "**(b) Explanation.** For an 18 kg child.",
+    "**(c) Sources.** [chunk-1] ANPP SmPC.",
+    "**(d) Confidence and limits.** High.",
+  ].join("\n");
+
+  it("accepts a complete answer with localized labels", () => {
+    expect(missingImposedSections(complete)).toEqual([]);
+    expect(
+      missingImposedSections(
+        [
+          "**(a) Réponse courte.** 270 mg.",
+          "**(b) Explication.** Pour un enfant.",
+          "**(c) Sources.** [chunk-1] ANPP.",
+          "**(d) Confiance et limites.** Élevée.",
+        ].join("\n"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("names each absent part", () => {
+    expect(missingImposedSections("**(a) Short answer.** 270 mg.")).toEqual(["b", "c", "d"]);
+    expect(missingImposedSections("")).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("counts an empty part as missing", () => {
+    const emptyC = complete.replace("**(c) Sources.** [chunk-1] ANPP SmPC.", "**(c) Sources.**");
+    expect(missingImposedSections(emptyC)).toEqual(["c"]);
+  });
+});
+
 describe("extractAnswerLinks", () => {
   it("deduplicates markdown and bare links and ignores code", () => {
     const links = extractAnswerLinks(
@@ -297,6 +332,20 @@ describe("buildAgentAnswerSpec", () => {
     expect(JSON.stringify(buildAgentAnswerSpec(input))).toBe(
       JSON.stringify(buildAgentAnswerSpec(input)),
     );
+  });
+
+  it("composes only the safety blocks for the fallback", () => {
+    const spec = buildAgentSafetySpec(
+      evidence({
+        documents: [],
+        interactionLookups: [interactionLookup()],
+        registryLookups: [registryLookup()],
+      }),
+    );
+
+    expect(childTypes(spec!)).toEqual(["InteractionAlert", "MedicineIdentity"]);
+    expect(buildAgentSafetySpec(null)).toBeNull();
+    expect(buildAgentSafetySpec(evidence({ documents: [] }))).toBeNull();
   });
 
   it("keeps an injected string as a section body, never as a block type", () => {

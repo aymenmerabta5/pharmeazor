@@ -1,6 +1,7 @@
 import { eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@repo/database";
 import { retrievalIndexMeta } from "@repo/database/retrieval";
+import { detectRetrievalInjection } from "@repo/modules/retrieval";
 import {
   RetrievalError,
   RETRIEVAL_LIMITS,
@@ -268,7 +269,10 @@ export const postgresRetrievalIndex: RetrievalIndexPort & AliasPort = {
       medicineIds: row.medicine_ids ?? [],
       medicineNames: row.medicine_names ?? [],
       sourceUrls: row.source_urls ?? [],
-      injectionRisk: row.injection_risk === true,
+      // Re-scan at read time, not only at ingest: a passage indexed before a
+      // classifier update must not reach the model on the strength of its
+      // stored flag alone. The service drops every candidate that is flagged.
+      injectionRisk: row.injection_risk === true || detectRetrievalInjection(row.content),
       publicationDate: isoDate(row.publication_date),
       collectedAt: isoDate(row.collected_at),
       extractedAt: isoDate(row.extracted_at),

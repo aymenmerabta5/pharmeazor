@@ -89,7 +89,7 @@ export function artifactDocumentsFromSnapshot(
     const hasMetadata = Boolean(manifestRow);
     const sourceId =
       stringValue(manifestRow?.source_id) ?? /^(MED\d{3})/.exec(artifactId)?.[1] ?? "artifact";
-    const authorityLevel = Number(manifestRow?.authority_level ?? 1);
+    const authorityLevel = Number(manifestRow?.authority_level ?? 99);
     const language = stringValue(manifestRow?.language) ?? artifactRows[0]!.language ?? "unknown";
     const partId = stringValue(manifestRow?.part_id);
     const contentSha256 = stringValue(manifestRow?.content_sha256) ?? artifactRows[0]!.textSha256;
@@ -104,7 +104,7 @@ export function artifactDocumentsFromSnapshot(
       authorityLevel:
         Number.isInteger(authorityLevel) && authorityLevel >= 1 && authorityLevel <= 4
           ? authorityLevel
-          : 1,
+          : 99,
       jurisdiction: stringValue(manifestRow?.jurisdiction),
       documentType: stringValue(manifestRow?.document_type) ?? "document",
       language,

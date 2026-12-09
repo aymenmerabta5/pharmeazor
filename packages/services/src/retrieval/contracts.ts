@@ -14,6 +14,16 @@ export interface RetrievalPrincipal {
   readonly actorId: string;
 }
 
+/**
+ * Today the corpus is global public regulatory text, so every authenticated
+ * principal reads the same chunks and there is nothing to scope. That is an
+ * assumption, not a guarantee: `RetrievalRequest` filters are semantic and
+ * must never be treated as authorization. Before any tenant-owned or patient
+ * document is indexed, the principal needs its org/team scope and every arm
+ * (dense, lexical, graph, and candidate loading) needs a principal-derived
+ * predicate applied inside the query.
+ */
+
 export interface RetrievalRequest {
   readonly query: string;
   readonly limit?: number;

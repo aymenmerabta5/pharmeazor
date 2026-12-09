@@ -13,6 +13,11 @@ function authorityVariant(level: number): "default" | "secondary" | "outline" | 
   return "outline";
 }
 
+/** A source URL is opened only when it is a web link; any other scheme is data. */
+function isHttpUrl(value: string | null): value is string {
+  return value !== null && /^https?:\/\//i.test(value);
+}
+
 /**
  * One retrieved passage.
  *
@@ -79,7 +84,7 @@ export function AgentSourceRow({
           </p>
         </details>
       ) : null}
-      {document.sourceUrl ? (
+      {isHttpUrl(document.sourceUrl) ? (
         <a
           href={document.sourceUrl}
           target="_blank"

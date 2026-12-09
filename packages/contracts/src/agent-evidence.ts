@@ -525,7 +525,21 @@ export function agentEvidenceFromOutputs(
   }
 
   if (outputs.length === 0 && registries.length === 0 && interactionLookups.length === 0) {
-    return null;
+    // No tool ran, but an answer that cites a corpus-shaped id is still making
+    // a grounding claim we can check: nothing was retrieved, so the id cannot
+    // have come from a search. Return that finding instead of a bare answer.
+    const orphaned = validateCitations(answerText, []);
+    if (orphaned.unknown.length === 0) return null;
+    return {
+      searchCount: 0,
+      documents: [],
+      conflicts: [],
+      citedChunkIds: [],
+      unknownCitations: orphaned.unknown,
+      unsupportedNumbers: [],
+      registryLookups: [],
+      interactionLookups: [],
+    };
   }
 
   const byChunkId = new Map<string, ParsedChunk>();

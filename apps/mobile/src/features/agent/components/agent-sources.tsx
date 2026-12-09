@@ -7,6 +7,8 @@ import { AgentSourceConflicts } from "./agent-source-conflicts";
 import { AgentSourceRow } from "./agent-source-row";
 
 function openSource(url: string): void {
+  // Only a web link is opened; any other scheme stays inert data.
+  if (!/^https?:\/\//i.test(url)) return;
   void Linking.openURL(url).catch(() => undefined);
 }
 

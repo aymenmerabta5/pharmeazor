@@ -4,6 +4,7 @@ import { defineHook } from "eve/hooks";
 import { toolResultFrom } from "eve/tools";
 
 import {
+  missingImposedSections,
   numericClaimSet,
   stripCitationReferences,
   unsupportedNumericClaims,
@@ -13,6 +14,8 @@ import {
 import type { DoseResult } from "@repo/modules/clinical";
 
 import calculateDose from "../tools/calculate_dose.ts";
+import checkInteraction from "../tools/check_interaction.ts";
+import lookupAlgerianRegistry from "../tools/lookup_algerian_registry.ts";
 import reasonWithVerifiedEvidence from "../tools/reason_with_verified_evidence.ts";
 import searchMedicalCorpus from "../tools/search_medical_corpus.ts";
 
@@ -20,21 +23,23 @@ import searchMedicalCorpus from "../tools/search_medical_corpus.ts";
  * Enforce grounding on the conversational retrieval path.
  *
  * The model is asked to cite only chunk ids returned by
- * `search_medical_corpus` and to state only numbers those passages contain,
- * but a prompt is not a boundary. This hook records what the tool actually
- * returned in the current turn, then checks the finished reply against it:
- * a cited id the tool never returned, and a clinical number no retrieved
- * passage states, are both grounding failures.
+ * `search_medical_corpus`, to state only numbers those passages contain, and
+ * to answer in the imposed four parts (a)-(d), but a prompt is not a boundary.
+ * This hook records what the tools actually returned in the current turn, then
+ * checks the finished reply against it: a cited id the tool never returned, a
+ * clinical number no retrieved passage states, and a missing imposed part are
+ * all contract failures.
  *
  * A failure gets exactly one corrective continuation. The corrective turn is
  * recognized by the delivery's `hook` source, so a second failure is reported
- * and left alone instead of looping. The two rules share that one
- * continuation: two independent corrections could rewrite the answer twice.
+ * and left alone instead of looping. The rules share that one continuation:
+ * independent corrections could rewrite the answer more than once.
  *
  * This is not a "show your steps" hook. Tool calls and activity already reach
  * the UI through the Eve stream; the only thing added here is the hard rule
  * from `docs/RETRIEVAL.md`: a citation to a passage that was never retrieved
- * fails, and so does a number the evidence does not carry.
+ * fails, a number the evidence does not carry fails, and a medicine answer
+ * that drops one of the four imposed parts fails.
  */
 
 const HOOK_NAME = "citation-guard";
@@ -45,6 +50,8 @@ interface CitationGuardState {
   readonly correctiveTurn: boolean;
   /** True once `search_medical_corpus` ran this turn, even with zero chunks. */
   readonly sawCorpusSearch: boolean;
+  /** True once any evidence tool produced a result this turn. */
+  readonly sawEvidenceTool: boolean;
   /** Chunk ids returned by `search_medical_corpus` in this turn. */
   readonly retrievedChunkIds: readonly string[];
   /** Every number the returned passages and their stamps state. */
@@ -60,6 +67,7 @@ interface CitationGuardState {
 const guard = defineState<CitationGuardState>("pharmeazor.citation-guard", () => ({
   correctiveTurn: false,
   sawCorpusSearch: false,
+  sawEvidenceTool: false,
   retrievedChunkIds: [],
   retrievedNumbers: [],
   continuationQueued: false,
@@ -153,6 +161,7 @@ export default defineHook({
         // model still sees the tool result in its conversation history. A new
         // user turn starts with a clean candidate set.
         sawCorpusSearch: correctiveTurn ? current.sawCorpusSearch : false,
+        sawEvidenceTool: correctiveTurn ? current.sawEvidenceTool : false,
         retrievedChunkIds: correctiveTurn ? current.retrievedChunkIds : [],
         retrievedNumbers: correctiveTurn ? current.retrievedNumbers : [],
         // The flag covers exactly the next turn; a later turn clears it.
@@ -184,6 +193,7 @@ export default defineHook({
           // Record the search itself: an empty result means any corpus-shaped
           // citation in the answer is invented, not merely unverifiable.
           sawCorpusSearch: true,
+          sawEvidenceTool: true,
           retrievedChunkIds: [...new Set([...current.retrievedChunkIds, ...chunkIds])],
           retrievedNumbers: [...new Set([...current.retrievedNumbers, ...numbers])],
         }));
@@ -196,6 +206,7 @@ export default defineHook({
       if (dose) {
         guard.update((current) => ({
           ...current,
+          sawEvidenceTool: true,
           retrievedNumbers: [
             ...new Set([...current.retrievedNumbers, ...doseNumbers(dose.output)]),
           ],
@@ -205,10 +216,19 @@ export default defineHook({
       if (reasoning) {
         guard.update((current) => ({
           ...current,
+          sawEvidenceTool: true,
           retrievedNumbers: [
             ...new Set([...current.retrievedNumbers, ...reasoningNumbers(reasoning.output)]),
           ],
         }));
+      }
+      // Register and interaction lookups are deterministic evidence as well:
+      // their rows are facts, and an answer built on them still owes the
+      // imposed format.
+      const registry = toolResultFrom(settled, lookupAlgerianRegistry);
+      const interaction = toolResultFrom(settled, checkInteraction);
+      if (registry || interaction) {
+        guard.update((current) => ({ ...current, sawEvidenceTool: true }));
       }
     },
 
@@ -236,7 +256,11 @@ export default defineHook({
       const unsupportedNumbers = current.sawCorpusSearch
         ? unsupportedNumericClaims(stripCitationReferences(answer), allowed)
         : [];
-      if (citation.valid && unsupportedNumbers.length === 0) return;
+      // The imposed (a)-(d) format is a contract, not a style hint. It is
+      // checked on turns that used an evidence tool, so a greeting or a
+      // clarification question is not forced into a medical answer shape.
+      const missingParts = current.sawEvidenceTool ? missingImposedSections(answer) : [];
+      if (citation.valid && unsupportedNumbers.length === 0 && missingParts.length === 0) return;
 
       const findings: string[] = [];
       if (!citation.valid) {
@@ -260,6 +284,11 @@ export default defineHook({
           )}`,
         );
       }
+      if (missingParts.length > 0) {
+        findings.push(
+          `missing imposed answer parts: ${missingParts.map((letter) => `(${letter})`).join(", ")}`,
+        );
+      }
 
       // A corrective turn that still fails is reported once and never
       // continued again, so the guard cannot loop.
@@ -267,23 +296,26 @@ export default defineHook({
         console.warn("citation-guard: corrective turn is still ungrounded", {
           unknownCitations: citation.unknown.length,
           unsupportedNumbers: unsupportedNumbers.length,
+          missingParts: missingParts.length,
         });
         return;
       }
 
-      const continued = ctx.continue(
-        current.sawCorpusSearch
-          ? `Your answer contains ${findings.join("; and ")}. ` +
-              "Rewrite the answer now. Cite only chunk ids the tool returned in this conversation, " +
-              "reproduce each citationStamp exactly, and state only numbers that appear in the " +
-              "retrieved passages, in that stamp, or in the user's question. Remove any claim those " +
-              "passages do not support. If the corpus does not answer the question, say so instead " +
-              "of inventing an id or a number."
-          : `Your answer cites ${findings.join("; and ")}. ` +
-              "No passage was retrieved in this conversation, so those ids cannot exist. " +
-              "Call search_medical_corpus first and cite only the chunk ids it returns, or remove " +
-              "the citations and answer without them. Never invent an id.",
-      );
+      const corrective =
+        `Your answer has ${findings.join("; and ")}. ` +
+        (citation.valid
+          ? ""
+          : current.sawCorpusSearch
+            ? "Cite only chunk ids the tool returned in this conversation, and reproduce each citationStamp exactly. "
+            : "No passage was retrieved in this conversation, so those ids cannot exist. Call search_medical_corpus first and cite only the chunk ids it returns, or remove the citations. Never invent an id. ") +
+        (unsupportedNumbers.length > 0
+          ? "State only numbers that appear in the retrieved passages, in that stamp, or in the user's question, and remove any claim those passages do not support. "
+          : "") +
+        (missingParts.length > 0
+          ? "Use the four imposed parts: (a) short answer, (b) explanation, (c) sources with authority level and collection date, (d) confidence and limits. "
+          : "") +
+        "Rewrite the answer now.";
+      const continued = ctx.continue(corrective);
       if (continued.queued) {
         guard.update((current) => ({ ...current, continuationQueued: true }));
       } else {

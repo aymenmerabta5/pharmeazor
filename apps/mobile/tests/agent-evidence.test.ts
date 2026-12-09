@@ -108,6 +108,14 @@ describe("mobile agent evidence", () => {
     expect(evidenceFromTrace([], "Direct answer", "Question")).toBeNull();
   });
 
+  test("reports an invented citation even when no tool ran", () => {
+    const evidence = evidenceFromTrace([], `La dose est de 270 mg [${INVENTED}].`, "Question ?");
+
+    expect(evidence?.unknownCitations).toEqual([INVENTED]);
+    expect(evidence?.searchCount).toBe(0);
+    expect(evidence?.unsupportedNumbers).toEqual([]);
+  });
+
   test("accepts a number the retrieved passage states", () => {
     const evidence = evidenceFromTrace(
       [corpusCall({ chunks: [chunk(CHUNK_A, "Maximum 3 g par jour.")] })],

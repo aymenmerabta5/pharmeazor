@@ -10,7 +10,7 @@ import { useSurfaceTranslations } from "@/lib/translations";
 import type { AgentEvidence } from "../evidence";
 import { answerDisplayText, extractSources } from "../model";
 import { agentAnswerRegistry } from "../generative/registry";
-import { agentAnswerSpec } from "../generative/spec";
+import { agentAnswerSpec, agentSafetySpec } from "../generative/spec";
 import { AgentConflicts } from "./agent-conflicts";
 import { AgentFollowUps } from "./agent-follow-ups";
 import { AgentGroundingBanner } from "./agent-grounding-banner";
@@ -50,6 +50,9 @@ export function AgentAnswer({
       }),
     [text, evidence, overlaps, busy, isLast],
   );
+  // A rejected full spec must not hide a warning, an interaction level or a
+  // register status: the safety blocks are re-validated on their own.
+  const safetySpec = React.useMemo(() => agentSafetySpec(evidence), [evidence]);
 
   if (!text.trim()) return null;
 
@@ -70,7 +73,13 @@ export function AgentAnswer({
         </JSONUIProvider>
       ) : (
         <>
-          {evidence ? <AgentGroundingBanner evidence={evidence} /> : null}
+          {safetySpec ? (
+            <JSONUIProvider registry={agentAnswerRegistry}>
+              <Renderer spec={safetySpec} registry={agentAnswerRegistry} />
+            </JSONUIProvider>
+          ) : evidence ? (
+            <AgentGroundingBanner evidence={evidence} />
+          ) : null}
           <AgentMarkdown text={text} streaming={busy && isLast} />
           {/* The evidence panel already lists its measured overlaps; use the wire
               overlaps only when a turn has no evidence panel. */}

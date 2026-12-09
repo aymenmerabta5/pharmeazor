@@ -6,7 +6,7 @@ import { LeafGlyph } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
 import { agentAnswerRegistry } from "../generative/registry";
-import { agentAnswerSpec } from "../generative/spec";
+import { agentAnswerSpec, agentSafetySpec } from "../generative/spec";
 import { traceAuthorityOverlaps, type ChatMessage } from "../model";
 import { AgentConflicts } from "./agent-conflicts";
 import { AgentGroundingBanner } from "./agent-grounding-banner";
@@ -48,6 +48,12 @@ export const AssistantBubble = React.memo(function AssistantBubble({
       }),
     [message.text, message.evidence, overlaps, streaming],
   );
+  // A rejected full spec must not hide a warning, an interaction level or a
+  // register status: the safety blocks are re-validated on their own.
+  const safetySpec = React.useMemo(
+    () => agentSafetySpec(message.evidence ?? null),
+    [message.evidence],
+  );
 
   return (
     <View className="max-w-[92%] flex-row items-start gap-2 self-start">
@@ -62,7 +68,17 @@ export const AssistantBubble = React.memo(function AssistantBubble({
           </JSONUIProvider>
         ) : (
           <>
-            <AgentGroundingBanner evidence={message.evidence ?? null} t={t} />
+            {safetySpec ? (
+              <JSONUIProvider registry={agentAnswerRegistry}>
+                <Renderer
+                  spec={safetySpec}
+                  registry={agentAnswerRegistry}
+                  includeStandard={false}
+                />
+              </JSONUIProvider>
+            ) : (
+              <AgentGroundingBanner evidence={message.evidence ?? null} t={t} />
+            )}
             {message.text ? (
               <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
             ) : null}
