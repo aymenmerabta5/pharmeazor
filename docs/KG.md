@@ -62,7 +62,7 @@ is the corpus dossier (`MED001`..`MED040`) and it is the join key to
 | `DoseForm`              | `form:`      | `key`                                                             | product `form`                   |
 | `RouteOfAdministration` | `route:`     | `key`                                                             | product `route` (currently null) |
 | `Document`              | `doc:`       | `documentId`, `title`, `sourceIds`                                | `retrieval_documents`            |
-| `Source`                | `source:`    | `sourceId`, `name`, `authorityLevel`                              | `sources.csv`                    |
+| `Source`                | `source:`    | `sourceId`, `name`, `authorityLevel`                              | `config.yaml` → `sources.csv`    |
 
 Every node also carries `candidateClusterId` (equal to the id), `label`,
 `aliases`, the three lifecycle fields, `reviewMethod = "source_registry"`,
@@ -137,7 +137,8 @@ bun run retrieval:graph:verify           # read-only comparison of Neo4j against
 
 `build` reads `retrieval_products` (in scope by default, `--all-products` to
 widen), `retrieval_documents`, `tooling/collection-lab/data/metadata/name_map.csv`
-and `sources.csv`. It validates every node and edge, computes a `buildId` over
+and the derived `sources.csv` cache (canonical `config.yaml`). It validates
+every node and edge, computes a `buildId` over
 the canonical JSON, and writes `registry-graph.json` plus `manifest.json` with
 the artifact SHA-256.
 

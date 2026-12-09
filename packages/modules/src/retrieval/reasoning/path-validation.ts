@@ -287,14 +287,21 @@ export function validateReasoningPath(path: ReasoningGraphPath): ReasoningPathVa
 
   const firstRelationshipIssue = relationshipIssues[0];
   if (firstRelationshipIssue) {
+    // R-07/V-09: an edge type outside the published schema is not a structural
+    // accident, it is outside the approved traversal allowlist (RC-04). The
+    // conclusion engine must be able to say `disallowed_relationship`, not
+    // abstain with no verdict. Other relationship defects stay structural.
+    const disallowed = firstRelationshipIssue.code === "unknown-edge-type";
     return failureResult(path, {
-      code: firstRelationshipIssue.code,
-      clause: "relationship",
-      message: firstRelationshipIssue.message,
+      code: disallowed ? "edge_type_not_allowed" : firstRelationshipIssue.code,
+      clause: disallowed ? "allowlist" : "relationship",
+      message: disallowed
+        ? `${firstRelationshipIssue.message} The edge type is outside the approved reasoning allowlist (R-04).`
+        : firstRelationshipIssue.message,
       ...(firstRelationshipIssue.subject === undefined
         ? {}
         : { subject: firstRelationshipIssue.subject }),
-      verdict: null,
+      verdict: disallowed ? "disallowed_relationship" : null,
     });
   }
 

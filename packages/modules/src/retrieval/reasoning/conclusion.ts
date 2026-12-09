@@ -57,7 +57,8 @@
  * Labels that no implemented rule can derive are never emitted:
  * V-02 needs the truncation contract (U-01), V-04/V-05 need the ambiguity
  * behaviour (U-02), V-06 needs R-14, V-10 needs the query-pattern
- * classification layer, and V-12 needs citation validation (R-09/R-10).
+ * classification layer; V-12 is the output validator's fallback reason
+ * (R-09/R-10), not a conclusion verdict.
  * Abstention itself is required behaviour (`AGENTS.md:71`); it carries
  * `verdict: null` because no abstention label was adopted (U-04).
  *

@@ -118,10 +118,16 @@ properties, 220 explicit comparisons, 9 skipped assertions, 9 warnings, and 0
 fact failures for that build.
 
 The local registry artifact in
-`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is a different,
-earlier build (`6225e7e1…`, SHA-256 `e706aedc…`, 2,781 nodes / 14,438 edges,
-generated 2026-12-03). A fresh `bun run reasoning:scenarios:verify` against it
+`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is the
+2026-12-09 rebuild (`851718…`, SHA-256 `0f435d…`, 3,164 nodes / 14,846 edges,
+including 383 document nodes). It was built after the source-authority
+correction, so it records `SANTE_MSP = 1` and `PHARMNET_CATALOG = 4`. A fresh
+`bun run reasoning:scenarios:verify` against it
 verifies 48 facts, 486 properties and 220 explicit comparisons with 9 skipped
 assertions, 9 warnings and 0 fact-level failures, but fails the two
 manifest-identity checks. The pinned artifact is not present in this checkout,
 so the recorded verifier run cannot be re-executed against it here.
+
+The 2026-12-09 rescore (`results/score-2026-12-09.json`) passes 12/12 scenarios
+and 13/13 labels against the local artifact after the RS-06 fix. It remains
+provisional because the artifact is not the pinned `ea87ae…` build.

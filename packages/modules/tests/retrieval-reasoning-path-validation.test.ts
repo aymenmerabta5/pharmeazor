@@ -288,6 +288,24 @@ describe("reasoning path validation", () => {
     expect(result.failure?.verdict).toBe("not_recorded");
   });
 
+  it("rejects an unknown edge type as a disallowed relationship (RS-06 TREATS regression)", () => {
+    const treats: GraphEdge = {
+      type: "TREATS" as GraphEdgeType,
+      from: product2.id,
+      to: therapeuticClass.id,
+      fromLabel: product2.label,
+      toLabel: therapeuticClass.label,
+      properties: { ...graphCommonEdgeProperties() },
+    };
+    const path = { nodes: [product2, therapeuticClass], edges: [treats] };
+    const result = validateReasoningPath(path);
+
+    expect(result.valid).toBe(false);
+    expect(result.failure?.code).toBe("edge_type_not_allowed");
+    expect(result.failure?.clause).toBe("allowlist");
+    expect(result.failure?.verdict).toBe("disallowed_relationship");
+  });
+
   it("rejects an edge whose endpoint pair is not allowed", () => {
     const invalidHasProduct = edge("HAS_PRODUCT", product, substance);
     const path = { nodes: [product, substance], edges: [invalidHasProduct] };
@@ -299,7 +317,7 @@ describe("reasoning path validation", () => {
     expect(result.failure?.verdict).toBeNull();
   });
 
-  it("rejects an unknown edge type", () => {
+  it("rejects an unknown edge type as a disallowed relationship", () => {
     const unknownEdge: GraphEdge = {
       ...containsSubstance,
       type: "NOT_A_REAL_EDGE" as GraphEdgeType,
@@ -308,9 +326,9 @@ describe("reasoning path validation", () => {
     const result = validateReasoningPath(path);
 
     expect(result.valid).toBe(false);
-    expect(result.failure?.code).toBe("unknown-edge-type");
-    expect(result.failure?.clause).toBe("relationship");
-    expect(result.failure?.verdict).toBeNull();
+    expect(result.failure?.code).toBe("edge_type_not_allowed");
+    expect(result.failure?.clause).toBe("allowlist");
+    expect(result.failure?.verdict).toBe("disallowed_relationship");
   });
 
   it("rejects a declared edge label that does not match the nodes", () => {

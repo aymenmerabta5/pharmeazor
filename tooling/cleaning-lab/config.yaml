@@ -33,7 +33,8 @@ paths:
   notices_csv: "data/metadata/notices.csv"
 
 # Source identity, authority and jurisdiction come from the collection lab's
-# registry (`data/metadata/sources.csv`). That file is authoritative; this block
+# canonical `config.yaml`; `data/metadata/sources.csv` is its derived cache and
+# is what this lab reads. This block
 # only relabels the cleaning-specific `tier` where the default derived from
 # `source_type` is not precise enough. A source missing here still works.
 #

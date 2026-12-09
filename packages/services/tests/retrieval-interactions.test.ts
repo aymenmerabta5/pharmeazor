@@ -1,14 +1,17 @@
 import { describe, expect, it } from "bun:test";
-import {
+import { retrieval } from "@repo/services";
+
+const {
   INTERACTION_ABSENCE_NOTICE,
   INTERACTION_DISCLAIMER,
   InteractionError,
   createInteractionService,
   foldInteractionText,
   normalizeInteractionRequest,
-  type InteractionEntry,
-  type InteractionPort,
-} from "@repo/services/retrieval";
+} = retrieval;
+
+type InteractionEntry = retrieval.InteractionEntry;
+type InteractionPort = retrieval.InteractionPort;
 
 function entry(overrides: Partial<InteractionEntry> = {}): InteractionEntry {
   return {

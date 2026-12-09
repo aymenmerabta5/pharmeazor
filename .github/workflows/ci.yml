@@ -122,6 +122,8 @@ jobs:
         # `bun run format:check` is workspace-scoped, so root-level files such
         # as the agent rule files and the docs are only covered here.
         run: bunx --no-install oxfmt --check .
+      - name: Check source authority registry
+        run: bun run check:authority
       - name: Run blocking lint, boundary, and security checks
         run: bun run lint:all
       - name: Run pinned architecture checker

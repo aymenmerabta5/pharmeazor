@@ -2,8 +2,8 @@
 
 Runtime configuration lives in ``config.yaml`` next to this module. This file
 loads it once, validates the shape, resolves every path against the lab root,
-and joins the source registry that the collection lab owns
-(``data/metadata/sources.csv``).
+and joins the derived source registry cache that the collection lab syncs from
+its canonical ``config.yaml`` (``data/metadata/sources.csv``).
 
 The two labs deliberately share one vocabulary:
 
@@ -212,7 +212,9 @@ def _missing_registry_error(path: Path) -> FileNotFoundError:
 def load_sources(path: Path, overrides: dict[str, Any]) -> dict[str, Source]:
     """Read the collection lab's registry and attach cleaning tiers.
 
-    ``sources.csv`` is authoritative for identity, authority and jurisdiction.
+    ``sources.csv`` is the derived cache of the collection lab's canonical
+    ``config.yaml``; its identity, authority and jurisdiction values are
+    authoritative after the cache is synced.
     ``config.yaml`` may only relabel a source's ``tier``; it never overrides
     who a source is or how authoritative it is.
     """

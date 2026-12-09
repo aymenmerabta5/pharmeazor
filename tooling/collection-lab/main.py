@@ -754,7 +754,7 @@ def cmd_import_nomenclature(args):
     for _, med in meds.iterrows():
         present[med["medicine_id"]] = nomenclature.summary(med.to_dict())
 
-    # the file the team downloaded is an official source (authority 2):
+    # the file the team downloaded is an official source (authority 1):
     # keep one copy in the shared register folder and give every medicine a
     # provenance row for it
     from src.storage.naming import shared_register_path

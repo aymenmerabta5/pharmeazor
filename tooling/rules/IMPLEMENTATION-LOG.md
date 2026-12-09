@@ -493,17 +493,22 @@ decisions did not promote a scenario label, but the manifest is not
 `awaiting_manual_review`: it records `status: "manually_reviewed"`,
 `scoring: "disabled_by_owner_override"`, and `scenario_approval:
 "approved_with_owner_override"` for all 12 scenarios under Person 4's
-2026-12-04 owner override. Scoring stays disabled; the override waives
+2026-12-04 owner override. Scoring stays disabled in this 2026-12-04 record;
+scoring was enabled on 2026-12-07. The override waives
 Q3/Q5/Q8/Q10 rather than performing them. Checks: CHK-115 to CHK-118.
 
-## Not started
+## Not started as of Entry 12 (historical)
 
-The remaining reasoning engine is not implemented: query-pattern
-classification, the runtime evidence-bundle contract and its citation
-validation, the LLM explanation of an assigned verdict, and adapter
+At the time of Entry 12 the remaining reasoning engine was not implemented:
+query-pattern classification, the runtime evidence-bundle contract and its
+citation validation, the LLM explanation of an assigned verdict, and adapter
 integration (the traversal and claim feeds that would drive the R-11
 detector, the R-12 audit and the R-13 engine with live graph rows and
-build counts). The rules specification is still IN PROGRESS; after the
+build counts). The runtime bundle (R-10), citation validation (R-09) and the
+LLM explanation have since been implemented; see
+[`docs/REASONING-INTEGRATION.md`](../../docs/REASONING-INTEGRATION.md) and
+[`REASONING-RULES.md`](./REASONING-RULES.md) §4.
+The rules specification is still IN PROGRESS; after the
 2026-12-04 Person 1 decisions and the 2026-12-05 U-09 countersignature its
 open register items are U-03, U-05, U-06, U-07 and the Person 3
 agreements of U-08 (Q4, U-04 and both U-09 behaviors are decided —

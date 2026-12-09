@@ -113,7 +113,7 @@ function claimFixture(overrides: Partial<EvidenceClaimInput> = {}): EvidenceClai
     source: {
       sourceId: "SANTE_MSP",
       sourceName: "SANTE_MSP",
-      authorityLevel: 2,
+      authorityLevel: 1,
       rowId: PRODUCT_KEY,
       observedAt: "2026-12-03T00:00:00.000Z",
     },
@@ -125,8 +125,8 @@ function claimFixture(overrides: Partial<EvidenceClaimInput> = {}): EvidenceClai
     evidence: [
       {
         evidenceId: "ev:rs-01-sanmsp",
-        source: { sourceId: "SANTE_MSP", authorityLevel: 2, rowId: PRODUCT_KEY },
-        evidence: registryEvidence("SANTE_MSP", 2),
+        source: { sourceId: "SANTE_MSP", authorityLevel: 1, rowId: PRODUCT_KEY },
+        evidence: registryEvidence("SANTE_MSP", 1),
       },
     ],
     ...overrides,
@@ -169,12 +169,12 @@ function conflictingClaim(overrides: Partial<EvidenceClaimInput> = {}): Evidence
 }
 
 function oneHopPath(): ReasoningGraphPath {
-  const { medicine, product, hasProduct } = registryGraph("SANTE_MSP", 2);
+  const { medicine, product, hasProduct } = registryGraph("SANTE_MSP", 1);
   return { nodes: [medicine, product], edges: [hasProduct] };
 }
 
 function twoHopPath(): ReasoningGraphPath {
-  const { medicine, product, hasProduct } = registryGraph("SANTE_MSP", 2);
+  const { medicine, product, hasProduct } = registryGraph("SANTE_MSP", 1);
   const substance = node("Substance", "substance:PARACETAMOL", {
     dci: "PARACETAMOL",
     dciNorm: "paracetamol",
@@ -188,7 +188,7 @@ function twoHopPath(): ReasoningGraphPath {
 }
 
 function publishedGraph(): GraphBatch {
-  const { medicine, product, source, hasProduct, registeredIn } = registryGraph("SANTE_MSP", 2);
+  const { medicine, product, source, hasProduct, registeredIn } = registryGraph("SANTE_MSP", 1);
   return { nodes: [medicine, product, source], edges: [hasProduct, registeredIn] };
 }
 
@@ -348,8 +348,8 @@ describe("evaluateReasoningConclusion — supported (R-01)", () => {
           evidence: [
             {
               evidenceId: "ev:no-build",
-              source: { sourceId: "SANTE_MSP", authorityLevel: 2, rowId: PRODUCT_KEY },
-              evidence: { ...registryEvidence("SANTE_MSP", 2), build: {} },
+              source: { sourceId: "SANTE_MSP", authorityLevel: 1, rowId: PRODUCT_KEY },
+              evidence: { ...registryEvidence("SANTE_MSP", 1), build: {} },
             },
           ],
         }),
@@ -415,7 +415,7 @@ describe("evaluateReasoningConclusion — not recorded (R-02, R-11)", () => {
 describe("evaluateReasoningConclusion — excluded unpublished (V-08)", () => {
   it("assigns V-08 with RC-03 from the absence detector without leaking content", () => {
     const graph = publishedGraph();
-    const { product } = registryGraph("SANTE_MSP", 2);
+    const { product } = registryGraph("SANTE_MSP", 1);
     const therapeuticClass = node("TherapeuticClass", "class:N02BE01", { code: "N02BE01" });
     const unpublished = edge("CLASSIFIED_AS", product, therapeuticClass, {
       publicationState: "unpublished",
@@ -449,7 +449,7 @@ describe("evaluateReasoningConclusion — excluded unpublished (V-08)", () => {
   });
 
   it("assigns V-08 with RC-03 from a path whose edge fails the gate", () => {
-    const { product } = registryGraph("SANTE_MSP", 2);
+    const { product } = registryGraph("SANTE_MSP", 1);
     const therapeuticClass = node("TherapeuticClass", "class:N02BE01", { code: "N02BE01" });
     const unpublished = edge("CLASSIFIED_AS", product, therapeuticClass, {
       publicationState: "unpublished",
@@ -508,7 +508,7 @@ describe("evaluateReasoningConclusion — excluded unpublished (V-08)", () => {
 
 describe("evaluateReasoningConclusion — path verdicts (R-07)", () => {
   it("assigns V-09 with RC-04 for a disallowed reverse traversal", () => {
-    const { product, source, registeredIn } = registryGraph("SANTE_MSP", 2);
+    const { product, source, registeredIn } = registryGraph("SANTE_MSP", 1);
     const result = evaluateReasoningConclusion({
       claims: [claimFixture()],
       path: { nodes: [source, product], edges: [registeredIn] },
@@ -521,7 +521,7 @@ describe("evaluateReasoningConclusion — path verdicts (R-07)", () => {
   });
 
   it("assigns V-11 for a path beyond the approved depth", () => {
-    const { medicine, product, hasProduct } = registryGraph("SANTE_MSP", 2);
+    const { medicine, product, hasProduct } = registryGraph("SANTE_MSP", 1);
     const substance = node("Substance", "substance:PARACETAMOL", {
       dci: "PARACETAMOL",
       dciNorm: "paracetamol",
@@ -569,7 +569,7 @@ describe("evaluateReasoningConclusion — path verdicts (R-07)", () => {
   });
 
   it("abstains on a structural path defect, which no adopted label covers", () => {
-    const { medicine, product, hasProduct } = registryGraph("SANTE_MSP", 2);
+    const { medicine, product, hasProduct } = registryGraph("SANTE_MSP", 1);
     const mislabeled: GraphEdge = {
       ...hasProduct,
       fromLabel: "Substance",
@@ -605,8 +605,8 @@ describe("evaluateReasoningConclusion — abstention (R-13)", () => {
           evidence: [
             {
               evidenceId: "ev:no-build",
-              source: { sourceId: "SANTE_MSP", authorityLevel: 2, rowId: PRODUCT_KEY },
-              evidence: { ...registryEvidence("SANTE_MSP", 2), build: {} },
+              source: { sourceId: "SANTE_MSP", authorityLevel: 1, rowId: PRODUCT_KEY },
+              evidence: { ...registryEvidence("SANTE_MSP", 1), build: {} },
             },
           ],
         }),

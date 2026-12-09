@@ -22,14 +22,16 @@ source rows (`relevance_status=verified`) from
 `tooling/collection-lab/data/metadata/documents.csv` plus the
 `PHARMNET_CATALOG` register rows. The source policy and collection methods come
 from `tooling/collection-lab/config.yaml`; authority levels and identities come
-from `tooling/collection-lab/data/metadata/sources.csv`. The `documents.csv`
+from that canonical registry, with
+`tooling/collection-lab/data/metadata/sources.csv` as its derived cache. The
+`documents.csv`
 artifacts are gitignored and can drift after a new collection; the committed
 JSON is the count this report cites.
 
 | Source             | Type                                        | Authority | Jurisdiction  | Language | Verified rows | Collection method                  | Collected  | Role                            |
 | ------------------ | ------------------------------------------- | --------- | ------------- | -------- | ------------: | ---------------------------------- | ---------- | ------------------------------- |
 | `ANPP_RCP`         | Official Algerian agency (ANPP)             | 1         | Algeria       | fr       |            36 | Automated HTTP requests, 3 s delay | 2026-11-20 | Algerian SmPC (RCP)             |
-| `SANTE_MSP`        | Official Algerian Ministry of Health        | 2         | Algeria       | fr       |            39 | Manual download of the list page   | 2026-11-20 | Algerian nomenclature           |
+| `SANTE_MSP`        | Official Algerian Ministry of Health        | 1         | Algeria       | fr       |            39 | Manual download of the list page   | 2026-11-20 | Algerian nomenclature           |
 | `PHARMNET_CATALOG` | Algerian professional catalogue (secondary) | 4         | Algeria       | fr       |            40 | Automated API                      | 2026-11-21 | Pharm'Net public catalogue      |
 | `BDPM_FR`          | Foreign institutional (French MoH)          | 3         | France        | fr       |           190 | Automated HTTP requests, 3 s delay | 2026-11-20 | French SmPC and nomenclature    |
 | `DAILYMED`         | Foreign institutional (US NLM/FDA)          | 3         | United States | en       |           149 | Automated HTTP requests, 3 s delay | 2026-11-20 | US FDA approved labelling (SPL) |

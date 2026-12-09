@@ -188,11 +188,12 @@ The four sections required by the project brief are `indications`, `dosage`,
 ## 4. Source authority and precedence
 
 The rank comes from the project brief and is enforced by the collection lab's
-source registry (`data/metadata/sources.csv`). The cleaning lab reads that
-registry instead of keeping a second copy, so a source added or re-ranked in
-the collection lab is picked up automatically. `config.yaml` only relabels the
-cleaning-specific `tier`; identity, authority and jurisdiction are never
-overridden there.
+canonical source registry (`config.yaml`); the derived
+`data/metadata/sources.csv` cache is what the cleaning lab reads. The cleaning
+lab does not keep a second copy, so a source added or re-ranked in
+the collection lab is picked up after the cache is synced. This lab's
+`config.yaml` only relabels the cleaning-specific `tier`; identity, authority
+and jurisdiction are never overridden there.
 
 | Rank | Tier                             | Sources                                     |
 | ---: | -------------------------------- | ------------------------------------------- |
@@ -377,7 +378,8 @@ The `data_root` is resolved from `--data-root`, then `PHARMEAZOR_DATA_ROOT`,
 then `config.yaml`. `output_root` defaults to `./output` and can be overridden
 with `--output-root`.
 
-`settings.py` validates the configuration and the collection registry before a
+`settings.py` validates the configuration and the collection lab's derived
+registry cache before a
 single file is read. A missing `sources.csv`, an unknown authority level or an
 invalid regex fails immediately with the path and the expected value, rather
 than surfacing halfway through a run. The pipeline receives one typed `Settings`

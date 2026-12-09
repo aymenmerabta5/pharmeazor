@@ -3,10 +3,13 @@
 - **Owner:** Person 1 — Rule-Based Reasoning Engine (adem).
 - **Date:** 2026-12-04.
 - **Status:** approved rules as recorded below; the UNDEFINED register (§5)
-  lists what is still undefined. On 2026-12-04 the project owner requested
-  the scoped graph-path-validation implementation (R-04, R-05, R-07) and the
-  publication-status and evidence-provenance validation (G-01, R-08); both
-  are implemented and tested. The remaining rules are not implemented.
+  lists what is still undefined. The scoped path, publication/provenance,
+  evidence-audit and deterministic-conclusion rules are implemented and
+  tested, and the runtime evidence bundle, citation validation and LLM
+  explanation now exist (see `docs/REASONING-INTEGRATION.md`). R-03 and R-06
+  remain partial, the named V-10 query-pattern classification is
+  unimplemented, and the remaining verdict labels wait on their open
+  decisions.
 - **Method:** every rule is traced to a normative repository source
   (`AGENTS.md`, `docs/KG.md`, implemented and tested code) or to a decision
   adopted by Person 1 on 2026-12-04 in the work session (the eight
@@ -26,9 +29,11 @@ V-01 `supported`, V-03 `not_recorded`, V-07 `conflict`, V-08
 `unsupported_depth` by code, with the applied rule and the full trace.
 V-02 `supported_truncated` is not assigned because the truncation
 contract is UNDEFINED (U-01); V-04/V-05 because the ambiguity behaviour is
-UNDEFINED (U-02); V-06 because R-14 is not implemented; V-10 because the
-query-pattern classification layer is not implemented; V-12 because
-citation validation (R-09/R-10) is not implemented. An abstention is
+UNDEFINED (U-02); V-06 because the conclusion engine has no R-14 rule (the
+graph adapter returns `multi_membership` as its own result label); V-10
+because the query-pattern classification layer is not implemented; V-12 is
+the output validator's fallback reason for an out-of-bundle citation, not a
+conclusion verdict. An abstention is
 required behaviour (`AGENTS.md:71`) and is represented as `verdict: null`
 with the reasons retained, because no abstention label was adopted
 (U-04; decided, §5.1).
@@ -161,9 +166,14 @@ operate under, with their sources.
   injection scanner, or the citation validator; those are code
   responsibilities.
 - **Source:** `AGENTS.md:131`.
-- **Implementation status:** citation validation NOT IMPLEMENTED at runtime
-  (see R-09); access control and injection scanning IMPLEMENTED in
-  retrieval code.
+- **Implementation status:** IMPLEMENTED in code at both runtime boundaries.
+  The reasoning output validator (`reasoning/output.ts`) rejects an
+  out-of-bundle citation with the `invalid_citation` fallback reason and
+  discards the rejected prose, and the conversational corpus path validates
+  cited chunk ids in `packages/modules/src/retrieval/citation.ts` with the
+  harness `citation-guard` hook. Access control and injection scanning are
+  also IMPLEMENTED in retrieval code. `invalid_citation` remains a fallback
+  reason rather than a conclusion verdict (V-12).
 
 ### G-08 Principal and authorization filters
 
@@ -228,7 +238,7 @@ retrieval code covers part of the rule).
   Q1, Q2, Q3 adoptions (§6). The canonical one-hop and two-hop cases are
   described by scenarios RS-01/RS-02, whose labels are
   `approved_with_owner_override` under Person 4's 2026-12-04 override
-  (`manifest.json` `scenario_approval`); scoring remains disabled.
+  (`manifest.json` `scenario_approval`); scoring is enabled.
 - **Implementation status:** IMPLEMENTED and TESTED in
   `packages/modules/src/retrieval/reasoning/conclusion.ts`
   (`evaluateReasoningConclusion`). V-01 is assigned exactly when the
@@ -418,12 +428,13 @@ retrieval code covers part of the rule).
   local/document offsets and quote hash for text spans. Missing or unusable
   fields are returned as explicit issues; the input is preserved unchanged.
   Tests: `packages/modules/tests/retrieval-reasoning-evidence-provenance.test.ts`
-  (22 pass). The evidence-bundle output and ids remain unimplemented
-  (R-10). Live text-span checking needs an adapter that selects the full
-  fields; the published reader currently returns only `evidenceId`,
-  `artifactId`, `quote` and `entityId` (`graph-evidence.ts:37-43`). No
-  adopted verdict exists for insufficient provenance beyond publication
-  failure, so those issues carry `verdict: null` (U-04).
+  (22 pass). The runtime evidence bundle and its per-entry ids are
+  implemented (R-10). Live text-span checking still needs an adapter that
+  selects the full fields; the published reader currently returns only
+  `evidenceId`, `artifactId`, `quote` and `entityId`
+  (`graph-evidence.ts:37-43`). No adopted verdict exists for insufficient
+  provenance beyond publication failure, so those issues carry
+  `verdict: null` (U-04).
 
 ### R-09 Citation validation (responsibility 7)
 
@@ -444,10 +455,15 @@ retrieval code covers part of the rule).
   insufficiency is decided (U-04, §5.1: not a verdict, abstain with
   `verdict: null`); the RS-12 scenario review itself remains part of the
   U-07 review protocol.
-- **Implementation status:** NOT IMPLEMENTED at runtime. The deterministic
-  mechanics exist only in the offline benchmark
-  (`packages/benchmark/src/evaluation/grounding.ts:42-60`), which validates
-  `[E1]`-style markers against a supplied bundle.
+- **Implementation status:** IMPLEMENTED at the output boundary.
+  `packages/modules/src/retrieval/reasoning/output.ts` validates every
+  structured citation id and every citation-shaped token in the model prose
+  against the verified bundle; an unknown id returns the `invalid_citation`
+  failure reason and the model prose is discarded in favour of the
+  deterministic fallback. The conversational corpus path has its own
+  validator (`packages/modules/src/retrieval/citation.ts`) and harness
+  `citation-guard` hook. `invalid_citation` is a fallback reason; the
+  conclusion engine does not emit V-12 (see §4 R-13).
 
 ### R-10 Evidence-item ids and edge references (responsibility 5, 7)
 
@@ -463,14 +479,15 @@ retrieval code covers part of the rule).
   `docs/reasoning-evaluation.md:744-747`. Fact: graph edges carry no `id`
   property (`graph-schema.ts:155-162`), which is why the reference tuple
   is required.
-- **Implementation status:** PARTIALLY IMPLEMENTED. The runtime evidence
-  bundle in `packages/api/src/adapters/retrieval/graph-reasoning.ts` assigns a
-  stable `evidenceId` per entry and an edge reference
+- **Implementation status:** IMPLEMENTED for the runtime bundle and its
+  citation check. The bundle in
+  `packages/api/src/adapters/retrieval/graph-reasoning.ts` assigns a stable
+  `evidenceId` per entry and an edge reference
   `(type, from, to, direction)` for every path and registry-chain edge. The
-  live verifier runs the bundle through the R-08 audit and R-13 conclusion and
-  reached V-01 in `retrieval:graph:reasoning:bundle`. Citation validation of
-  LLM-emitted ids against the bundle remains Person 3/4 work and is not
-  implemented here.
+  output validator (`reasoning/output.ts`) checks the model's bundle ids and
+  prose citations against the verified set before display. The live verifier
+  runs the bundle through the R-08 audit and R-13 conclusion and reached V-01
+  in `retrieval:graph:reasoning:bundle`.
 
 ### R-11 Missing-evidence representation (responsibility 6)
 
@@ -536,8 +553,11 @@ retrieval code covers part of the rule).
   `verdict: null` and its blocking issues, so no conflicting evidence is
   silently removed and no resolution is invented. Tests:
   `packages/modules/tests/retrieval-reasoning-evidence-audit.test.ts`.
-  The claim inputs are still a validator model, not the runtime
-  evidence-bundle contract (R-10), and no live graph feeds it yet.
+  The claim inputs are assembled from the runtime evidence bundle and exact
+  verified graph edges by
+  `packages/api/src/adapters/reasoning/conclusion-bridge.ts`; the bridge
+  returns `null` when it cannot build a complete input, so the runtime
+  fallback stays explicit instead of inventing a claim.
 
 ### R-13 Deterministic verdict assignment (responsibility 8)
 
@@ -568,11 +588,12 @@ retrieval code covers part of the rule).
   (tested). Abstention is the explicit no-label branch: `verdict: null`
   with the blocking reasons, because the adopted vocabulary has no
   insufficiency label (U-04). No confidence score or threshold exists and
-  none was introduced. Out of scope, unchanged: the LLM explanation of an
-  assigned verdict, which requires citation validation (R-09) and the
-  runtime evidence-bundle contract (R-10) first; V-02, V-04, V-05, V-06,
-  V-10 and V-12 are never emitted because their derivation paths are
-  UNDEFINED or unimplemented. Tests:
+  none was introduced. The LLM explanation of an assigned verdict is now
+  implemented in `packages/api/src/reasoning/service.ts` and validated by
+  `packages/modules/src/retrieval/reasoning/output.ts`; it consumes the
+  runtime evidence bundle (R-10) and re-validates citations against it
+  (R-09). V-02, V-04, V-05, V-06, V-10 and V-12 are never emitted because
+  their derivation paths are UNDEFINED or unimplemented. Tests:
   `packages/modules/tests/retrieval-reasoning-conclusion.test.ts` (27
   pass). Adapter integration and the runtime evidence bundle are implemented;
   V-02, V-04, V-05, V-06, V-10 and V-12 remain unassigned because their
@@ -593,7 +614,13 @@ retrieval code covers part of the rule).
 - **Source:** Person 1 adoption 2026-12-04 of
   `docs/reasoning-evaluation.md:776-778`; V-06 (`:101`). Data exists today
   (`medicineIds` arrays, `registry-graph.ts:412-414`).
-- **Implementation status:** NOT IMPLEMENTED.
+- **Implementation status:** IMPLEMENTED at the graph adapter. The adapter
+  returns `multi_membership` with every dossier id and membership edge when
+  all of a product's `medicineIds` are published and complete
+  (`packages/api/src/adapters/retrieval/graph-reasoning.ts`; API test
+  "reports complete multi-dossier memberships for all AUGMENTIN products").
+  The conclusion engine does not derive V-06 from a path; that derivation
+  remains open.
 
 ## 5. UNDEFINED register
 
@@ -608,7 +635,7 @@ and its owner per `manifest.json` `open_questions`.
 | U-04 | Verdict/behaviour when evidence is insufficient in general (beyond V-03)                                                                  | scenario review (RS-12 candidate)                                | Decided by Person 1 on 2026-12-04 (§5.1): insufficiency is not a verdict. No insufficiency label is adopted; the engine abstains with `verdict: null` and retains the blocking reasons. The RS-12 scenario review itself stays under U-07                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | U-05 | Structured output schema ownership                                                                                                        | Q10 (Person 3 with Person 4)                                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | U-06 | Concrete reformulation/search budget numbers behind R-06                                                                                  | none recorded                                                    | `AGENTS.md:69` defines the rule, not the numbers. The graph-reader side is measured (32 queries targeted 4-hop, 60 unbounded 1–4-hop) and is not the generation-side budget.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol                      | `manifest.json` now records the live build, artifact hash and probe results; `reasoning:scenarios:verify` passed against the pinned `ea87ae…` artifact (CHK-124). That artifact is not present in the current checkout; the older `6225e7…` artifact verifies the same 48 facts but fails only the manifest-identity checks (CHK-129). Labels are `approved_with_owner_override` under the recorded 2026-12-04 project-owner override; scoring remains disabled and the review protocol is still unsigned.                                                                                                                                                                               |
+| U-07 | Scenario-level expected results RS-01…RS-12                                                                                               | live `kg-v1` verification + review protocol                      | `manifest.json` now records the live build, artifact hash and probe results; `reasoning:scenarios:verify` passed against the pinned `ea87ae…` artifact (CHK-124). That artifact is not present in the current checkout; the 2026-12-09 local rebuild `851718…` verifies the same 48 facts but fails only the manifest-identity checks (CHK-138). Labels are `approved_with_owner_override` under the recorded 2026-12-04 project-owner override; scoring is enabled and the 2026-12-09 rescore is 12/12 scenarios and 13/13 labels, provisional because the artifact is not the pin (CHK-139), and the review protocol is still unsigned.                                                |
 | U-08 | Joint sign-offs on the adopted Q1/Q2/Q6/Q11 (with Person 2) and Q3/Q5/Q8 (with Person 3)                                                  | the named persons                                                | Recorded as Person 1 decisions on 2026-12-04 (§6)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | U-09 | Lifecycle status of `:Evidence` nodes and `HAS_EVIDENCE` edges                                                                            | joint review (Person 2 with Person 1), owner-directed 2026-12-05 | The importer writes `unpublished/pending/quarantined` plus `schemaVersion = kg-v1`; `retrieval:graph:publish` requires the exact approval hash recorded on the import run and promotes them. The reviewed subset in `tooling/rules/approvals/graph-population/approval.json` is live: 1,746 entities, 5,294 relationships, 23,444 published Evidence nodes, 38,032 published `HAS_EVIDENCE` edges and 3,344 published `MENTIONS` edges. `HAS_EVIDENCE` remains outside the nine structural `kg-v1` edge types; the validator still gates the attached entity. Person 1 countersigned the earlier no-lifecycle behavior on 2026-12-04 and countersigned this change on 2026-12-05 (§5.1). |
 
@@ -728,11 +755,11 @@ test runs on the current tree:
 With these three records the register's open items are U-03, U-05, U-06,
 U-07 and the Person 3 agreements of U-08. These contract decisions did not
 promote a scenario label, but the manifest is not `awaiting_manual_review`:
-it records `status: "manually_reviewed"`, `scoring:
-"disabled_by_owner_override"`, and `scenario_approval:
-"approved_with_owner_override"` for all 12 scenarios under Person 4's
-2026-12-04 owner override. Scoring remains disabled, and the override
-waives Q3/Q5/Q8/Q10 rather than performing those sign-offs.
+it records `status: "manually_reviewed"`, `scoring: "enabled"`, and
+`scenario_approval: "approved_with_owner_override"` for all 12 scenarios under
+Person 4's 2026-12-04 owner override. Scoring was enabled on 2026-12-07 without
+an owner-approval precondition; the override still waives Q3/Q5/Q8/Q10 rather
+than performing those sign-offs.
 
 **Person 1 countersignature, 2026-12-05 (the U-09 change).** Person 1
 (adem) countersigned Person 2's 2026-12-05 attachment-lifecycle and
@@ -770,9 +797,12 @@ unchanged and remains valid:
     approved under Person 4's 2026-12-04 owner override, recorded in
     commit `c326ba6` (`manifest.json:5-6`, `:192-236`, `:442`). This
     countersignature did not
-    itself promote a scenario label, and `scoring_contract.enabled` remains
-    `false`. The override waives Q3/Q5/Q8/Q10 for label acceptance only; it
-    does not perform those sign-offs, `person_3_pending` still lists
+    itself promote a scenario label, and `scoring_contract.enabled` was
+    `false` at that time. Scoring was later enabled on 2026-12-07 at explicit
+    repository-owner direction; the manifest now records `scoring: "enabled"`
+    and `scoring_contract.enabled: true`. The override waives Q3/Q5/Q8/Q10 for
+    label acceptance only; it does not perform those sign-offs,
+    `person_3_pending` still lists
     Q3/Q5/Q8, and Q10 remains outstanding in `open_questions`
     (`manifest.json:455`). The sentences saying no label was promoted and
     the manifest stays `awaiting_manual_review` were wrong and are
@@ -813,7 +843,10 @@ directed query generation for 1–4 hops; the named semantic query-pattern
 classification layer remains unimplemented, which is why V-10 is never
 assigned. The R-08/R-12 audit and the R-13 engine are fed by the implemented
 runtime evidence bundle (R-10), including live graph rows, registry chains and
-build edge counts. V-12 still requires Person 3’s citation contract and
-validation. Every other rule in §4 remains NOT IMPLEMENTED unless marked
-otherwise. The governing constraints in §3 are in force through the retrieval
-code, the adapter and the scoped validators that implement them.
+build edge counts. Citation validation (R-09/R-10) rejects an out-of-bundle
+citation through the output validator and the conversational citation guard;
+it remains a fallback reason (`invalid_citation`), never a conclusion verdict.
+R-03 and R-06 remain partial as recorded above; every other rule in §4 is
+implemented unless marked otherwise. The governing constraints in §3 are in
+force through the retrieval code, the adapter and the scoped validators that
+implement them.

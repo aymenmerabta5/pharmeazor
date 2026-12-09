@@ -1,5 +1,13 @@
 # Validation report — independent final audit of Person 1's workstream
 
+- **Superseded (2026-12-09):** items 11, 12 and 14 record the 2026-12-04 state.
+  The runtime evidence bundle (R-10), citation validation (R-09), the LLM
+  explanation and the API integration suites now exist; see
+  `docs/REASONING-INTEGRATION.md` and `REASONING-RULES.md` §4. Scoring was
+  enabled on 2026-12-07, so the `scoring: "disabled_by_owner_override"` and
+  `scoring_contract.enabled: false` values quoted below are the 2026-12-04
+  state, not the current manifest. Everything below remains the audit as
+  executed on that date.
 - **Date:** 2026-12-04.
 - **Method:** every claim below was re-verified against the actual repository
   by direct source reads and by re-executing the relevant suites and gates
@@ -13,7 +21,7 @@
 
 ## 1. Audit items
 
-| #   | Item                              | Implementation file(s)                                | Status                              |
+| #   | Item                              | Implementation file(s)                                | Status at audit (2026-12-04)        |
 | --- | --------------------------------- | ----------------------------------------------------- | ----------------------------------- |
 | 1   | Direct reasoning rules            | `reasoning/conclusion.ts`                             | R-01/R-02 VERIFIED; R-03 partial    |
 | 2   | Multi-hop reasoning rules         | `reasoning/path-validation.ts`, `conclusion.ts`       | R-05 VERIFIED; R-06 not implemented |
@@ -32,6 +40,10 @@
 | 15  | Edge cases                        | across the 4 suites                                   | covered; gaps listed below          |
 | 16  | Regression tests                  | across the 4 suites                                   | VERIFIED (fresh execution)          |
 | 17  | Documentation accuracy            | `tooling/rules/*`                                     | VERIFIED after one correction       |
+
+Rows 11, 12 and 14 are the audit-time status; R-09/R-10 and the integration
+suites were implemented later. The current status is recorded at the start of
+§2.11, §2.12 and §2.14 and in `docs/REASONING-INTEGRATION.md`.
 
 ## 2. Item findings
 
@@ -166,7 +178,13 @@
 - **Result:** VERIFIED. The LLM cannot override a verdict because no LLM
   participates; prose explanation is out of scope pending R-09/R-10.
 
-### 2.11 LLM claims validation (R-09) — NOT STARTED
+### 2.11 LLM claims validation (R-09) ? NOT STARTED at audit (2026-12-04)
+
+**Current status (2026-12-09):** implemented. The runtime output validator is
+`packages/modules/src/retrieval/reasoning/output.ts`; the reasoning service
+`packages/api/src/reasoning/service.ts` validates the model output against the
+evidence bundle and falls back deterministically on any failure. See
+`docs/REASONING-INTEGRATION.md`.
 
 - **Actual state:** no runtime validator exists anywhere in
   `packages/`. The deterministic mechanics exist only in the offline
@@ -182,7 +200,13 @@
   audit interrupted it, and the audit itself did not implement it
   (no approval to modify code). No claim schema was invented.
 
-### 2.12 LLM citations validation (R-10) — NOT STARTED
+### 2.12 LLM citations validation (R-10) ? NOT STARTED at audit (2026-12-04)
+
+**Current status (2026-12-09):** implemented. `output.ts` validates model
+citations against the evidence bundle, and the conversational corpus path
+validates citation membership in `packages/modules/src/retrieval/citation.ts`
+with the harness `citation-guard` hook. V-12 remains a fallback reason rather
+than a conclusion verdict.
 
 - **Actual state:** no runtime bundle/citation contract exists; V-12
   `invalid_citation` is locked out of the conclusion engine by the
@@ -199,7 +223,11 @@
   `@repo/modules` suite: **235 pass, 0 fail, 1247 assertions, 16 files**
   (CHK-104).
 
-### 2.14 Integration tests — NOT STARTED
+### 2.14 Integration tests ? NOT STARTED at audit (2026-12-04)
+
+**Current status (2026-12-09):** implemented as API integration suites and a
+live Neo4j probe; see `docs/REASONING-INTEGRATION.md` and
+`packages/api/tests/retrieval-graph-reasoning.test.ts`.
 
 - No adapter, API route, or live-graph integration exists; nothing feeds
   the validators from Neo4j or the retrieval reader. Documented as
@@ -306,7 +334,12 @@ currently errors).
   remains staged and untouched. Root formatting fails only on those four
   user-owned artifacts; they are excluded from this workstream's commit.
 
-## 5. Final classification
+## 5. Final classification (2026-12-04)
+
+**Current status (2026-12-09):** R-09/R-10, the runtime evidence bundle, the
+LLM explanation and the adapter/integration suites are implemented. R-06 was
+fixed on 2026-12-09 (see `REASONING-RULES.md` and CHK-139); R-03 and V-10 remain
+partial/unimplemented. The classifications below are the audit state.
 
 - **IMPLEMENTED and TESTED and VERIFIED:** items 1-10 (R-01, R-02, R-04
   partial, R-05, R-07, R-08, G-01 publication classification, R-11,

@@ -14,9 +14,11 @@
 - **Post-analysis note (2026-12-04):** this document records the state
   before the scoped graph-path-validation task. A pure validator now exists
   at `packages/modules/src/retrieval/reasoning/path-validation.ts`
-  (R-04/R-05/R-07; 21 passing tests). It validates paths but does not
-  derive conclusions, so the "NOT FOUND" verdicts below for the reasoning
-  engine, verdict generation and runtime citation validation still stand.
+  (R-04/R-05/R-07; 21 passing tests). It validated paths but did not derive
+  conclusions at that point. The deterministic conclusion engine, the
+  runtime evidence bundle, adapter integration and citation validation have
+  since been implemented (`docs/REASONING-INTEGRATION.md`); the verdicts
+  below record the 2026-12-04 baseline, not the current state.
 
 ## 1. Graph data structures and relationships — IMPLEMENTED
 
@@ -106,7 +108,7 @@
 - No multi-hop code exists anywhere in `packages/` (CHK-014). Direction and
   depth are undecided open questions Q1/Q2
   (`docs/reasoning-evaluation.md:639-671`), and the 12 scenarios
-  RS-01…RS-12 are unimplemented acceptance cases.
+  RS-01?RS-12 were then unimplemented acceptance cases; the scenarios are now implemented and scored.
 
 ## 4. Publication status handling — IMPLEMENTED
 
@@ -182,8 +184,8 @@
   `diagnostics.ambiguousAliases`, `retrieval.service.ts:451`).
 - NOT FOUND: absence reason codes, the "filtered vs absent" distinction,
   and any `not_recorded` verdict — Q6 is undecided
-  (`docs/reasoning-evaluation.md:715-725`); RS-03 is an unimplemented
-  scenario.
+  (`docs/reasoning-evaluation.md:715-725`); RS-03 was an unimplemented
+  scenario at analysis time; it is now scored.
 
 ## 7. Conflicting evidence handling — PARTIALLY IMPLEMENTED
 
@@ -207,12 +209,16 @@
   `registry-graph.ts:343-349`) and `product-class-dci-mismatch` (`:564`).
 - NOT FOUND: a `conflict` verdict or any code that decides between claims;
   precedence is applied by the model under prompt rules. Q5 is undecided
-  (`docs/reasoning-evaluation.md:703-713`); RS-05 is synthetic and
-  unimplemented.
+  (`docs/reasoning-evaluation.md:703-713`); RS-05 is synthetic and was unimplemented at analysis time;
+  it is now scored.
 
-## 8. Existing conclusion or verdict generation — NOT FOUND
+## 8. Existing conclusion or verdict generation ? NOT FOUND at analysis time (2026-12-04)
 
-- No production code emits a conclusion label. The 12 candidate labels
+**Current status (2026-12-09):** implemented. The deterministic engine is
+`packages/modules/src/retrieval/reasoning/conclusion.ts` and the runtime
+bridge is `packages/api/src/adapters/reasoning/conclusion-bridge.ts`.
+
+- At analysis time no production code emitted a conclusion label. The 12 candidate labels
   (`supported`, `not_recorded`, `conflict`, `invalid_citation`, …) exist only
   as proposals in `docs/reasoning-evaluation.md:89-107`. The word "verdict"
   in code belongs to the offline benchmark's human-owned review terminology
@@ -229,8 +235,9 @@
   `{ chunkId, label }` (`retrieval.service.ts:422-425`; wire shape in
   `packages/contracts/src/retrieval.ts:257-300`). The wire can also carry the
   full candidate id list (`candidateChunkIds`,
-  `retrieval.service.ts:456-465`). No code validates the model's emitted
-  citations at runtime (CHK-015).
+  `retrieval.service.ts:456-465`). At analysis time no code validated the
+  model's emitted citations at runtime (CHK-015); runtime validation now exists
+  (see the post-analysis note).
 - Deterministic citation validation EXISTS, but only in the offline
   benchmark: `packages/benchmark/src/evaluation/grounding.ts` —
   `parseCitations()` parses `[E1]` markers with `CITATION_PATTERN` defined
@@ -241,12 +248,13 @@
   `citation_validity_rate`. The module states it is "not a faithfulness
   judge … A human reviewer still owns the authoritative citation and
   faithfulness verdict" (`:37-41`).
-- NOT FOUND: runtime validation of the harness agent's answers (RS-12 is an
-  unimplemented scenario) and the Q8 evidence-id contract for edges — graph
+- NOT FOUND at analysis time: runtime validation of the harness agent's answers
+  (RS-12 was then an unimplemented scenario; it is implemented and scored
+  now) and the Q8 evidence-id contract for edges — graph
   edges carry no `id` property, only `(type, from, to)`
   (`docs/reasoning-evaluation.md:740-747`).
 
-## 10. Existing tests — IMPLEMENTED for everything above; none for reasoning
+## 10. Existing tests — IMPLEMENTED for everything above; none for reasoning at analysis time
 
 | Suite                                                                                                                                          | Covers                            | Example test names (quoted)                                                                                                                                                                                                                                                                  |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -261,10 +269,15 @@
 Related suites: `retrieval-kg-{extraction,linking,relationships,population}.test.ts`,
 `graph-evaluation.test.ts`, `neo4j-http.test.ts`,
 `retrieval-graph-export.test.ts`, `retrieval-artifact-documents.test.ts`.
-No test file covers reasoning paths, verdicts, reason codes, multi-hop
-traversal, or runtime citation validation — because no such code exists.
+At analysis time no test file covered reasoning paths, verdicts, reason codes,
+multi-hop traversal, or runtime citation validation; those suites now exist.
 
-## 11. What does not exist (factual, for the specification work)
+## 11. What did not exist at analysis time (2026-12-04)
+
+The table records the 2026-12-04 baseline. The adapter integration, runtime
+evidence bundle, LLM output/citation validation and multi-membership adapter
+result have since been implemented; the remaining gaps are named in
+`REASONING-RULES.md` ?6 and the scenario manifest.
 
 Each row is a repository fact, matched to the open question that owns it in
 `tooling/rules/eval/reasoning-scenarios/manifest.json`:

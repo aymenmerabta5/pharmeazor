@@ -5,7 +5,9 @@
   "fact_reference_contract": {
     "property_references": {
       "authorityLevel": {
-        "form": { "fromSource": "<SOURCE_ID>" },
+        "form": {
+          "fromSource": "<SOURCE_ID>"
+        },
         "resolves_from": "tooling/collection-lab/data/metadata/sources.csv",
         "rule": "A scenario never hard-codes a real-registry authority number. The verifier resolves the reference from the source registry and fails when the source is absent."
       }
@@ -255,7 +257,7 @@
       "No pending owner decision is represented as signed by that owner.",
       "No unrun scenario-level, service-level, or live pagination test is represented as passing.",
       "RS-07 multi_membership has a mocked adapter implementation and passes its 1/1 diagnostic acceptance check; live graph behavior remains unverified.",
-      "The scenario facts and the live probe are bound to the same ea87ae artifact. That artifact is not present in the current checkout; the local 6225e7 artifact verifies the same facts but fails only the manifest-identity checks (CHK-129)."
+      "The scenario facts and the live probe are bound to the same ea87ae artifact. That artifact is not present in the current checkout; the local 851718 rebuild verifies the same facts but fails only the manifest-identity checks (CHK-138)."
     ],
     "diagnostic_score": {
       "scenario_id": "RS-07",
@@ -566,26 +568,26 @@
     "enabled_by": "Explicit repository-owner direction in session"
   },
   "scoring_run": {
-    "run_at": "2026-12-07T15:52:25.183Z",
-    "command": "bun run reasoning:scenarios:score -- --json --out tooling/rules/eval/reasoning-scenarios/results/score-2026-12-07.json",
-    "report": "tooling/rules/eval/reasoning-scenarios/results/score-2026-12-07.json",
+    "run_at": "2026-12-09T17:34:27.187Z",
+    "command": "bun run reasoning:scenarios:score -- --json --out tooling/rules/eval/reasoning-scenarios/results/score-2026-12-09.json",
+    "report": "tooling/rules/eval/reasoning-scenarios/results/score-2026-12-09.json",
     "artifact": {
       "path": "tooling/cleaning-lab/output/registry-graph/registry-graph.json",
-      "build_id": "6225e7e1f401d3d2f5bd64398ba85666f97e9a469e88918689c00d719c45f8bd",
-      "artifact_sha256": "e706aedcb777c70166bb820256bd6afb1775b34d75c07bc8ce69623de7e19ee4",
-      "nodes": 2781,
-      "edges": 14438,
+      "build_id": "85171841567adbd7e8d872a603369794164dc8aef021af5db6a72677ffacbd9a",
+      "artifact_sha256": "0f435d7df6f41d193ec1e66d22fedaa1a68178f280cb338e435a715c1739ce95",
+      "nodes": 3164,
+      "edges": 14846,
       "identity_matches_pinned": false
     },
     "surface": "Live Neo4j 5.26.34 through the read-only graph-reasoning adapters, plus the recorded artifact for edge counts and provenance-hub path validation.",
     "summary": {
       "scenarios": 12,
-      "passed": 11,
-      "failed": 1,
+      "passed": 12,
+      "failed": 0,
       "labels_expected": 13,
-      "labels_observed": 12,
-      "scenario_score": 0.9166666666666666,
-      "label_score": 0.9230769230769231,
+      "labels_observed": 13,
+      "scenario_score": 1,
+      "label_score": 1,
       "provisional": true
     },
     "scenario_results": [
@@ -622,8 +624,8 @@
       {
         "scenario_id": "RS-06",
         "expected": ["excluded_unpublished", "disallowed_relationship"],
-        "observed": ["excluded_unpublished"],
-        "passed": false
+        "observed": ["excluded_unpublished", "disallowed_relationship"],
+        "passed": true
       },
       {
         "scenario_id": "RS-07",
@@ -662,18 +664,13 @@
         "passed": true
       }
     ],
-    "failures": [
-      {
-        "scenario_id": "RS-06",
-        "missing": ["disallowed_relationship"],
-        "observed": ["excluded_unpublished"],
-        "cause": "The unpublished CLASSIFIED_AS fixture yields excluded_unpublished, but the unknown TREATS edge yields a path-validation failure code (unknown-edge-type) and an adapter error (edge_type_not_allowed) with no verdict object. No implemented verdict emitter assigned disallowed_relationship to this fixture."
-      }
-    ],
+    "failures": [],
     "caveats": [
-      "The scored artifact is 6225e7..., not the pinned ea87ae.... The result is provisional and is not a live-verified baseline.",
-      "RS-02 found the valid two-hop path in the first page of 50 paths, but the page was truncated because MED001 has additional products. The selected path is valid; the read did not claim completeness.",
-      "RS-12 rejected the out-of-bundle citation and returned fallbackReason=invalid_citation, but the deterministic fallback kept the verified bundle verdict supported rather than evidence_only or insufficient_evidence."
+      "The scored artifact is 851718..., not the pinned ea87ae.... The result is provisional and is not a live-verified baseline.",
+      "RS-03 measured the absence of a route in this build; the result does not assert that the product has no route in reality.",
+      "RS-05 and RS-06 use synthetic fixture edges over real product and source identities.",
+      "RS-11 is a truncated read: the adapter does not claim completeness.",
+      "RS-12 rejected the out-of-bundle citation and returned fallbackReason=invalid_citation; the deterministic fallback kept the verified bundle verdict supported rather than evidence_only or insufficient_evidence."
     ]
   },
   "label_registry": [
@@ -799,7 +796,7 @@
         "packages/modules/tests/reasoning-output.test.ts",
         "packages/api/tests/reasoning-service.test.ts"
       ],
-      "note": "invalid_citation is the fallback reason and the rejected prose is never shown. The fallback preserves the bundle verdict when the bundle is valid; the 2026-12-07 run kept supported, while an empty or unavailable bundle yields evidence_only or insufficient_evidence."
+      "note": "invalid_citation is the fallback reason and the rejected prose is never shown. The fallback preserves the bundle verdict when the bundle is valid; the 2026-12-09 run kept supported, while an empty or unavailable bundle yields evidence_only or insufficient_evidence."
     },
     {
       "label": "evidence_only",
@@ -920,7 +917,7 @@
     "The live graph has 383 Document nodes, 343 PUBLISHED_BY edges and 3,344 published MENTIONS edges from the approved evidence subset.",
     "Synthetic fixtures are executable in focused offline module/API tests, but not through the full scenario service or live graph.",
     "supported_truncated, ambiguous_entity, and multi_membership are implemented at the adapter-result surface; the deterministic conclusion engine does not assign V-02, V-04, or V-06. ambiguous_dossier, no_meaningful_path and unverified_evidence have no emitter and are not eligible for benchmark scoring.",
-    "invalid_citation is a fallback reason, not a final verdict; the deterministic fallback preserves the verified bundle verdict when the bundle itself is valid. The 2026-12-07 run kept supported after rejecting the out-of-bundle citation.",
+    "invalid_citation is a fallback reason, not a final verdict; the deterministic fallback preserves the verified bundle verdict when the bundle itself is valid. The 2026-12-09 run kept supported after rejecting the out-of-bundle citation.",
     "Direction and depth decisions are recorded in decision_record; full scenario-service execution remains pending.",
     "The benchmark scoring contract is enabled as of 2026-12-07. RS-07's earlier owner-directed 1/1 mocked diagnostic is historical; the scenario is now scored from the live adapter result against the recorded artifact identity."
   ]

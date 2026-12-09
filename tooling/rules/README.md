@@ -24,7 +24,10 @@
   publication diagnostics are implemented in
   `packages/api/src/adapters/retrieval/graph-reasoning.ts` and
   `packages/api/src/workers/retrieval/probe-graph-reasoning.ts`. Named
-  query-pattern classification and citation validation remain open.
+  query-pattern classification (V-10) remains open; citation validation is
+  implemented in the reasoning output validator and, on the conversational
+  corpus path, in `packages/modules/src/retrieval/citation.ts` with the
+  harness `citation-guard` hook.
 
 ## 1. Status vocabulary
 
@@ -128,7 +131,7 @@ in advance.
 | Independent final audit (17 items, fresh execution)                               | VERIFIED    |
 | Root-gate repair (local environment, no tracked file)                             | VERIFIED    |
 | Graph adapter, runtime bundle, live probe and decision records                    | VERIFIED    |
-| Remaining reasoning engine (query patterns, citation validation, LLM explanation) | NOT STARTED |
+| Remaining verdict derivations (V-10 query-pattern classification, V-02/V-04/V-05) | NOT STARTED |
 
 ## 5. Completed work
 
@@ -294,8 +297,8 @@ in advance.
   `retrieval:graph:reasoning:benchmark` measured the four-hop query budget.
   `reasoning:scenarios:verify` passed against the applied artifact and the
   manifest pin on the environment that recorded the probe (CHK-124). The
-  artifact in this checkout is the older `6225e7…` build, which verifies the
-  same 48 facts but fails only the manifest-identity checks (CHK-129). Decision
+  artifact in this checkout is the 2026-12-09 rebuild `851718…`, which verifies
+  the same 48 facts but fails only the manifest-identity checks (CHK-138). Decision
   records are in
   [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the scenario manifest. `MENTIONS` is now populated from the approved evidence
   subset; no document-to-entity mention is inferred without a published text
@@ -337,26 +340,33 @@ in advance.
   `eval/reasoning-scenarios/results/score-2026-12-07.json`. The scored artifact
   is local `6225e7e1...` / `e706aedc...` (2,781 nodes / 14,438 edges), not the
   pinned `ea87ae00...` / `37020c85...`; the result is provisional and is not a
-  baseline. See CHK-133.
+  baseline. See CHK-133. This 2026-12-07 run is historical: RS-06 was fixed and
+  the scenarios were rebuilt and rescored on 2026-12-09 (12/12; see the next
+  entry).
 
-- **2026-12-09 — Authority alignment (PARTIAL).** `config.yaml` is the
+- **2026-12-09 — Authority alignment and H0 fixes (DONE).** `config.yaml` is the
   canonical source registry; `sources.csv` is its derived cache. Collection-lab
   gained `check-authority` and `sync-registry [--dry-run]` (wired into `init`
   and `verify`), and `authority.ts` now reserves level 2: official Algerian is
   1, foreign institutional is 3, Algerian professional is 4. Scenarios reference
   `authorityLevel` as `{"fromSource":"SANTE_MSP"}` (protocol v2) and the
-  verifier resolves it from the registry. The local artifact still records
-  `SANTE_MSP = 2`, so `reasoning:scenarios:verify` still fails the four
-  authority assertions plus the two pinned-artifact identity assertions until
-  the graph is rebuilt and re-pinned. See CHK-136 and CHK-137.
+  verifier resolves it from the registry. The registry and corpus were rebuilt:
+  the local artifact is `851718…` / `0f435d…` (3,164 nodes / 14,846 edges) and
+  records `SANTE_MSP = 1` and `PHARMNET_CATALOG = 4`. `reasoning:scenarios:verify`
+  now fails only the two pinned-artifact identity checks; all 48 facts verify
+  (CHK-138). RS-06 was fixed so the structural `unknown-edge-type` rejection
+  emits `disallowed_relationship` / `edge_type_not_allowed`, and the rescore
+  passes 12/12 scenarios and 13/13 labels against the local artifact
+  (`results/score-2026-12-09.json`). That score remains provisional because the
+  pinned `ea87ae…` artifact is absent (CHK-139). See CHK-136 and CHK-137.
 
 ## 6. Pending work (NOT STARTED)
 
 Each item begins only on project-owner approval:
 
-- Remaining decisions: structured-output schema (Q10, Person 3 with Person 4),
-  graph-read failure behaviour (U-03), search budget numbers (U-06), and the
-  Q3/Q5/Q8 sign-offs with Person 3. Q7, Q4, Q9, Q11 and U-09 have
+- Remaining decisions: structured-output schema ownership/sign-off (Q10,
+  Person 3 with Person 4), graph-read failure behaviour (U-03), search budget
+  numbers (U-06), and the Q3/Q5/Q8 sign-offs with Person 3. Q7, Q4, Q9, Q11 and U-09 have
   graph-adapter decision records, and Person 1 countersigned Q4 and the earlier
   U-09 behavior and decided U-04 on 2026-12-04, then countersigned the
   2026-12-05 U-09 change (attachment lifecycle plus publication stage) the
@@ -369,20 +379,22 @@ Each item begins only on project-owner approval:
   (`localStart`/`localEnd`, `documentStart`/`documentEnd`, `quoteSha256`) from
   the live graph; the published reader still returns only `evidenceId`,
   `artifactId`, `quote` and `entityId`.
-- Person 3’s structured-output/citation contract, the LLM explanation of an
-  assigned verdict, and the final two-reviewer scenario evaluation.
+- Person 3’s structured-output/citation contract sign-off and the final
+  two-reviewer scenario evaluation. The LLM explanation of an assigned
+  verdict is implemented in `packages/api/src/reasoning/service.ts` and
+  validated by `packages/modules/src/retrieval/reasoning/output.ts`.
 - The offline `registry-graph.json` artifact and the graph builder's CSV inputs
-  are not committed. This checkout has the local `6225e7...` artifact
-  (2,781 nodes / 14,438 edges), which passes all 48 facts but does not match the
-  manifest's pinned `ea87ae00...` / `37020c85...` identity (3,156 nodes /
-  12,676 edges). `reasoning:scenarios:verify` therefore fails only the two
-  manifest-identity assertions until the scenario owner re-pins or restores the
-  pinned artifact; `retrieval:graph:build` and `retrieval:graph:apply` also
-  depend on the uncommitted inputs. The 2026-12-05 `f3cb1dd6...` rebuild failed
-  four `authorityLevel` checks (2 vs 1), but that is a historical measurement
-  from different builder inputs, not the current local artifact. This is a
+  are not committed. This checkout has the local `851718…` artifact
+  (3,164 nodes / 14,846 edges), rebuilt on 2026-12-09 with the corrected source
+  authority. It passes all 48 facts but does not match the manifest's pinned
+  `ea87ae00...` / `37020c85...` identity (3,156 nodes / 12,676 edges).
+  `reasoning:scenarios:verify` therefore fails only the two manifest-identity
+  assertions until the scenario owner re-pins or restores the pinned artifact;
+  `retrieval:graph:build` and `retrieval:graph:apply` also depend on the
+  uncommitted inputs. The 2026-12-05 `f3cb1dd6...` and older `6225e7...`
+  measurements are historical; they are not the current artifact. This is a
   data/review limit, not a defect in the rules work (CHK-118, CHK-121, CHK-122,
-  CHK-123, CHK-129).
+  CHK-123, CHK-129, CHK-138).
 - `MENTIONS` population is derived from approved published text spans; no
   mention is inferred from co-membership or added without evidence.
 
@@ -391,7 +403,7 @@ Each item begins only on project-owner approval:
 | Work                               | Blocked by                                                                                                                                                     | Evidence                                                                |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Peer review of RS-09 and RS-10     | manual scenario review; the labels are approved only under Person 4's 2026-12-04 owner override, and the rule-engine owner countersigned Q4/U-09 on 2026-12-04 | `REASONING-RULES.md` §5.1/§6; `manifest.json` `owner_approval_override` |
-| Pinned-artifact scoring baseline   | the pinned `ea87ae...` artifact is absent; the 2026-12-07 score uses local `6225e7...`; Q3/Q5/Q8/Q10 remain unsigned                                           | `manifest.json` (`scoring_run`, `partial_review`)                       |
+| Pinned-artifact scoring baseline   | the pinned `ea87ae...` artifact is absent; the 2026-12-09 score uses local `851718...` and is provisional; Q3/Q5/Q8/Q10 remain unsigned                        | `manifest.json` (`scoring_run`, `partial_review`)                       |
 | Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6           |
 | Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`           |
 | Document `MENTIONS` evidence       | 3,344 published MENTIONS edges are live, derived only from approved text-span evidence and its document link                                                   | `retrieval:graph:publish`; live graph counts                            |
@@ -781,13 +793,13 @@ and build jobs pass. The package-access cause is recorded in §10.
   referenced at `docs/reasoning-evaluation.md:660`, but no brief document
   is committed.
 - The scoped path, publication/provenance, evidence-audit validators, the
-  deterministic conclusion engine and the runtime evidence bundle are
-  implemented. Query-pattern classification, citation validation of
-  LLM-emitted ids and the LLM explanation step are not. Every verdict label
+  deterministic conclusion engine, the runtime evidence bundle, citation
+  validation and the LLM explanation step are implemented. Query-pattern
+  classification (V-10) remains unimplemented. Every verdict label
   in `docs/reasoning-evaluation.md` §3 is approved for scenario use only
   under the 2026-12-04 owner override; the engine quotes them as adopted, it
-  does not promote the scenarios. Scoring is enabled, and the 2026-12-07 run
-  is a provisional local-artifact score, not a baseline.
+  does not promote the scenarios. Scoring is enabled, and the 2026-12-09 run
+  is a 12/12 provisional local-artifact score, not a baseline.
 - The pure modules are wired through
   `packages/api/src/adapters/retrieval/graph-reasoning.ts` and exercised
   against a live `kg-v1` Neo4j graph. The bundle reader supplies real build
@@ -798,9 +810,11 @@ and build jobs pass. The package-access cause is recorded in §10.
   every text claim can be verified end to end.
 - The conclusion engine assigns only V-01, V-03, V-07, V-08, V-09 and
   V-11. V-02 needs the truncation contract (U-01), V-04/V-05 the
-  ambiguity behaviour (U-02), V-06 the R-14 semantics, V-10 the
-  query-pattern classification layer, and V-12 citation validation
-  (R-09/R-10). Abstention carries `verdict: null` because no abstention
+  ambiguity behaviour (U-02), V-06 the R-14 semantics, and V-10 the
+  query-pattern classification layer. V-12 is a fallback reason rather than
+  a conclusion verdict: the runtime output validator and the conversational
+  citation guard reject out-of-bundle ids (R-09/R-10) without assigning V-12.
+  Abstention carries `verdict: null` because no abstention
   label was adopted (U-04); it is required behaviour, not a new label.
 - The conclusion precedence (path failure, then absence, then conflict,
   then the claim-basis rules, then supported) is an engine ordering over
@@ -879,12 +893,11 @@ and build jobs pass. The package-access cause is recorded in §10.
   a data-status marker, even though the labels are `approved_with_owner_override`
   under the recorded 2026-12-04 project-owner override.
   `reasoning:scenarios:verify` fails in this checkout only on the two
-  manifest-identity checks: the local `6225e7…` artifact verifies all 48 facts
+  manifest-identity checks: the local `851718…` artifact verifies all 48 facts
   with 0 fact-level failures, but it is not the pinned `ea87ae…` build. The
-  2026-12-05 `f3cb1dd6…` rebuild separately failed four `SANTE_MSP`
-  `authorityLevel` checks (2 vs 1, section 6); that historical result is not
-  the current artifact. Scoring is enabled and the 2026-12-07 run scores 11/12
-  scenarios and 12/13 labels against the local artifact; the score is
+  older `f3cb1dd6…` and `6225e7…` measurements are historical and are not the
+  current artifact. Scoring is enabled and the 2026-12-09 rescore passes 12/12
+  scenarios and 13/13 labels against the local artifact; the score is
   provisional, and the manual review protocol is still unsigned
   (`manifest.json`).
 - The 2026-12-04 architecture analysis was a static source read. The same-day

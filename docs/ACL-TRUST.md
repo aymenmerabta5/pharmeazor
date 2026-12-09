@@ -25,7 +25,9 @@ ranking; treating a restricted source as public is forbidden.
 
 1. **Application principal** — the authenticated actor resolved by the server.
 2. **Source registry** — the `sourceId` and `authorityLevel` recorded by
-   `tooling/collection-lab/data/metadata/sources.csv`.
+   the collection lab's canonical
+   `tooling/collection-lab/config.yaml` and its derived
+   `data/metadata/sources.csv` cache.
 3. **Register projection** — the deterministic graph build identity
    (`buildId`, artifact SHA-256) from the registry-graph manifest.
 4. **Extracted candidates** — an approval-gated population artifact, followed

@@ -255,8 +255,10 @@ deterministic evidence, not a verdict: the model still reads both passages and
 applies the precedence rule.
 
 The per-source assignment is owned by
-`tooling/collection-lab/data/metadata/sources.csv`. Changing a level updates the
-manifest and the next ingest; it does not require re-embedding.
+`tooling/collection-lab/config.yaml`; the derived
+`data/metadata/sources.csv` cache is what ingest reads. Changing a level in
+`config.yaml`, re-syncing the cache and rebuilding the manifest updates the
+next ingest; it does not require re-embedding.
 
 ## Security
 
@@ -284,6 +286,16 @@ surface. Controls, in the order they must be implemented:
    writes, sends, or spends needs a human approval gate.
 7. **Audit trail.** Log every retrieved chunk, its score, its provenance, and
    whether the quoted line came from the original text or the contextual note.
+
+On the conversational corpus path, item 5 is implemented by the pure membership
+check in `packages/modules/src/retrieval/citation.ts` and the
+`apps/harness/agent/hooks/citation-guard.ts` hook. The hook records the chunk
+ids `search_medical_corpus` returned in the turn (including an empty result),
+then validates the finished answer. An out-of-set citation gets one corrective
+continuation; a corrective turn that still fails is logged and left visible
+rather than continued again. The reasoning tool validates its own citations
+against the evidence bundle in `packages/modules/src/retrieval/reasoning/output.ts`
+before returning.
 
 OWASP's RAG Security Cheat Sheet and the ClinicalShield work on indirect
 prompt injection in clinical decision support are the relevant references.

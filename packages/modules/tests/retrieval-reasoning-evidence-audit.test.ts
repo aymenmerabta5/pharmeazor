@@ -116,7 +116,7 @@ function claimFixture(overrides: Partial<EvidenceClaimInput> = {}): EvidenceClai
     source: {
       sourceId: "SANTE_MSP",
       sourceName: "SANTE_MSP",
-      authorityLevel: 2,
+      authorityLevel: 1,
       rowId: PRODUCT_KEY,
       observedAt: "2026-12-03T00:00:00.000Z",
     },
@@ -128,8 +128,8 @@ function claimFixture(overrides: Partial<EvidenceClaimInput> = {}): EvidenceClai
     evidence: [
       {
         evidenceId: "ev:rs-05-sanmsp",
-        source: { sourceId: "SANTE_MSP", authorityLevel: 2, rowId: PRODUCT_KEY },
-        evidence: registryEvidence("SANTE_MSP", 2),
+        source: { sourceId: "SANTE_MSP", authorityLevel: 1, rowId: PRODUCT_KEY },
+        evidence: registryEvidence("SANTE_MSP", 1),
       },
     ],
     ...overrides,
@@ -179,7 +179,7 @@ function textSpanEvidence(
     readonly attachment?: ReasoningTextSpanEvidence["attachment"] | null;
   } = {},
 ): ReasoningTextSpanEvidence {
-  const { product } = registryGraph("SANTE_MSP", 2);
+  const { product } = registryGraph("SANTE_MSP", 1);
   const attachment =
     overrides.attachment === undefined
       ? { id: product.id, properties: product.properties }
@@ -202,7 +202,7 @@ function textSpanEvidence(
 }
 
 function publishedGraph(): GraphBatch {
-  const { medicine, product, source, hasProduct, registeredIn } = registryGraph("SANTE_MSP", 2);
+  const { medicine, product, source, hasProduct, registeredIn } = registryGraph("SANTE_MSP", 1);
   return { nodes: [medicine, product, source], edges: [hasProduct, registeredIn] };
 }
 
@@ -311,7 +311,7 @@ describe("auditReasoningEvidenceClaims — missing evidence (R-11)", () => {
 
   it("reports V-08 with RC-03 and only the filtered count when every candidate fails the gate", () => {
     const graph = publishedGraph();
-    const { product } = registryGraph("SANTE_MSP", 2);
+    const { product } = registryGraph("SANTE_MSP", 1);
     const therapeuticClass = node("TherapeuticClass", "class:N02BE01", { code: "N02BE01" });
     const unpublished = edge("CLASSIFIED_AS", product, therapeuticClass, {
       publicationState: "unpublished",
@@ -343,7 +343,7 @@ describe("auditReasoningEvidenceClaims — missing evidence (R-11)", () => {
 
   it("distinguishes an unverifiable lifecycle from an excluded one", () => {
     const graph = publishedGraph();
-    const { product } = registryGraph("SANTE_MSP", 2);
+    const { product } = registryGraph("SANTE_MSP", 1);
     const therapeuticClass = node("TherapeuticClass", "class:N02BE01", { code: "N02BE01" });
     const noLifecycle: GraphEdge = {
       type: "CLASSIFIED_AS",
@@ -377,7 +377,7 @@ describe("auditReasoningEvidenceClaims — missing evidence (R-11)", () => {
 
   it("reports mixed excluded and unverifiable candidates without assigning a verdict", () => {
     const graph = publishedGraph();
-    const { product } = registryGraph("SANTE_MSP", 2);
+    const { product } = registryGraph("SANTE_MSP", 1);
     const therapeuticClass = node("TherapeuticClass", "class:N02BE01", { code: "N02BE01" });
     const unpublished = edge("CLASSIFIED_AS", product, therapeuticClass, {
       publicationState: "unpublished",
@@ -487,12 +487,12 @@ describe("auditReasoningEvidenceClaims — incomplete evidence (R-08)", () => {
   });
 
   it("reports registry evidence without its build identity as incomplete", () => {
-    const evidence = registryEvidence("SANTE_MSP", 2);
+    const evidence = registryEvidence("SANTE_MSP", 1);
     const claim = claimFixture({
       evidence: [
         {
           evidenceId: "ev:no-build",
-          source: { sourceId: "SANTE_MSP", authorityLevel: 2, rowId: PRODUCT_KEY },
+          source: { sourceId: "SANTE_MSP", authorityLevel: 1, rowId: PRODUCT_KEY },
           evidence: { ...evidence, build: {} },
         },
       ],
@@ -514,7 +514,7 @@ describe("auditReasoningEvidenceClaims — incomplete evidence (R-08)", () => {
       evidence: [
         {
           evidenceId: "ev:span-incomplete",
-          source: { sourceId: "SANTE_MSP", authorityLevel: 2, rowId: PRODUCT_KEY },
+          source: { sourceId: "SANTE_MSP", authorityLevel: 1, rowId: PRODUCT_KEY },
           evidence: textSpanEvidence({
             fields: { quoteSha256: undefined, localStart: undefined, localEnd: undefined },
           }),
@@ -530,9 +530,9 @@ describe("auditReasoningEvidenceClaims — incomplete evidence (R-08)", () => {
   });
 
   it("reports an evidence item without an id as incomplete traceability", () => {
-    const evidence = registryEvidence("SANTE_MSP", 2);
+    const evidence = registryEvidence("SANTE_MSP", 1);
     const item: EvidenceItemInput = {
-      source: { sourceId: "SANTE_MSP", authorityLevel: 2, rowId: PRODUCT_KEY },
+      source: { sourceId: "SANTE_MSP", authorityLevel: 1, rowId: PRODUCT_KEY },
       evidence,
     };
     const claim = claimFixture({ evidence: [item] });
@@ -617,7 +617,7 @@ describe("auditReasoningEvidenceClaims — conflicting evidence (R-12)", () => {
 
     const sanmsp = conflict?.claims.find((entry) => entry.claimId === "claim:rs-05-sanmsp");
     const pharmnet = conflict?.claims.find((entry) => entry.claimId === "claim:rs-05-pharmnet");
-    expect(sanmsp?.source?.authorityLevel).toBe(2);
+    expect(sanmsp?.source?.authorityLevel).toBe(1);
     expect(sanmsp?.source?.rowId).toBe(PRODUCT_KEY);
     expect(sanmsp?.source?.observedAt).toBe("2026-12-03T00:00:00.000Z");
     expect(sanmsp?.observationState).toBe("promoted");
@@ -768,7 +768,7 @@ describe("auditReasoningEvidenceClaims — evidence that cannot be verified", ()
       evidence: [
         {
           evidenceId: "ev:span-mismatch",
-          source: { sourceId: "SANTE_MSP", authorityLevel: 2, rowId: PRODUCT_KEY },
+          source: { sourceId: "SANTE_MSP", authorityLevel: 1, rowId: PRODUCT_KEY },
           evidence: textSpanEvidence({ fields: { quoteSha256: sha256("paracetamol") } }),
         },
       ],
@@ -846,7 +846,7 @@ describe("auditReasoningEvidenceClaims — evidence that cannot be verified", ()
         {
           evidenceId: "ev:source-conflict",
           source: { sourceId: "PHARMNET_CATALOG", authorityLevel: 4, rowId: "row:x" },
-          evidence: registryEvidence("SANTE_MSP", 2),
+          evidence: registryEvidence("SANTE_MSP", 1),
         },
       ],
     });

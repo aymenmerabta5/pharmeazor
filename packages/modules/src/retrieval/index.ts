@@ -200,6 +200,13 @@ export {
   type GraphPopulationRelationshipType,
   type GraphRelationshipPlan,
 } from "./kg/population/index";
+export {
+  extractCitations,
+  looksLikeRetrievalChunkId,
+  validateCitations,
+  type CitationValidation,
+  type ParsedCitation,
+} from "./citation";
 export { assertNormalized, parseNpy, type NpyDtype, type NpyMatrix } from "./npy";
 export * from "./kg/graph/index";
 export * from "./kg/evaluation/index";

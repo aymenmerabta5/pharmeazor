@@ -8,8 +8,9 @@
  * would force a full re-embed whenever the policy changes.
  *
  * Lower wins. The per-source assignment lives in the collection lab's
- * `data/metadata/sources.csv`; this module owns only what each level means and
- * how conflicting passages are resolved.
+ * `config.yaml` (canonical); `data/metadata/sources.csv` is its derived cache.
+ * This module owns only what each level means and how conflicting passages are
+ * resolved.
  *
  * The claim-scope vocabulary (`ClaimScope`, `claimScopeForSource`,
  * `NON_CLAIM_SECTIONS`) is defined once in `@repo/contracts`
