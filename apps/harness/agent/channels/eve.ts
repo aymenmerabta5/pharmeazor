@@ -1,6 +1,33 @@
 import { eveChannel } from "eve/channels/eve";
 import { verifyHttpBasic, withAuthChallenges, type AuthFn } from "eve/channels/auth";
 
+/**
+ * Inbound eve HTTP channel.
+ *
+ * The browser never talks to this service directly: the Next application
+ * proxies `/eve/v1/*` over the private loopback with the shared proxy
+ * credential. HTTP Basic therefore authenticates the proxy, not an end user;
+ * the forwarded end-user identity arrives only through `trustedForwarders`.
+ *
+ * The proxy password is the configured `EVE_INTERNAL_AUTH_SECRET` itself,
+ * because `packages/api/src/harness/upstream.ts` sends that value. The signed
+ * internal envelope does not use it directly: both signer and verifier derive a
+ * separate HMAC key with a fixed purpose label (see
+ * `agent/lib/internal-auth.ts`), so the Basic header value is not the envelope
+ * key. A leaked Basic header still exposes the raw secret, and rotating
+ * `EVE_INTERNAL_AUTH_SECRET` is the remedy; a fully separate Basic credential
+ * would require changing the application-side sender too.
+ *
+ * IP allowlisting: `eve/channels/auth` exports `createIpAllowList` and
+ * `isIpAllowed`, but eve exposes the trusted peer address (`requestIp`) only to
+ * custom `defineChannel` route handlers. An `eveChannel` `AuthFn` receives a
+ * bare `Request`, and reading `x-forwarded-for` there would trust a spoofable
+ * header, so this channel does not pretend to enforce an IP policy. The
+ * deployment must bind the harness to loopback or a private network and keep
+ * the proxy credential secret. If a custom route is ever added, enforce
+ * `isIpAllowed(args.requestIp, createIpAllowList([...]))` there.
+ */
+
 const PROXY_USERNAME = "ghostinit-web-proxy";
 
 function configuredSecret(): string | null {

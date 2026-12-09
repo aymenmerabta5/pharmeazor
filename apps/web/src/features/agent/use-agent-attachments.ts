@@ -83,6 +83,23 @@ const MEDIA_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
   webp: "image/webp",
 };
 
+/**
+ * TODO(server-side attachment validation): `File.type` and the extension are
+ * client-controlled, so everything below is a UX check only. apps/web has no
+ * upload/staging boundary of its own: `takeParts` sends the inline `file` parts
+ * to Eve through the `/api/agent/*` facade, and Eve stages them in the sandbox.
+ * The harness must therefore validate, before staging, that the decoded bytes
+ * match the declared media type using magic bytes:
+ * - application/pdf: `%PDF-`
+ * - image/png: 89 50 4E 47 0D 0A 1A 0A; image/jpeg: FF D8 FF; image/gif: `GIF87a`/`GIF89a`;
+ *   image/webp: `RIFF....WEBP`
+ * - application/msword and application/vnd.ms-excel: OLE header D0 CF 11 E0 A1 B1 1A E1
+ * - the two OOXML types: `PK\x03\x04` with `[Content_Types].xml` in the archive
+ * - text/plain, text/csv, text/markdown: valid UTF-8 without NUL bytes
+ * It must also enforce the same per-file, per-message and count limits on the
+ * server, and reject a mismatch with a 4xx before the bytes reach the sandbox.
+ */
+
 let sequence = 0;
 
 function nextId(): string {

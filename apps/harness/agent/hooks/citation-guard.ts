@@ -8,7 +8,12 @@ import {
   stripCitationReferences,
   unsupportedNumericClaims,
   validateCitations,
+  type ReasoningWireResponse,
 } from "@repo/contracts";
+import type { DoseResult } from "@repo/modules/clinical";
+
+import calculateDose from "../tools/calculate_dose.ts";
+import reasonWithVerifiedEvidence from "../tools/reason_with_verified_evidence.ts";
 import searchMedicalCorpus from "../tools/search_medical_corpus.ts";
 
 /**
@@ -81,6 +86,56 @@ function questionNumbers(view: SessionView, turnId: string): string[] {
   return [...numericClaimSet(texts)];
 }
 
+/**
+ * The numbers a successful dose calculation produced.
+ *
+ * `calculate_dose` is the only place the agent is allowed to multiply, so its
+ * exact result is evidence in the same sense a retrieved passage is. Treating
+ * it as prose would reject the computed total precisely when the tool did its
+ * job: the passage states `15 mg/kg`, the tool states `300 mg`, and the answer
+ * must be allowed to quote both.
+ */
+function doseNumbers(result: DoseResult): string[] {
+  if (!result.ok) return [...numericClaimSet([result.message])];
+  const quantities = [
+    result.perDose,
+    result.uncappedPerDose,
+    result.maxDose,
+    result.perDay,
+    result.volumePerDose,
+    result.verification?.stated,
+    result.verification?.computed,
+    result.verification?.difference,
+  ]
+    .filter(
+      (quantity): quantity is { readonly value: string; readonly unit: string } =>
+        quantity !== null && quantity !== undefined,
+    )
+    .flatMap((quantity) => [quantity.value, `${quantity.value} ${quantity.unit}`]);
+  return [...numericClaimSet([result.weightKg, result.dosePerKg, ...quantities, ...result.steps])];
+}
+
+/**
+ * The numbers a validated graph answer is allowed to state.
+ *
+ * The reasoning service has already checked every numeric claim in `answer`
+ * against its evidence bundle before returning `validated: true`. Re-checking
+ * that answer against corpus passages would flag a graph id such as `C09CA01`
+ * or a register date that the corpus never carried, so the validated numbers
+ * join the allowed set as a whole.
+ */
+function reasoningNumbers(result: ReasoningWireResponse): string[] {
+  return [
+    ...numericClaimSet([
+      result.answer,
+      result.explanation,
+      ...result.citations.map((citation) => citation.label),
+      ...result.sourceUrls,
+      ...result.limitations,
+    ]),
+  ];
+}
+
 function listed(values: readonly string[], format: (value: string) => string): string {
   const shown = values.slice(0, MAX_REPORTED).map(format).join(", ");
   const omitted = values.length - MAX_REPORTED;
@@ -106,38 +161,60 @@ export default defineHook({
     },
 
     "call.settled"(event, ctx) {
-      const result = toolResultFrom(call(ctx.view, event.data.callId), searchMedicalCorpus);
-      if (!result) return;
-      const chunkIds = result.output.chunks.map((chunk) => chunk.chunkId);
-      // The stamp belongs to the passage: the model is required to copy it
-      // verbatim, so its dates must count as grounded evidence too.
-      const numbers = numericClaimSet(
-        result.output.chunks.flatMap((chunk) => [
-          chunk.content,
-          chunk.citationStamp,
-          chunk.title,
-          chunk.sectionHeading,
-          chunk.sourceName,
-          chunk.publicationDate,
-          chunk.collectedAt,
-          chunk.extractedAt,
-        ]),
-      );
-      guard.update((current) => ({
-        ...current,
-        // Record the search itself: an empty result means any corpus-shaped
-        // citation in the answer is invented, not merely unverifiable.
-        sawCorpusSearch: true,
-        retrievedChunkIds: [...new Set([...current.retrievedChunkIds, ...chunkIds])],
-        retrievedNumbers: [...new Set([...current.retrievedNumbers, ...numbers])],
-      }));
+      const settled = call(ctx.view, event.data.callId);
+      const result = toolResultFrom(settled, searchMedicalCorpus);
+      if (result) {
+        const chunkIds = result.output.chunks.map((chunk) => chunk.chunkId);
+        // The stamp belongs to the passage: the model is required to copy it
+        // verbatim, so its dates must count as grounded evidence too.
+        const numbers = numericClaimSet(
+          result.output.chunks.flatMap((chunk) => [
+            chunk.content,
+            chunk.citationStamp,
+            chunk.title,
+            chunk.sectionHeading,
+            chunk.sourceName,
+            chunk.publicationDate,
+            chunk.collectedAt,
+            chunk.extractedAt,
+          ]),
+        );
+        guard.update((current) => ({
+          ...current,
+          // Record the search itself: an empty result means any corpus-shaped
+          // citation in the answer is invented, not merely unverifiable.
+          sawCorpusSearch: true,
+          retrievedChunkIds: [...new Set([...current.retrievedChunkIds, ...chunkIds])],
+          retrievedNumbers: [...new Set([...current.retrievedNumbers, ...numbers])],
+        }));
+      }
+
+      // A deterministic tool result is evidence too. The dose tool owns the
+      // arithmetic the model is forbidden to do itself, and the reasoning tool
+      // returns an answer already validated against the graph bundle.
+      const dose = toolResultFrom(settled, calculateDose);
+      if (dose) {
+        guard.update((current) => ({
+          ...current,
+          retrievedNumbers: [
+            ...new Set([...current.retrievedNumbers, ...doseNumbers(dose.output)]),
+          ],
+        }));
+      }
+      const reasoning = toolResultFrom(settled, reasonWithVerifiedEvidence);
+      if (reasoning) {
+        guard.update((current) => ({
+          ...current,
+          retrievedNumbers: [
+            ...new Set([...current.retrievedNumbers, ...reasoningNumbers(reasoning.output)]),
+          ],
+        }));
+      }
     },
 
     "turn.settled"(event, ctx) {
       if (event.data.outcome !== "completed") return;
       const current = guard.get();
-      // Without a corpus search there is no candidate set to validate against.
-      if (!current.sawCorpusSearch) return;
 
       const answer =
         (event.data.reply ?? []).join("\n") ||
@@ -147,21 +224,32 @@ export default defineHook({
           .join("\n");
       if (answer.trim().length === 0) return;
 
+      // Validate even when no corpus search happened: a corpus-shaped citation
+      // in an answer that never retrieved anything is invented by definition.
+      // The numeric rule needs retrieved evidence to compare against, so it
+      // stays scoped to turns that actually searched.
       const citation = validateCitations(answer, current.retrievedChunkIds);
       const allowed = new Set([
         ...current.retrievedNumbers,
         ...questionNumbers(ctx.view, event.data.turnId),
       ]);
-      const unsupportedNumbers = unsupportedNumericClaims(stripCitationReferences(answer), allowed);
+      const unsupportedNumbers = current.sawCorpusSearch
+        ? unsupportedNumericClaims(stripCitationReferences(answer), allowed)
+        : [];
       if (citation.valid && unsupportedNumbers.length === 0) return;
 
       const findings: string[] = [];
       if (!citation.valid) {
         findings.push(
-          `passage ids that search_medical_corpus did not return: ${listed(
-            citation.unknown,
-            (chunkId) => `[${chunkId}]`,
-          )}`,
+          current.sawCorpusSearch
+            ? `passage ids that search_medical_corpus did not return: ${listed(
+                citation.unknown,
+                (chunkId) => `[${chunkId}]`,
+              )}`
+            : `passage ids cited without any search_medical_corpus result in this conversation: ${listed(
+                citation.unknown,
+                (chunkId) => `[${chunkId}]`,
+              )}`,
         );
       }
       if (unsupportedNumbers.length > 0) {
@@ -184,12 +272,17 @@ export default defineHook({
       }
 
       const continued = ctx.continue(
-        `Your answer contains ${findings.join("; and ")}. ` +
-          "Rewrite the answer now. Cite only chunk ids the tool returned in this conversation, " +
-          "reproduce each citationStamp exactly, and state only numbers that appear in the " +
-          "retrieved passages, in that stamp, or in the user's question. Remove any claim those " +
-          "passages do not support. If the corpus does not answer the question, say so instead " +
-          "of inventing an id or a number.",
+        current.sawCorpusSearch
+          ? `Your answer contains ${findings.join("; and ")}. ` +
+              "Rewrite the answer now. Cite only chunk ids the tool returned in this conversation, " +
+              "reproduce each citationStamp exactly, and state only numbers that appear in the " +
+              "retrieved passages, in that stamp, or in the user's question. Remove any claim those " +
+              "passages do not support. If the corpus does not answer the question, say so instead " +
+              "of inventing an id or a number."
+          : `Your answer cites ${findings.join("; and ")}. ` +
+              "No passage was retrieved in this conversation, so those ids cannot exist. " +
+              "Call search_medical_corpus first and cite only the chunk ids it returns, or remove " +
+              "the citations and answer without them. Never invent an id.",
       );
       if (continued.queued) {
         guard.update((current) => ({ ...current, continuationQueued: true }));

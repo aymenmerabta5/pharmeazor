@@ -163,18 +163,18 @@ lifecycle gate on every node, counts products without a substance edge, and
 counts nodes that carry dossier ids. A mismatch exits non-zero. Nothing is
 repaired.
 
-The 2026-12-05 nomenclature-only build, with the clean document metadata
-imported by `retrieval:import:documents` and the precomputed corpus artifact,
-produces 40 `MedicineGroup`, 2,095 `MedicinalProduct`, 208 `Substance`, 341
-`Organization`, 30 `TherapeuticClass`, 51 `DoseForm`, 383 `Document` and 8
-`Source` nodes, plus 2,360 `HAS_PRODUCT`, 2,698 `CONTAINS_SUBSTANCE`, 2,095
-`HAS_DOSE_FORM`, 990 `CLASSIFIED_AS`, 2,095 `AUTHORIZATION_HOLDER`, 2,095
-`REGISTERED_IN` and 343 `PUBLISHED_BY` edges. `HAS_ROUTE` is zero in the
-registry projection; the approved evidence publication adds 3,344 published
-`MENTIONS` edges. These numbers are reported by the build and worker, not
-hardcoded in code - read `manifest.json` rather than trusting this paragraph.
-`retrieval:import:documents` writes document metadata only; it does not chunk or
-embed, and it does not fabricate `MENTIONS`.
+The current pinned 2026-12-09 artifact produces 40 `MedicineGroup`, 2,101
+`MedicinalProduct`, 210 `Substance`, 341 `Organization`, 30 `TherapeuticClass`,
+51 `DoseForm`, 406 `Document` and 8 `Source` nodes, plus 2,367 `HAS_PRODUCT`,
+2,706 `CONTAINS_SUBSTANCE`, 2,101 `HAS_DOSE_FORM`, 992 `CLASSIFIED_AS`, 2,101
+`AUTHORIZATION_HOLDER`, 4,196 `REGISTERED_IN` and 406 `PUBLISHED_BY` edges.
+`HAS_ROUTE` and `MENTIONS` are zero in the registry projection. The 2026-12-05
+approved evidence publication added 3,344 published `MENTIONS` edges on the
+earlier build; it is historical, and the current projection carries none until
+a candidate is approved for import. These numbers are reported by the build and
+worker, not hardcoded in code - read `manifest.json` rather than trusting this
+paragraph. `retrieval:import:documents` writes document metadata only; it does
+not chunk or embed, and it does not fabricate `MENTIONS`.
 
 ## Retrieval integration
 
@@ -272,15 +272,20 @@ writes `published/approved/promoted` on the run's entities, structural
 relationships, evidence nodes and attachment edges. It refuses a missing,
 changed or incomplete approval.
 
-The first reviewed subset is recorded in
+The reviewed subset is recorded in
 `tooling/rules/approvals/graph-population/approval.json`. It approves the
 registry-adjacent groups `product`, `organization`, `dose_form`, `route` and
-`therapeutic_class`, with five product metadata relationship kinds. It does
-not approve clinical, excipient or food/beverage groups. The 2026-12-05
-publication promoted the approved run: 1,746 entity nodes,
+`therapeutic_class`, with five product metadata relationship kinds. It does not
+approve clinical, excipient or food/beverage groups.
+
+The 2026-12-05 publication promoted that approved run: 1,746 entity nodes,
 5,294 relationships, 23,444 `Evidence` nodes, 38,032 `HAS_EVIDENCE` edges and
-3,344 `MENTIONS` edges now carry the published lifecycle. The `MENTIONS` edges
-are derived only from published text-span evidence and its document link.
+3,344 `MENTIONS` edges carried the published lifecycle. That publication ran on
+the earlier build. The current pinned registry projection carries no `Evidence`,
+`HAS_EVIDENCE` or `MENTIONS` records because no extracted candidate has been
+approved for import against it; the absence is not a negative fact. The
+`MENTIONS` edges above were derived only from published text-span evidence and
+its document link.
 
 Registry facts are not inferences and do not take that gate. Extracted mentions
 are inferences and do.

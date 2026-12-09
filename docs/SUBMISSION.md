@@ -1,0 +1,224 @@
+# Submission
+
+Pharmeazor is a French-language medicine assistant for pharmacy staff. It
+answers questions about 40 core medicines across three therapeutic classes with
+cited passages, an imposed four-part answer format, and a fail-closed numeric
+check. The corpus is the Algerian public register, ANPP product documents, and
+institutional interaction references. The domain rule is fixed: the system does
+not prescribe, does not diagnose, and never displays information without a
+source.
+
+This file maps the course requirements to the artifacts in the repository and
+states what is measured, what is partial, and what is not delivered. The honest
+limits are part of the submission.
+
+## Start here
+
+| Need                   | Command or path                                                                                                            |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Install                | `bun run install:verified`                                                                                                 |
+| Development stack      | `bun run dev`                                                                                                              |
+| Production-style start | `bun run start:production`                                                                                                 |
+| Repository gates       | `bun run typecheck`, `bun run lint:all`, `bun run format:check`, `bun run test`, `bun run build`, `ghostinit check --json` |
+| Retrieval benchmark    | `docs/benchmark.md`                                                                                                        |
+| Reasoning scenarios    | `docs/reasoning-evaluation.md` §2                                                                                          |
+| Multi-hop chains       | `docs/reasoning-evaluation.md` §12                                                                                         |
+| Name resolution        | `docs/name-resolution-evaluation.md`                                                                                       |
+| Agent evals            | `docs/AGENT-EVALS.md`                                                                                                      |
+| Gate replay            | `FINAL-VERIFICATION.md`                                                                                                    |
+| Engineering log        | `JOURNAL.md`                                                                                                               |
+| Demo and defence       | `docs/DEFENSE.md`                                                                                                          |
+
+## Requirement map
+
+### B1 — Collect several sources and keep provenance
+
+**Status: delivered; collection is replayable, the corpus is smaller than the
+full register.**
+
+- Collection lives in `tooling/collection-lab/`. It discovers, downloads, and
+  validates documents into `tooling/collection-lab/data/`, with a shared R2
+  transfer path. The application never imports it.
+- Per-document provenance is carried through cleaning, chunking, and retrieval:
+  source id, source URI, language, authority level, collection date, and content
+  hash.
+- `docs/sources.md` records the per-source collection table and the corpus
+  funnel. `docs/ACL-TRUST.md` records access and trust decisions. Robots and
+  terms-of-use decisions are recorded before collection.
+- The cleaning stage stops at clean Markdown plus an import manifest; it never
+  parses a document in the request path.
+- **Limit:** coverage is the corpus committed in this checkout, not every
+  registered product. The official nomenclature forbids automated access and is
+  handled manually.
+
+### B2 — Extract useful sections
+
+**Status: partial. Extraction is implemented; the 20-notice recall number is not
+measured.**
+
+- The sandbox extractor in `apps/harness/agent/tools/extract_document.ts` reads
+  PDF, Word, and spreadsheet documents outside the request path.
+- The cleaning pipeline preserves original sentences and section structure;
+  section taxonomy and chunk identity live in
+  `packages/modules/src/retrieval/`.
+- **Not delivered:** the manually verified 20-notice section-recall number. It
+  needs a pharmacist or a trained annotator to mark sections in real notices.
+  Inventing the labels would produce a number that means nothing.
+
+### B3 — Normalize medicine names
+
+**Status: delivered and measured.**
+
+- `packages/modules/src/retrieval/kg/name-resolution.ts` resolves a brand, DCI,
+  ATC code, registration number, spelling variant, or typo to a bounded
+  candidate list, and flags close names instead of guessing.
+- `findEquivalentProducts` groups products by base substance + dosage + form.
+- 51 queries and 12 equivalence closures are committed in
+  `tooling/rules/eval/names/`. An independent verifier re-derives every answer
+  from the register artifact.
+- Measured on 2026-12-09: verdict 100%, top-1 100%, exact set 100%, silent
+  resolutions 0, false resolutions 0, equivalence 12/12 at P/R/F1 = 1. The
+  exact-fold baseline scores 72.5% / 76.6% / 74.4%.
+- **Limit:** the fixture is `pending_human_spot_check`, and the production
+  reasoning adapter still uses its own exact-fold resolver. See
+  `docs/name-resolution-evaluation.md` for the full result and the third-slot
+  salt-ranking weakness.
+
+### B4 — Answer pharmacist questions with evidence
+
+**Status: delivered for retrieval and citation; the model run is blocked in this
+environment.**
+
+- Hybrid retrieval is implemented as specified: dense `pgvector` + BM25 + RRF +
+  cross-encoder reranking, with an optional published-graph arm. The pipeline
+  and its evidence are in `docs/RETRIEVAL.md` and `docs/benchmark.md`.
+- The 50-question benchmark compares five arms on the same questions. The
+  deployed `rag-rerank` arm answers 41/50 correctly and is 82% correct at answer
+  level; raw is 25/50. The full table, denominators, and reproduction steps are
+  in `docs/benchmark.md`.
+- Citation validation is code, not prompt text: a cited chunk must be in the
+  retrieved candidate set, and a number must appear verbatim in the cited
+  passage or the answer is blocked.
+- The imposed answer format — (a) short answer, (b) explanation, (c) sources
+  with authority and collection date, (d) confidence and limits — is enforced by
+  the harness output contract and checked by the trajectory evals.
+- **Blocked:** the live Groq run in this environment returns HTTP 403. The eval
+  suite, stubs, and assertions are ready; `docs/AGENT-EVALS.md` records the
+  pending `pass^3` run.
+
+### B5 — Reconcile sources
+
+**Status: not delivered.** No 10 real annotated disagreements are committed.
+The retrieval and citation layers can show two passages and their authority
+levels, but the disagreement annotation, the retained-source decision record,
+and the user-facing "disagreement detected" display are not built. This needs
+real document pairs and a pharmacist's judgement, not generated examples.
+
+### B6 — Interface and test set
+
+**Status: partial.**
+
+- The web app is a Next.js 16.4.6 App Router application with auth, i18n, and a
+  chat surface. The mobile app is an Expo client. Routes delegate to feature
+  screens; remote state, forms, and workflows follow the repository's frontend
+  contract.
+- The committed 50-question benchmark is the re-runnable test set, exceeding the
+  30-question minimum. `docs/benchmark.md` carries the expected answers and
+  reference passages.
+- **Not delivered in this pass:** the full sources panel and document-version
+  view, and their mobile parity. The working tree already contains large
+  in-flight mobile and web changes; layering this work on top would conflict,
+  and the parity rule forbids shipping one surface without the other.
+
+### C — Data and sources
+
+**Status: delivered for the committed corpus; coverage is partial.**
+
+- The register projection is deterministic and rebuildable; its contract is
+  `docs/KG.md`.
+- Source authority ranking is implemented and enforced in citation rendering.
+  The per-source table and funnel are in `docs/sources.md`.
+- Forums, blogs, prices, stock, and advertisements are excluded. The pertinence
+  filter is part of the collection and cleaning stages.
+
+### D — Technical framework
+
+**Status: delivered.**
+
+- The chain is collect → clean → chunk/contextualise → index → hybrid retrieve
+  → rerank → compose → cite → verify.
+- The model is Groq `openai/gpt-oss-120b` through the Eve harness. Retrieval is
+  local: PostgreSQL with pgvector and a BM25 postings index; the graph arm reads
+  the published Neo4j projection.
+- The key is server-only. Cached and offline runs are the default for
+  evaluation; the benchmark is replayable from committed traces.
+- Agents are used as a bounded tool-calling loop, not a multi-agent
+  free-for-all. The measured retrieval comparison is in `docs/benchmark.md`;
+  the agent trajectory suite is in `apps/harness/evals/`.
+
+### E — Answer format and evaluation
+
+**Status: answer contract and retrieval evaluation delivered; generation
+evaluation is pending the model run.**
+
+- Every answer carries the four imposed parts. The trajectory evals assert the
+  shape, citation presence, numeric check, confidence stamp, abstention, and
+  injection-as-data behaviour.
+- Trap coverage: close names are measured in the name fixture
+  (`XAREG`, `DICLOFAZ`, `CAMOXYL`, `PARACETXL`, `NEXOPAN`); out-of-scope refusal
+  and abstention are in the scenario and eval suites.
+- **Not delivered:** judge-based generation metrics on the full 50-question set.
+  That run needs the model endpoint.
+
+## Measured results in one table
+
+| Area                                  | Result                                                      | Evidence                             |
+| ------------------------------------- | ----------------------------------------------------------- | ------------------------------------ |
+| Retrieval, 50 questions, deployed arm | 41/50 answer-correct, 82%                                   | `docs/benchmark.md`                  |
+| Reasoning scenarios                   | 12/12 scenarios, 13/13 labels (pinned artifact)             | `docs/reasoning-evaluation.md` §2    |
+| Multi-hop chains                      | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated               | `docs/reasoning-evaluation.md` §12   |
+| Name resolution, 51 queries           | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0 | `docs/name-resolution-evaluation.md` |
+| Name equivalence, 12 groups           | exact 12/12, P/R/F1 = 1                                     | same                                 |
+| Agent evals                           | suite and stubs ready; live run blocked by Groq 403         | `docs/AGENT-EVALS.md`                |
+| Extraction recall, 20 notices         | not measured                                                | —                                    |
+| Source disagreements                  | not annotated                                               | —                                    |
+
+## What is deliberately not claimed
+
+- The reasoning 12/12 result is against the pinned `d13453fd...` artifact
+  (SHA-256 `42a2dd6b...`), which `retrieval:fetch:graph` materializes and
+  validates. The scenario labels are owner-approved under the recorded
+  override; independent behavioral review is still pending.
+- The chain dataset and the name fixture are source-derived and independently
+  verified, but both remain `pending_human_spot_check`; the name fixture is not
+  pharmacist-reviewed.
+- Latencies are single-run library measurements on one host, not load tests.
+- The 50-question benchmark is a retrieval and answer-level review; it is not a
+  clinical validation.
+- The mobile and web surfaces have known uncommitted work in the tree that this
+  H2 change does not own.
+
+## Repository map
+
+| Package                  | Role                                                           |
+| ------------------------ | -------------------------------------------------------------- |
+| `apps/web`               | Next.js presentation and transport                             |
+| `apps/mobile`            | Expo client                                                    |
+| `apps/harness`           | Eve durable agent, tools, evals                                |
+| `packages/api`           | oRPC contracts, procedures, adapters, workers                  |
+| `packages/modules`       | Domain: retrieval, chunking, reasoning, name resolution, graph |
+| `packages/services`      | Application policies and ports                                 |
+| `packages/database`      | Drizzle schema, pgvector and BM25 tables                       |
+| `packages/storage`       | Blob storage                                                   |
+| `tooling/collection-lab` | Offline source collection                                      |
+| `tooling/cleaning-lab`   | Offline corpus cleaning                                        |
+| `tooling/rules`          | Reasoning, chain, and name fixtures and verifiers              |
+| `packages/benchmark`     | 50-question benchmark data and traces                          |
+
+## Environment
+
+- Bun 1.4.5, Node 26, TypeScript 7.
+- PostgreSQL 18.7 with pgvector 0.8.7; Neo4j 5.26.34 Community.
+- `GROQ_API_KEY` is server-only. Never commit `.env` or `.env.local`.
+- Groq is used only through the harness; retrieval embeddings and reranking run
+  locally.

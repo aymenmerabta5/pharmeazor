@@ -100,28 +100,23 @@ every `:Evidence` node and `HAS_EVIDENCE` edge:
   unpublished attachment is never served.
 
 The reviewed subset in
-`tooling/rules/approvals/graph-population/approval.json` is imported and
-published: 1,746 entities, 5,294 relationships, 23,444 Evidence nodes,
-38,032 `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges. The live reader returns
-text-evidence facts for a matching question. Registry-fact reasoning still
-needs the independent registry manifest identity; it does not depend on
-attachment publication. The lifecycle decision is recorded in
-`tooling/rules/REASONING-RULES.md` §5.1/§6.
+`tooling/rules/approvals/graph-population/approval.json` was imported and
+published on the 2026-12-05 graph: 1,746 entities, 5,294 relationships, 23,444
+Evidence nodes, 38,032 `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges. The live
+reader returned text-evidence facts for a matching question. That population is
+historical; the current pinned projection carries no approved evidence or
+`MENTIONS` records. Registry-fact reasoning still needs the independent registry
+manifest identity; it does not depend on attachment publication. The lifecycle
+decision is recorded in `tooling/rules/REASONING-RULES.md` §5.1/§6.
 
 ## Current verification status
 
 The scenario dataset is pinned to the build recorded in
-`tooling/rules/eval/reasoning-scenarios/manifest.json`
-(`ea87ae00…`, SHA-256 `37020c85…`, 3,156 nodes / 12,676 edges, 383 document
-nodes). The scenario manifest records verification of 48 facts, 486
-properties, 220 explicit comparisons, 9 skipped assertions, 9 warnings, and 0
-fact failures for that build.
-
-The pinned registry artifact in
-`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is build
+`tooling/rules/eval/reasoning-scenarios/manifest.json`. The current pin is
 `d13453fd…` (SHA-256 `42a2dd6b…`, 3,187 nodes / 14,869 edges, 406 document
 nodes), rebuilt on 2026-12-09 from the corrected source registry and published
 in R2 (`bun run retrieval:fetch:graph`). `bun run reasoning:scenarios:verify`
 passes against it: 48 facts, 486 properties, 220 explicit comparisons, 9
-skipped assertions, 9 warnings and 0 failures. The earlier `ea87ae…` pin and
-the local `6225e7…` artifact are historical.
+skipped assertions, 9 warnings and 0 failures. The earlier `ea87ae…` pin
+(3,156 nodes / 12,676 edges, 383 document nodes) and the local `6225e7…`
+artifact are historical.

@@ -5,8 +5,10 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import {
+  SANDBOX_DEFAULT_MAX_CHARACTERS,
   SANDBOX_DOCUMENT_PATH_VARIABLE,
   SANDBOX_DOCUMENT_READER_PATH,
+  SANDBOX_DOCUMENT_READER_SEED,
   SANDBOX_MAX_CHARACTERS_VARIABLE,
   SANDBOX_MAX_PAGES_VARIABLE,
   SANDBOX_PYTHON,
@@ -36,9 +38,18 @@ function parseRequirements(source: string): Map<string, string> {
 describe("Eve sandbox contract", () => {
   test("the workspace seeds the pinned requirements and the document reader", async () => {
     expect(existsSync(fileURLToPath(new URL(SANDBOX_REQUIREMENTS_PATH, workspaceRoot)))).toBe(true);
-    expect(existsSync(fileURLToPath(new URL(SANDBOX_DOCUMENT_READER_PATH, workspaceRoot)))).toBe(
+    expect(existsSync(fileURLToPath(new URL(SANDBOX_DOCUMENT_READER_SEED, workspaceRoot)))).toBe(
       true,
     );
+    // The executed copy is absolute and lives outside the writable workspace.
+    expect(SANDBOX_DOCUMENT_READER_PATH.startsWith("/")).toBe(true);
+    expect(SANDBOX_DOCUMENT_READER_PATH).not.toContain("..");
+  });
+
+  test("the image installs the reader at the read-only runtime path", async () => {
+    const dockerfile = await readFile(new URL("Dockerfile", sandboxRoot), "utf8");
+    expect(dockerfile).toContain(`/opt/pharmeazor/extract_document.py`);
+    expect(dockerfile).toMatch(/chmod 0555 \/opt\/pharmeazor\/extract_document\.py/);
   });
 
   test("every distribution the runtime needs is pinned", async () => {
@@ -57,7 +68,7 @@ describe("Eve sandbox contract", () => {
   });
 
   test("the document reader reads the environment the tool sets", async () => {
-    const reader = await readWorkspaceFile(SANDBOX_DOCUMENT_READER_PATH);
+    const reader = await readWorkspaceFile(SANDBOX_DOCUMENT_READER_SEED);
     for (const variable of [
       SANDBOX_DOCUMENT_PATH_VARIABLE,
       SANDBOX_MAX_PAGES_VARIABLE,
@@ -68,13 +79,22 @@ describe("Eve sandbox contract", () => {
     expect(reader).toContain("json.dumps");
   });
 
+  test("the document reader confines the path and keeps the tool's default budget", async () => {
+    const reader = await readWorkspaceFile(SANDBOX_DOCUMENT_READER_SEED);
+    expect(reader).toContain("os.path.realpath");
+    expect(reader).toContain("os.path.commonpath");
+    const match = /DEFAULT_MAX_CHARACTERS = ([\d_]+)/.exec(reader);
+    expect(match).not.toBeNull();
+    expect(Number((match?.[1] ?? "").replaceAll("_", ""))).toBe(SANDBOX_DEFAULT_MAX_CHARACTERS);
+  });
+
   test("the document reader is valid Python", () => {
     const interpreter = ["python3", "python"].find((candidate) => {
       const probe = spawnSync(candidate, ["--version"], { encoding: "utf8", windowsHide: true });
       return probe.status === 0;
     });
     if (interpreter === undefined) return;
-    const script = fileURLToPath(new URL(SANDBOX_DOCUMENT_READER_PATH, workspaceRoot));
+    const script = fileURLToPath(new URL(SANDBOX_DOCUMENT_READER_SEED, workspaceRoot));
     const compiled = spawnSync(
       interpreter,
       [

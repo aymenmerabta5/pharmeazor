@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { usePathname, useRouter } from "expo-router";
-import { useBilling } from "@/hooks/use-billing";
+import { useBillingSnapshotQuery } from "@/features/billing/queries";
+import { subscriptionView } from "@/features/billing/model";
 import { findLiveSubscription } from "@/lib/billing-liveness";
 
 /**
@@ -31,12 +32,16 @@ const AUTHENTICATED_ENTRY_PATHS = new Set([
 export function useAuthenticatedLanding(isAuthenticated: boolean): void {
   const pathname = usePathname();
   const router = useRouter();
-  const billing = useBilling(isAuthenticated);
+  const billing = useBillingSnapshotQuery(isAuthenticated);
   const shouldLand = isAuthenticated && AUTHENTICATED_ENTRY_PATHS.has(pathname);
-  const settled = !billing.loading || Boolean(billing.error);
+  const settled = !billing.isPending || billing.isError;
+  const subscriptions = React.useMemo(
+    () => billing.data?.subscriptions.flatMap((value) => subscriptionView(value) ?? []) ?? [],
+    [billing.data],
+  );
 
   React.useEffect(() => {
     if (!shouldLand || !settled) return;
-    router.replace(findLiveSubscription(billing.subscriptions) ? "/assistant" : "/home");
-  }, [router, shouldLand, settled, billing.subscriptions]);
+    router.replace(findLiveSubscription(subscriptions) ? "/assistant" : "/home");
+  }, [router, shouldLand, settled, subscriptions]);
 }

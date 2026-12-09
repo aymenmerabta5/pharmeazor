@@ -1,6 +1,6 @@
 # Reasoning evaluation — scenario matrix and interface questions
 
-- **Status:** all 12 scenarios are reviewed; scoring is enabled without an owner-approval precondition. The 2026-12-09 run against the pinned `d13453fd…` artifact passes 12/12 scenarios and 13/13 labels (scores 1.0); the 2026-12-07 run (11/12, 12/13) is historical. The artifact was rebuilt from the corrected registry and re-pinned by owner override (SHA-256 `42a2dd6b…`), and `bun run reasoning:scenarios:verify` passes with 0 fact-level failures.
+- **Status:** all 12 scenarios are reviewed; scoring is enabled without an owner-approval precondition. The 2026-12-09 run against the pinned `d13453fd…` artifact passes 12/12 scenarios and 13/13 labels (scores 1.0); the 2026-12-07 run (11/12, 12/13) is historical. The artifact was rebuilt from the corrected registry and re-pinned by owner override (SHA-256 `42a2dd6b…`), and `bun run reasoning:scenarios:verify` passes with 0 fact-level failures. The separate closed-template chain dataset is scored against the same artifact; see §12.
 - **Scope:** test and evaluation groundwork for the rule engine, the multi-hop graph adapter, and the LLM integration.
 - **Not in scope:** runtime API design, Cypher implementation, prompt design, or a committed baseline against the pinned artifact.
 
@@ -94,7 +94,7 @@ artifacts and manual review of raw evidence. The reasoning scenarios are a
 separate dataset with their own manifest, so the extraction protocol is not
 contaminated by reasoning labels.
 
-### Scoring is enabled; the current result is provisional
+### Scoring is enabled; the current result is a pinned-artifact baseline
 
 Scoring was enabled on 2026-12-07 at explicit repository-owner direction, and the
 owner-approval precondition was removed from the manifest and the verifier. The
@@ -113,17 +113,14 @@ structural rejection emit `edge_type_not_allowed` with the
 `disallowed_relationship` verdict, and the regression is covered by the
 path-validation tests.
 
-This is not a baseline. The 2026-12-09 run scores the local `851718...` artifact
-(SHA-256 `0f435d...`, 3,164 nodes / 14,846 edges), not the pinned
-`ea87ae00...` / `37020c85...` artifact. The result is labelled
-`provisional: true` in the report and must always be quoted with that artifact
-identity. It is not a live-verified baseline and does not replace the verifier.
-
-The 2026-12-09 run (`results/score-2026-12-09.json`, generated
-`2026-12-09T19:10:10.641Z`) supersedes it: **12/12 scenarios and 13/13 labels**
-(scores 1.0) against the pinned `d13453fd…` / `42a2dd6b…` artifact
-(`identityMatchesPin: true`, `provisional: false`). RS-06 now emits both
-`excluded_unpublished` and `disallowed_relationship`.
+This is a re-pinned baseline for the scenario pipeline. The report
+(`results/score-2026-12-09.json`, generated `2026-12-09T19:10:10.641Z`) scores
+the pinned `d13453fd…` / `42a2dd6b…` artifact (3,187 nodes / 14,869 edges),
+records `identityMatchesPin: true` and `provisional: false`, and is reproduced
+by `bun run reasoning:scenarios:verify`. An earlier pass of the same day scored
+a local rebuild (`851718...` / `0f435d...`, 3,164 nodes / 14,846 edges); that
+artifact is historical and the result was superseded when the owner re-pinned
+the corrected build.
 
 ## 3. Behaviour labels and scoring surfaces
 
@@ -170,9 +167,8 @@ scoreable.
 | RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                              | real source-derived; scored `supported_truncated` (10 of 290)                |
 | RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation` (fallback reason)               | synthetic LLM output; scored `invalid_citation` fallback                     |
 
-Every row above is scored against the local `851718...` artifact identified in
-§2; the report records that identity and `provisional: true`. Do not quote these
-results as a pinned-artifact or live-verified baseline.
+Every row above is scored against the pinned `d13453fd...` artifact identified
+in §2; the report records that identity and `provisional: false`.
 
 “Artifact verified” means checked against the pinned scenario artifact recorded in
 the manifest. The 2026-12-05 live probe in §11 is a separate check of path
@@ -465,10 +461,10 @@ override. Q11 accepts the semantics. The adapter now emits the label with all
 case and rejects incomplete membership evidence. On 2026-12-09 the live resolver
 returned six exact `AUGMENTIN` candidates carrying twelve published membership
 edges across `med:MED013` and `med:MED014`, and RS-07 scored `multi_membership`
-against the local `851718...` artifact. The earlier mocked-adapter diagnostic was
-**1/1**; it is superseded by this scored run, which remains provisional because
-the pinned artifact is absent. Brand variants such as `AUGMENTIN ENFANT` are
-separate labels and are not part of the six exact matches.
+against the pinned `d13453fd...` artifact. The earlier mocked-adapter
+diagnostic was **1/1**; it is superseded by this scored run. Brand variants such
+as `AUGMENTIN ENFANT` are separate labels and are not part of the six exact
+matches.
 
 ### RS-08 — Near-name collision
 
@@ -685,7 +681,7 @@ The label registry records all 15 shared vocabulary labels with a status,
 scoring surface, emitter, tests, and — for adopted-but-unimplemented labels —
 a blocker. `ambiguous_dossier`, `no_meaningful_path`, and `unverified_evidence`
 have no emitter and remain excluded from scoring. `multi_membership` has an
-adapter-result emitter and scored against the local artifact. `invalid_citation`
+adapter-result emitter and scored against the pinned artifact. `invalid_citation`
 is a fallback reason; the final verdict in the 2026-12-09 run remained
 `supported` because the bundle itself was valid.
 
@@ -718,16 +714,16 @@ A complete review record should include:
 The manifest records an explicit project-owner override for all 12 scenario
 labels. It approves expected labels as acceptance targets only; it does not
 convert missing evidence, tests, implementation, unresolved contracts, or live
-behavior checks into completed work. The 2026-12-09 result is a provisional score
-against the local artifact, not a baseline.
+behavior checks into completed work. The 2026-12-09 result is a score against
+the pinned artifact, not a substitute for the owner's pending label review.
 
 ### Reviewer checklist
 
 - [x] The manifest records that real IDs resolved on the pinned full `kg-v1`
-      artifact; the pinned artifact is not available in the current checkout for
-      reproducing that check. A fresh local run verifies every scenario fact
-      against the 2026-12-09 `851718...` artifact but fails the two
-      manifest-identity assertions.
+      artifact, and `bun run retrieval:fetch:graph` materializes that exact
+      artifact after checking its build ID and SHA-256. A fresh
+      `reasoning:scenarios:verify` against it verifies every scenario fact and
+      passes the manifest-identity assertions.
 - [x] Every real path edge is published, approved, and promoted.
 - [x] Every scenario label is in the shared vocabulary and registered on its
       declared scoring surface.
@@ -736,18 +732,20 @@ against the local artifact, not a baseline.
       output.
 - [ ] The forbidden behaviour is observable in a test, not just a comment.
 - [x] Scoring is enabled without an owner-approval precondition; the
-      2026-12-09 run and its local-artifact caveat are recorded in
-      `results/score-2026-12-09.json`.
+      2026-12-09 pinned-artifact run is recorded in
+      `results/score-2026-12-09.json` (`provisional: false`).
 
 ### Verified evidence and behavior checks
 
 - **Recorded — artifact evidence:** The manifest records a pinned-artifact
   verification of all non-skipped graph assertions. RS-07 lists 10
   AUGMENTIN-family products and their memberships; RS-11 records 307 products
-  under MED001 for that build. The pinned artifact is not present in the
-  current checkout. The local `851718...` artifact verifies the same 48 facts
-  and 486 properties with 220 explicit comparisons and 0 fact-level failures,
-  but fails the manifest's build-ID and SHA-256 assertions. The 220 explicit
+  under MED001 for that build. The pinned artifact is materialized in this
+  checkout by `bun run retrieval:fetch:graph`, which validates its build ID and
+  SHA-256 before replacing the file. `bun run reasoning:scenarios:verify`
+  verifies 48 facts and 486 properties with 220 explicit comparisons and 0
+  fact-level failures, and passes the manifest's build-ID and SHA-256
+  assertions. The 220 explicit
   comparisons comprise 171 node properties, 9 edge properties, and 40 product
   properties. The earlier target of 207 was a
   planning estimate; the initial dataset had 208 comparisons and the RS-07
@@ -755,15 +753,15 @@ against the local artifact, not a baseline.
   lifecycle and structural checks.
 - **Scored — 2026-12-09 scenario run:** `bun run reasoning:scenarios:score`
   passed all 12 scenarios and observed all 13 expected labels against the
-  local `851718...` / `0f435d...` artifact (3,164 nodes / 14,846 edges). The
-  report is `results/score-2026-12-09.json`. The earlier 2026-12-07 run failed
+  pinned `d13453fd...` / `42a2dd6b...` artifact (3,187 nodes / 14,869 edges).
+  The report is `results/score-2026-12-09.json` (`identityMatchesPin: true`,
+  `provisional: false`). The earlier 2026-12-07 run failed
   RS-06: the synthetic unpublished edge yielded `excluded_unpublished`, but the
   unknown `TREATS` edge was rejected by path validation (`unknown-edge-type`) and
   by the adapter (`edge_type_not_allowed`) without producing a
   `disallowed_relationship` verdict object. The 2026-12-09 fix maps that
   structural rejection onto `disallowed_relationship`; the regression test is in
-  `packages/modules/tests/retrieval-reasoning-path-validation.test.ts`. The run
-  is provisional and is not a pinned-artifact or live-verified baseline.
+  `packages/modules/tests/retrieval-reasoning-path-validation.test.ts`.
 - **Approved — citation fallback check (2026-12-04):** The reasoning output and
   API service tests assert that an out-of-bundle citation produces
   `fallbackReason: "invalid_citation"` and that the model prose is discarded.
@@ -804,7 +802,7 @@ against the local artifact, not a baseline.
   wired into the runtime bundle through `conclusion-bridge.ts`. The 2026-12-09
   scorer exercises the live adapter, bundle assembly, and conclusion engine
   directly, but it does not exercise the full request service. Scoring is
-  enabled; the current result is provisional.
+  enabled; the 2026-12-09 result is scored against the pinned artifact.
 
 ## 7. Demo outline
 
@@ -977,9 +975,9 @@ MED014) an ambiguity, a valid multi-membership, or a conflict?
 **Decision (accepted, 2026-12-04).** Valid multi-membership. Return both dossiers;
 do not call it a conflict. The answer may say the product spans both dossiers.
 The adapter now emits `multi_membership`; its focused mocked acceptance case
-scored 1/1, and the 2026-12-09 live run scored the label against the local
-artifact. RS-07 remains ineligible for a pinned baseline until the live behavior
-and full scenario-pipeline integration are verified.
+scored 1/1, and the 2026-12-09 live run scored the label against the pinned
+artifact. RS-07 is scored against the pinned artifact; the owner's behavioral
+sign-off is still pending.
 
 ## 9. Verification status and remaining gaps
 
@@ -991,24 +989,26 @@ and full scenario-pipeline integration are verified.
   integration has passed.
 - The manifest records a 2026-12-05 pinned-artifact result: 12 scenarios, 48
   facts, 486 verified properties, 220 explicit property comparisons, 9 skipped
-  assertions, 9 warnings, and 0 failures. The pinned artifact
-  (`ea87ae00...`, SHA-256 `37020c85...`) is not present in this checkout. A
-  fresh verifier run on 2026-12-09 against the local rebuild
-  (`851718...`, SHA-256 `0f435d...`) verifies the same counts with 0
-  fact-level failures but fails the two manifest-identity checks; the run is
-  recorded in `tooling/rules/TEST-RESULTS.md` as CHK-138.
+  assertions, 9 warnings, and 0 failures. That run used `ea87ae00...`
+  (SHA-256 `37020c85...`), which is historical. The owner re-pinned the
+  corrected build on 2026-12-09 (`d13453fd...`, SHA-256 `42a2dd6b...`);
+  `bun run retrieval:fetch:graph` now materializes it after checking both
+  identities, and `bun run reasoning:scenarios:verify` passes the same 48
+  facts, 486 properties, 220 comparisons, 9 skipped assertions, 9 warnings,
+  and 0 fact-level failures. The earlier local-rebuild run is recorded in
+  `tooling/rules/TEST-RESULTS.md` as CHK-138.
 - A fresh 2026-12-06 component run passes: 105 module tests (474 assertions)
   across the four reasoning suites and 60 API graph-reasoning/bundle tests
   (190 assertions). These are component and mocked-adapter checks, not a full
   scenario-service run.
 - The 2026-12-09 scored run passes 12/12 scenarios and 13/13 labels against the
-  local `851718...` artifact after the RS-06 fix. The report is
-  `results/score-2026-12-09.json`. The score is provisional because the artifact
-  is not the pinned `ea87ae...` build.
+  pinned `d13453fd...` artifact after the RS-06 fix. The report is
+  `results/score-2026-12-09.json` (`identityMatchesPin: true`,
+  `provisional: false`).
 - The earlier 207 property-comparison target was a planning estimate. The
   recorded set contains 220 explicit comparisons: 208 before the RS-07
-  additions, plus 12 added comparisons. The pinned run recorded that identity;
-  the artifact in this checkout does not match it.
+  additions, plus 12 added comparisons. The pinned run records that identity
+  and the checkout reproduces it.
 - The demo storyboard and its evidence-first presentation rules are prepared.
 
 ### Remaining gaps
@@ -1023,19 +1023,20 @@ and full scenario-pipeline integration are verified.
 - The live Cypher probe is implemented as
   `retrieval:graph:reasoning:probe`; the recorded live result is from
   2026-12-05 and was re-run against the applied artifact.
-- Do not treat the provisional 2026-12-09 score as a baseline while the pinned
-  artifact is absent and full service-level scenario coverage is incomplete.
-  Keep `tooling/cleaning-lab/eval/graph-gold/` empty until its annotation data
-  and measured baseline exist.
+- The 2026-12-09 score is a reproducible pinned-artifact baseline for the 12
+  scenario fixtures, but full service-level scenario coverage is still
+  incomplete: the synthetic records run through focused fixture tests, not a
+  full scenario-service execution. Keep `tooling/cleaning-lab/eval/graph-gold/`
+  empty until its annotation data and measured baseline exist.
 
 ## 10. Known limitations
 
 - The manifest records checks against the pinned scenario artifact
-  (`ea87ae00...`), which is not present in this checkout. The local
-  `851718...` artifact verifies the same 48 facts but fails the two
-  manifest-identity checks. Section 11 separately records the 2026-12-05 live
-  Neo4j probe, adapter path reader, evidence bundle, and deterministic
-  conclusion engine. Build-specific counts must not be interchanged.
+  (`d13453fd...`), which `bun run retrieval:fetch:graph` materializes in this
+  checkout and validates by build ID and SHA-256. Section 11 separately records
+  the 2026-12-05 live Neo4j probe, adapter path reader, evidence bundle, and
+  deterministic conclusion engine. Build-specific counts must not be
+  interchanged.
 - The 2026-12-09 local registry rebuild merges both catalogues: 2,099 products
   carry a `REGISTERED_IN` edge to `PHARMNET_CATALOG` and 2,097 to `SANTE_MSP`.
   The 2026-12-05 live graph measured 528 indexed document rows (383 document
@@ -1051,11 +1052,10 @@ and full scenario-pipeline integration are verified.
   and tested (1–4 hops; deeper requests return `unsupported_depth`). Scenario
   labels are owner-approved under the override; live and pipeline verification
   gaps remain, including RS-07.
-- The only aggregate reasoning numbers are the provisional 2026-12-09 run:
-  12/12 scenarios and 13/13 labels against the local `851718...` artifact. No
-  baseline exists against the pinned `ea87ae...` artifact, and the separate
-  RS-07 mocked diagnostic is superseded by the scored run. The empty extraction
-  scaffold remains empty.
+- The aggregate reasoning baseline is the 2026-12-09 pinned run: 12/12
+  scenarios and 13/13 labels against `d13453fd...`, reproduced on this
+  checkout. The separate RS-07 mocked diagnostic is superseded by the scored
+  run. The extraction scaffold remains empty.
 
 ## 11. Live probe verification (2026-12-05)
 
@@ -1078,19 +1078,19 @@ bun run retrieval:graph:verify
 The document import is metadata-only and intentionally does not chunk or embed.
 Run `retrieval:ingest` separately when the hybrid index must also be rebuilt.
 
-| Check                | Result                                                                                                                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build id             | `ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`                                                                                                              |
-| Neo4j nodes / edges  | 3,156 / 12,676, matching the artifact                                                                                                                                           |
-| Lifecycle violations | 0                                                                                                                                                                               |
-| Documents            | 383 document nodes and 343 `PUBLISHED_BY` edges                                                                                                                                 |
-| 1-hop                | `med:MED013` → `product:63aef65a893d542ecae75ddb51e5274d`, forward, valid                                                                                                       |
-| 2-hop                | `med:MED013` → `substance:AMOXICILLINE`, forward/forward, valid                                                                                                                 |
-| 3-hop                | `med:MED013` → `product:bf4a683e7c1381830a108878624eab5f`, forward/forward/reverse, valid                                                                                       |
-| 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                                                                                                            |
-| Document edge        | `doc:MED001__SRC_ANPP_RCP__DOC002` → `source:ANPP_RCP`, `PUBLISHED_BY`, valid                                                                                                   |
-| Evidence bundle      | live path plus `REGISTERED_IN` chain reaches `supported` / `V-01`, claim complete                                                                                               |
-| Scenario verifier    | Pinned `ea87ae00...` check recorded as passing; the local `851718...` artifact verifies 48 facts, 486 properties and 0 fact failures but fails the two manifest-identity checks |
+| Check                | Result                                                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build id             | `ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`                                                                                                                 |
+| Neo4j nodes / edges  | 3,156 / 12,676, matching the artifact                                                                                                                                              |
+| Lifecycle violations | 0                                                                                                                                                                                  |
+| Documents            | 383 document nodes and 343 `PUBLISHED_BY` edges                                                                                                                                    |
+| 1-hop                | `med:MED013` → `product:63aef65a893d542ecae75ddb51e5274d`, forward, valid                                                                                                          |
+| 2-hop                | `med:MED013` → `substance:AMOXICILLINE`, forward/forward, valid                                                                                                                    |
+| 3-hop                | `med:MED013` → `product:bf4a683e7c1381830a108878624eab5f`, forward/forward/reverse, valid                                                                                          |
+| 4-hop                | `med:MED013` → `substance:1`, forward/forward/reverse/forward, valid                                                                                                               |
+| Document edge        | `doc:MED001__SRC_ANPP_RCP__DOC002` → `source:ANPP_RCP`, `PUBLISHED_BY`, valid                                                                                                      |
+| Evidence bundle      | live path plus `REGISTERED_IN` chain reaches `supported` / `V-01`, claim complete                                                                                                  |
+| Scenario verifier    | The 2026-12-05 pin `ea87ae00...` check passed; the owner re-pinned `d13453fd...` on 2026-12-09 and the same verifier passes against it (48 facts, 486 properties, 0 fact failures) |
 
 Every returned path passed `validateReasoningPath`, carried the build
 id and source provenance, and retained all intermediate nodes and relationships.
@@ -1098,13 +1098,12 @@ The 2-hop query returned 1 of 72 candidate paths; the 3-hop query 1 of 133; the
 4-hop query 1 of 192. These are honest truncated reads, not completeness claims.
 
 The 2026-12-05 probe used build `ea87ae00…` (SHA-256 `37020c85…`), which is
-the applied artifact and the manifest pin. That artifact is not present in this
-checkout. The local artifact is the earlier `6225e7e1…` build (2,781 nodes /
-14,438 edges), so a fresh `bun run reasoning:scenarios:verify` run stops at the
-identity gate; `--provisional` is required to compare facts, and it reports the
-four `SANTE_MSP` authority mismatches (artifact 2, registry 1). The bundle
-result below was recorded on the pinned-build environment and has not been
-re-run against this local artifact.
+the applied artifact and the manifest pin at the time. The owner later re-pinned
+the corrected build `d13453fd…` (SHA-256 `42a2dd6b…`);
+`bun run retrieval:fetch:graph` materializes that artifact and
+`bun run reasoning:scenarios:verify` passes against it. The bundle result below
+was recorded on the 2026-12-05 graph and is a historical probe, not a
+re-measurement of the current artifact.
 
 The complete evidence-bundle path is also live-verified. The bundle command reads
 the path, the `REGISTERED_IN` source chain and the build edge counts, runs
@@ -1195,14 +1194,70 @@ reranker stays disabled until `RETRIEVAL_RERANKER_URL` is configured.
 
 ### Remaining live limits
 
-`MENTIONS` has 3,344 published edges derived only from approved text-span
-evidence; no document-to-product mention edge is fabricated. The 2026-12-09
-applied rebuild includes both catalogues: 2,099 products carry
-`REGISTERED_IN` provenance to `PHARMNET_CATALOG`. The scenario
-facts verify against the applied artifact but not the manifest pin. Bundle
-requests are hard-capped at two hops; targeted four-hop diagnostic reads stay
-within the 10 s budget after warm-up (p95 7.23 s), though a read immediately
-after a Neo4j restart can still be cold. The 2026-12-09 scorer observes all 13
-expected labels against the local `851718...` artifact; the result is provisional
-and the pinned `ea87ae...` artifact and full pipeline integration remain
-unverified.
+`MENTIONS` is zero in the current registry projection: the pinned artifact is
+built only from registry facts, and no extracted candidate has been approved
+for import. A document-to-product mention edge is never fabricated from
+co-membership; the conservative zero is the honest state, not a claim that no
+document mentions a product. The 2026-12-09 applied rebuild includes both
+catalogues: 2,099 products carry `REGISTERED_IN` provenance to
+`PHARMNET_CATALOG`. The scenario facts verify against the applied artifact and
+the manifest pin. Bundle requests are hard-capped at two hops; targeted
+four-hop diagnostic reads stay within the 10 s budget after warm-up (p95
+7.23 s), though a read immediately after a Neo4j restart can still be cold. The
+2026-12-09 scorer observes all 13 expected labels against the pinned
+`d13453fd...` artifact; full pipeline integration into the user-facing answer
+path remains a separate gap.
+
+## 12. Multi-hop chain acceptance (2026-12-09)
+
+A chain is a fixed sequence of directed, typed traversals that answers a question no single bounded path read expresses. It is deliberately narrower than a graph query language: the plan comes from a closed template list, execution is a bounded beam, and the executor never writes Cypher, never takes a free intent string and never reports a total after it truncated.
+
+This surface is library code and an offline measurement. It is **not** wired into the agent or the request path; the user-facing evidence bundle still caps at two hops (`MAX_BUNDLE_HOPS`). A plan exposes `exceedsUserFacingDepth` so a caller cannot pretend a four-hop chain is part of the current user surface.
+
+### Templates
+
+| Intent                               | Depth | Pattern                                                              | Target             |
+| ------------------------------------ | ----: | -------------------------------------------------------------------- | ------------------ |
+| `other_products_sharing_substance`   |     3 | dossier ? products ? substances ? products, own products excluded    | `MedicinalProduct` |
+| `products_sharing_therapeutic_class` |     3 | dossier ? products ? classes ? products, own products excluded       | `MedicinalProduct` |
+| `authorization_holders_of_dossier`   |     2 | dossier ? products ? organisations                                   | `Organization`     |
+| `other_dossiers_sharing_substance`   |     4 | dossier ? products ? substances ? products ? dossiers, seed excluded | `MedicineGroup`    |
+
+`validateChainTemplates` proves each template obeys the accepted traversal policy: `GRAPH_EDGE_ENDPOINTS`, the reverse allowlist (`HAS_PRODUCT`, `CONTAINS_SUBSTANCE`, `CLASSIFIED_AS`), `REASONING_MAX_DEPTH = 4`, and the provenance-only terminal rule (`AUTHORIZATION_HOLDER` may only be the last step). A template that fails these checks is a code defect, not runtime input.
+
+### Dataset and budget
+
+The dataset is `tooling/rules/eval/reasoning-chains/chains.jsonl` with a manifest that pins the artifact build ID and SHA-256. Gold targets are the exhaustive **set closure** of the intent, derived from the same source-derived artifact applied to the live graph. They are not relevance judgements and they are not manually labelled; the manifest records `review_status: pending_human_spot_check`.
+
+The declared budget is beam 512, expansion limit 2,000 and 20,000 nodes read. It is sized to enumerate this corpus without trimming; a run that trims, hits an expansion limit, hits the node budget or fails a step records the reason code and reports `total: null`.
+
+### Measured result
+
+`bun run reasoning:chains:measure` executed every scenario against the live Neo4j instance whose `buildId` matches the artifact (`d13453fd...`, 3,187 `GraphEntity` nodes). Report: `tooling/rules/eval/reasoning-chains/results/chains-2026-12-09.json`.
+
+| Chain | Intent                           | Depth | Hit / gold |   P |   R |  F1 | Exact | Truncated |       Time |
+| ----- | -------------------------------- | ----: | ---------: | --: | --: | --: | :---: | :-------: | ---------: |
+| CH-01 | other_dossiers_sharing_substance |     4 |      4 / 4 |   1 |   1 |   1 |  yes  |    no     | 211.765 ms |
+| CH-02 | other_dossiers_sharing_substance |     4 |      0 / 0 |   1 |   1 |   1 |  yes  |    no     |  72.079 ms |
+| CH-03 | other_dossiers_sharing_substance |     4 |      8 / 8 |   1 |   1 |   1 |  yes  |    no     | 198.167 ms |
+| CH-04 | other_products_sharing_substance |     3 |    22 / 22 |   1 |   1 |   1 |  yes  |    no     |  70.018 ms |
+| CH-05 | other_products_sharing_substance |     3 |      0 / 0 |   1 |   1 |   1 |  yes  |    no     |  97.723 ms |
+| CH-06 | authorization_holders_of_dossier |     2 |      2 / 2 |   1 |   1 |   1 |  yes  |    no     |  60.119 ms |
+| CH-07 | other_products_sharing_substance |     3 |  114 / 114 |   1 |   1 |   1 |  yes  |    no     | 250.351 ms |
+
+Micro precision, recall and F1 are all 1 over 150 true positives, 0 false positives and 0 false negatives; 7/7 runs completed and every path had the declared depth. Median duration is 97.723 ms and the maximum is 250.351 ms (CH-07, which expands 307 products, 460 substance edges and 580 reverse substance edges). Per-depth medians are 60.119 ms (2-hop), 97.723 ms (3-hop) and 198.167 ms (4-hop). These are single-run wall-clock numbers on one host, not a load test.
+
+CH-02 and CH-05 are the negative cases: the closure is empty and the run returns an exact zero rather than an unknown total. The therapeutic-class template is registered and unit-tested but has no positive row: every `CLASSIFIED_AS` class in this artifact is internal to one dossier, so the cross-dossier closure is empty for all 40 dossiers.
+
+### Verifier and metrics
+
+`bun run reasoning:chains:verify` is read-only and independent of the implementation: it rebuilds each closure with its own edge walk over the artifact, checks the artifact identity, the start and target labels, the declared depth, every gold target, the seed exclusion, and then requires the gold set to equal the computed closure. It exits non-zero on any mismatch.
+
+Metrics are defined over target **ids**: `precision = TP / (TP + FP)`, `recall = TP / (TP + FN)`, `f1` is their harmonic mean, and `exact_match` requires set equality. The summary sums TP/FP/FN across scenarios before dividing (micro), never averages per-scenario ratios. Empty-against-empty scores 1; a non-empty gold with an empty prediction scores 0. `hopSuccess` is reported per scenario as `pathDepthCorrect` plus the per-step `expanded`/`kept`/`dropped`/`truncated` diagnostics.
+
+### Limits
+
+- The dataset is source-derived and awaiting a human spot check. It measures traversal and set correctness, not answer quality.
+- The chains are not routed through the agent, the citation guard or the answer composer. They do not yet produce a user-facing verdict or explanation.
+- The class template has no positive dataset row; its correctness rests on unit tests and the empty-closure argument.
+- `total` is null whenever any step truncated. The measured run did not truncate, so the reported totals are complete for these scenarios only.

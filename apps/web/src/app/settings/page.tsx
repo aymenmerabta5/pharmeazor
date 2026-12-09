@@ -37,8 +37,10 @@ async function SettingsData(): Promise<React.JSX.Element> {
     tenantId: principal.activeOrganizationId,
     teamId: principal.activeTeamId,
   };
-  const initialSessions = await application.identity.sessions.list();
-  const quota = await loadQuota(application);
+  const [initialSessions, quota] = await Promise.all([
+    application.identity.sessions.list(),
+    loadQuota(application),
+  ]);
   return (
     <RequestOwnedSnapshot scope={initialScope} fallback={<SettingsSkeleton />}>
       <div className="flex min-w-0 flex-col gap-6">

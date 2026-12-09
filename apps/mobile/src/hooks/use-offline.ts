@@ -9,8 +9,13 @@ import {
   currentQueryAuthGeneration,
   invalidateQueryAuthScope,
   isNativeQueryRestoreComplete,
+  nativeQueryCacheKey,
   type NativeQueryRestore,
 } from "@/lib/query-client";
+import { canPersistQuery } from "@/lib/query-persistence";
+
+/** Persist at most every few seconds instead of reserializing on every change. */
+const PERSIST_THROTTLE_MS = 5_000;
 
 export function useOfflineSync(
   queryClient: QueryClient,
@@ -33,17 +38,21 @@ export function useOfflineSync(
     const persistence = cancellableQueryPersister(
       createAsyncStoragePersister({
         storage: AsyncStorage,
-        key: "ghostinit-query-cache:" + cacheScope,
+        key: nativeQueryCacheKey(cacheScope),
+        throttleTime: PERSIST_THROTTLE_MS,
       }),
     );
+    // Restore runs in the background: the app paints immediately, and hydration
+    // only accepts snapshots newer than data already fetched (see TanStack
+    // hydrate). The buster and the scope-keyed storage name keep another
+    // account's cache from ever being read into this client.
     const [unsubscribe, restorePromise] = persistQueryClient({
       queryClient,
       persister: persistence.persister,
       buster: cacheScope,
       maxAge: 1000 * 60 * 60 * 24,
       dehydrateOptions: {
-        shouldDehydrateQuery: (query) =>
-          query.state.status === "success" && query.queryKey[0] !== "__ghostinit",
+        shouldDehydrateQuery: canPersistQuery,
       },
     });
     void restorePromise

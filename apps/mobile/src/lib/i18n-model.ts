@@ -1,6 +1,4 @@
-import arMessages from "../i18n/messages/ar.json";
-import enMessages from "../i18n/messages/en.json";
-import frMessages from "../i18n/messages/fr.json";
+import type enMessages from "../i18n/messages/en.json";
 
 export const locales = ["en", "fr", "ar"] as const;
 export type Locale = (typeof locales)[number];
@@ -24,11 +22,34 @@ export type NamespaceTranslate<Namespace extends TranslationNamespace> = (
 ) => string;
 export type TranslationValues = Readonly<Record<string, string | number>>;
 
-const messagesByLocale: Readonly<Record<Locale, Messages>> = {
-  en: enMessages,
-  fr: frMessages,
-  ar: arMessages,
-};
+/**
+ * Catalogs are loaded on demand: the type comes from the English file, but the
+ * runtime only holds the fallback and the locale the person is using.
+ */
+const loaders = {
+  en: () => import("../i18n/messages/en.json"),
+  fr: () => import("../i18n/messages/fr.json"),
+  ar: () => import("../i18n/messages/ar.json"),
+} satisfies Record<Locale, () => Promise<unknown>>;
+
+const messagesByLocale = new Map<Locale, Messages>();
+
+async function loadMessages(locale: Locale): Promise<Messages> {
+  const loaded: unknown = await loaders[locale]();
+  // Metro's JSON interop exposes the object as the module default; accept the
+  // namespace itself as well so the loader does not depend on that detail.
+  const module = loaded as { default?: unknown };
+  return (module.default ?? loaded) as Messages;
+}
+
+/** Load the fallback catalog and the requested locale, once each. */
+export async function loadLocaleMessages(locale: Locale): Promise<void> {
+  for (const candidate of ["en", locale] as const) {
+    if (messagesByLocale.has(candidate)) continue;
+    messagesByLocale.set(candidate, await loadMessages(candidate));
+  }
+}
+
 export const localeDirection: Readonly<Record<Locale, LocaleDirection>> = {
   en: "ltr",
   fr: "ltr",
@@ -56,8 +77,12 @@ function interpolate(message: string, values?: TranslationValues): string {
 }
 
 export function translate(locale: Locale, key: TranslationKey, values?: TranslationValues): string {
-  const localized = messageAt(messagesByLocale[locale], key);
-  const fallback = messageAt(enMessages, key);
+  const localized = messagesByLocale.has(locale)
+    ? messageAt(messagesByLocale.get(locale)!, key)
+    : undefined;
+  const fallback = messagesByLocale.has("en")
+    ? messageAt(messagesByLocale.get("en")!, key)
+    : undefined;
   return interpolate(localized ?? fallback ?? key, values);
 }
 

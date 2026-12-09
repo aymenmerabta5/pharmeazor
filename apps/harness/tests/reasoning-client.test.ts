@@ -106,9 +106,11 @@ describe("harness reasoning client", () => {
     const [call] = calls;
     expect(call?.url).toBe(`${TEST_ORIGIN}/api/reasoning/answer`);
     expect(call?.init.body).toBe(FIXED_BODY);
-    const expectedSignature = createHmac("sha256", TEST_SECRET)
-      .update(String(FIXED_TIME))
-      .update(".")
+    const expectedSignature = createHmac(
+      "sha256",
+      createHmac("sha256", TEST_SECRET).update("pharmeazor.eve-internal-envelope.v1").digest(),
+    )
+      .update(`${FIXED_TIME}\nPOST\n/api/reasoning/answer\n`)
       .update(FIXED_BODY)
       .digest("base64url");
     const headers = new Headers(call?.init.headers);

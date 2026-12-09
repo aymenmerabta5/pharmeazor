@@ -1191,15 +1191,16 @@ the declared surface, not a fact-check result.
 | RS-11    | `supported_truncated` (adapter_result)             | `supported_truncated` (10 of 290 paths)            |
 | RS-12    | `invalid_citation` (fallback_reason)               | `invalid_citation` (fallback kept `supported`)     |
 
-The separate 2026-12-05 pinned-artifact verification remains a graph-data check,
-not a score: 12 scenarios, 48 verified facts, 486 verified properties, 220
-explicit comparisons, 9 skipped non-graph assertions, 0 failures at the pinned
-`ea87ae00...` / `37020c85...` identity. The pinned artifact is absent from this
-checkout, and the local `851718...` artifact fails only the two identity
-assertions while passing all 48 facts. The older `f3cb1dd6...` and `6225e7...`
-measurements are historical; they are not the current artifact. See
+The separate pinned-artifact verification remains a graph-data check, not a
+score: 12 scenarios, 48 verified facts, 486 verified properties, 220 explicit
+comparisons, 9 skipped non-graph assertions, 0 failures at the pinned
+`d13453fd...` / `42a2dd6b...` identity (3,187 nodes / 14,869 edges).
+`bun run retrieval:fetch:graph` materializes that artifact after validating both
+identities, and `bun run reasoning:scenarios:verify` passes against it. The
+2026-12-05 `ea87ae00...` / `37020c85...` probe and the local `851718...`
+rebuild are historical; they are not the current artifact. See
 [`reasoning-evaluation.md`](./reasoning-evaluation.md) and
-`tooling/rules/TEST-RESULTS.md` (CHK-138, CHK-139).
+`tooling/rules/TEST-RESULTS.md` (CHK-138, CHK-139, CHK-140).
 
 **Server-side rejected conclusions on the 50 questions: 0 exercised / not
 applicable.** The benchmark generation path calls the model directly and

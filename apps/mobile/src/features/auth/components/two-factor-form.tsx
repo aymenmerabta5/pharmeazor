@@ -1,4 +1,4 @@
-import type * as React from "react";
+import * as React from "react";
 import { View } from "react-native";
 import { Link } from "expo-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +18,8 @@ export function TwoFactorForm({
   totpUri: string;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("auth");
+  const commonT = useSurfaceTranslations("common");
+  const [revealed, setRevealed] = React.useState(false);
   const { form } = state;
   return (
     <AuthFrame
@@ -45,8 +47,12 @@ export function TwoFactorForm({
             accessibilityLabel={t("twoFactor.setupUriLabel")}
             value={totpUri}
             editable={false}
-            selectTextOnFocus
+            secureTextEntry={!revealed}
+            selectTextOnFocus={revealed}
           />
+          <Button variant="ghost" size="sm" onPress={() => setRevealed((current) => !current)}>
+            <Text>{revealed ? commonT("hidePassword") : commonT("showPassword")}</Text>
+          </Button>
         </View>
       ) : null}
       <form.Subscribe selector={(value) => value.isSubmitting}>

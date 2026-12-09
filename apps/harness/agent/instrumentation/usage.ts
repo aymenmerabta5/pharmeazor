@@ -1,5 +1,7 @@
 import { defineInstrumentation } from "eve/instrumentation";
-import { signedInternalPost } from "../lib/internal-request";
+
+import { createBackgroundQueue } from "../lib/background-queue.ts";
+import { signedInternalPost } from "../lib/internal-request.ts";
 
 /**
  * Per-call token metering.
@@ -9,6 +11,12 @@ import { signedInternalPost } from "../lib/internal-request";
  * Each completed call is posted to the application's signed internal route,
  * which resolves the owning user from the durable session and stores one row
  * keyed by the provider-call idempotency key.
+ *
+ * The post runs on a bounded background queue instead of inline: metering must
+ * never add latency to a turn, and a slow or unreachable application must not
+ * hold the model. The queue retries with backoff, drops when full, and is
+ * flushed before the session goes idle and on shutdown, so a normal lifecycle
+ * still delivers what it accepted.
  *
  * A failed post never fails the turn: the dashboard is an estimate, and a
  * missing usage row must not cost a customer their answer.
@@ -22,6 +30,47 @@ interface ModelRef {
   readonly provider: string;
   readonly model: string;
 }
+
+interface UsageRecord {
+  readonly idempotencyKey: string;
+  readonly sessionId: string;
+  readonly rootSessionId: string;
+  readonly runId: string;
+  readonly attempt: number;
+  readonly turnId?: string;
+  readonly provider: string;
+  readonly model: string;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+  readonly costUsd?: number;
+  readonly finishReason?: string;
+  readonly occurredAt: string;
+}
+
+const usageQueue = createBackgroundQueue<UsageRecord>(
+  async (record) => {
+    await signedInternalPost({
+      path: USAGE_PATH,
+      label: "AI usage metering",
+      principalId: RUNTIME_PRINCIPAL,
+      timeoutMs: POST_TIMEOUT_MS,
+      payload: { ...record },
+    });
+  },
+  {
+    name: "ai-usage-metering",
+    maxPending: 128,
+    concurrency: 2,
+    maxAttempts: 4,
+    circuitFailureThreshold: 5,
+    circuitCooldownMs: 60_000,
+    onDrop: (reason, attempts) => {
+      console.warn("usage instrumentation: usage record dropped", { reason, attempts });
+    },
+  },
+);
 
 function readModelRef(value: unknown): ModelRef | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
@@ -39,7 +88,7 @@ export default defineInstrumentation({
     "model.call.started"(event, ctx) {
       ctx.state.set({ provider: event.model.provider, model: event.model.modelId });
     },
-    async "model.call.settled"(event, ctx) {
+    "model.call.settled"(event, ctx) {
       if (event.outcome !== "completed") return;
       const usage = event.usage;
       const inputTokens = tokenCount(usage.inputTokens);
@@ -49,29 +98,29 @@ export default defineInstrumentation({
       if (inputTokens === 0 && outputTokens === 0) return;
       const model = readModelRef(ctx.state.get());
       if (!model) return;
-      await signedInternalPost({
-        path: USAGE_PATH,
-        label: "AI usage metering",
-        principalId: RUNTIME_PRINCIPAL,
-        timeoutMs: POST_TIMEOUT_MS,
-        payload: {
-          idempotencyKey: event.idempotencyKey,
-          sessionId: event.scope.sessionId,
-          rootSessionId: event.scope.rootSessionId,
-          runId: event.scope.runId,
-          attempt: event.scope.attempt,
-          ...(event.scope.turnId ? { turnId: event.scope.turnId } : {}),
-          provider: model.provider,
-          model: model.model,
-          inputTokens,
-          outputTokens,
-          cacheReadTokens,
-          cacheWriteTokens,
-          ...(typeof usage.costUsd === "number" ? { costUsd: usage.costUsd } : {}),
-          ...(event.finishReason ? { finishReason: event.finishReason } : {}),
-          occurredAt: new Date().toISOString(),
-        },
-      }).catch(() => undefined);
+      usageQueue.enqueue({
+        idempotencyKey: event.idempotencyKey,
+        sessionId: event.scope.sessionId,
+        rootSessionId: event.scope.rootSessionId,
+        runId: event.scope.runId,
+        attempt: event.scope.attempt,
+        ...(event.scope.turnId ? { turnId: event.scope.turnId } : {}),
+        provider: model.provider,
+        model: model.model,
+        inputTokens,
+        outputTokens,
+        cacheReadTokens,
+        cacheWriteTokens,
+        ...(typeof usage.costUsd === "number" ? { costUsd: usage.costUsd } : {}),
+        ...(event.finishReason ? { finishReason: event.finishReason } : {}),
+        occurredAt: new Date().toISOString(),
+      });
     },
+  },
+  flush() {
+    return usageQueue.flush();
+  },
+  shutdown() {
+    return usageQueue.flush();
   },
 });

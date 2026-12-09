@@ -1,0 +1,50 @@
+{
+  "dataset_id": "register-names-v1",
+  "schema_version": 1,
+  "resolver_version": "medicine-name-resolution-v1",
+  "review_status": "pending_human_spot_check",
+  "review_note": "Expected ids are derived from register fields by an independent fixture. A pharmacist has not reviewed the cases.",
+  "artifact": {
+    "schema_version": "kg-v1",
+    "build_id": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "artifact_sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd"
+  },
+  "dataset": {
+    "sha256": "44be961bf762982bca9b1cf803473812ce4f1b9b18ca681abc4c3ffd2949c635",
+    "cases": 51,
+    "categories": {
+      "brand_exact": 8,
+      "brand_variant": 5,
+      "brand_understated": 4,
+      "dci_exact": 5,
+      "dci_salt": 4,
+      "dossier_combination": 3,
+      "atc_code": 4,
+      "registration": 4,
+      "typo": 5,
+      "ambiguous_conflict": 5,
+      "not_found": 4
+    }
+  },
+  "equivalence": {
+    "sha256": "4ef2da9be7bb729c82fea579dc915b520c860297d517497b708beab43ce4df84",
+    "samples": 12,
+    "scope": "same base substance + dosage + form"
+  },
+  "evaluation": {
+    "top_k": 3,
+    "candidate_limit": 20,
+    "max_edit_distance": 2,
+    "fuzzy": true
+  },
+  "thresholds": {
+    "min_top1_accuracy": 0.98,
+    "min_top3_recall": 0.9,
+    "min_topk_precision": 0.98,
+    "min_verdict_accuracy": 0.98,
+    "min_exact_set_rate": 0.95,
+    "max_silent_resolutions": 0,
+    "max_false_resolutions": 0,
+    "min_equivalence_exact_matches": 12
+  }
+}

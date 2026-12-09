@@ -1,4 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientRateLimitKey } from "@/server/client-ip";
+import {
+  consumeSharedRateLimit,
+  SharedRateLimitExceededError,
+  SharedRateLimitUnavailableError,
+} from "@/server/shared-rate-limit";
 import {
   MAINTENANCE_COOKIE,
   MAINTENANCE_COOKIE_TTL_SECONDS,
@@ -11,8 +17,7 @@ const MAX_ACCESS_BODY_BYTES = 1_024;
 const ACCESS_BODY_TIMEOUT_MS = 5_000;
 const ACCESS_WINDOW_MS = 60_000;
 const MAX_ACCESS_ATTEMPTS = 30;
-let accessWindowStartedAt = 0;
-let accessAttempts = 0;
+const MAX_CONCURRENT_ACCESS_REQUESTS = 4;
 let activeAccessRequests = 0;
 
 function jsonError(message: string, status: number): NextResponse {
@@ -22,14 +27,9 @@ function jsonError(message: string, status: number): NextResponse {
   );
 }
 
-function admitAccessAttempt(): (() => void) | undefined {
-  const now = Date.now();
-  if (now - accessWindowStartedAt >= ACCESS_WINDOW_MS) {
-    accessWindowStartedAt = now;
-    accessAttempts = 0;
-  }
-  if (accessAttempts >= MAX_ACCESS_ATTEMPTS || activeAccessRequests >= 4) return undefined;
-  accessAttempts += 1;
+/** Only the in-flight semaphore stays local; the attempt budget is shared. */
+function admitAccessRequest(): (() => void) | undefined {
+  if (activeAccessRequests >= MAX_CONCURRENT_ACCESS_REQUESTS) return undefined;
   activeAccessRequests += 1;
   let released = false;
   return () => {
@@ -87,7 +87,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const requestOrigin = new URL(request.url).origin;
   const origin = request.headers.get("origin");
   if (!origin || origin !== requestOrigin) return jsonError("Maintenance access denied", 403);
-  const release = admitAccessAttempt();
+  try {
+    await consumeSharedRateLimit(
+      clientRateLimitKey(request, "maintenance:access"),
+      MAX_ACCESS_ATTEMPTS,
+      ACCESS_WINDOW_MS,
+    );
+  } catch (error) {
+    if (error instanceof SharedRateLimitExceededError)
+      return jsonError("Maintenance access is temporarily rate limited", 429);
+    if (error instanceof SharedRateLimitUnavailableError)
+      return jsonError("Maintenance access is temporarily unavailable", 503);
+    throw error;
+  }
+  const release = admitAccessRequest();
   if (!release) return jsonError("Maintenance access is temporarily rate limited", 429);
   try {
     const secret = process.env.MAINTENANCE_BYPASS_TOKEN;

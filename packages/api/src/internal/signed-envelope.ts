@@ -9,18 +9,44 @@ import { EVE_INTERNAL_SIGNATURE_HEADER, EVE_INTERNAL_TIMESTAMP_HEADER } from "@r
  *
  * The Eve harness runs outside the Next.js server (and is mounted inside it in
  * development), so it cannot import the `server-only` service graph. It signs
- * the principal it resolved from its own session with the shared
- * `EVE_INTERNAL_AUTH_SECRET`; the route trusts only that signature. The
+ * the principal it resolved from its own session with a key derived from the
+ * shared `EVE_INTERNAL_AUTH_SECRET`; the route trusts only that signature. The
  * principal never comes from model output or a public request body.
  *
  * One implementation serves the harness callbacks, retrieval, the registry and
  * reasoning, so a new internal route cannot ship with weaker authentication
- * than the one beside it. The header names and the HMAC construction are also
- * shared with `apps/harness/agent/lib/internal-auth.ts`.
+ * than the one beside it. The header names, the key derivation and the signing
+ * material are mirrored in `apps/harness/agent/lib/internal-auth.ts`; change
+ * both sides together, because the deployment runs them as one release.
  */
 
 const MAX_SIGNATURE_AGE_MS = 5 * 60_000;
 const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Purpose label for the envelope signing key.
+ *
+ * The configured secret is also the HTTP Basic password of the loopback proxy,
+ * so the HMAC key is derived instead of using the secret directly. Must match
+ * `INTERNAL_SIGNING_KEY_LABEL` in `apps/harness/agent/lib/internal-auth.ts`.
+ */
+const INTERNAL_SIGNING_KEY_LABEL = "pharmeazor.eve-internal-envelope.v1";
+
+/** Derives the envelope signing key from the configured shared secret. */
+function internalSigningKey(secret: string): Buffer {
+  return createHmac("sha256", secret).update(INTERNAL_SIGNING_KEY_LABEL).digest();
+}
+
+/**
+ * The prefix of the exact bytes the HMAC covers: timestamp, method and path,
+ * separated by newlines so no field can be shifted into another, then the
+ * body. The method and path binding stops a signature captured for one route
+ * from being replayed on another; the timestamp keeps the five-minute
+ * freshness window. Mirrored in `apps/harness/agent/lib/internal-auth.ts`.
+ */
+function signingPrefix(timestamp: string, method: string, path: string): string {
+  return `${timestamp}\n${method.toUpperCase()}\n${path}\n`;
+}
 
 export type JsonObject = Record<string, unknown>;
 
@@ -117,9 +143,9 @@ export function authenticatedEnvelope(request: Request, body: Uint8Array, secret
   ) {
     return false;
   }
-  const expected = createHmac("sha256", secret)
-    .update(timestamp)
-    .update(".")
+  const path = new URL(request.url).pathname;
+  const expected = createHmac("sha256", internalSigningKey(secret))
+    .update(signingPrefix(timestamp, request.method, path))
     .update(body)
     .digest("base64url");
   const expectedBytes = Buffer.from(expected, "ascii");

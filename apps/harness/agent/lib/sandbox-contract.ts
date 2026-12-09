@@ -14,8 +14,16 @@ export const SANDBOX_PYTHON = "python3";
 /** The workspace path of the pinned Python requirements. */
 export const SANDBOX_REQUIREMENTS_PATH = "requirements.txt";
 
-/** The workspace path of the sandbox-side document reader. */
-export const SANDBOX_DOCUMENT_READER_PATH = "extract_document.py";
+/** The workspace seed of the sandbox-side document reader. */
+export const SANDBOX_DOCUMENT_READER_SEED = "extract_document.py";
+
+/**
+ * The read-only absolute path of the document reader the tool executes.
+ *
+ * The workspace seed above is writable by the agent, so it is never executed.
+ * The Dockerfile and the hosted preparation install this root-owned copy.
+ */
+export const SANDBOX_DOCUMENT_READER_PATH = "/opt/pharmeazor/extract_document.py";
 
 /** One distribution the sandbox runtime provides and the module it imports. */
 export interface SandboxPythonDistribution {
@@ -48,11 +56,29 @@ export const SANDBOX_MAX_PAGES_VARIABLE = "PHARMEAZOR_MAX_PAGES";
 /** The environment variable that caps the number of characters the reader returns. */
 export const SANDBOX_MAX_CHARACTERS_VARIABLE = "PHARMEAZOR_MAX_CHARACTERS";
 
-/** The character budget of one extraction when the caller does not set one. */
-export const SANDBOX_DEFAULT_MAX_CHARACTERS = 50_000;
+/**
+ * The character budget of one extraction when the caller does not set one.
+ *
+ * About 6,000 tokens of text. A document tool result competes with retrieved
+ * passages and the conversation for the 131k-token window, so it is a slice of
+ * the window, not a whole document dump. The reader keeps its own cap in sync
+ * (`DEFAULT_MAX_CHARACTERS` in `workspace/extract_document.py`).
+ */
+export const SANDBOX_DEFAULT_MAX_CHARACTERS = 24_000;
 
-/** The largest character budget one extraction may request. */
-export const SANDBOX_MAX_CHARACTERS_LIMIT = 200_000;
+/**
+ * The largest character budget one extraction may request.
+ *
+ * About 12,000 tokens: a fifth of the model window at most, so even a maximal
+ * extraction leaves room for the answer and the rest of the turn.
+ */
+export const SANDBOX_MAX_CHARACTERS_LIMIT = 48_000;
+
+/** The total extracted text one turn may return across all its extract calls. */
+export const SANDBOX_TURN_CHARACTER_BUDGET = 48_000;
 
 /** The largest page count one extraction may request. */
 export const SANDBOX_MAX_PAGES_LIMIT = 2_000;
+
+/** The longest document path the tool accepts. */
+export const SANDBOX_MAX_PATH_CHARACTERS = 4_096;

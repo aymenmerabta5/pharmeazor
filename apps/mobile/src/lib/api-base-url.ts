@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import { env } from "@repo/config/expo";
+import { resolveTrustedApiUrl } from "../adapters/api-origin";
 import { authClient } from "./auth-client";
 
 /**
@@ -10,20 +11,7 @@ import { authClient } from "./auth-client";
  * unexpected host.
  */
 export function resolveMobileApiBaseUrl(): string {
-  for (const value of [env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_APP_URL]) {
-    if (!value) continue;
-    try {
-      const parsed = new URL(value);
-      if (
-        (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-        !parsed.username &&
-        !parsed.password
-      ) {
-        return parsed.toString().replace(/\/$/, "");
-      }
-    } catch {}
-  }
-  throw new Error("EXPO_PUBLIC_API_URL must be a trusted HTTP(S) API URL");
+  return resolveTrustedApiUrl([env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_APP_URL]);
 }
 
 /**

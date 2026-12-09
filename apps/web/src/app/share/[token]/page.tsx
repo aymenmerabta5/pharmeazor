@@ -2,7 +2,7 @@ import type * as React from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { getAgentConversationShare } from "@repo/api/harness";
 import { isAdminRole } from "@repo/auth/roles";
 import { createRequestApplicationForRequest } from "@repo/services/application";
@@ -12,13 +12,22 @@ import type { SharedConversation } from "@/features/share/model";
 import { canOpenAgent } from "@/lib/agent-access";
 import { isLiveSubscription, normalizeBillingSubscriptions } from "@/lib/billing-catalog";
 
+/**
+ * The metadata and the page body read the same snapshot in one request.
+ * `cache` keys the read by token so the second caller reuses the first result
+ * instead of hitting the database twice.
+ */
+const readShare = cache(async (token: string) =>
+  getAgentConversationShare(token).catch(() => null),
+);
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {
   const { token } = await params;
-  const share = await getAgentConversationShare(token).catch(() => null);
+  const share = await readShare(token);
   return {
     title: share ? share.title : "Shared conversation",
     robots: { index: false, follow: false, nocache: true },
@@ -39,7 +48,7 @@ async function ShareData({
   params: Promise<{ token: string }>;
 }): Promise<React.JSX.Element> {
   const { token } = await params;
-  const share = await getAgentConversationShare(token).catch(() => null);
+  const share = await readShare(token);
   if (!share) notFound();
 
   const application = await createRequestApplicationForRequest(new Headers(await headers()));

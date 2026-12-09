@@ -1,7 +1,29 @@
 import type { NextConfig } from "next";
+import { createHash } from "node:crypto";
 import { withEve, type WithEveConfigFunction } from "eve/next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { LEGACY_BILLING_REDIRECTS } from "./src/features/app-shell/navigation-model";
+import {
+  INLINE_SCRIPT_LOCALES,
+  LOCALE_BOOTSTRAP_SCRIPT,
+  THEME_BOOTSTRAP_SCRIPT,
+  localeRequestScript,
+} from "./src/lib/inline-scripts";
+
+function inlineScriptHash(script: string): string {
+  return "'sha256-" + createHash("sha256").update(script, "utf8").digest("base64") + "'";
+}
+
+/**
+ * CSP hashes for the inline scripts the root layout owns (the locale request
+ * script has one variant per locale). They are derived from the same constants
+ * the layout renders, so they cannot drift from the page.
+ */
+const INLINE_SCRIPT_HASHES = [
+  THEME_BOOTSTRAP_SCRIPT,
+  LOCALE_BOOTSTRAP_SCRIPT,
+  ...INLINE_SCRIPT_LOCALES.map((locale) => localeRequestScript(locale)),
+].map(inlineScriptHash);
 
 const config: NextConfig = {
   // Cache Components keeps static shells and Partial Prerendering available.
@@ -27,20 +49,32 @@ const config: NextConfig = {
   poweredByHeader: false,
   async headers() {
     // Next.js and the locale bootstrap emit inline hydration scripts. A
-    // per-request nonce would force every route to be dynamic and would disable
-    // Cache Components/PPR, so unsafe-inline remains until a production-ready
-    // static hash/SRI path is available. React needs unsafe-eval only in dev.
+    // per-request nonce would force every route to be dynamic and, per the
+    // Next.js CSP guide, is incompatible with Partial Prerendering, which
+    // Cache Components keeps enabled: a prerendered shell cannot carry a
+    // request nonce for Next's own bootstrap scripts. A hash list covering
+    // only the three scripts this layout owns would also silently drop
+    // 'unsafe-inline' (CSP3 ignores it when any hash is present) and block
+    // Next's scripts, so the hashes are opt-in until framework scripts are
+    // covered by a nonce/hash path. See INLINE_SCRIPT_HASHES above.
+    // React needs unsafe-eval only in dev.
     // Test runners can launch the development server with NODE_ENV=test, so
     // treat that explicit non-production mode as development diagnostics too.
     const allowsDevelopmentDiagnostics =
       process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
     const convexConnectSources = "";
+    const inlineScriptSources =
+      process.env.CSP_INLINE_SCRIPT_HASHES === "true"
+        ? INLINE_SCRIPT_HASHES.join(" ")
+        : "'unsafe-inline'";
 
     // Cloudflare Turnstile loads its widget script and renders the challenge
     // in an iframe, so the challenge host is allowed explicitly.
     const turnstileSources = "https://challenges.cloudflare.com";
     const contentSecurityPolicy =
-      "default-src 'self'; script-src 'self' 'unsafe-inline' " +
+      "default-src 'self'; script-src 'self' " +
+      inlineScriptSources +
+      " " +
       turnstileSources +
       (allowsDevelopmentDiagnostics ? " 'unsafe-eval'" : "") +
       "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://us.i.posthog.com " +
@@ -110,16 +144,12 @@ const config: NextConfig = {
   async rewrites() {
     return [
       {
-        source: "/ingest/static/:path*",
-        destination: "https://us.i.posthog.com/static/:path*",
-      },
-      {
+        // The analytics SDK talks to a same-origin path. Send it through the
+        // bounded handler in src/app/api/ingest instead of proxying straight to
+        // PostHog: the handler owns the body limits, concurrency admission,
+        // same-origin check and per-client rate limit.
         source: "/ingest/:path*",
-        destination: "https://us.i.posthog.com/:path*",
-      },
-      {
-        source: "/ingest/decide",
-        destination: "https://us.i.posthog.com/decide",
+        destination: "/api/ingest/:path*",
       },
     ];
   },

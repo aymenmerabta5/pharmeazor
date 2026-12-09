@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "dataset_id": "reasoning-chains-v1",
+  "protocol_version": "reasoning-chain-v1",
+  "status": "source_derived",
+  "review_status": "pending_human_spot_check",
+  "created_at": "2026-12-09",
+  "owner": "Person 4 (fayssal)",
+  "description": "Closed-template multi-hop acceptance chains over the published kg-v1 registry projection. Gold targets are the exhaustive set closure of each intent, derived from the same source-derived artifact that is applied to the live Neo4j instance; they are not relevance judgements and they are not manually labelled.",
+  "scenarios_file": "chains.jsonl",
+  "documentation": ["docs/reasoning-evaluation.md", "docs/AGENT-EVALS.md"],
+  "artifact": {
+    "build_id": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "artifact_sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+    "path": "tooling/cleaning-lab/output/registry-graph/registry-graph.json",
+    "nodes": 3187,
+    "edges": 14869,
+    "schema_version": "kg-v1",
+    "live_graph": "Neo4j local instance declares the same buildId on 3187 GraphEntity nodes"
+  },
+  "budget": {
+    "beam_width": 512,
+    "expansion_limit": 2000,
+    "max_nodes_read": 20000
+  },
+  "intents": {
+    "other_dossiers_sharing_substance": {
+      "depth": 4,
+      "target_label": "MedicineGroup"
+    },
+    "other_products_sharing_substance": {
+      "depth": 3,
+      "target_label": "MedicinalProduct"
+    },
+    "products_sharing_therapeutic_class": {
+      "depth": 3,
+      "target_label": "MedicinalProduct"
+    },
+    "authorization_holders_of_dossier": {
+      "depth": 2,
+      "target_label": "Organization"
+    }
+  },
+  "metrics": {
+    "precision": "TP / (TP + FP) over target ids; a predicted set with no gold and no prediction scores 1, otherwise an empty prediction scores 0.",
+    "recall": "TP / (TP + FN) over target ids; an empty gold with an empty prediction scores 1, otherwise an empty gold scores 0.",
+    "f1": "harmonic mean of precision and recall.",
+    "exact_match": "predicted id set equals the gold id set.",
+    "micro": "sum TP, FP and FN across scenarios before dividing; never average per-scenario ratios.",
+    "truncation": "a bounded run that trimmed, hit an expansion limit, hit the node budget or failed a step never claims a total.",
+    "hop_metrics": "per-step expanded edge count, kept candidate count and truncation flag are recorded for every scenario."
+  },
+  "notes": [
+    "The therapeutic-class template is registered and unit-tested but has no positive dataset row: every CLASSIFIED_AS class in this artifact is internal to one dossier, so the exhaustive cross-dossier closure is empty for all 40 dossiers.",
+    "CH-07 has 114 gold products and 181 first-hop products. The declared budget (beam 512) is sized to enumerate the real corpus without trimming; a run that reports truncation makes no completeness claim."
+  ]
+}

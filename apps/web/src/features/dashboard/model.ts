@@ -69,9 +69,45 @@ function safeLocale(locale: string): string {
   return locale === "en" || locale === "fr" || locale === "ar" ? locale : "en";
 }
 
+/**
+ * Intl formatters are expensive to construct and these functions run once per
+ * data point per render. The keys are closed sets (a locale plus one fixed
+ * option set), so the cache stays tiny.
+ */
+const numberFormatters = new Map<string, Intl.NumberFormat>();
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function cachedNumberFormat(
+  locale: string,
+  key: string,
+  options?: Intl.NumberFormatOptions,
+): Intl.NumberFormat {
+  const id = key + ":" + locale;
+  let formatter = numberFormatters.get(id);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(safeLocale(locale), options);
+    numberFormatters.set(id, formatter);
+  }
+  return formatter;
+}
+
+function cachedDateFormat(
+  locale: string,
+  key: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const id = key + ":" + locale;
+  let formatter = dateFormatters.get(id);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(safeLocale(locale), options);
+    dateFormatters.set(id, formatter);
+  }
+  return formatter;
+}
+
 export function compactNumber(value: number, locale: string): string {
   try {
-    return new Intl.NumberFormat(safeLocale(locale), {
+    return cachedNumberFormat(locale, "compact", {
       notation: "compact",
       maximumFractionDigits: 1,
     }).format(value);
@@ -82,7 +118,7 @@ export function compactNumber(value: number, locale: string): string {
 
 export function exactNumber(value: number, locale: string): string {
   try {
-    return new Intl.NumberFormat(safeLocale(locale)).format(value);
+    return cachedNumberFormat(locale, "exact").format(value);
   } catch {
     return String(value);
   }
@@ -91,7 +127,7 @@ export function exactNumber(value: number, locale: string): string {
 export function usdAmount(amount: number, locale: string): string {
   const digits = amount > 0 && amount < 1 ? 4 : 2;
   try {
-    return new Intl.NumberFormat(safeLocale(locale), {
+    return cachedNumberFormat(locale, "usd-" + digits, {
       style: "currency",
       currency: "USD",
       minimumFractionDigits: digits,
@@ -114,7 +150,7 @@ export function dayLabel(date: string, locale: string): string {
   const parsed = new Date(date + "T00:00:00Z");
   if (!Number.isFinite(parsed.getTime())) return date;
   try {
-    return new Intl.DateTimeFormat(safeLocale(locale), {
+    return cachedDateFormat(locale, "day", {
       month: "short",
       day: "numeric",
       timeZone: "UTC",
@@ -128,7 +164,7 @@ export function timeLabel(iso: string, locale: string): string {
   const parsed = new Date(iso);
   if (!Number.isFinite(parsed.getTime())) return "";
   try {
-    return new Intl.DateTimeFormat(safeLocale(locale), {
+    return cachedDateFormat(locale, "time", {
       hour: "numeric",
       minute: "numeric",
     }).format(parsed);
@@ -207,7 +243,7 @@ export function buildStatusSeries(
 
 export function shareLabel(share: number, locale: string): string {
   try {
-    return new Intl.NumberFormat(safeLocale(locale), {
+    return cachedNumberFormat(locale, "percent", {
       style: "percent",
       maximumFractionDigits: 0,
     }).format(share);

@@ -1,6 +1,6 @@
 "use client";
-import type * as React from "react";
-import { View } from "react-native";
+import * as React from "react";
+import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,13 +44,11 @@ export function TwoFactorView({ model }: { model: TwoFactorSettings }): React.JS
         ) : model.totpUri ? (
           <View className="gap-3">
             <Text>{t("twoFactor.scanDescription")}</Text>
-            <Text selectable className="font-mono text-xs">
-              {model.totpUri}
-            </Text>
+            <SecretReveal value={model.totpUri} />
             {model.backupCodes ? (
-              <View>
+              <View className="gap-1">
                 <Text>{t("twoFactor.backupCodesTitle")}</Text>
-                <Text selectable>{model.backupCodes.join("\n")}</Text>
+                <SecretReveal value={model.backupCodes.join("\n")} />
                 <Text>{t("twoFactor.backupCodesDescription")}</Text>
               </View>
             ) : null}
@@ -93,5 +91,33 @@ export function TwoFactorView({ model }: { model: TwoFactorSettings }): React.JS
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * A secret that stays masked until the person asks to see it.
+ *
+ * Revealed text is selectable so it can be copied into an authenticator app;
+ * nothing is copied or shown automatically.
+ */
+function SecretReveal({ value }: { value: string }): React.JSX.Element {
+  const [revealed, setRevealed] = React.useState(false);
+  const common = useSurfaceTranslations("common");
+  return (
+    <View className="gap-1">
+      <Text selectable={revealed} className="font-mono text-xs">
+        {revealed ? value : "••••••••••••"}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: revealed }}
+        onPress={() => setRevealed((current) => !current)}
+        className="min-h-9 self-start justify-center"
+      >
+        <Text className="text-xs text-primary">
+          {revealed ? common("hidePassword") : common("showPassword")}
+        </Text>
+      </Pressable>
+    </View>
   );
 }

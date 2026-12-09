@@ -1,15 +1,16 @@
-"use client";
 import type * as React from "react";
-import { useAppShell } from "@/features/app-shell/use-app-shell";
 import type { BillingPlan } from "@/lib/billing-catalog";
-import { useSurfaceTranslations } from "@/lib/translations";
-import { BillingIntervalToggle } from "./components/billing-interval-toggle";
-import { PlanCard } from "./components/plan-card";
-import { PricingHeader } from "./components/pricing-header";
-import { usePricingPlans } from "./use-pricing-plans";
+import { getSurfaceTranslations } from "@/lib/translations.server";
+import { PricingHeaderConnected } from "./pricing-header-connected";
+import { PricingPlans } from "./pricing-plans";
 
-/** Pricing surface: the billed tiers with a monthly/yearly toggle. */
-export function PricingPage({
+/**
+ * Pricing shell: the billed tiers with a monthly/yearly toggle.
+ *
+ * The copy is rendered on the server and only the interval control, the plan
+ * cards and the header's account controls are client components.
+ */
+export async function PricingPage({
   plans,
   signedIn,
   currentPlanIds,
@@ -17,38 +18,19 @@ export function PricingPage({
   plans: readonly BillingPlan[];
   signedIn: boolean;
   currentPlanIds: readonly string[];
-}): React.JSX.Element {
-  const t = useSurfaceTranslations("pricing");
-  const shell = useAppShell();
-  const { interval, cards, selectInterval } = usePricingPlans({
-    plans,
-    signedIn,
-    currentPlanIds,
-  });
+}): Promise<React.JSX.Element> {
+  const t = await getSurfaceTranslations("pricing");
 
   return (
     <div className="ph-surface">
-      <PricingHeader
-        identity={shell.identity}
-        onNavigate={shell.onNavigate}
-        onSignOut={shell.onSignOut}
-      />
+      <PricingHeaderConnected />
 
       <main className="ph-pricing-main">
         <span className="ph-pricing-eyebrow">{t("eyebrow")}</span>
         <h1 className="ph-pricing-title">{t("title")}</h1>
         <p className="ph-pricing-description">{t("description")}</p>
 
-        <BillingIntervalToggle interval={interval} onSelect={selectInterval} />
-        <p className="ph-pricing-note">
-          {interval === "yearly" ? t("yearlyNote") : t("monthlyNote")}
-        </p>
-
-        <div className="ph-pricing-grid">
-          {cards.map((plan) => (
-            <PlanCard key={plan.tier} plan={plan} />
-          ))}
-        </div>
+        <PricingPlans plans={plans} signedIn={signedIn} currentPlanIds={currentPlanIds} />
       </main>
 
       <footer className="ph-pricing-footer">

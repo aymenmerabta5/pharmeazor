@@ -1,6 +1,7 @@
 import {
   applicationOrigin,
   configuredInternalSecret,
+  internalSignaturePath,
   signInternalRequest,
   INTERNAL_SIGNATURE_HEADER,
   INTERNAL_TIMESTAMP_HEADER,
@@ -19,6 +20,7 @@ import {
  */
 
 const REQUEST_TIMEOUT_MS = 20_000;
+const METHOD = "POST";
 
 export interface SignedRequestOptions {
   readonly path: string;
@@ -30,12 +32,24 @@ export interface SignedRequestOptions {
   readonly timeoutMs?: number;
 }
 
+/** Reads the application's `{ code, error }` failure detail, when it sent one. */
+function failureDetail(payload: unknown): string | null {
+  if (typeof payload !== "object" || payload === null) return null;
+  const code = Reflect.get(payload, "code");
+  const error = Reflect.get(payload, "error");
+  const parts = [code, error].filter(
+    (part): part is string => typeof part === "string" && part.trim().length > 0,
+  );
+  return parts.length > 0 ? parts.join(": ") : null;
+}
+
 /**
  * POST a signed envelope and return the parsed JSON body.
  *
  * A proxy or cache can return a non-2xx status with a body that still says
  * `ok: true`. The status wins, because the body may be a cached success from a
- * different request.
+ * different request, so a non-2xx response is an error even when it claims
+ * success.
  */
 export async function signedInternalPost(options: SignedRequestOptions): Promise<unknown> {
   const origin = applicationOrigin();
@@ -53,13 +67,14 @@ export async function signedInternalPost(options: SignedRequestOptions): Promise
     principal: { id: options.principalId },
     request: options.payload,
   });
+  const path = internalSignaturePath(options.path);
   const timestamp = String(Date.now());
-  const signature = signInternalRequest(secret, timestamp, body);
+  const signature = signInternalRequest(secret, timestamp, METHOD, path, body);
 
   let response: Response;
   try {
-    response = await fetch(new URL(options.path, origin), {
-      method: "POST",
+    response = await fetch(new URL(path, origin), {
+      method: METHOD,
       headers: {
         "Content-Type": "application/json",
         [INTERNAL_SIGNATURE_HEADER]: signature,
@@ -83,10 +98,13 @@ export async function signedInternalPost(options: SignedRequestOptions): Promise
     throw new Error(`${options.label} returned an unreadable response (HTTP ${response.status}).`);
   }
 
-  const claimsOk =
-    typeof payload === "object" && payload !== null && (payload as { ok?: unknown }).ok === true;
-  if (!response.ok && claimsOk) {
-    throw new Error(`${options.label} failed (HTTP ${response.status})`);
+  if (!response.ok) {
+    const detail = failureDetail(payload);
+    throw new Error(
+      detail
+        ? `${options.label} failed (HTTP ${response.status}): ${detail}`
+        : `${options.label} failed (HTTP ${response.status}).`,
+    );
   }
 
   return payload;

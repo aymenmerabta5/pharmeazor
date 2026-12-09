@@ -2,11 +2,78 @@ import { defineTool } from "eve/tools";
 import { z } from "zod";
 
 import { AUTHORITY_PRECEDENCE } from "@repo/services/retrieval/authority";
-import { searchMedicalCorpus } from "../lib/retrieval-client.ts";
+import {
+  searchMedicalCorpus,
+  type RetrievalClientRequest,
+  type RetrievalClientResult,
+} from "../lib/retrieval-client.ts";
 
 const MEDICINE_ID = /^MED\d{3}$/;
 const SECTION_CODE = /^[a-z][a-z0-9_]{1,47}$/;
 const SOURCE_ID = /^[A-Z][A-Z0-9_]{1,47}$/;
+
+/**
+ * Short-lived per-session memo.
+ *
+ * A model often repeats the same retrieval while it refines an answer, and the
+ * pipeline (embedding, both arms, reranking) is the expensive part. Identical
+ * query and filters in the same session reuse the result for a minute; a
+ * different query, filter set, principal, or session misses. The entry expires
+ * so a corpus update is visible without restarting, and the map is capped so a
+ * long session cannot grow it without bound.
+ */
+const SEARCH_CACHE_TTL_MS = 60_000;
+const SEARCH_CACHE_MAX_ENTRIES = 200;
+
+interface SearchCacheEntry {
+  readonly at: number;
+  readonly value: RetrievalClientResult;
+}
+
+const searchCache = new Map<string, SearchCacheEntry>();
+
+function sortedFilter(values: readonly string[] | undefined): string[] {
+  return [...new Set(values ?? [])].sort();
+}
+
+function searchCacheKey(
+  sessionId: string,
+  principalId: string,
+  input: RetrievalClientRequest,
+): string {
+  return JSON.stringify([
+    sessionId,
+    principalId,
+    input.query.trim().toLowerCase().replace(/\s+/gu, " "),
+    input.limit ?? 6,
+    sortedFilter(input.medicineIds),
+    sortedFilter(input.sectionCodes),
+    sortedFilter(input.languages),
+    sortedFilter(input.sourceIds),
+  ]);
+}
+
+function readSearchCache(key: string): RetrievalClientResult | undefined {
+  const entry = searchCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() - entry.at > SEARCH_CACHE_TTL_MS) {
+    searchCache.delete(key);
+    return undefined;
+  }
+  // Refresh insertion order so the cap evicts the least recently used entry.
+  searchCache.delete(key);
+  searchCache.set(key, entry);
+  return entry.value;
+}
+
+function writeSearchCache(key: string, value: RetrievalClientResult): void {
+  searchCache.set(key, { at: Date.now(), value });
+  while (searchCache.size > SEARCH_CACHE_MAX_ENTRIES) {
+    const oldest = searchCache.keys().next();
+    if (oldest.done) break;
+    searchCache.delete(oldest.value);
+  }
+}
 
 /**
  * Retrieves passages from the indexed clinical corpus.
@@ -92,7 +159,10 @@ export default defineTool({
       );
     }
 
-    const result = await searchMedicalCorpus(principal, input);
+    const cacheKey = searchCacheKey(ctx.session.id, principal, input);
+    const cached = readSearchCache(cacheKey);
+    const result = cached ?? (await searchMedicalCorpus(principal, input));
+    if (!cached) writeSearchCache(cacheKey, result);
 
     return {
       query: input.query,

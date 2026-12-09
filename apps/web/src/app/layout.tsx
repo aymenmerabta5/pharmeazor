@@ -8,7 +8,13 @@ import { getLocale, getMessages } from "next-intl/server";
 import { connection } from "next/server";
 import { getSurfaceTranslations } from "../lib/translations.server";
 import { StandaloneLocaleLoadingFallback } from "../lib/translations.standalone";
-import { localeDirection, type Locale } from "../i18n/routing";
+import {
+  LOCALE_BOOTSTRAP_SCRIPT,
+  THEME_BOOTSTRAP_SCRIPT,
+  localeRequestScript,
+} from "../lib/inline-scripts";
+import { clientMessages } from "../i18n/client-messages";
+import type { Locale } from "../i18n/routing";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,24 +22,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("siteTitle"), description: t("siteDescription") };
 }
 
-const themeBootstrapScript =
-  '(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark"&&t!=="system")t="light";if(t==="system")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var d=document.documentElement;d.classList.remove("light","dark");d.classList.add(t);if(t==="light"||t==="dark")d.style.colorScheme=t;}catch(e){document.documentElement.classList.add("light");}})();';
-
-const localeBootstrapScript =
-  '(function(){try{var match=document.cookie.match(/(?:^|; )NEXT_LOCALE=([^;]*)/);var locale=match?decodeURIComponent(match[1]):"en";if(locale!=="en"&&locale!=="fr"&&locale!=="ar")locale="en";document.documentElement.lang=locale;document.documentElement.dir=locale==="ar"?"rtl":"ltr";}catch{}})();';
-
 async function LocalizedApp({
   children,
 }: Readonly<{ children: React.ReactNode }>): Promise<React.JSX.Element> {
   await connection();
   const locale = (await getLocale()) as Locale;
-  const messages = await getMessages();
-  const localeDocumentScript =
-    "document.documentElement.lang=" +
-    JSON.stringify(locale) +
-    ";document.documentElement.dir=" +
-    JSON.stringify(localeDirection[locale]) +
-    ";";
+  // Client components only receive the namespaces they actually read; the
+  // full catalog stays on the server for server components and metadata.
+  const messages = clientMessages(await getMessages());
+  const localeDocumentScript = localeRequestScript(locale);
   return (
     <>
       <script id="locale-request" dangerouslySetInnerHTML={{ __html: localeDocumentScript }} />
@@ -52,8 +49,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
-        <script id="theme-bootstrap" dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
-        <script id="locale-bootstrap" dangerouslySetInnerHTML={{ __html: localeBootstrapScript }} />
+        <script id="theme-bootstrap" dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+        <script
+          id="locale-bootstrap"
+          dangerouslySetInnerHTML={{ __html: LOCALE_BOOTSTRAP_SCRIPT }}
+        />
       </head>
       <body className="antialiased bg-background text-foreground">
         <React.Suspense fallback={<StandaloneLocaleLoadingFallback />}>

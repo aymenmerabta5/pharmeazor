@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { usePlatformI18n, useTranslations as useFrameworkTranslations } from "@/lib/i18n";
 
 export interface SurfaceMessageKeys {
@@ -1318,7 +1319,10 @@ export function useSurfaceTranslations<Namespace extends SurfaceNamespace>(
   namespace: Namespace,
 ): SurfaceTranslate<Namespace> {
   const translate = useFrameworkTranslations(namespace);
-  return (key, values) => invokeFrameworkTranslation(translate, key, values);
+  return useCallback<SurfaceTranslate<Namespace>>(
+    (key, values) => invokeFrameworkTranslation(translate, key, values),
+    [namespace, translate],
+  );
 }
 
 export function useSurfaceLocale(): string {

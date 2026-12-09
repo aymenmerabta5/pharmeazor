@@ -309,6 +309,13 @@ export function nativeQueryCacheScope(scope: QueryAuthScope | null): string {
   return queryAuthScopeSignature(scope);
 }
 
+/** AsyncStorage namespace for persisted native query caches. */
+export const NATIVE_QUERY_CACHE_PREFIX = "ghostinit-query-cache:";
+
+export function nativeQueryCacheKey(cacheScope: string): string {
+  return NATIVE_QUERY_CACHE_PREFIX + cacheScope;
+}
+
 export function cancellableQueryPersister(persister: Persister) {
   let active = true;
   return {

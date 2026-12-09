@@ -5,10 +5,11 @@ import { searchMedicalCorpus } from "../agent/lib/retrieval-client.ts";
 /**
  * Contract tests for the harness -> application retrieval transport.
  *
- * The harness signs `timestamp.body` with `EVE_INTERNAL_AUTH_SECRET`; the
- * application verifies the same envelope in `packages/api/src/retrieval/http.ts`.
- * The fixed vector below is asserted on both sides, so changing the header
- * names, the signing order, or the base64url encoding fails here and in
+ * The harness signs `timestamp.method.path.body` with a key derived from
+ * `EVE_INTERNAL_AUTH_SECRET`; the application verifies the same envelope in
+ * `packages/api/src/retrieval/http.ts`. The fixed vector below is asserted on
+ * both sides, so changing the header names, the signing material, the key
+ * derivation, or the base64url encoding fails here and in
  * `packages/api/tests/retrieval-http.test.ts` instead of only at runtime.
  */
 
@@ -17,7 +18,7 @@ const TEST_ORIGIN = "http://127.0.0.1:3000";
 const FIXED_TIME = 1_700_000_000_000;
 const FIXED_BODY =
   '{"principal":{"id":"user_test_0001"},"request":{"query":"paracetamol indications"}}';
-const FIXED_SIGNATURE = "nqSdaN4QuYjFdqUnCIIkM1onJIVwPvjGbDq2B1bzBoc";
+const FIXED_SIGNATURE = "9Le6RaMZ6cognJalJuTxoDWrImD9EeHSFkUlt37eAn4";
 
 const originalFetch = globalThis.fetch;
 const originalSecret = process.env.EVE_INTERNAL_AUTH_SECRET;
@@ -128,7 +129,7 @@ afterEach(() => {
 });
 
 describe("harness retrieval client", () => {
-  it("signs the timestamp and body with the shared secret", async () => {
+  it("signs the timestamp, method, path and body with the derived key", async () => {
     setSystemTime(FIXED_TIME);
     const calls = capture(() => jsonResponse(successPayload()));
 

@@ -19,6 +19,6 @@
     },
     "rootDir": "../.."
   },
-  "include": ["agent/**/*", "lib/**/*"],
+  "include": ["agent/**/*", "evals/**/*", "lib/**/*"],
   "exclude": ["node_modules", "dist", ".eve"]
 }

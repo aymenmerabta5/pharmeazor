@@ -22,7 +22,7 @@ export interface AdminUserCardProps {
   operations: AdminOperations;
 }
 
-export function AdminUserCard({
+export const AdminUserCard = React.memo(function AdminUserCard({
   user,
   pending,
   operations,
@@ -90,4 +90,4 @@ export function AdminUserCard({
       </View>
     </View>
   );
-}
+});

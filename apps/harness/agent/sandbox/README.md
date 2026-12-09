@@ -9,11 +9,12 @@ rather than running application code.
 Every provider exposes the same contract, so a tool behaves identically on a
 developer machine, in CI, and in production:
 
-| Contract                               | Provided by                                                         |
-| -------------------------------------- | ------------------------------------------------------------------- |
-| `python3` on `PATH`                    | The image (`Dockerfile`) and the hosted virtual environment.        |
-| The pinned distributions importable    | `workspace/requirements.txt`, installed during sandbox preparation. |
-| `extract_document.py` in the workspace | The workspace seed, so every session can read a document.           |
+| Contract                               | Provided by                                                           |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `python3` on `PATH`                    | The image (`Dockerfile`) and the hosted virtual environment.          |
+| The pinned distributions importable    | `workspace/requirements.txt`, installed during sandbox preparation.   |
+| `extract_document.py` in the workspace | The workspace seed, so every session can read a document.             |
+| The executable reader                  | A root-owned read-only copy at `/opt/pharmeazor/extract_document.py`. |
 
 The shared constants live in `agent/lib/sandbox-contract.ts`. The sandbox
 module and the tools import them, so the contract has one definition.
@@ -27,12 +28,16 @@ agent/sandbox/
 ├── sandbox.ts                       # the environment and the session selector
 └── workspace/                       # seeded into every sandbox workspace
     ├── requirements.txt             # the pinned Python distributions
+    ├── requirements.lock.txt        # hashed lock, enforced once regenerated
     └── extract_document.py          # the sandbox-side document reader
 ```
 
 `workspace/` is eve's workspace seed: eve copies these files into every new
 session sandbox, which is why the same requirements file installs the
-libraries in the image and on the hosted provider.
+libraries in the image and on the hosted provider. The workspace copy of the
+reader is writable by the agent, so the tool never executes it: the image and
+the hosted preparation install a root-owned read-only copy at the path in
+`SANDBOX_DOCUMENT_READER_PATH`.
 
 ## Choosing the Python packages
 
@@ -54,8 +59,9 @@ image contains exactly the reviewed set of packages. To change the set, edit
 ## Using the runtime
 
 The `extract_document` tool in `agent/tools/extract_document.ts` calls the
-seeded reader. The tool passes every value through the environment, so a
-document path is never read as shell syntax:
+read-only installed reader (`/opt/pharmeazor/extract_document.py`). The tool
+passes every value through the environment, so a document path is never read
+as shell syntax:
 
 | Variable                    | Meaning                                    |
 | --------------------------- | ------------------------------------------ |

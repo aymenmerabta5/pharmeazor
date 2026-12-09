@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { type ScrollView, View } from "react-native";
+import { FlatList, View } from "react-native";
 import { Link } from "expo-router";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ export interface AgentViewProps {
   pending: boolean;
   suggestions: readonly AgentSuggestion[];
   composer: React.ReactNode;
-  scrollRef: React.RefObject<ScrollView | null>;
+  scrollRef: React.RefObject<FlatList<ChatMessage> | null>;
   onSuggestion: (question: string) => void;
   share: AgentShare;
   t: NamespaceTranslate<"agent">;

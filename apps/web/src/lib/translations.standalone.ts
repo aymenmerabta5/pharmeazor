@@ -1,9 +1,6 @@
 "use client";
 
 import * as React from "react";
-import AR_MESSAGES from "./translations.ar.json";
-import EN_MESSAGES from "./translations.en.json";
-import FR_MESSAGES from "./translations.fr.json";
 
 export interface SurfaceMessageKeys {
   common:
@@ -1504,11 +1501,35 @@ export type SurfaceTranslate<Namespace extends SurfaceNamespace> = (
 ) => string;
 
 type StandaloneLocale = "en" | "fr" | "ar";
-const STANDALONE_MESSAGES = {
-  ar: AR_MESSAGES,
-  en: EN_MESSAGES,
-  fr: FR_MESSAGES,
-} as const;
+type StandaloneMessages = Record<string, unknown>;
+/**
+ * Each catalog is its own chunk. Static imports put all three catalogs
+ * (~272 KB) into the initial client bundle even though the layout fallback
+ * only paints one loading label and the error boundary is only reached after a
+ * crash. The maps keep a loaded locale for later callers.
+ */
+const STANDALONE_MESSAGE_LOADERS: Record<StandaloneLocale, () => Promise<{ default?: unknown }>> = {
+  ar: () => import("./translations.ar.json"),
+  en: () => import("./translations.en.json"),
+  fr: () => import("./translations.fr.json"),
+};
+const standaloneMessages = new Map<StandaloneLocale, StandaloneMessages>();
+const standaloneMessageRequests = new Map<StandaloneLocale, Promise<StandaloneMessages>>();
+
+function loadStandaloneMessages(locale: StandaloneLocale): Promise<StandaloneMessages> {
+  const loaded = standaloneMessages.get(locale);
+  if (loaded) return Promise.resolve(loaded);
+  const pending = standaloneMessageRequests.get(locale);
+  if (pending) return pending;
+  const request = STANDALONE_MESSAGE_LOADERS[locale]().then((module) => {
+    const messages = (module.default ?? module) as StandaloneMessages;
+    standaloneMessages.set(locale, messages);
+    standaloneMessageRequests.delete(locale);
+    return messages;
+  });
+  standaloneMessageRequests.set(locale, request);
+  return request;
+}
 
 function readCookieLocale(): StandaloneLocale {
   if (typeof document === "undefined") return "en";
@@ -1526,11 +1547,11 @@ function isStandaloneMessageObject(value: unknown): value is Record<string, unkn
 }
 
 function readStandaloneMessage(
-  locale: StandaloneLocale,
+  messages: StandaloneMessages | null,
   namespace: SurfaceNamespace,
   key: string,
 ): string {
-  let value: unknown = STANDALONE_MESSAGES[locale];
+  let value: unknown = messages ?? {};
   if (!isStandaloneMessageObject(value)) return namespace + "." + key;
   value = value[namespace];
   for (const segment of key.split(".")) {
@@ -1562,15 +1583,31 @@ export function useStandaloneSurfaceTranslations<Namespace extends SurfaceNamesp
   namespace: Namespace,
 ): SurfaceTranslate<Namespace> {
   const locale = useStandaloneSurfaceLocale();
+  const [messages, setMessages] = React.useState<StandaloneMessages | null>(
+    () => standaloneMessages.get(locale) ?? null,
+  );
+  React.useEffect(() => {
+    let active = true;
+    void loadStandaloneMessages(locale)
+      .then((loaded) => {
+        if (active) setMessages(loaded);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [locale]);
   return (key, values) =>
-    interpolateStandalone(readStandaloneMessage(locale, namespace, key), values);
+    interpolateStandalone(readStandaloneMessage(messages, namespace, key), values);
 }
 
 export function StandaloneLocaleLoadingFallback(): React.JSX.Element {
-  const t = useStandaloneSurfaceTranslations("common");
+  // This paints before the locale is known and before any catalog is needed.
+  // A constant label keeps the catalogs out of the initial client bundle.
   return React.createElement("div", {
     "aria-busy": true,
-    "aria-label": t("loadingLocale"),
+    "aria-label": "Loading",
+    role: "status",
     className: "min-h-screen bg-background",
   });
 }

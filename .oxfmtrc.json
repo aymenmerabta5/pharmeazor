@@ -8,6 +8,7 @@
     ".turbo",
     "convex/_generated",
     "**/routeTree.gen.ts",
-    "/.ghostinit"
+    "/.ghostinit",
+    "tooling/rules/eval/names"
   ]
 }

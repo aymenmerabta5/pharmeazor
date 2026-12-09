@@ -5,6 +5,7 @@ import { I18nManager, View } from "react-native";
 import { Button } from "@/components/ui/button";
 import {
   isLocale,
+  loadLocaleMessages,
   locales,
   localeDirection,
   translate,
@@ -43,44 +44,56 @@ function applyNativeDirection(locale: Locale): void {
   if (I18nManager.isRTL !== rtl) I18nManager.forceRTL(rtl);
 }
 
+/**
+ * Locale provider.
+ *
+ * The stored locale and its catalog are read before any child renders, so a
+ * French or Arabic device never flashes English or a left-to-right layout.
+ * `expo-splash-screen` is not a dependency here, so the hold is a plain
+ * background view rather than an explicit splash-screen release.
+ */
 export function PlatformI18nProvider({
   children,
 }: {
   children: React.ReactNode;
 }): React.JSX.Element {
-  const [locale, setLocaleState] = React.useState<Locale>(deviceLocale);
-  const userSelected = React.useRef(false);
+  const [locale, setLocaleState] = React.useState<Locale | null>(null);
 
   React.useEffect(() => {
     let active = true;
-    void AsyncStorage.getItem(STORAGE_KEY)
-      .then((stored) => {
-        if (!active || userSelected.current || !isLocale(stored)) return;
-        applyNativeDirection(stored);
-        setLocaleState(stored);
-      })
-      .catch(() => undefined);
+    void (async () => {
+      const stored = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+      const next = isLocale(stored) ? stored : deviceLocale();
+      await loadLocaleMessages(next).catch(() => undefined);
+      if (!active) return;
+      applyNativeDirection(next);
+      setLocaleState(next);
+    })();
     return () => {
       active = false;
     };
   }, []);
 
   const setLocale = React.useCallback(async (nextLocale: Locale): Promise<void> => {
-    userSelected.current = true;
+    await loadLocaleMessages(nextLocale).catch(() => undefined);
     applyNativeDirection(nextLocale);
     setLocaleState(nextLocale);
     await AsyncStorage.setItem(STORAGE_KEY, nextLocale).catch(() => undefined);
   }, []);
 
   const t = React.useCallback(
-    (key: TranslationKey, values?: TranslationValues) => translate(locale, key, values),
+    (key: TranslationKey, values?: TranslationValues) =>
+      locale ? translate(locale, key, values) : key,
     [locale],
   );
-  const direction = localeDirection[locale];
-  const value = React.useMemo<PlatformI18nContext>(
-    () => ({ locale, direction, setLocale, t }),
+  const direction = locale ? localeDirection[locale] : "ltr";
+  const value = React.useMemo<PlatformI18nContext | null>(
+    () => (locale ? { locale, direction, setLocale, t } : null),
     [direction, locale, setLocale, t],
   );
+  if (!value) {
+    return <View className="flex-1 bg-background" />;
+  }
   return (
     <I18nContext.Provider value={value}>
       <View style={{ flex: 1, direction }}>{children}</View>

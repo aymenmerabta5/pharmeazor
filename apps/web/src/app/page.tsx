@@ -9,20 +9,21 @@ import { LandingSkeleton } from "@/features/home/components/landing-skeleton";
 import { canOpenAgent } from "@/lib/agent-access";
 import { isLiveSubscription, normalizeBillingSubscriptions } from "@/lib/billing-catalog";
 import { RequestLocalizedMetadataBoundary } from "@/lib/request-localized-metadata";
+import { hasSessionCookie } from "@/server/session-cookie";
 
 /**
- * The public landing page.
+ * Redirect a signed-in subscriber or administrator into the product.
  *
- * A subscriber who reaches `/` is already inside the product, so the server
- * sends them to the agent instead of showing the sales page again. An
- * administrator is sent there too: the assistant is sponsored for that role,
- * so the pricing page is not a step they need. The subscription read only
- * happens when a verified session exists.
+ * This is the only dynamic part of the landing page: it runs after a session
+ * cookie is present, and it owns the redirect decision.
  */
-async function LandingData(): Promise<React.JSX.Element> {
-  const application = await createRequestApplicationForRequest(new Headers(await headers()));
+async function LandingSessionRedirect({
+  requestHeaders,
+}: {
+  requestHeaders: Headers;
+}): Promise<React.JSX.Element> {
+  const application = await createRequestApplicationForRequest(requestHeaders);
   const me = await application.me();
-  const signedIn = Boolean(me.user);
   if (me.user && application.principal?.emailVerified) {
     const isAdmin = isAdminRole(application.principal.role);
     const snapshot = await application.billing.subscriptions();
@@ -31,7 +32,22 @@ async function LandingData(): Promise<React.JSX.Element> {
     );
     if (canOpenAgent({ hasLiveSubscription: live, isAdmin })) redirect("/agent");
   }
-  return <HomePage signedIn={signedIn} />;
+  return <HomePage signedIn={Boolean(me.user)} />;
+}
+
+/**
+ * The public landing page.
+ *
+ * A subscriber who reaches `/` is already inside the product, so the server
+ * sends them to the agent instead of showing the sales page again. An
+ * administrator is sent there too: the assistant is sponsored for that role,
+ * so the pricing page is not a step they need. Anonymous visitors have no
+ * session cookie, so the application read is skipped for them entirely.
+ */
+async function LandingData(): Promise<React.JSX.Element> {
+  const requestHeaders = new Headers(await headers());
+  if (!hasSessionCookie(requestHeaders)) return <HomePage signedIn={false} />;
+  return <LandingSessionRedirect requestHeaders={requestHeaders} />;
 }
 
 function LandingLoading(): React.JSX.Element {

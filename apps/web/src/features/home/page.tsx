@@ -1,11 +1,9 @@
-"use client";
 import type * as React from "react";
-import { useAppShell } from "@/features/app-shell/use-app-shell";
 import { LandingClose } from "./components/landing-close";
 import { LandingCounter } from "./components/landing-counter";
 import { LandingEvidence } from "./components/landing-evidence";
 import { LandingFooter } from "./components/landing-footer";
-import { LandingHeader } from "./components/landing-header";
+import { LandingHeaderConnected } from "./landing-header-connected";
 import { LandingHero } from "./components/landing-hero";
 import { LandingPlans } from "./components/landing-plans";
 import { LandingScope } from "./components/landing-scope";
@@ -16,17 +14,13 @@ import { LandingScope } from "./components/landing-scope";
  * Six screens: the promise and the product, the anatomy of a cited answer,
  * the counter questions, the limits, the plans, and one closing action. The
  * header and footer are the only shared chrome; every section owns its own
- * composition.
+ * composition. This shell stays on the server: only the header's account
+ * controls and the animated sections are client components.
  */
 export function HomePage({ signedIn }: { signedIn: boolean }): React.JSX.Element {
-  const shell = useAppShell();
   return (
     <div className="ph-surface ph-landing">
-      <LandingHeader
-        identity={shell.identity}
-        onNavigate={shell.onNavigate}
-        onSignOut={shell.onSignOut}
-      />
+      <LandingHeaderConnected />
       <main>
         <LandingHero signedIn={signedIn} />
         <LandingEvidence />

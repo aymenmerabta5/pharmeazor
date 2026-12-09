@@ -1,7 +1,9 @@
 "use client";
+import * as React from "react";
 import { useForm as useAppForm } from "@tanstack/react-form";
 import { createRequiredPasswordSchema, createTotpSchema } from "@/lib/auth-validation";
 import { useSurfaceTranslations } from "@/lib/translations";
+import { publishTwoFactorEnrolment } from "@/features/auth/two-factor-enrolment";
 import { useSettingsIdentityQuery } from "./queries";
 import { useTwoFactorMutation } from "./mutations";
 
@@ -15,6 +17,11 @@ export function useTwoFactorSettings() {
       ? complete.data.enabled
       : serverEnabled;
   const challenge = !enabled && prepare.data?.kind === "challenge" ? prepare.data : null;
+  // The enrolment secret is handed to the 2FA route in memory, never through a
+  // URL, and cleared as soon as the challenge is gone.
+  React.useEffect(() => {
+    publishTwoFactorEnrolment(challenge?.totpUri ?? null);
+  }, [challenge?.totpUri]);
   const passwordSchema = createRequiredPasswordSchema(t("validation.passwordRequired"));
   const enableForm = useAppForm({
     defaultValues: { password: "" },

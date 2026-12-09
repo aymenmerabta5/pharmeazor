@@ -252,9 +252,14 @@ bun run retrieval:graph:verify
 ```
 
 It deliberately does not chunk or embed, so it does not replace
-`retrieval:ingest`. The live 2026-12-05 graph carries 528 indexed document rows
+`retrieval:ingest`. The live 2026-12-05 graph carried 528 indexed document rows
 across 383 document ids, 383 `Document` nodes and 343 `PUBLISHED_BY` edges; the
 40 document nodes without a publisher edge are keyed by medicine ids rather
 than a source-registry id. The document importer creates no `MENTIONS` edges:
 `MENTIONS` comes only from the approval-gated evidence publication, which added
 3,344 published edges on 2026-12-05. It is never inferred from co-membership.
+
+The current pinned artifact (2026-12-09, `d13453fd...`) supersedes those
+counts: it carries 406 `Document` nodes and 406 `PUBLISHED_BY` edges, and the
+registry projection carries zero `MENTIONS` edges because no extracted
+candidate has been approved for import. The 2026-12-05 figure is historical.

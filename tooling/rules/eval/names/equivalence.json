@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "dataset_id": "register-names-equivalence-v1",
+  "scope": "same base substance + dosage + form",
+  "samples": [
+    {
+      "product_id": "product:03331646522b40aaf92fc3551029cb5e",
+      "brand": "CELECOMEX",
+      "dosage": "200MG",
+      "form": "GELULE",
+      "why": "Largest equivalence group (17).",
+      "group_key": "celecoxib|200MG|gelule",
+      "expected_ids": [
+        "product:03331646522b40aaf92fc3551029cb5e",
+        "product:253b6e425231971c2658882633bc631c",
+        "product:27f8b569d1a20ad96ccfaf053a050eaf",
+        "product:36e2affeafd0c0d68af32f1642dc8ea3",
+        "product:44ba9e26881f4dd3c30e159f88bbda3b",
+        "product:4feca1da5fb5700244d3b720538166fc",
+        "product:53c6b911d111dc863941b4b30fe08250",
+        "product:55483b437006d7c30ec200b2d376c184",
+        "product:5e31d42db0d71185bab2f07fc535be1d",
+        "product:791248fad5bd61260dc5f0e0281e79bf",
+        "product:7a12a15848264f02e35b909c7290b345",
+        "product:81accd90116babab26a31fad5e644c91",
+        "product:ab5c285cb4a7f719550f76da1976c001",
+        "product:b733b7031c1f4f32d51cea9b621e6430",
+        "product:e1b1addbbe87ad71a86e74d46709352a",
+        "product:e36a2168c33dce5f41afc48aa54220fa",
+        "product:f0235e108cb5cb08f2a63ea4a261d41a"
+      ]
+    },
+    {
+      "product_id": "product:047bb71cb238da66d7127d1967a1d772",
+      "brand": "COXIBREX",
+      "dosage": "100MG",
+      "form": "GELULE",
+      "why": "Large NSAID group (15).",
+      "group_key": "celecoxib|100MG|gelule",
+      "expected_ids": [
+        "product:047bb71cb238da66d7127d1967a1d772",
+        "product:0d946bed92c289a4b450ab6f9468c3fb",
+        "product:349a6c9df50ae583ac9afbe7b3ae1e98",
+        "product:3a692b365a785b7730e44dd8fcc9cf68",
+        "product:6aff3731982173331287b50e33c5f861",
+        "product:6c2f499b21ff5463e86042006dddd76c",
+        "product:772290637168997d2d0145d18f4d4865",
+        "product:af9938eba0a4843ec207d2b7fa2e7044",
+        "product:b1b6a4d491376365ca40f0e0ffdd8505",
+        "product:b47649a1ebce3568406ee9e79b86d33c",
+        "product:b8493b0a38a6025f193077bd22d8bfa9",
+        "product:b948c61092b39b94dcf0797975421a07",
+        "product:b94aca6565b30b2564e5d82449e3c2c6",
+        "product:e91f505b75d05acec9011fb9c29cbf62",
+        "product:eded204c35fedc994128718c62f4cb62"
+      ]
+    },
+    {
+      "product_id": "product:12c0399576ce9af0f0654164906ef743",
+      "brand": "DARTIX",
+      "dosage": "5MG/160MG",
+      "form": "COMPRIME PELLICULE",
+      "why": "Fixed-dose combination (13).",
+      "group_key": "amlodipine+valsartan|5MG/160MG|comprime_pellicule",
+      "expected_ids": [
+        "product:12c0399576ce9af0f0654164906ef743",
+        "product:47a4a13f7484e5d39a75431586231f0b",
+        "product:6deb8707ad867e90bbf77127ab4fb9e9",
+        "product:7c5d33cdcc6afc25e5d31028ed8dc096",
+        "product:8882256581ee04866fa1e467c76b83fe",
+        "product:8fb1dc60a2603c3a955c6012788b30ef",
+        "product:914b6f5835b6597ae16934a64b4d9623",
+        "product:beaefc251f7de317c381322319485b06",
+        "product:d0da72551e9a322b6779382103d5955c",
+        "product:d308d21741d6194534ab45dec7ce1fd9",
+        "product:e1c5a95b88e33d85d7e468bb9a0531b3",
+        "product:eb3802000605d46f64cc7a44dcbcefee",
+        "product:fb0e9d03fb040bff7e9eb4649c25a201"
+      ]
+    },
+    {
+      "product_id": "product:04eec770aedf1e72b82c1ac141b78876",
+      "brand": "PROMIVOL",
+      "dosage": "10MG",
+      "form": "COMPRIME PELLICULE SECABLE",
+      "why": "Beta-blocker group (13).",
+      "group_key": "bisoprolol|10MG|comprime_pellicule_secable",
+      "expected_ids": [
+        "product:04eec770aedf1e72b82c1ac141b78876",
+        "product:26d6d24d0406eec94495bbd021c08a1c",
+        "product:29afa8786429928f11fe5de4ca2c94d4",
+        "product:479d6c52dd19b0c80a67424b943ad494",
+        "product:7ff2d2df13e4a14fc8dc9d4d12737359",
+        "product:9599cd38d56a2d69325a9e4fa429d066",
+        "product:968893bacfaabffe82c6056d240076b9",
+        "product:ac3f65c85f1e144c42a91566a0353343",
+        "product:b166cca52120ed9f8b5cc24636b40f41",
+        "product:b326e08bf56e0d2cbc8817d23a636917",
+        "product:cf1f533ba4cc124a25886a68907c0761",
+        "product:e492a95c2ff1754438e86a56cb875348",
+        "product:f9ef1c39c4ab042a442d8d2baa7db08f"
+      ]
+    },
+    {
+      "product_id": "product:0b730d5b9ffcf33504eafee3e9e8139e",
+      "brand": "NARUFENE 2%",
+      "dosage": "20MG/ML",
+      "form": "SUSPENSION BUVABLE",
+      "why": "Liquid ibuprofen group (13).",
+      "group_key": "ibuprofene|20MG/ML|suspension_buvable",
+      "expected_ids": [
+        "product:0b730d5b9ffcf33504eafee3e9e8139e",
+        "product:4512ac36edf5103e36ac2df841cb6de2",
+        "product:54212e7cbc965c0cd4bc380b8863e48c",
+        "product:5f2fbeeb00fca214aa18115682a43662",
+        "product:680cd06ca91e3e6832ea4c73545fc83c",
+        "product:6b88ed13ce6eda1c53aac00bb1f6449e",
+        "product:6e9ddb5620a666cd1034cabcf2c862ed",
+        "product:732f7ea72cc7dc88a432e3bc7ab05e5f",
+        "product:7d69fe69f235a5a35df713ad9e694bd7",
+        "product:c17c4d377e9c997cfefe3a1a6fec09c1",
+        "product:db72caedbb54180fa0abe971d09fed30",
+        "product:dc84191bc84d534510599cc2d25c15fd",
+        "product:e6cc0248a6b2a794348702777e9a1127"
+      ]
+    },
+    {
+      "product_id": "product:0c51b9894f7dba1e8a471b857220482e",
+      "brand": "CO-IRBEK",
+      "dosage": "150MG/12,5MG",
+      "form": "COMPRIME PELLICULE",
+      "why": "Combination with decimal comma (12).",
+      "group_key": "hydrochlorothiazide+irbesartan|150MG/12.5MG|comprime_pellicule",
+      "expected_ids": [
+        "product:0c51b9894f7dba1e8a471b857220482e",
+        "product:15be8e0a4757ed0c333fb42bc8483c3e",
+        "product:1af3178feb2ed696d3ca37bbeecf1c80",
+        "product:1c83e976e77c012c96f85cc82c07ef58",
+        "product:31a044908dda4b1429d2ce7c4188c216",
+        "product:38c94b2b7aff3ec8cf43b47c67c4e47b",
+        "product:3abd9674665faeb441d2d648c179a816",
+        "product:93f8c56ee02df2e634f8e8c1c9f1c284",
+        "product:98ae140e39314256896acdc4555e42c9",
+        "product:b64baa0b86c5d778cef50b8a2c972123",
+        "product:b733493069e42cec535ac2d4ef2b5b4f",
+        "product:c4960c7ad196a00f19acfaadc51a9010"
+      ]
+    },
+    {
+      "product_id": "product:01ce90ae302de08410757a7fe229f542",
+      "brand": "GIZLAN-PLUS 300/12,5",
+      "dosage": "300MG/12,5MG",
+      "form": "COMPRIME PELLICULE",
+      "why": "Brand contains strength, group size 11.",
+      "group_key": "hydrochlorothiazide+irbesartan|300MG/12.5MG|comprime_pellicule",
+      "expected_ids": [
+        "product:01ce90ae302de08410757a7fe229f542",
+        "product:137ad52387813bceca4ac3788377dac7",
+        "product:39d3657c21f12415a86f5bc4f6829f2d",
+        "product:4bbf4098618fcf2af1ba4b85b87d24ff",
+        "product:5d3e38bdcc7469b2c404e072cb4694b6",
+        "product:66e3a90872fbc694ecc6a447f3a296b4",
+        "product:6da65a4f948aef0e27c825d13da9466f",
+        "product:7894b894c603d16619bab8b993b67693",
+        "product:9ecca30b6bccd362f36a7f1c6a63c536",
+        "product:e188177c97704b9ff989aa5aae95765d",
+        "product:ebb22af923d18fab7ccc37d075c9d74e"
+      ]
+    },
+    {
+      "product_id": "product:075651115cd5aeac213a496e46284a8e",
+      "brand": "TAREG",
+      "dosage": "160MG",
+      "form": "COMPRIME PELLICULE",
+      "why": "Valsartan group (12).",
+      "group_key": "valsartan|160MG|comprime_pellicule",
+      "expected_ids": [
+        "product:075651115cd5aeac213a496e46284a8e",
+        "product:18debc42a09a1400d7750521a04e0327",
+        "product:20a8e4f5adad9e4f97abe3b05b1e1e8c",
+        "product:2796f645b8e78870bd44bab9d5b53d9b",
+        "product:7d72c02403dac43fd0d690068a9d6f46",
+        "product:8501950243f9322afd1fbdef666264f5",
+        "product:8a857454a66cd46c0646997ac50de210",
+        "product:8ce075e3d961924732e6156dd84faaf8",
+        "product:95848f95c07c7ffdc67ecd1f872271c8",
+        "product:ac4a5fc3228b0187f9f938fc4649f339",
+        "product:ae55e8f1ea9e2cb3631df76f15cb698a",
+        "product:c0abf66897e2fb8000461ac27a874878"
+      ]
+    },
+    {
+      "product_id": "product:07a9e7a01de2419ec6ce62dc046aa8fe",
+      "brand": "DICLOFAL",
+      "dosage": "50MG",
+      "form": "COMPRIME PELLICULE GASTRO-RESISTANT",
+      "why": "Gastro-resistant form normalises to comprime pellicule (10).",
+      "group_key": "diclofenac|50MG|comprime_pellicule",
+      "expected_ids": [
+        "product:07a9e7a01de2419ec6ce62dc046aa8fe",
+        "product:31f173f41f5f808cb3fb2f9d209ebf92",
+        "product:4e0eebd7d74370f6d3b801ea0b84c409",
+        "product:69d92c9b1cb481f849580424ef4c1e7a",
+        "product:77a86b9812e10c09a41e3dc20e496a52",
+        "product:9b268318c3c64078f31713c95ec9ea01",
+        "product:b7061cc6664157c68f04c09aeffa0466",
+        "product:be81c9fd4e134bacd7b50a1189f04d9c",
+        "product:c3d4259b31441146c5dc79f796f4140e",
+        "product:d333a72fab01522387273c4d2d135f70"
+      ]
+    },
+    {
+      "product_id": "product:b3df06d70f0e15497191b134b637142c",
+      "brand": "AMOXYPEN",
+      "dosage": "500MG",
+      "form": "GELULE",
+      "why": "Two amoxicilline salts with the same dose and form.",
+      "group_key": "amoxicilline|500MG|gelule",
+      "expected_ids": [
+        "product:aa96e63e47008f925dc66967e80f1b2a",
+        "product:b3df06d70f0e15497191b134b637142c"
+      ]
+    },
+    {
+      "product_id": "product:03bd25907b85cc522f98cc444b99f5b0",
+      "brand": "METHYCARE",
+      "dosage": "250MG",
+      "form": "COMPRIME PELLICULE",
+      "why": "Hydrate phrase folds to the same substance (3).",
+      "group_key": "methyldopa|250MG|comprime_pellicule",
+      "expected_ids": [
+        "product:03bd25907b85cc522f98cc444b99f5b0",
+        "product:2d1e50a53b5e5a5fb37b14860e76c02e",
+        "product:4ab289180bbc9cff721717cfdf44546d"
+      ]
+    },
+    {
+      "product_id": "product:0f15dfc76b66e58959bac9851f5173de",
+      "brand": "AMLODAL",
+      "dosage": "10MG",
+      "form": "COMPRIME SECABLE",
+      "why": "Singleton; must not merge with a different amlodipine form.",
+      "group_key": "amlodipine|10MG|comprime_secable",
+      "expected_ids": [
+        "product:0f15dfc76b66e58959bac9851f5173de"
+      ]
+    }
+  ]
+}

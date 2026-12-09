@@ -296,13 +296,16 @@ in advance.
   complete claim and the registry-chain evidence, and
   `retrieval:graph:reasoning:benchmark` measured the four-hop query budget.
   `reasoning:scenarios:verify` passed against the applied artifact and the
-  manifest pin on the environment that recorded the probe (CHK-124). The
-  artifact in this checkout is the 2026-12-09 rebuild `851718…`, which verifies
-  the same 48 facts but fails only the manifest-identity checks (CHK-138). Decision
+  manifest pin on the environment that recorded the probe (CHK-124). The artifact in this checkout was re-pinned by the owner to `d13453fd…`
+  (SHA-256 `42a2dd6b…`, 3,187 nodes / 14,869 edges) and is materialized by
+  `retrieval:fetch:graph`; the verifier passes all 48 facts and the identity
+  checks (CHK-138, CHK-140). Decision
   records are in
-  [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the scenario manifest. `MENTIONS` is now populated from the approved evidence
-  subset; no document-to-entity mention is inferred without a published text
-  span.
+  [`REASONING-RULES.md`](./REASONING-RULES.md) §5.1 and the scenario manifest.
+  The 2026-12-05 approved evidence publication populated `MENTIONS` from
+  published text spans; the current pinned registry projection carries none
+  (see the 2026-12-09 re-pin and CHK-144). No document-to-entity mention is
+  inferred without a published text span.
 
 - **2026-12-05 — Evidence attachment lifecycle and explicit publication
   (TESTED).** The importer now writes a complete candidate lifecycle
@@ -313,8 +316,9 @@ in advance.
   attachment edges to `published/approved/promoted`. The reviewed subset in
   `tooling/rules/approvals/graph-population/approval.json` was applied:
   1,746 entities, 5,294 relationships, 23,444 Evidence nodes, 38,032
-  `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges are live and published. The
-  runtime reasoning reader's
+  `HAS_EVIDENCE` edges and 3,344 `MENTIONS` edges were live and published at
+  that publication; the current pinned projection carries no `MENTIONS` edges.
+  The runtime reasoning reader's
   live Cypher parameter names were also corrected; it loaded 309 facts and 30
   text-evidence items for a dose-form question. Tests: `graph-import`,
   `publish-graph`, `reasoning-graph-bundle`.
@@ -387,17 +391,15 @@ Each item begins only on project-owner approval:
   verdict is implemented in `packages/api/src/reasoning/service.ts` and
   validated by `packages/modules/src/retrieval/reasoning/output.ts`.
 - The offline `registry-graph.json` artifact and the graph builder's CSV inputs
-  are not committed. This checkout has the local `851718…` artifact
-  (3,164 nodes / 14,846 edges), rebuilt on 2026-12-09 with the corrected source
-  authority. It passes all 48 facts but does not match the manifest's pinned
-  `ea87ae00...` / `37020c85...` identity (3,156 nodes / 12,676 edges).
-  `reasoning:scenarios:verify` therefore fails only the two manifest-identity
-  assertions until the scenario owner re-pins or restores the pinned artifact;
-  `retrieval:graph:build` and `retrieval:graph:apply` also depend on the
-  uncommitted inputs. The 2026-12-05 `f3cb1dd6...` and older `6225e7...`
-  measurements are historical; they are not the current artifact. This is a
-  data/review limit, not a defect in the rules work (CHK-118, CHK-121, CHK-122,
-  CHK-123, CHK-129, CHK-138).
+  are not committed. `bun run retrieval:fetch:graph` pulls the pinned
+  `d13453fd…` artifact (SHA-256 `42a2dd6b…`, 3,187 nodes / 14,869 edges) and
+  validates its identity before replacing the file; it also derives the sibling
+  `manifest.json` that the apply/verify workers read. `reasoning:scenarios:verify`
+  and `reasoning:chains:verify` pass against it. Rebuilding from scratch still
+  needs the graph builder's CSV inputs. The 2026-12-05 `f3cb1dd6...`, older
+  `6225e7...` and local `851718…` measurements are historical; they are not the
+  current artifact (CHK-118, CHK-121, CHK-122, CHK-123, CHK-129, CHK-138,
+  CHK-140).
 - `MENTIONS` population is derived from approved published text spans; no
   mention is inferred from co-membership or added without evidence.
 
@@ -409,7 +411,7 @@ Each item begins only on project-owner approval:
 | Pinned-artifact scoring baseline   | the pin is now `d13453fd…`; the 2026-12-07 score remains historical against `6225e7…`; RS-06 is fixed (CHK-141); Q3/Q5/Q8/Q10 remain unsigned                  | `manifest.json` (`scoring_run`, `partial_review`)                       |
 | Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6           |
 | Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`           |
-| Document `MENTIONS` evidence       | 3,344 published MENTIONS edges are live, derived only from approved text-span evidence and its document link                                                   | `retrieval:graph:publish`; live graph counts                            |
+| Document `MENTIONS` evidence       | the 2026-12-05 approved subset published 3,344 MENTIONS edges; the current pinned projection carries none until a candidate is approved for import             | `retrieval:graph:import`; `manifest.json`                               |
 | Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-06; U-04 is decided; Q4, the earlier U-09 and the 2026-12-05 U-09 change are all countersigned by Person 1         | `tooling/rules/REASONING-RULES.md` §5/§6                                |
 
 ## 8. Files created or modified
@@ -802,15 +804,17 @@ and build jobs pass. The package-access cause is recorded in §10.
   in `docs/reasoning-evaluation.md` §3 is approved for scenario use only
   under the 2026-12-04 owner override; the engine quotes them as adopted, it
   does not promote the scenarios. Scoring is enabled, and the 2026-12-09 run
-  is a 12/12 provisional local-artifact score, not a baseline.
+  is a 12/12 score against the pinned artifact.
 - The pure modules are wired through
   `packages/api/src/adapters/retrieval/graph-reasoning.ts` and exercised
   against a live `kg-v1` Neo4j graph. The bundle reader supplies real build
   edge counts, a real registry chain and a real path; the live verifier
-  reaches V-01. The approved evidence subset now supplies live text-span
+  reaches V-01. The 2026-12-05 approved evidence subset supplied live text-span
   records (30 returned for the dose-form probe) and 3,344 published `MENTIONS`
-  edges. The full R-08 span fields still need a reader/adapter change before
-  every text claim can be verified end to end.
+  edges. The current pinned registry projection carries no approved mention
+  edges, and the scenario manifest records that difference. The full R-08 span
+  fields still need a reader/adapter change before every text claim can be
+  verified end to end.
 - The conclusion engine assigns only V-01, V-03, V-07, V-08, V-09 and
   V-11. V-02 needs the truncation contract (U-01), V-04/V-05 the
   ambiguity behaviour (U-02), V-06 the R-14 semantics, and V-10 the

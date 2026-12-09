@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { readBoundedBody } from "../internal/signed-envelope";
 import { resolveAuthenticatedEveActor, type AuthenticatedEveActor } from "./actor";
 import { agentAdmissionPort } from "./admission-adapter";
 import { reconcileExpiredEveAdmissions } from "./admission-reconcile";
@@ -43,12 +44,18 @@ function ownerOf(actor: AuthenticatedEveActor): AgentConversationOwner {
 }
 
 async function readBody(request: Request): Promise<Record<string, unknown> | null> {
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
   const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
   if (contentType !== "application/json") return null;
-  const source = await request.text();
-  if (source.length > MAX_BODY_BYTES) return null;
+  // Read through the byte-capped stream reader: a chunked request without a
+  // Content-Length must not be buffered in full before the size check.
+  const bytes = await readBoundedBody(request, MAX_BODY_BYTES);
+  if (bytes === null) return null;
+  let source: string;
+  try {
+    source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
   try {
     const value: unknown = JSON.parse(source);
     return typeof value === "object" && value !== null && !Array.isArray(value)

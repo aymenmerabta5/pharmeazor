@@ -3,6 +3,7 @@ import { constants, existsSync, realpathSync } from "node:fs";
 import { lstat, mkdir, open, realpath, rename, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { randomUUID } from "node:crypto";
+import type { S3Client } from "@aws-sdk/client-s3";
 import { env } from "@repo/config/server";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -473,6 +474,27 @@ function requireS3Config(): {
   };
 }
 
+type ResolvedS3ClientConfig = ReturnType<typeof requireS3Config>["client"];
+
+let cachedS3Client: { fingerprint: string; client: S3Client } | null = null;
+
+/**
+ * The process-wide S3 client for one configuration.
+ *
+ * A client owns its HTTP agent and keep-alive pool, so constructing one per
+ * operation discarded every pooled connection and repeated the SDK setup on
+ * each upload, read, delete and existence check. The fingerprint keeps the
+ * cache honest if the resolved configuration ever changes (tests, workers).
+ */
+async function s3Client(clientConfig: ResolvedS3ClientConfig): Promise<S3Client> {
+  const fingerprint = JSON.stringify(clientConfig);
+  if (cachedS3Client?.fingerprint === fingerprint) return cachedS3Client.client;
+  const { S3Client: S3ClientConstructor } = await import("@aws-sdk/client-s3");
+  const client = new S3ClientConstructor(clientConfig);
+  cachedS3Client = { fingerprint, client };
+  return client;
+}
+
 export function isAllowedMime(mimeType: string): boolean {
   return ALLOWED_MIME.has(mimeType.toLowerCase());
 }
@@ -500,8 +522,8 @@ export async function putFile(
   const safeOriginalName = normalizedOriginalName(originalName);
   if (storageDriver() === "s3") {
     const { bucket, client: clientConfig } = requireS3Config();
-    const { PutObjectCommand, S3Client } = await import("@aws-sdk/client-s3");
-    const client = new S3Client(clientConfig);
+    const { PutObjectCommand } = await import("@aws-sdk/client-s3");
+    const client = await s3Client(clientConfig);
     await client.send(
       new PutObjectCommand({
         Bucket: bucket,
@@ -530,11 +552,10 @@ export async function getFile(
   try {
     if (storageDriver() === "s3") {
       const { bucket, client: clientConfig } = requireS3Config();
-      const { GetObjectCommand, S3Client } = await import("@aws-sdk/client-s3");
-      const output = await new S3Client(clientConfig).send(
-        new GetObjectCommand({ Bucket: bucket, Key: key }),
-        { abortSignal: signal },
-      );
+      const { GetObjectCommand } = await import("@aws-sdk/client-s3");
+      const output = await (
+        await s3Client(clientConfig)
+      ).send(new GetObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: signal });
       if (typeof output.ContentLength === "number" && output.ContentLength > MAX_FILE_BYTES) {
         throw new Error("Stored object exceeds the 10MB limit");
       }
@@ -568,10 +589,10 @@ export async function deleteFile(storageKey: string, signal?: AbortSignal): Prom
   try {
     if (storageDriver() === "s3") {
       const { bucket, client: clientConfig } = requireS3Config();
-      const { DeleteObjectCommand, S3Client } = await import("@aws-sdk/client-s3");
-      await new S3Client(clientConfig).send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), {
-        abortSignal: signal,
-      });
+      const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");
+      await (
+        await s3Client(clientConfig)
+      ).send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: signal });
       return;
     }
     const trashName = localTrashName(key);
@@ -621,8 +642,10 @@ export async function fileExists(storageKey: string): Promise<boolean> {
   try {
     if (storageDriver() === "s3") {
       const { bucket, client: clientConfig } = requireS3Config();
-      const { HeadObjectCommand, S3Client } = await import("@aws-sdk/client-s3");
-      await new S3Client(clientConfig).send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+      const { HeadObjectCommand } = await import("@aws-sdk/client-s3");
+      await (
+        await s3Client(clientConfig)
+      ).send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
       return true;
     }
     const opened = await openRegularContainedFile(key);

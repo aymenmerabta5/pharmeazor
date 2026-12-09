@@ -1,29 +1,18 @@
 import { Platform } from "react-native";
 import { authClient } from "./auth-client";
+import { trustedApiUrl } from "../adapters/api-origin";
 import { createEveClient, EveClientError, type EveTransport } from "./eve-protocol";
 import { env } from "@repo/config/expo";
 
 function configuredApplicationOrigin(): string {
-  const configured = env.EXPO_PUBLIC_API_URL || env.EXPO_PUBLIC_APP_URL;
-  if (!configured) throw new EveClientError("Configure EXPO_PUBLIC_API_URL before using Eve.");
-  let url: URL;
-  try {
-    url = new URL(configured);
-  } catch {
-    throw new EveClientError("EXPO_PUBLIC_API_URL is invalid.");
+  const configured =
+    trustedApiUrl(env.EXPO_PUBLIC_API_URL) ?? trustedApiUrl(env.EXPO_PUBLIC_APP_URL);
+  if (!configured) {
+    throw new EveClientError(
+      "EXPO_PUBLIC_API_URL must be HTTPS, or a loopback HTTP development origin.",
+    );
   }
-  const loopback =
-    url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
-  if (
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    (url.protocol !== "https:" && !(url.protocol === "http:" && loopback))
-  ) {
-    throw new EveClientError("EXPO_PUBLIC_API_URL must be HTTPS or a loopback development origin.");
-  }
-  return url.origin;
+  return new URL(configured).origin;
 }
 
 async function nativeHeaders(origin: string, method: "GET" | "POST"): Promise<Headers> {

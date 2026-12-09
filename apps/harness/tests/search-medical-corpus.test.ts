@@ -18,8 +18,8 @@ const originalFetch = globalThis.fetch;
 const originalSecret = process.env.EVE_INTERNAL_AUTH_SECRET;
 const originalOrigin = process.env.BETTER_AUTH_URL;
 
-function context(auth: Record<string, unknown>): ToolContext {
-  return { session: { auth } } as unknown as ToolContext;
+function context(auth: Record<string, unknown>, sessionId = "session_test"): ToolContext {
+  return { session: { id: sessionId, auth } } as unknown as ToolContext;
 }
 
 function signedIn(principalId = "user_test_0001"): ToolContext {
@@ -185,5 +185,33 @@ describe("search_medical_corpus tool", () => {
       medicineIds: ["MED31"],
     });
     expect(result.issues?.length).toBeGreaterThan(0);
+  });
+
+  it("memoizes an identical search per session and misses on a filter or session change", async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return jsonResponse(successPayload());
+    }) as typeof fetch;
+
+    const ctx = context({ current: { principalId: "user_cache" } }, "session_cache");
+    await tool.execute({ query: "paracetamol", medicineIds: ["MED001"] }, ctx);
+    // Same query after normalization and the same filters: one request.
+    await tool.execute({ query: "  PARACETAMOL ", medicineIds: ["MED001"] }, ctx);
+    expect(calls).toBe(1);
+
+    // A different filter set is a different retrieval.
+    await tool.execute(
+      { query: "paracetamol", medicineIds: ["MED001"], sectionCodes: ["indications"] },
+      ctx,
+    );
+    expect(calls).toBe(2);
+
+    // The cache is per session, not global.
+    await tool.execute(
+      { query: "paracetamol", medicineIds: ["MED001"] },
+      context({ current: { principalId: "user_cache" } }, "session_other"),
+    );
+    expect(calls).toBe(3);
   });
 });

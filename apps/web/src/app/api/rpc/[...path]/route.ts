@@ -6,69 +6,15 @@ import {
   rejectUnsafeOrpcRequest,
 } from "@repo/api";
 import { after } from "next/server";
-// 15 MiB admits the 14 MiB base64 storage contract plus its JSON/oRPC envelope.
-const MAX_ORPC_BODY_BYTES = 15728640;
-const MAX_CONCURRENT_STORAGE_UPLOADS = 2;
-const STORAGE_UPLOAD_PATHS = new Set([
-  "/api/storage/upload",
-  "/api/rpc/storage/upload",
-  "/api/storage/objects",
-  "/api/storage/objects/base64",
-  "/api/rpc/storage/uploadBase64",
-]);
-const activeStorageUploadActors = new Set<string>();
-let activeStorageUploadCount = 0;
+import {
+  MAX_STANDARD_BODY_BYTES,
+  MAX_STORAGE_UPLOAD_BODY_BYTES,
+  acquireStorageUploadAdmission,
+  isStorageUploadRequest,
+  isUnauthenticatedStorageUpload,
+  storageUploadActorId,
+} from "@/server/storage-upload-admission";
 
-function normalizedStorageUploadPath(request: Request): string | null {
-  try {
-    const pathname = decodeURIComponent(new URL(request.url).pathname);
-    return pathname.replace(/[/]+$/, "") || "/";
-  } catch {
-    return null;
-  }
-}
-
-function isStorageUploadRequest(request: Request): boolean {
-  if (request.method !== "POST") return false;
-  const pathname = normalizedStorageUploadPath(request);
-  return pathname !== null && STORAGE_UPLOAD_PATHS.has(pathname);
-}
-
-function storageUploadActorId(context: object): string | null {
-  if (
-    !("storageActor" in context) ||
-    typeof context.storageActor !== "object" ||
-    context.storageActor === null ||
-    !("id" in context.storageActor) ||
-    typeof context.storageActor.id !== "string" ||
-    context.storageActor.id.length === 0
-  ) {
-    return null;
-  }
-  return context.storageActor.id;
-}
-
-function isUnauthenticatedStorageUpload(request: Request, context: object): boolean {
-  return isStorageUploadRequest(request) && storageUploadActorId(context) === null;
-}
-
-function acquireStorageUploadAdmission(actorId: string): (() => void) | null {
-  if (
-    activeStorageUploadCount >= MAX_CONCURRENT_STORAGE_UPLOADS ||
-    activeStorageUploadActors.has(actorId)
-  ) {
-    return null;
-  }
-  activeStorageUploadCount += 1;
-  activeStorageUploadActors.add(actorId);
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    activeStorageUploadCount -= 1;
-    activeStorageUploadActors.delete(actorId);
-  };
-}
 function toStandardApiRequest(request: Request): Request {
   const body = request.body;
   const init: RequestInit & { duplex?: "half" } = {
@@ -82,9 +28,15 @@ function toStandardApiRequest(request: Request): Request {
   return new Request(request.url, init);
 }
 
-const rpcHandler = new RPCHandler(appRouter, {
-  plugins: [new BodyLimitPlugin({ maxBodySize: MAX_ORPC_BODY_BYTES })],
+// The large-body handler is only selected for the storage-upload procedures;
+// every other RPC call keeps a smaller in-memory buffer.
+const standardRpcHandler = new RPCHandler(appRouter, {
+  plugins: [new BodyLimitPlugin({ maxBodySize: MAX_STANDARD_BODY_BYTES })],
 });
+const storageUploadRpcHandler = new RPCHandler(appRouter, {
+  plugins: [new BodyLimitPlugin({ maxBodySize: MAX_STORAGE_UPLOAD_BODY_BYTES })],
+});
+
 async function handle(request: Request): Promise<Response> {
   const requestBoundaryRejection = rejectUnsafeOrpcRequest(request);
   if (requestBoundaryRejection) return requestBoundaryRejection;
@@ -99,6 +51,7 @@ async function handle(request: Request): Promise<Response> {
   if (storageUploadActor && !releaseStorageUploadAdmission) {
     return Response.json({ error: "Upload capacity is temporarily exhausted" }, { status: 429 });
   }
+  const rpcHandler = storageUploadActor ? storageUploadRpcHandler : standardRpcHandler;
   try {
     const rpcResult = await rpcHandler.handle(toStandardApiRequest(request), {
       prefix: "/api/rpc",

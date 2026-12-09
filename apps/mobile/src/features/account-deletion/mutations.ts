@@ -10,6 +10,7 @@ import {
   transitionQueryAuthScope,
 } from "@/lib/query-client";
 import { createAccountDeletionOwner, identityFailure } from "./model";
+import { purgePersistedQueryCaches } from "@/lib/query-persistence";
 
 interface DeletionInvocation {
   password?: string;
@@ -47,6 +48,7 @@ export function useDeleteAccountMutation(onDeleted: () => void) {
       if (result.error) throw identityFailure(result.error);
       // Retiring the initiating owner is the intended effect of successful deletion.
       transitionQueryAuthScope(queryClient, null);
+      await purgePersistedQueryCaches();
       if (call.isCurrent()) call.complete();
     },
   });

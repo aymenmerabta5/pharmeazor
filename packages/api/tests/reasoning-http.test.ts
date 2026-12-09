@@ -22,9 +22,9 @@ const FIXED_BODY = JSON.stringify({
 const originalSecret = process.env.EVE_INTERNAL_AUTH_SECRET;
 
 function sign(body: string, timestamp: string, secret = TEST_SECRET): string {
-  return createHmac("sha256", secret)
-    .update(timestamp)
-    .update(".")
+  const key = createHmac("sha256", secret).update("pharmeazor.eve-internal-envelope.v1").digest();
+  return createHmac("sha256", key)
+    .update(`${timestamp}\nPOST\n/api/reasoning/answer\n`)
     .update(body)
     .digest("base64url");
 }

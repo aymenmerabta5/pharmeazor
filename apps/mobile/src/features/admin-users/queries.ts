@@ -1,12 +1,13 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
+import { useMeQuery } from "@/hooks/use-me";
 import { orpc } from "@/lib/orpc";
 
 const ADMIN_USERS_PAGE_SIZE = 50;
 
 export function useAdminIdentity() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const application = useQuery(orpc.me.queryOptions({ enabled: Boolean(session?.user) }));
+  const application = useMeQuery(Boolean(session?.user));
   const role = application.data?.user?.role ?? "user";
   return {
     sessionPending,

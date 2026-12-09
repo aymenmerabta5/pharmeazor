@@ -9,6 +9,11 @@ import {
   renderPdfToBuffer,
   PdfRenderBusyError,
 } from "@repo/pdf";
+import {
+  consumeSharedRateLimit,
+  SharedRateLimitExceededError,
+  SharedRateLimitUnavailableError,
+} from "@/server/shared-rate-limit";
 
 const MAX_PDF_REQUEST_BYTES = 64 * 1024;
 const MAX_PDF_OUTPUT_BYTES = 8 * 1024 * 1024;
@@ -47,7 +52,6 @@ interface PdfAuthorizationContext {
 }
 
 let activePdfRenders = 0;
-const pdfRate = new Map<string, { count: number; windowStartedAt: number }>();
 
 function requirePdfActor(context: PdfAuthorizationContext): string {
   if (!context.user?.id) throw new PdfRequestError(401, "Unauthorized");
@@ -55,6 +59,28 @@ function requirePdfActor(context: PdfAuthorizationContext): string {
     throw new PdfRequestError(403, "Suspended accounts cannot generate PDFs");
   }
   return context.user.id;
+}
+
+/**
+ * The per-actor budget lives in the shared rate-limit store so it is not
+ * multiplied by the replica count. Only the render semaphore stays local.
+ */
+async function enforcePdfActorBudget(actorId: string): Promise<void> {
+  try {
+    await consumeSharedRateLimit(
+      "pdf:render:" + actorId,
+      MAX_PDF_RENDERS_PER_WINDOW,
+      PDF_RATE_WINDOW_MS,
+    );
+  } catch (error) {
+    if (error instanceof SharedRateLimitExceededError) {
+      throw new PdfRequestError(429, "PDF generation limit reached");
+    }
+    if (error instanceof SharedRateLimitUnavailableError) {
+      throw new PdfRequestError(503, "PDF rate limiter is unavailable");
+    }
+    throw error;
+  }
 }
 
 async function resolvePdfActor(headers: Headers): Promise<string> {
@@ -230,22 +256,10 @@ async function renderWithDeadline<T>(render: Promise<T>): Promise<T> {
   }
 }
 
-function admitPdfRender(actorId: string): () => void {
-  const now = Date.now();
-  for (const [key, value] of pdfRate) {
-    if (now - value.windowStartedAt >= PDF_RATE_WINDOW_MS) pdfRate.delete(key);
-  }
-  if (pdfRate.size > 10_000) throw new PdfRequestError(503, "PDF service is busy");
-  const current = pdfRate.get(actorId);
-  const entry =
-    !current || now - current.windowStartedAt >= PDF_RATE_WINDOW_MS
-      ? { count: 0, windowStartedAt: now }
-      : current;
-  if (entry.count >= MAX_PDF_RENDERS_PER_WINDOW || activePdfRenders >= MAX_ACTIVE_PDF_RENDERS) {
+function admitPdfRenderSlot(): () => void {
+  if (activePdfRenders >= MAX_ACTIVE_PDF_RENDERS) {
     throw new PdfRequestError(429, "PDF generation limit reached");
   }
-  entry.count += 1;
-  pdfRate.set(actorId, entry);
   activePdfRenders += 1;
   let released = false;
   return () => {
@@ -274,7 +288,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let release: (() => void) | undefined;
   try {
     const actorId = await resolvePdfActor(req.headers);
-    release = admitPdfRender(actorId);
+    const slotRelease = admitPdfRenderSlot();
+    try {
+      await enforcePdfActorBudget(actorId);
+    } catch (error) {
+      slotRelease();
+      throw error;
+    }
+    release = slotRelease;
     const body = await readPdfRequest(req);
     const Comp = templates[body.template] as ComponentType<{ data: unknown; locale?: string }>;
     const render = renderPdfToBuffer(createElement(Comp, { data: body.data, locale: body.locale }));

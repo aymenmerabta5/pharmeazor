@@ -11,6 +11,9 @@
 # runtime contract in `agent/lib/sandbox-contract.ts` disagree.
 #
 # Update a pin, then rebuild the sandbox image before relying on the change.
+# `requirements.lock.txt` is the hashed lock: regenerate it with
+#   pip-compile --generate-hashes --output-file requirements.lock.txt requirements.txt
+# and the Dockerfile installs it with --require-hashes once it has entries.
 
 # PDF text extraction. pypdf is pure Python; pdfminer.six is the fallback for
 # documents whose text layer pypdf cannot recover.

@@ -10,6 +10,9 @@
   },
   "scripts": {
     "build": "eve build",
+    "eval": "eve eval",
+    "eval:list": "eve eval --list",
+    "eval:pass3": "eve eval --repeat 3",
     "dev:diagnostic": "node ../../scripts/eve-dev.mjs",
     "start:diagnostic": "node .output/server/index.mjs",
     "typecheck": "bun check",

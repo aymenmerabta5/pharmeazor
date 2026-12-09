@@ -8,21 +8,14 @@ import {
   type QueryAuthScope,
 } from "@/lib/query-client";
 import { orpc } from "@/lib/orpc";
+import { useMeQuery } from "@/hooks/use-me";
 import type { AgentQuotaSnapshot } from "@repo/contracts";
 import { mobileRouteHeaders, resolveMobileApiBaseUrl } from "@/lib/api-base-url";
 import type { IdentitySessionInitialData, IdentitySessionsInitialState } from "./model";
 
 export function useSettingsIdentityQuery() {
   const session = identityClient.useSession();
-  const scope = currentQueryAuthScope(useQueryClient());
-  const options = orpc.me.queryOptions();
-  const application = useQuery({
-    ...options,
-    queryKey: scope
-      ? authScopedQueryKey(scope, options.queryKey)
-      : ["auth", "anonymous", "settings-identity"],
-    enabled: Boolean(scope),
-  });
+  const application = useMeQuery();
   return {
     user: application.data?.user,
     isPending: session.isPending || Boolean(session.data?.user && application.isPending),

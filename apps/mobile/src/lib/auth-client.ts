@@ -3,23 +3,36 @@ import { expoClient } from "@better-auth/expo/client";
 import * as SecureStore from "expo-secure-store";
 import { adminClient, twoFactorClient, magicLinkClient } from "better-auth/client/plugins";
 import { env } from "@repo/config/expo";
+import { resolveTrustedApiUrl } from "../adapters/api-origin";
 
 function getBaseUrl(): string {
-  for (const value of [env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_APP_URL]) {
-    if (!value) continue;
-    try {
-      const parsed = new URL(value);
-      if (
-        (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-        !parsed.username &&
-        !parsed.password
-      ) {
-        return parsed.toString().replace(/\/$/, "");
-      }
-    } catch {}
-  }
-  throw new Error("EXPO_PUBLIC_API_URL must be a trusted HTTP(S) API URL");
+  return resolveTrustedApiUrl([env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_APP_URL]);
 }
+
+/**
+ * Keychain options for the stored session cookie.
+ *
+ * `AFTER_FIRST_UNLOCK` keeps the cookie readable for background refreshes once
+ * the device has been unlocked after a reboot. `WHEN_UNLOCKED` would break those
+ * refreshes while the screen is locked, and `requireAuthentication` would prompt
+ * for biometrics on every silent read, so neither is used here. The session
+ * cookie is still guarded by the OS keychain; this only chooses when it is
+ * accessible.
+ */
+const secureStoreOptions: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+};
+
+const secureStorage: Pick<
+  typeof SecureStore,
+  "getItem" | "getItemAsync" | "setItem" | "setItemAsync"
+> = {
+  getItem: (key: string) => SecureStore.getItem(key, secureStoreOptions),
+  getItemAsync: (key: string) => SecureStore.getItemAsync(key, secureStoreOptions),
+  setItem: (key: string, value: string) => SecureStore.setItem(key, value, secureStoreOptions),
+  setItemAsync: (key: string, value: string) =>
+    SecureStore.setItemAsync(key, value, secureStoreOptions),
+};
 
 export const authClient = createAuthClient({
   baseURL: getBaseUrl(),
@@ -31,7 +44,7 @@ export const authClient = createAuthClient({
     expoClient({
       scheme: "pharmeazor",
       storagePrefix: "pharmeazor",
-      storage: SecureStore,
+      storage: secureStorage,
     }),
   ],
 });

@@ -326,23 +326,31 @@ export interface AgentConversationDisplay {
 export function conversationDisplayText(
   messages: readonly AgentMessageLike[],
 ): AgentConversationDisplay {
-  const reasoningTurns = new Map<string, string>();
+  // Index the assistant messages by turn once. Checking a turn by filtering or
+  // slicing the whole transcript inside the loop made this projection O(n^2)
+  // on every streamed token.
+  const assistantByTurn = new Map<string, AgentMessageLike[]>();
+  const lastAssistantByTurn = new Map<string, string>();
   for (const message of messages) {
+    if (message.role !== "assistant") continue;
     const turnId = message.metadata?.turnId;
-    if (!turnId || message.role !== "assistant" || reasoningTurns.has(turnId)) continue;
-    const turnText = reasoningTurnText(
-      messages.filter((entry) => entry.metadata?.turnId === turnId),
-    );
+    if (!turnId) continue;
+    const group = assistantByTurn.get(turnId);
+    if (group) group.push(message);
+    else assistantByTurn.set(turnId, [message]);
+    lastAssistantByTurn.set(turnId, message.id);
+  }
+  const reasoningTurns = new Map<string, string>();
+  for (const [turnId, turnMessages] of assistantByTurn) {
+    const turnText = reasoningTurnText(turnMessages);
     if (turnText !== null) reasoningTurns.set(turnId, turnText);
   }
   const texts = new Map<string, string>();
-  for (const [index, message] of messages.entries()) {
+  for (const message of messages) {
     if (message.role !== "assistant") continue;
     const turnId = message.metadata?.turnId;
     if (turnId && reasoningTurns.has(turnId)) {
-      const laterAssistantInTurn = messages
-        .slice(index + 1)
-        .some((entry) => entry.role === "assistant" && entry.metadata?.turnId === turnId);
+      const laterAssistantInTurn = lastAssistantByTurn.get(turnId) !== message.id;
       texts.set(message.id, laterAssistantInTurn ? "" : (reasoningTurns.get(turnId) ?? ""));
     } else {
       texts.set(message.id, messageText(message));

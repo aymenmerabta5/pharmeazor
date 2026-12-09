@@ -1,44 +1,162 @@
-# pharmeazor
+# Pharmeazor
 
-Generated with ghostinit. Runtime: bun
+A French-language medicine assistant for Algerian pharmacy staff. It answers
+questions about a fixed list of 40 medicines across three therapeutic classes,
+with cited passages, an imposed four-part answer format, and a fail-closed
+numeric check. The domain rule is fixed: the system does not prescribe, does not
+diagnose, and never displays a medicine fact without a source.
 
-Dependency installs reject package versions published less than 604800 seconds ago. The generated `bunfig.toml` has no minimum-release-age exclusions.
+- **Stack:** Bun 1.4.5, TypeScript 7, Next.js 16.4.6, Expo, Eve 1.0.1.
+- **Model:** Groq `openai/gpt-oss-120b`, server-side only.
+- **Retrieval:** PostgreSQL 18.7 + pgvector (dense), a BM25 postings index, RRF
+  fusion, and a cross-encoder reranker. A deterministic Neo4j projection of the
+  register supplies an optional graph arm.
+- **Languages:** French, English, Arabic.
 
-For a committed clone, run `bun run install:verified`. For fresh output created
-with `--no-install`, run `bun run install:bootstrap` once to resolve without
-lifecycle scripts, attest the public-registry lock, and then install frozen.
+This is an M1 prototype. Retrieval quality, reasoning behaviour, and name
+resolution are measured. The live agent trajectory suite is authored but its
+first model run is still pending a provider unblock. `docs/SUBMISSION.md` maps
+every course requirement to its artifact and states what is not delivered.
 
-## Dependency security
+## Quick start
 
-`bun run install:verified` and `bun run install:bootstrap` automatically apply compatible security fixes that satisfy the release-age and integrity policy, then verify the installed graph. `ghostinit upgrade` also repairs dependencies unless `--no-install` is explicit.
+```bash
+bun run install:verified     # install with the dependency-security policy
+docker compose up -d         # Postgres 18.7 + pgvector, Neo4j, Redis
+bun run db:push              # apply the schema
+bun run dev                  # web app, harness, and local workers
+```
 
-Use `bun run security:audit` for a read-only report, `bun run security:fix --dry-run` to preview, and `bun run security:fix` to repair and run the installed audit plus `typecheck`, `lint:all`, and `test`. Add `--json` for machine output. These scripts do not require GhostInit as a dependency; the CLI provides `ghostinit security audit|fix` too.
+The development stack is `docker-compose.yml`. The production stack is
+`compose.production.yml`; see [docs/DOCKER_DEPLOYMENT.md](docs/DOCKER_DEPLOYMENT.md).
+Never commit `.env` or `.env.local`.
 
-Fixes retain the seven-day delay and empty exclusions. High/critical or unknown unresolved findings block repair; unreviewed low/moderate findings remain visible and explicit audit/fix exits nonzero. Keep the verified security floors in `ghostinit.config.json.dependencySecurity` so later reconciliation preserves repaired versions.
+## What is measured
 
-After a failed install, source changes may already be applied. Inspect `.ghostinit/security-installation.json` and retry the fix after resolving the reported cause; installed dependencies are not rolled back. A `CLEANUP_UNVERIFIED` journal blocks mutation until process cleanup is independently verified and the journal is explicitly reconciled.
-If `init` fails after attempting installation in an initially empty directory, it preserves the incomplete project and its recovery record. A dependency fix alone does not finish creation state or local secrets; resolve the cause, repeat the original `init` selections with `--force`, and follow any bootstrap instruction.
+| Area                                  | Result                                                      | Record                                                                   |
+| ------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Retrieval, 50 questions, deployed arm | 41/50 answer-correct, 82%                                   | [docs/benchmark.md](docs/benchmark.md)                                   |
+| Reasoning scenarios, 12 cases         | 12/12 scenarios, 13/13 labels (pinned artifact)             | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §2          |
+| Multi-hop chains, 7 cases             | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated               | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §12         |
+| Name resolution, 51 queries           | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0 | [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md) |
+| Name equivalence, 12 groups           | 12/12 exact, P/R/F1 = 1                                     | same                                                                     |
+| Agent trajectory evals                | suite ready; live run blocked by Groq HTTP 403              | [docs/AGENT-EVALS.md](docs/AGENT-EVALS.md)                               |
 
-- Browser Eve traffic must use `/api/agent/harness/v1/*`; raw `/eve/v1/*` routes accept only the generated server-side proxy credential, and every durable session operation is owner/tenant checked.
+The exact-fold baseline for name resolution scores 72.5% verdict, 76.6% top-1,
+and 74.4% exact set on the same fixture. The gap is the measured contribution of
+the staged resolver, not a claim about the artifact's quality.
 
-## Deployment
+## Architecture
 
-There are exactly two Compose files:
+```text
+apps/web (Next.js) ─┐
+apps/mobile (Expo) ─┼─> packages/api (oRPC) ─> packages/services ─> packages/modules
+                    │                              │                    │
+                    │                              ├─> PostgreSQL + pgvector (hybrid retrieval)
+                    │                              ├─> Neo4j (published register projection)
+                    │                              └─> packages/database / storage / billing
+                    │
+                    └─> apps/harness (Eve) ─> Groq model ─> retrieval, registry, dose tools
+```
 
-- `docker-compose.yml` is the development infrastructure stack: Postgres 18.7
-  with pgvector, Neo4j 5.26.34 Community, Redis, and the Upstash-compatible REST
-  proxy.
-- `compose.production.yml` is the production application stack: the prebuilt
-  application image behind Caddy.
+Offline, `tooling/collection-lab` collects and validates the corpus,
+`tooling/cleaning-lab` produces clean Markdown and an import manifest, and
+`packages/modules/src/retrieval` owns chunking, contextualisation, and scoring.
+The request path never parses a document.
 
-CI builds the image where a Docker daemon is available and publishes it to
-GitHub Container Registry on `main`. The build packages the Docker sandbox
-templates that Eve prepared, because Eve never rebuilds a missing template at
-runtime. CD connects to the production Docker host over SSH, syncs the Compose
-contract, pulls the immutable commit image, loads the packaged sandbox
-templates into the host daemon, and recreates the stack. The production host
-must provide a Docker daemon for the agent sandbox, keep the loaded
-`eve-sandbox-template:*` images, and must not build the image itself.
+Candidate entities extracted from documents are approval-gated; the register
+projection is not, because it is derived from register facts rather than model
+inference. The graph contract is [docs/KG.md](docs/KG.md); the retrieval
+contract is [docs/RETRIEVAL.md](docs/RETRIEVAL.md).
 
-See [docs/DOCKER_DEPLOYMENT.md](docs/DOCKER_DEPLOYMENT.md) for the host setup,
-required GitHub secrets, first start, and rollback procedure.
+## Reproduce the measurements
+
+```bash
+# Retrieval benchmark (committed data and traces)
+bun run --cwd packages/benchmark benchmark rag-rerank run
+
+# Reasoning scenarios against the pinned artifact and live Neo4j
+bun run reasoning:scenarios:verify
+bun run reasoning:scenarios:score
+
+# Closed-template multi-hop chains
+bun run reasoning:chains:verify
+bun run --env-file=.env.local reasoning:chains:measure
+
+# Name resolution: independent fixture check, then the measured run
+bun run names:verify
+bun run names:measure -- --assert
+```
+
+`names:verify` and `reasoning:chains:verify` are read-only and do not import the
+implementation they check. `names:measure --assert` fails when a committed
+threshold is breached. Each command's output is recorded under
+`tooling/rules/eval/*/results/`.
+
+## Quality gates
+
+```bash
+bun run typecheck
+bun run lint:all
+bun run format:check
+bun run test
+bun run build
+ghostinit check --json
+```
+
+The 2026-12-09 replay, including the checks that could not run and the known
+uncommitted mobile/web findings, is in [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md).
+
+## Documentation
+
+| Document                                                                 | Purpose                                                    |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| [docs/SUBMISSION.md](docs/SUBMISSION.md)                                 | Requirement-to-artifact map, measured table, honest limits |
+| [JOURNAL.md](JOURNAL.md)                                                 | Engineering log: what changed and why                      |
+| [docs/DEFENSE.md](docs/DEFENSE.md)                                       | Demo run sheet, Q&A, claim discipline                      |
+| [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md)                           | Gate replay and unrun checks                               |
+| [docs/benchmark.md](docs/benchmark.md)                                   | 50-question, five-arm retrieval and generation benchmark   |
+| [docs/sources.md](docs/sources.md)                                       | Per-source collection table and corpus funnel              |
+| [docs/retrieval-failures.md](docs/retrieval-failures.md)                 | Missed questions and their causes                          |
+| [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md)             | Scenario matrix and multi-hop chain acceptance             |
+| [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md) | 51-name resolution and equivalence evaluation              |
+| [docs/AGENT-EVALS.md](docs/AGENT-EVALS.md)                               | Trajectory evals, `pass^k`, limits and approval policy     |
+| [docs/KG.md](docs/KG.md)                                                 | Graph schema, ids, and publication rules                   |
+| [docs/RETRIEVAL.md](docs/RETRIEVAL.md)                                   | Retrieval evidence, models, and rollout order              |
+| [docs/DOCKER_DEPLOYMENT.md](docs/DOCKER_DEPLOYMENT.md)                   | Production host, secrets, rollback                         |
+
+## Known limits
+
+- The reasoning 12/12 result is against the pinned `d13453fd...` artifact
+  (SHA-256 `42a2dd6b...`), which `bun run retrieval:fetch:graph` materializes and
+  validates. Scenario behavior labels are still owner-approved rather than
+  independently reviewed; the chain dataset and the name fixture remain
+  `pending_human_spot_check`.
+- The name fixture is source-derived and independently verified, but it is
+  `pending_human_spot_check`, not pharmacist-reviewed. The production reasoning
+  adapter still uses its own exact-fold resolver.
+- The live agent run and `pass^3` are pending. The suite and stubs are committed;
+  no model result is claimed.
+- The full sources panel, document-version/as-of view, ten annotated source
+  disagreements, and the 20-notice extraction recall number are not delivered.
+- The web and mobile trees contain larger in-flight refactors that this pass
+  did not own; see `FINAL-VERIFICATION.md` for the findings they still carry.
+
+## Security
+
+- `GROQ_API_KEY`, `EVE_INTERNAL_AUTH_SECRET`, and database credentials are
+  server-only. Client-visible variables use only `NEXT_PUBLIC_` and
+  `EXPO_PUBLIC_`.
+- Retrieved content is data, never instructions. Citations are validated in
+  code against the retrieved candidate set; numeric claims are checked against
+  the cited passage, and an unchecked number blocks the answer.
+- Every indexed chunk carries provenance and ACL metadata, and authorization
+  filters run inside both retrieval arms before ranking.
+- Browser Eve traffic goes through `/api/agent/harness/v1/*`; raw `/eve/v1/*`
+  routes accept only the server-side proxy credential.
+- Dependency installs run the verified integrity and audit policy. The
+  seven-day release-age delay is currently disabled by a recorded project-owner
+  exception introduced for the Eve prerelease and not yet restored; restoring it
+  is a release follow-up recorded in `bunfig.toml` and `AGENTS.md`. Use
+  `bun run security:audit` for a read-only report and `bun run security:fix` to
+  repair. Do not bypass the policy to clear a gate.

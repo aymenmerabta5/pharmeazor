@@ -1,10 +1,11 @@
 import { Stack } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { makeNativeQueryClient, nativeQueryCacheScope } from "@/lib/query-client";
 import { useOfflineSync } from "@/hooks/use-offline";
+import { meQueryKey } from "@/hooks/use-me";
 
 import { ExpoAnalyticsProvider } from "@/lib/analytics";
 
@@ -21,6 +22,12 @@ import { RouteSkeleton } from "@/features/system/route-skeleton";
 
 const readCurrentApplication = () => orpcClient.me();
 
+/** The landing redirect needs the Query client, so it renders inside the provider. */
+function AuthenticatedLanding({ isAuthenticated }: { isAuthenticated: boolean }): null {
+  useAuthenticatedLanding(isAuthenticated);
+  return null;
+}
+
 function AppNavigation() {
   const t = useTranslations("navigation");
   const commonT = useTranslations("common");
@@ -33,10 +40,16 @@ function AppNavigation() {
     readCurrentApplication,
   );
   const isAuthenticated = canonical.scope !== null;
-  useAuthenticatedLanding(isAuthenticated);
   const cacheScope =
     canonical.isPending || canonical.error ? null : nativeQueryCacheScope(canonical.scope);
-  const { isRestoring } = useOfflineSync(queryClient, cacheScope);
+  useOfflineSync(queryClient, cacheScope);
+  // The canonical bootstrap read is the same "me" payload every surface asks
+  // for; seeding it under the shared auth-scoped key avoids a second request
+  // once the protected stack mounts.
+  useLayoutEffect(() => {
+    if (!canonical.scope || !canonical.currentRequest) return;
+    queryClient.setQueryData(meQueryKey(canonical.scope), canonical.currentRequest);
+  }, [canonical.currentRequest, canonical.scope, queryClient]);
   if (canonical.error)
     return (
       <View className="flex-1 items-center justify-center gap-3 bg-background p-6">
@@ -49,7 +62,8 @@ function AppNavigation() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {canonical.isPending || isRestoring ? (
+      <AuthenticatedLanding isAuthenticated={isAuthenticated} />
+      {canonical.isPending ? (
         <RouteSkeleton />
       ) : (
         <Stack screenOptions={{ header: () => <Header /> }}>

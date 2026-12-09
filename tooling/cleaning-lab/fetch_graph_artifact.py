@@ -9,6 +9,12 @@ manifest. A wrong or stale object in the bucket can never overwrite a local
 artifact: the download lands in a `.part` file and is moved only after the
 check.
 
+A download also writes the sibling `manifest.json` that the apply and verify
+workers read. That manifest is derived from the validated artifact bytes — the
+artifact embeds the build report — so a fresh checkout that never ran the
+builder can still apply the pinned graph. `--validate-only` stays read-only and
+writes neither file.
+
 Examples::
 
     python tooling/cleaning-lab/fetch_graph_artifact.py --json
@@ -121,6 +127,52 @@ def _artifact_build_id(path: Path) -> str | None:
         return None
     build_id = data.get("buildId") if isinstance(data, dict) else None
     return build_id if isinstance(build_id, str) else None
+
+
+def _build_manifest(artifact: Path, artifact_sha256: str) -> dict[str, Any]:
+    """Derive the apply-worker manifest from a validated artifact.
+
+    The builder writes this manifest next to the artifact at build time. A
+    checkout that fetches the pinned artifact never runs the builder, so the
+    manifest has to come from the same validated bytes. Every field is copied
+    out of the embedded build report; nothing is recomputed or assumed.
+    """
+    data = json.loads(artifact.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("artifact is not a JSON object")
+    report = data.get("report")
+    if not isinstance(report, dict):
+        raise ValueError("artifact has no build report")
+    for field in ("counts", "coverage", "warningCounts", "productScope"):
+        if field not in report:
+            raise ValueError(f"artifact report has no {field}")
+    build_id = data.get("buildId")
+    generated_at = data.get("generatedAt")
+    if not isinstance(build_id, str) or not build_id:
+        raise ValueError("artifact has no buildId")
+    if not isinstance(generated_at, str) or not generated_at:
+        raise ValueError("artifact has no generatedAt")
+    return {
+        "schemaVersion": 1,
+        "artifact": "registry-graph.json",
+        "artifactSha256": artifact_sha256,
+        "buildId": build_id,
+        "generatedAt": generated_at,
+        "counts": report["counts"],
+        "coverage": report["coverage"],
+        "warningCounts": report["warningCounts"],
+        "productScope": report["productScope"],
+    }
+
+
+def _write_build_manifest(artifact: Path, artifact_sha256: str) -> Path:
+    """Write `manifest.json` beside the artifact, atomically."""
+    manifest = _build_manifest(artifact, artifact_sha256)
+    target = artifact.with_name("manifest.json")
+    temp = target.with_name(target.name + ".part")
+    temp.write_text(f"{json.dumps(manifest, indent=2)}\n", encoding="utf-8")
+    os.replace(temp, target)
+    return target
 
 
 def _validate(
@@ -256,6 +308,13 @@ def main(argv: list[str] | None = None) -> int:
                 return _fail(str(error), 2)
             except Exception as error:  # noqa: BLE001 - translated at the CLI boundary
                 return _fail(str(error))
+
+    if not args.validate_only and report["ok"]:
+        try:
+            manifest_path = _write_build_manifest(dest, str(report["sha256"]))
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            return _fail(f"cannot write the build manifest: {error}")
+        report["build_manifest"] = str(manifest_path)
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime } from "bun:test";
 import { createHmac } from "node:crypto";
 
+import { authenticatedEnvelope } from "../src/internal/signed-envelope";
 import { handleRetrievalSearch } from "../src/retrieval/http";
 
 /**
@@ -18,15 +19,22 @@ const TEST_ORIGIN = "http://127.0.0.1:3000";
 const FIXED_TIME = 1_700_000_000_000;
 const FIXED_BODY =
   '{"principal":{"id":"user_test_0001"},"request":{"query":"paracetamol indications"}}';
-const FIXED_SIGNATURE = "nqSdaN4QuYjFdqUnCIIkM1onJIVwPvjGbDq2B1bzBoc";
+const FIXED_SIGNATURE = "9Le6RaMZ6cognJalJuTxoDWrImD9EeHSFkUlt37eAn4";
+const SEARCH_PATH = "/api/retrieval/search";
 
 const originalSecret = process.env.EVE_INTERNAL_AUTH_SECRET;
 const originalEmbeddingUrl = process.env.RETRIEVAL_EMBEDDING_URL;
 
-function sign(body: string, timestamp: string, secret = TEST_SECRET): string {
-  return createHmac("sha256", secret)
-    .update(timestamp)
-    .update(".")
+function sign(
+  body: string,
+  timestamp: string,
+  method = "POST",
+  path = SEARCH_PATH,
+  secret = TEST_SECRET,
+): string {
+  const key = createHmac("sha256", secret).update("pharmeazor.eve-internal-envelope.v1").digest();
+  return createHmac("sha256", key)
+    .update(`${timestamp}\n${method}\n${path}\n`)
     .update(body)
     .digest("base64url");
 }
@@ -38,17 +46,19 @@ function request(options: {
   secret?: string;
   contentType?: string | null;
   method?: string;
+  path?: string;
 }): Request {
   const body = options.body ?? FIXED_BODY;
   const timestamp = options.timestamp ?? String(FIXED_TIME);
   const headers: Record<string, string> = {
     "x-ghostinit-eve-timestamp": timestamp,
     "x-ghostinit-eve-signature":
-      options.signature ?? sign(body, timestamp, options.secret ?? TEST_SECRET),
+      options.signature ??
+      sign(body, timestamp, "POST", SEARCH_PATH, options.secret ?? TEST_SECRET),
   };
   if (options.contentType !== null)
     headers["content-type"] = options.contentType ?? "application/json";
-  return new Request(`${TEST_ORIGIN}/api/retrieval/search`, {
+  return new Request(`${TEST_ORIGIN}${options.path ?? SEARCH_PATH}`, {
     method: options.method ?? "POST",
     headers,
     ...(options.method === "GET" ? {} : { body }),
@@ -101,6 +111,51 @@ describe("POST /api/retrieval/search", () => {
     );
 
     expect(response.status).toBe(401);
+  });
+
+  it("rejects a signature captured for another path", async () => {
+    const timestamp = String(FIXED_TIME);
+    const signature = sign(FIXED_BODY, timestamp, "POST", "/api/reasoning/answer");
+    const response = await handleRetrievalSearch(request({ signature, timestamp }));
+
+    expect(response.status).toBe(401);
+    expect((await envelope(response)).code).toBe("invalid_retrieval_signature");
+  });
+
+  it("rejects a signature captured for another method", () => {
+    const timestamp = String(FIXED_TIME);
+    const signature = sign(FIXED_BODY, timestamp, "PUT", SEARCH_PATH);
+    const replay = new Request(`${TEST_ORIGIN}${SEARCH_PATH}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-ghostinit-eve-timestamp": timestamp,
+        "x-ghostinit-eve-signature": signature,
+      },
+      body: FIXED_BODY,
+    });
+
+    expect(authenticatedEnvelope(replay, new TextEncoder().encode(FIXED_BODY), TEST_SECRET)).toBe(
+      false,
+    );
+  });
+
+  it("accepts the envelope primitive only for the exact method and path", () => {
+    const timestamp = String(FIXED_TIME);
+    const signature = sign(FIXED_BODY, timestamp);
+    const exact = new Request(`${TEST_ORIGIN}${SEARCH_PATH}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-ghostinit-eve-timestamp": timestamp,
+        "x-ghostinit-eve-signature": signature,
+      },
+      body: FIXED_BODY,
+    });
+
+    expect(authenticatedEnvelope(exact, new TextEncoder().encode(FIXED_BODY), TEST_SECRET)).toBe(
+      true,
+    );
   });
 
   it("rejects a timestamp outside the five-minute window", async () => {

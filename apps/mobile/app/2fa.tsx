@@ -1,8 +1,8 @@
 import type * as React from "react";
-import { useLocalSearchParams } from "expo-router";
 import { TwoFactorScreen } from "@/features/auth/two-factor-screen";
+import { useTwoFactorEnrolment } from "@/features/auth/use-two-factor-enrolment";
 export default function TwoFactorRoute(): React.JSX.Element {
-  const params = useLocalSearchParams<{ totpURI?: string | string[] }>();
-  const totpUri = typeof params.totpURI === "string" ? params.totpURI : (params.totpURI?.[0] ?? "");
+  // The TOTP enrolment payload comes from an in-memory store, never the URL.
+  const totpUri = useTwoFactorEnrolment();
   return <TwoFactorScreen totpUri={totpUri} />;
 }

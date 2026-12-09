@@ -1,0 +1,15 @@
+# Hashed lock for requirements.txt.
+#
+# This is a template, not a resolved lock: the hashes can only be computed
+# against the package index, and this repository cannot reach it from the
+# authoring environment. The sandbox Dockerfile installs this file with
+# `--require-hashes` only when it contains at least one requirement line, so
+# today the pinned requirements.txt is used.
+#
+# Regenerate (from the repository root, with network access):
+#   pip-compile --generate-hashes \
+#     --output-file apps/harness/agent/sandbox/workspace/requirements.lock.txt \
+#     apps/harness/agent/sandbox/workspace/requirements.txt
+#
+# Then rebuild the sandbox image and keep requirements.txt as the human-readable
+# input. Do not edit the generated lock by hand.

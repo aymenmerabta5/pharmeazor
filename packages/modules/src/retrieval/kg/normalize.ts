@@ -38,7 +38,7 @@ const LEGAL_SUFFIXES = new Set([
 
 const ORGANIZATION_PREFIXES = new Set(["laboratoire", "laboratoires", "labo", "ste", "societe"]);
 
-const INGREDIENT_SALT_SUFFIXES = new Set([
+export const INGREDIENT_SALT_SUFFIXES: ReadonlySet<string> = new Set([
   "dichlorhydrate",
   "chlorhydrate",
   "hydrochloride",

@@ -4,25 +4,13 @@ import { createORPCReactQueryUtils } from "@orpc/react-query";
 import type { RouterClient } from "@orpc/server";
 import { Platform } from "react-native";
 import type { appRouter } from "@repo/api";
+import { resolveTrustedApiUrl } from "../adapters/api-origin";
 import { authClient } from "./auth-client";
 
 import { env } from "@repo/config/expo";
 
 function getBaseUrl(): string {
-  for (const value of [env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_APP_URL]) {
-    if (!value) continue;
-    try {
-      const parsed = new URL(value);
-      if (
-        (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-        !parsed.username &&
-        !parsed.password
-      ) {
-        return parsed.toString().replace(/\/$/, "");
-      }
-    } catch {}
-  }
-  throw new Error("EXPO_PUBLIC_API_URL must be a trusted HTTP(S) API URL");
+  return resolveTrustedApiUrl([env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_APP_URL]);
 }
 
 const link = new RPCLink({

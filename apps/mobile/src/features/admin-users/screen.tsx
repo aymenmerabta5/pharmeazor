@@ -2,6 +2,7 @@ import type * as React from "react";
 import { useAdminIdentity, useAdminUsers } from "./queries";
 import { useAdminOperations } from "./use-admin-operations";
 import { useAdminSearch, useAdminCreateForm } from "./use-admin-forms";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { AdminView } from "./components/admin-view";
 export interface AdminScreenState {
   identity: ReturnType<typeof useAdminIdentity>;
@@ -10,10 +11,13 @@ export interface AdminScreenState {
   search: ReturnType<typeof useAdminSearch>["form"];
   create: ReturnType<typeof useAdminCreateForm>;
 }
+const SEARCH_DEBOUNCE_MS = 300;
 export function AdminScreen(): React.JSX.Element {
   const identity = useAdminIdentity();
   const search = useAdminSearch();
-  const users = useAdminUsers(search.value, identity.isAdmin);
+  // The input stays local and responsive; only a settled value reaches the API.
+  const debouncedSearch = useDebouncedValue(search.value, SEARCH_DEBOUNCE_MS);
+  const users = useAdminUsers(debouncedSearch, identity.isAdmin);
   const operations = useAdminOperations();
   const create = useAdminCreateForm(operations);
   return <AdminView state={{ identity, users, operations, create, search: search.form }} />;

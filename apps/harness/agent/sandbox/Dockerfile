@@ -8,9 +8,14 @@
 # and no numerical or scientific stack. The agent therefore cannot grow the
 # application dependency graph from inside a session.
 #
-# The build context is `apps/harness/agent/sandbox/`. The pinned requirements are
-# seeded into every sandbox workspace, so the same file installs the libraries
-# here and on the hosted provider.
+# The build context is `apps/harness/agent/sandbox/`.
+#
+# Base image pinning: the tag below must be replaced by a digest in a real
+# deployment. Resolve the current digest with
+#   docker buildx imagetools inspect python:3.12-slim-bookworm
+# and write `python:3.12-slim-bookworm@sha256:<digest>` here. The bare tag is
+# kept because a digest cannot be resolved offline, and a wrong digest would
+# break the build instead of pinning it.
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -33,9 +38,27 @@ RUN groupadd --gid 1000 sandbox \
  && useradd --uid 1000 --gid 1000 --create-home --home-dir /home/sandbox --shell /bin/bash sandbox \
  && install --directory --owner sandbox --group sandbox /workspace
 
-COPY workspace/requirements.txt /tmp/pharmeazor-requirements.txt
-RUN python3 -m pip install --no-cache-dir --requirement /tmp/pharmeazor-requirements.txt \
- && rm /tmp/pharmeazor-requirements.txt
+COPY workspace/requirements.txt workspace/requirements.lock.txt /tmp/pharmeazor-requirements/
+
+# The hashed lock is enforced when it contains entries. Regenerate it with:
+#   pip-compile --generate-hashes \
+#     --output-file apps/harness/agent/sandbox/workspace/requirements.lock.txt \
+#     apps/harness/agent/sandbox/workspace/requirements.txt
+# Until then the pinned (unhashed) requirements file is installed.
+RUN if grep --quiet --extended-regexp '^[A-Za-z0-9]' /tmp/pharmeazor-requirements/requirements.lock.txt; then \
+      python3 -m pip install --no-cache-dir --require-hashes \
+        --requirement /tmp/pharmeazor-requirements/requirements.lock.txt; \
+    else \
+      python3 -m pip install --no-cache-dir \
+        --requirement /tmp/pharmeazor-requirements/requirements.txt; \
+    fi \
+ && rm --recursive --force /tmp/pharmeazor-requirements
+
+# The document reader is installed root-owned and read-only. The workspace
+# seed of the same file is writable by the agent, so the extract_document tool
+# executes only this copy.
+COPY workspace/extract_document.py /opt/pharmeazor/extract_document.py
+RUN chmod 0555 /opt/pharmeazor/extract_document.py
 
 ENV HOME=/home/sandbox
 WORKDIR /workspace

@@ -17,7 +17,7 @@
   "scoring": "enabled",
   "created_at": "2026-12-03",
   "owner": "Person 4 (fayssal)",
-  "description": "Owner-approved acceptance scenarios for graph reasoning, including supported one-hop and two-hop paths, missing paths, ambiguity, conflict, disallowed relationships, depth policy, truncation, and citation validation. All 12 scenarios were promoted under an explicit Person 4 owner override; known evidence and implementation gaps remain disclosed. Scoring was enabled on 2026-12-07 without an owner-approval precondition; results against the local source-derived artifact are provisional.",
+  "description": "Owner-approved acceptance scenarios for graph reasoning, including supported one-hop and two-hop paths, missing paths, ambiguity, conflict, disallowed relationships, depth policy, truncation, and citation validation. All 12 scenarios were promoted under an explicit Person 4 owner override; known evidence and implementation gaps remain disclosed. Scoring was enabled on 2026-12-07 without an owner-approval precondition; the latest 2026-12-09 run scores the pinned artifact and is reproducible.",
   "documentation": ["docs/reasoning-evaluation.md"],
   "reference_contract": "docs/KG.md",
   "scenario_file": "scenarios.jsonl",
@@ -75,7 +75,7 @@
       "decision": "owner_override",
       "decided_at": "2026-12-09",
       "decided_by": "Project owner (session direction)",
-      "basis": "Rebuilt locally from the corrected source registry (SANTE_MSP=1, PHARMNET_CATALOG=4, PHARMNET=4) and applied to Neo4j; verifier 0 fact-level failures; scorer 11/12 scenarios, 12/13 labels (RS-06 remains)."
+      "basis": "Rebuilt locally from the corrected source registry (SANTE_MSP=1, PHARMNET_CATALOG=4, PHARMNET=4) and applied to Neo4j; verifier 0 fact-level failures. At re-pin time the scorer was 11/12 scenarios and 12/13 labels (RS-06 open); RS-06 was then fixed and the latest run scores 12/12 and 13/13."
     },
     "verification": {
       "scenarios": 12,
@@ -219,7 +219,7 @@
         "cold_start_note": "The first four-hop read immediately after a Neo4j restart can still exceed the 10 s budget while plans and pages warm; the bundle request path is capped at two hops and the diagnostic path should be warmed before use."
       }
     },
-    "note": "The live graph was built from the nomenclature catalogue and 528 indexed document rows (383 document ids). Document, PUBLISHED_BY and 3,344 MENTIONS edges are live-verified from the approved evidence subset."
+    "note": "The 2026-12-05 live probe measured 528 indexed document rows (383 document ids), 383 Document nodes and 3,344 MENTIONS edges from the approved evidence subset on the earlier build. The current pinned projection (d13453fd...) carries 406 Document nodes, 406 PUBLISHED_BY edges and zero MENTIONS edges because no extracted candidate has been approved for import against it."
   },
   "review_protocol": {
     "promotion_rule": "A scenario becomes reviewed when every required field is populated, or when Person 4 records an explicit owner override listing the promoted scenarios and waived requirements. An override does not convert missing evidence, tests, implementation, or peer approvals into completed checks.",
@@ -265,8 +265,8 @@
     "not_claimed": [
       "No pending owner decision is represented as signed by that owner.",
       "No unrun scenario-level, service-level, or live pagination test is represented as passing.",
-      "RS-07 multi_membership has a mocked adapter implementation and passes its 1/1 diagnostic acceptance check; live graph behavior remains unverified.",
-      "The scenario facts and the live probe are bound to the same ea87ae artifact. That artifact is not present in the current checkout; the local 851718 rebuild verifies the same facts but fails only the manifest-identity checks (CHK-138)."
+      "RS-07 multi_membership is scored from the live adapter against the pinned artifact; the owner's behavioral review of the semantics is still pending.",
+      "The scenario facts and the latest scoring run are bound to the pinned d13453fd artifact, which retrieval:fetch:graph materializes and verifies. The 2026-12-05 live-probe counts in this manifest were recorded on the earlier ea87ae build and are not re-measured against the new artifact; CHK-138 records the earlier local-rebuild mismatch."
     ],
     "diagnostic_score": {
       "scenario_id": "RS-07",
@@ -564,7 +564,7 @@
   "scoring_contract": {
     "status": "enabled",
     "enabled": true,
-    "enable_reason": "Scoring was enabled on 2026-12-07 at explicit repository-owner direction. The owner-approval precondition was removed. Scenarios that remain real_source_derived_pending_live_verification are scored provisionally against the recorded artifact and are not presented as a live-verified baseline.",
+    "enable_reason": "Scoring was enabled on 2026-12-07 at explicit repository-owner direction. The owner-approval precondition was removed. Scenarios that remain real_source_derived_pending_live_verification are scored against the recorded artifact; a run against a non-pinned artifact is provisional and is not presented as a live-verified baseline.",
     "label_source": "packages/contracts/src/reasoning.ts",
     "surfaces": {
       "verdict": "ReasoningConclusion.verdict from packages/modules/src/retrieval/reasoning/conclusion.ts",
@@ -572,7 +572,7 @@
       "fallback_reason": "ReasoningResult.fallbackReason from packages/modules/src/retrieval/reasoning/fallback.ts",
       "pipeline_verdict": "ReasoningEvidenceBundle.verdict and ReasoningResult.verdict from packages/api/src/adapters/reasoning/graph-bundle.ts"
     },
-    "rule": "A scenario is scoreable when manifest.status is manually_reviewed, its review_status is reviewed, its data_status is real_live_verified, real_source_derived_pending_live_verification, synthetic_fixture, or synthetic_llm_output_over_real_evidence, every expected label is registered on its declared surface with an implemented status, and the artifact identity used for the run is recorded. A real_source_derived_pending_live_verification result is provisional and must name that artifact; it is not a live-verified baseline. A label with status adopted_not_implemented is not scoreable.",
+    "rule": "A scenario is scoreable when manifest.status is manually_reviewed, its review_status is reviewed, its data_status is real_live_verified, real_source_derived_pending_live_verification, synthetic_fixture, or synthetic_llm_output_over_real_evidence, every expected label is registered on its declared surface with an implemented status, and the artifact identity used for the run is recorded. A real_source_derived_pending_live_verification result may be scored against the recorded artifact; a run whose artifact identity does not match the manifest pin is provisional, must name that artifact, and is not a baseline. A label with status adopted_not_implemented is not scoreable.",
     "enabled_at": "2026-12-07",
     "enabled_by": "Explicit repository-owner direction in session"
   },
@@ -948,7 +948,7 @@
   "known_limitations": [
     "The verifier checks artifact facts and label vocabulary; the owner override approves expected labels but does not establish that every runtime behavior was exercised or peer-reviewed.",
     "The local sample uses the nomenclature catalogue only. The pinned scenario artifact and the applied live build both record 307 MED001 products, so counts remain tied to one build identity.",
-    "The live graph has 383 Document nodes, 343 PUBLISHED_BY edges and 3,344 published MENTIONS edges from the approved evidence subset.",
+    "The applied live build carries 406 Document nodes and 406 PUBLISHED_BY edges; the registry projection carries no MENTIONS edges because no extracted candidate has been approved for import. Absence of a mention edge is not a negative fact.",
     "Synthetic fixtures are executable in focused offline module/API tests, but not through the full scenario service or live graph.",
     "supported_truncated, ambiguous_entity, and multi_membership are implemented at the adapter-result surface; the deterministic conclusion engine does not assign V-02, V-04, or V-06. ambiguous_dossier, no_meaningful_path and unverified_evidence have no emitter and are not eligible for benchmark scoring.",
     "invalid_citation is a fallback reason, not a final verdict; the deterministic fallback preserves the verified bundle verdict when the bundle itself is valid. The 2026-12-09 run kept supported after rejecting the out-of-bundle citation.",

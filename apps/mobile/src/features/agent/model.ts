@@ -145,16 +145,37 @@ export function conversationReducer(
   messages: readonly ChatMessage[],
   event: ConversationEvent,
 ): readonly ChatMessage[] {
-  if (event.kind === "user") return [...messages, { id: event.id, role: "user", text: event.text }];
+  if (event.kind === "user")
+    return capConversation([...messages, { id: event.id, role: "user", text: event.text }]);
   const next: ChatMessage = {
     id: event.id,
     role: "assistant",
     text: event.text,
     trace: event.trace,
   };
-  return messages.some((message) => message.id === event.id)
-    ? messages.map((message) => (message.id === event.id ? next : message))
-    : [...messages, next];
+  // A streaming turn always updates its newest bubble, so the common path
+  // replaces the last entry instead of remapping the whole transcript.
+  const last = messages[messages.length - 1];
+  if (last?.id === event.id) return capConversation([...messages.slice(0, -1), next]);
+  const index = messages.findIndex((message) => message.id === event.id);
+  if (index === -1) return capConversation([...messages, next]);
+  const updated = messages.slice();
+  updated[index] = next;
+  return updated;
+}
+
+/**
+ * The in-memory transcript cap.
+ *
+ * The durable conversation lives on the server; the device only keeps the
+ * recent window, so a long session cannot grow memory without bound.
+ */
+export const MAX_CONVERSATION_MESSAGES = 200;
+
+function capConversation(messages: readonly ChatMessage[]): readonly ChatMessage[] {
+  return messages.length > MAX_CONVERSATION_MESSAGES
+    ? messages.slice(messages.length - MAX_CONVERSATION_MESSAGES)
+    : messages;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

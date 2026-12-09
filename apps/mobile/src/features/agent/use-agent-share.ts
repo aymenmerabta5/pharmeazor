@@ -9,7 +9,12 @@ import {
   revokeAgentConversationShare,
   revokeAllAgentConversationShares,
 } from "./mutations";
-import { shareTranscript, type AgentShareSummary, type ChatMessage } from "./model";
+import {
+  shareTranscript,
+  type AgentShareSummary,
+  type AgentShareTranscriptEntry,
+  type ChatMessage,
+} from "./model";
 
 export interface AgentShareNotice {
   readonly kind: "success" | "error";
@@ -31,9 +36,11 @@ export function useAgentShare(input: {
   const { copy } = useCopy();
   const [open, setOpen] = React.useState(false);
   const [sharing, setSharing] = React.useState(false);
-  // A snapshot is the only thing a link can carry, so the button stays disabled
-  // while the conversation has nothing shareable to send.
-  const transcript = React.useMemo(() => shareTranscript(input.messages), [input.messages]);
+  // A public link is created only after the person reviews this snapshot, so
+  // it is computed when they press Share, not on every streamed token.
+  const [preview, setPreview] = React.useState<readonly AgentShareTranscriptEntry[] | null>(null);
+  const messages = React.useRef(input.messages);
+  messages.current = input.messages;
   const [shares, setShares] = React.useState<readonly AgentShareSummary[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -88,23 +95,34 @@ export function useAgentShare(input: {
     [copy, t],
   );
 
-  const share = React.useCallback(async () => {
+  /** Build the preview; nothing leaves the device until the person confirms. */
+  const requestShare = React.useCallback(() => {
     if (!input.eveSessionId || sharing) return;
+    const transcript = shareTranscript(messages.current);
     if (transcript.length === 0) {
       setNotice({ kind: "error", message: t("shareFailed") });
       return;
     }
+    setNotice(null);
+    setPreview(transcript);
+  }, [input.eveSessionId, sharing, t]);
+
+  const cancelShare = React.useCallback(() => setPreview(null), []);
+
+  const share = React.useCallback(async () => {
+    if (!input.eveSessionId || sharing || !preview) return;
     setSharing(true);
     setNotice(null);
     try {
       const created = await createAgentConversationShare({
         eveSessionId: input.eveSessionId,
-        transcript,
+        transcript: [...preview],
       });
       setShares((previous) => [created, ...previous.filter((entry) => entry.id !== created.id)]);
       // Copying is a convenience. The link is still listed in the manager when
       // the clipboard is unavailable, so failure never hides the share.
       await copy(absoluteShareUrl(created));
+      setPreview(null);
       setNotice({ kind: "success", message: t("shareCreated") });
     } catch (shareError) {
       setNotice({
@@ -117,7 +135,7 @@ export function useAgentShare(input: {
     } finally {
       setSharing(false);
     }
-  }, [copy, input.eveSessionId, sharing, t, transcript]);
+  }, [copy, input.eveSessionId, preview, sharing, t]);
 
   const deleteShare = React.useCallback(
     async (shareId: string) => {
@@ -149,9 +167,15 @@ export function useAgentShare(input: {
   }, [deletingAll, deletingId, shares.length, t]);
 
   return {
-    canShare: input.eveSessionId !== null && transcript.length > 0 && !sharing,
+    canShare:
+      input.eveSessionId !== null &&
+      !sharing &&
+      input.messages.some((message) => message.text.trim().length > 0),
     sharing,
     share,
+    requestShare,
+    cancelShare,
+    preview,
     notice,
     dismissNotice: () => setNotice(null),
     open,
