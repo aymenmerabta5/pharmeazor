@@ -14,7 +14,12 @@ import {
 } from "@/components/ui/chat";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
-import { conversationDisplayText, messageText, messageTrace } from "../model";
+import {
+  conversationDisplayText,
+  messageAuthorityOverlaps,
+  messageText,
+  messageTrace,
+} from "../model";
 import { AgentBrandMark } from "./agent-brand-mark";
 import { AgentComposer } from "./agent-composer";
 import { AgentDropZone } from "./agent-drop-zone";
@@ -94,6 +99,7 @@ export function AgentChat({
                       <AgentTurn
                         text={text}
                         trace={trace}
+                        overlaps={messageAuthorityOverlaps(message)}
                         streaming={message.metadata?.status === "streaming"}
                         isLast={message.id === lastAssistantId}
                         busy={conversation.busy}

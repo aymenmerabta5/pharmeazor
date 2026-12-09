@@ -1,4 +1,8 @@
-import { parseReasoningResponse } from "@repo/contracts";
+import {
+  parseAuthorityOverlaps,
+  parseReasoningResponse,
+  type RetrievalWireOverlap,
+} from "@repo/contracts";
 import type { EveTraceEntry } from "@/lib/eve-protocol";
 
 export type AgentCallKind = "tool" | "agent" | "skill";
@@ -25,6 +29,8 @@ export interface AgentTraceCall {
   readonly label: string;
   readonly state: AgentCallState;
   readonly details: readonly AgentCallDetail[];
+  /** Source disagreements the call reported, if any. */
+  readonly overlaps: readonly RetrievalWireOverlap[];
   readonly error: string | null;
 }
 
@@ -234,12 +240,39 @@ export function agentTrace(entries: readonly EveTraceEntry[]): AgentTraceStep[] 
       label: entry.label?.trim() || humaniseCallName(entry.name),
       state: entry.state,
       details: callDetails(entry),
+      overlaps: parseAuthorityOverlaps(asRecord(entry.output)?.authorityOverlaps),
       error: entry.error?.trim() || null,
     });
   }
   return steps.some((entry) => entry.type === "call" && entry.name === REASONING_TOOL_NAME)
     ? steps.filter((entry) => entry.type !== "reasoning")
     : steps;
+}
+
+/**
+ * Authority overlaps across a turn's calls.
+ *
+ * Mirrors the web surface: two passages on the same medicine and section at
+ * different authority levels are a disagreement the reader must see. Read from
+ * tool output, never inferred from the answer text.
+ */
+export function traceAuthorityOverlaps(trace: readonly AgentTraceStep[]): RetrievalWireOverlap[] {
+  const found = new Map<string, RetrievalWireOverlap>();
+  for (const step of trace) {
+    if (step.type !== "call") continue;
+    for (const overlap of step.overlaps) {
+      const key = [
+        overlap.preferredChunkId,
+        [...overlap.sectionCodes].sort().join(","),
+        overlap.entries
+          .map((entry) => entry.chunkId)
+          .sort()
+          .join("|"),
+      ].join(":");
+      if (!found.has(key)) found.set(key, overlap);
+    }
+  }
+  return [...found.values()];
 }
 
 export function isRunningCall(state: AgentCallState): boolean {

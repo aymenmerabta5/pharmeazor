@@ -39,6 +39,7 @@ export {
   RETRIEVAL_WIRE_VERSION,
   buildCitationStamp,
   formatRetrievalDate,
+  parseAuthorityOverlaps,
   parseRetrievalInteractionResponse,
   parseRetrievalRegistryResponse,
   parseRetrievalSearchResponse,

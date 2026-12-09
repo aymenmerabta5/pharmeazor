@@ -1,4 +1,8 @@
-import { parseReasoningResponse } from "@repo/contracts";
+import {
+  parseAuthorityOverlaps,
+  parseReasoningResponse,
+  type RetrievalWireOverlap,
+} from "@repo/contracts";
 import type { SurfaceMessageKey } from "@/lib/translations";
 
 /** The part fields this surface reads. Eve's parts carry more; unknown fields are ignored. */
@@ -569,6 +573,34 @@ export function messageTrace(message: AgentMessageLike): AgentTraceEntry[] {
   return entries.some((entry) => entry.type === "call" && entry.name === REASONING_TOOL_NAME)
     ? entries.filter((entry) => entry.type !== "reasoning")
     : entries;
+}
+
+/**
+ * Authority overlaps reported by a turn's retrieval calls.
+ *
+ * Two passages on the same medicine and section at different authority levels
+ * are a disagreement the reader must see, never something to resolve
+ * silently. Read from tool output, never inferred from the answer text.
+ */
+export function messageAuthorityOverlaps(message: AgentMessageLike): RetrievalWireOverlap[] {
+  const found = new Map<string, RetrievalWireOverlap>();
+  for (const part of message.parts) {
+    if (part.type !== "tool") continue;
+    const output = asRecord(part.output);
+    if (!output) continue;
+    for (const overlap of parseAuthorityOverlaps(output.authorityOverlaps)) {
+      const key = [
+        overlap.preferredChunkId,
+        [...overlap.sectionCodes].sort().join(","),
+        overlap.entries
+          .map((entry) => entry.chunkId)
+          .sort()
+          .join("|"),
+      ].join(":");
+      if (!found.has(key)) found.set(key, overlap);
+    }
+  }
+  return [...found.values()];
 }
 
 /** The call the turn is waiting on right now, if any. */
