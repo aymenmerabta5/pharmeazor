@@ -1,6 +1,6 @@
 anti-inflammatoires non stéroïdiens
-(aceclofenac, acide mefenamique, acide niflumique, acide tiaprofenique, alminoprofene, celecoxib, dexketoprofene trometamol, diclofenac, 
-etodolac, étoricoxib, fenoprofene, flurbiprofene, ibuprofene, indometacine, ketoprofene, meloxicam, morniflumate, nabumetone, naproxene, 
+(aceclofenac, acide mefenamique, acide niflumique, acide tiaprofenique, alminoprofene, celecoxib, dexketoprofene trometamol, diclofenac,
+etodolac, étoricoxib, fenoprofene, flurbiprofene, ibuprofene, indometacine, ketoprofene, meloxicam, morniflumate, nabumetone, naproxene,
 nimesulide, parecoxib, piroxicam, rofecoxib, sulindac, tenoxicam)
 antivitamines K
 (acenocoumarol, fluindione, warfarine)

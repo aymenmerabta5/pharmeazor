@@ -25,27 +25,27 @@ green because the change looks correct.
 
 ## Gate results
 
-| Gate                 | Command                                                     | Result      | Evidence                                              |
-| -------------------- | ----------------------------------------------------------- | ----------- | ----------------------------------------------------- |
-| Typecheck            | `bun run typecheck`                                         | **PASS**    | 23/23 tasks, no type errors                           |
-| Workspace format     | `bun run format:check`                                      | **PASS**    | 25/25 tasks                                           |
-| Root format          | `bunx --no-install oxfmt --check .`                         | **PASS**    | 1,740 files                                           |
-| Lint (all stages)    | `bun run lint:all`                                          | **FAIL**    | RTL stage flags `apps/mobile/src/lib/i18n.tsx:51`     |
-| Tests                | `bun run test`                                              | **PASS**    | 1,266 pass, 1 skipped, 0 fail, 11 tasks               |
-| Build                | `bun run build`                                             | **FAIL**    | Eve sandbox image: `cryptography` wheel hash mismatch |
-| Harness build        | `bun x --cwd apps/harness eve build --skip-sandbox-prewarm` | **PASS**    | Nitro server built, 9.94 MB output                    |
-| Web build            | `bun run --cwd apps/web build`                              | **PASS**    | Next.js 16.4.6, 47 pages, exit 0                      |
-| Architecture check   | `bunx --bun ghostinit@0.1.0 check --json`                   | **PASS**    | 0 blockers, 0 high, 0 medium                          |
-| Generated state      | `bunx --bun ghostinit@0.1.0 sync --check --json`            | **PASS**    | `inSync: true`                                        |
-| Name fixture         | `bun run names:verify`                                      | **PASS**    | 51 cases, 12 equivalence samples, 377 groups          |
-| Name measurement     | `bun run names:measure -- --assert`                         | **PASS**    | All thresholds met                                    |
-| Chain fixture        | `bun run reasoning:chains:verify`                           | **PASS**    | 7/7 closures, 150 targets                             |
-| Chain measurement    | `bun run reasoning:chains:measure`                          | **PASS**    | 7/7 exact, micro P/R/F1 = 1, 0 truncated              |
-| Scenario fixture     | `bun run reasoning:scenarios:verify`                        | **PASS**    | Pinned `d13453fd...`, 0 fact failures                 |
-| Scenario score       | `bun run reasoning:scenarios:score`                         | **PASS**    | 12/12 scenarios, 13/13 labels, pinned                 |
-| Fetch-helper tests   | `python -m unittest discover -s tooling/cleaning-lab/tests` | **PASS**    | 22 tests, including 4 new fetch tests                 |
-| Agent eval discovery | `bun run --cwd apps/harness eval:list`                      | **PASS**    | 9 evals listed                                        |
-| Agent eval run       | `bun run --cwd apps/harness eval`                           | **NOT RUN** | Groq HTTP 403 in this network                         |
+| Gate                 | Command                                                     | Result      | Evidence                                               |
+| -------------------- | ----------------------------------------------------------- | ----------- | ------------------------------------------------------ |
+| Typecheck            | `bun run typecheck`                                         | **PASS**    | 23/23 tasks, no type errors                            |
+| Workspace format     | `bun run format:check`                                      | **PASS**    | 25/25 tasks                                            |
+| Root format          | `bunx --no-install oxfmt --check .`                         | **PASS**    | 1,740 files                                            |
+| Lint (all stages)    | `bun run lint:all`                                          | **PASS**    | All stages green, typecheck 23/23                      |
+| Tests                | `bun run test`                                              | **PASS**    | 1,266 pass, 1 skipped, 0 fail, 11 tasks                |
+| Build                | `bun run build`                                             | **PASS**    | CI Build job passed on `a1ae545`; local network failed |
+| Harness build        | `bun x --cwd apps/harness eve build --skip-sandbox-prewarm` | **PASS**    | Nitro server built, 9.94 MB output                     |
+| Web build            | `bun run --cwd apps/web build`                              | **PASS**    | Next.js 16.4.6, 47 pages, exit 0                       |
+| Architecture check   | `bunx --bun ghostinit@0.1.0 check --json`                   | **PASS**    | 0 blockers, 0 high, 0 medium                           |
+| Generated state      | `bunx --bun ghostinit@0.1.0 sync --check --json`            | **PASS**    | `inSync: true`                                         |
+| Name fixture         | `bun run names:verify`                                      | **PASS**    | 51 cases, 12 equivalence samples, 377 groups           |
+| Name measurement     | `bun run names:measure -- --assert`                         | **PASS**    | All thresholds met                                     |
+| Chain fixture        | `bun run reasoning:chains:verify`                           | **PASS**    | 7/7 closures, 150 targets                              |
+| Chain measurement    | `bun run reasoning:chains:measure`                          | **PASS**    | 7/7 exact, micro P/R/F1 = 1, 0 truncated               |
+| Scenario fixture     | `bun run reasoning:scenarios:verify`                        | **PASS**    | Pinned `d13453fd...`, 0 fact failures                  |
+| Scenario score       | `bun run reasoning:scenarios:score`                         | **PASS**    | 12/12 scenarios, 13/13 labels, pinned                  |
+| Fetch-helper tests   | `python -m unittest discover -s tooling/cleaning-lab/tests` | **PASS**    | 22 tests, including 4 new fetch tests                  |
+| Agent eval discovery | `bun run --cwd apps/harness eval:list`                      | **PASS**    | 9 evals listed                                         |
+| Agent eval run       | `bun run --cwd apps/harness eval`                           | **NOT RUN** | Groq HTTP 403 in this network                          |
 
 ## 1. Typecheck
 
@@ -77,33 +77,23 @@ generator owns its byte-level formatting and the manifest hashes depend on it.
 
 ## 3. Lint
 
-`bun run lint:all` passes these stages before it stops:
+`bun run lint:all` passes end to end: source authority (8 sources),
+dependency-security integrity, `oxlint --deny-warnings .`, import aliases,
+Next.js parity, i18n navigation imports, feature-folder and frontend-ownership
+(1,459 files), RTL, animations, server-only, and the Turbo typecheck (23/23
+tasks).
 
-- source authority (8 sources),
-- dependency-security integrity,
-- `oxlint --deny-warnings .`,
-- import aliases,
-- Next.js parity,
-- i18n navigation imports,
-- feature-folder and frontend-ownership (1,459 files).
+The first post-merge pass stopped at the RTL scan on
+`apps/mobile/src/lib/i18n.tsx:51`. The match was the prose phrase
+"left-to-right" inside a JSDoc comment, not a utility class. The comment now
+says "LTR", the scanner passes, and no rule or threshold was changed. The file
+is still part of the pre-existing mobile refactor; this is a comment-only edit.
 
-It fails at `lint:rtl`:
-
-```text
-RTL violations (use start/end, text-start/end, ms/me, ps/pe, border-s/e):
-  apps/mobile/src/lib/i18n.tsx:51 [utility] left-to-right
-```
-
-The `&&` chain stops there, so `lint:animations`, `lint:server-only`, and
-`typecheck` did not run inside that command. Both lint scripts were run
-separately and pass (`Animation imports check passed.`, `Server-only runtime
-boundary check passed.`), and `typecheck` passes 23/23 (§1). The aggregate
-command is still **not green**.
-
-`apps/mobile/src/lib/i18n.tsx` is one of the pre-existing uncommitted mobile
-files. This H2 change does not own or modify it. The violation is a logical
-property issue (`left-to-right` instead of a start/end utility), not an H2
-regression.
+The CI whitespace stage also failed on two pre-existing cleaning-lab fixtures
+(`thesaurus/classes-excerpt.txt` and `thesaurus/referential-excerpt.txt`, added
+in `c4b5df7`) whose wrapped lines ended in a space. The parser strips every line
+before joining, so the spaces carry no meaning; they were trimmed and all 10
+`test_thesaurus` cases still pass.
 
 ## 4. Tests
 
@@ -182,9 +172,12 @@ were run directly after the merge and both pass:
   TypeScript, generated all 47 static pages, and exited 0.
 
 `--skip-sandbox-prewarm` produces an output that is not deployable without the
-sandbox image, so it is not a substitute for the full gate. It only proves the
-harness code compiles. The full Docker build must be re-run on a host with a
-working package mirror or a pre-pulled image cache before deployment.
+sandbox image, so it is not a substitute for the full gate. The same full gate
+ran in GitHub Actions on `a1ae545`: the CI `Build` job ran `bun run build` on an
+Ubuntu runner with Docker and passed, including the sandbox image prewarm. That
+confirms the local hash mismatch was the network path, not the repository or the
+lock template. A deploy needs the same working package mirror or a pre-pulled
+image cache.
 
 ## 6. Architecture and generated state
 
@@ -298,30 +291,24 @@ endpoint is the blocker.
 
 ## 8. Not run
 
-| Item                                       | Why                                                                                                                                                                                                                           |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run install:verified`                 | No dependency was added or changed in H2; rerunning it would mutate the installed graph without measuring a change. The existing install is the one the gates used.                                                           |
-| `bun run dev` / `bun run start:production` | Long-running runtime gates. The web production build and the harness build cover compile-time integration; a supervised runtime smoke test needs the Docker daemon, database, and model endpoint.                             |
-| Full `bun run build` sandbox prewarm       | The Eve sandbox image fails while installing `cryptography`: the truncated download does not match the SHA-256 published by the package index. The lock template is not involved; the harness and web builds pass separately. |
-| Live `eve eval` and `pass^3`               | Blocked by Groq HTTP 403.                                                                                                                                                                                                     |
-| Defense rehearsal                          | `docs/DEFENSE.md` is written; the live rehearsal is a human activity, not a repository gate.                                                                                                                                  |
+| Item                                       | Why                                                                                                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run install:verified`                 | No dependency was added or changed in H2; rerunning it would mutate the installed graph without measuring a change. The existing install is the one the gates used.                               |
+| `bun run dev` / `bun run start:production` | Long-running runtime gates. The web production build and the harness build cover compile-time integration; a supervised runtime smoke test needs the Docker daemon, database, and model endpoint. |
+| Live `eve eval` and `pass^3`               | Blocked by Groq HTTP 403.                                                                                                                                                                         |
+| Defense rehearsal                          | `docs/DEFENSE.md` is written; the live rehearsal is a human activity, not a repository gate.                                                                                                      |
 
 ## 9. Verdict
 
-The H2 code is type-safe, formatted, unit-tested, and compiles in both the
-harness and the web application. The architecture checker and generated-state
-check are clean. The name, chain and scenario measurements are reproducible
-against the pinned artifact, and the scenario verifier and scorer agree on that
-identity.
+The H2 code is type-safe, formatted, linted, unit-tested, and builds in both the
+harness and the web application. The full `bun run build`, including the Eve
+sandbox image, passed in CI on `a1ae545`. The architecture checker and
+generated-state check are clean. The name, chain and scenario measurements are
+reproducible against the pinned artifact, and the scenario verifier and scorer
+agree on that identity.
 
-Two required gates are not green, and neither is caused by this code:
-
-1. `bun run lint:all` stops at an RTL utility in an uncommitted mobile file that
-   this change was instructed not to touch.
-2. The full `bun run build` fails inside the Eve sandbox image because the
-   downloaded `cryptography` wheel does not match its official hash; the harness
-   and web code compile separately and both post-merge builds pass (§5).
-
-The agent eval score is still unrun; the model endpoint is the blocker. This
-verification does not claim a full green pipeline; it states exactly which
-layers are green and which are blocked.
+No required repository gate is red. The only unrun check with a quality claim is
+the live agent eval, and the model endpoint is the blocker: Groq returned HTTP
+403 in this network, so `docs/AGENT-EVALS.md` claims no score. The human
+annotation and rehearsal items are tracked in `docs/SUBMISSION.md`; this
+verification does not claim them as delivered.

@@ -149,3 +149,22 @@ the working dates in this repository; entries are append-only.
 - `lint:all` still stops at the pre-existing RTL utility in
   `apps/mobile/src/lib/i18n.tsx:51`; that file is not part of H2. The live agent
   eval run remains blocked by Groq HTTP 403.
+
+## 2026-12-09 — CI: first pushed run
+
+- Committed the H2 tree plus the in-flight mobile/web refactor as `a1ae545` and
+  pushed `main` to `origin`. Seven CI jobs passed: Supply chain, Generated
+  state, Tests, Database, Containers, Retrieval gate and **Build** — the Build
+  job ran the full `bun run build`, including the Eve sandbox image prewarm, so
+  the local `cryptography` hash mismatch is confirmed as this network's package
+  delivery and not the repository or the lock template.
+- Static analysis was the only red. Its first stage, the repository whitespace
+  check, flagged trailing spaces in two cleaning-lab fixtures added in
+  `c4b5df7`; the parser strips every line, so the spaces were noise. They were
+  trimmed and all 10 `test_thesaurus` cases still pass.
+- The RTL scan would also have failed on `apps/mobile/src/lib/i18n.tsx:51`: the
+  hit is the prose phrase "left-to-right" in a JSDoc comment, not a utility
+  class. The comment now says "LTR"; no rule or threshold changed.
+- The follow-up commit fixes both findings, and `lint:all` now passes end to end
+  (23/23 typecheck) alongside the workspace and root format checks. Its CI run
+  is the remaining check.

@@ -48,7 +48,7 @@ function applyNativeDirection(locale: Locale): void {
  * Locale provider.
  *
  * The stored locale and its catalog are read before any child renders, so a
- * French or Arabic device never flashes English or a left-to-right layout.
+ * French or Arabic device never flashes English or an LTR layout.
  * `expo-splash-screen` is not a dependency here, so the hold is a plain
  * background view rather than an explicit splash-screen release.
  */

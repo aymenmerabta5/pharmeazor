@@ -1,68 +1,68 @@
 ANTIVITAMINES K
 ANTI-INFECTIEUX ET HEMOSTASE
-De nombreux cas d’augmentation de l’activité des antivitamines K ont été rapportés chez des patients recevant des antibiotiques. Le contexte infectieux ou 
-inflammatoire marqué, l’âge et l’état général du patient apparaissent comme des facteurs de risque. Dans ces circonstances, il apparaît difficile de faire la part entre la 
-pathologie infectieuse et son traitement  dans la survenue du déséquilibre de l’INR. Cependant, certaines classes d’antibiotiques sont davantage impliquées : il s’agit 
-notamment des fluoroquinolones, des macrolides, des cyclines, du cotrimoxazole et de certaines céphalosporines, qui imposent, dans ces conditions, de renforcer la 
-surveillance de l'INR. Certaines céphalosporines (céfamandole, ceftriaxone, céfazoline), la clindamycine, semblent interagir au niveau de l’hémostase avec apparition 
-d’anticorps anti facteur V. Enfin, la tigécycline et le danazol possèdent une action fibrinolytique propre. 
+De nombreux cas d’augmentation de l’activité des antivitamines K ont été rapportés chez des patients recevant des antibiotiques. Le contexte infectieux ou
+inflammatoire marqué, l’âge et l’état général du patient apparaissent comme des facteurs de risque. Dans ces circonstances, il apparaît difficile de faire la part entre la
+pathologie infectieuse et son traitement  dans la survenue du déséquilibre de l’INR. Cependant, certaines classes d’antibiotiques sont davantage impliquées : il s’agit
+notamment des fluoroquinolones, des macrolides, des cyclines, du cotrimoxazole et de certaines céphalosporines, qui imposent, dans ces conditions, de renforcer la
+surveillance de l'INR. Certaines céphalosporines (céfamandole, ceftriaxone, céfazoline), la clindamycine, semblent interagir au niveau de l’hémostase avec apparition
+d’anticorps anti facteur V. Enfin, la tigécycline et le danazol possèdent une action fibrinolytique propre.
 AVK et INR
-Chez un patient traité par antivitamines K, il convient de contrôler l’INR à chaque initiation ou suppression d’un ou plusieurs médicaments. La modification soudaine 
-des habitudes alimentaires doit être également prise en compte et la régularité est préconisée pour le maintien à l’équilibre de l’INR. Les aliments riches en vitamine K 
+Chez un patient traité par antivitamines K, il convient de contrôler l’INR à chaque initiation ou suppression d’un ou plusieurs médicaments. La modification soudaine
+des habitudes alimentaires doit être également prise en compte et la régularité est préconisée pour le maintien à l’équilibre de l’INR. Les aliments riches en vitamine K
 sont essentiellement représentés par les choux, épinards, brocolis, certaines salades.
 (acenocoumarol, fluindione, warfarine)
 + ALLOPURINOL
 Précaution d'emploi
-Contrôle plus fréquent de l'INR. Adaptation éventuelle de la posologie 
-de l'antivitamine K pendant le traitement par l'allopurinol et 8 jours après 
+Contrôle plus fréquent de l'INR. Adaptation éventuelle de la posologie
+de l'antivitamine K pendant le traitement par l'allopurinol et 8 jours après
 son arrêt.
 Augmentation du risque hémorragique.
 + AMIODARONE
 Précaution d'emploi
-Contrôle plus fréquent de l'INR. Adaptation éventuelle de la posologie 
-de l'antivitamine K pendant le traitement par l'amiodarone et jusqu'à 4 
+Contrôle plus fréquent de l'INR. Adaptation éventuelle de la posologie
+de l'antivitamine K pendant le traitement par l'amiodarone et jusqu'à 4
 semaines après son arrêt.
-Augmentation de l'effet de l'antivitamine K et du risque 
+Augmentation de l'effet de l'antivitamine K et du risque
 hémorragique.
 + ANDROGÈNES
 Précaution d'emploi
-Contrôle plus fréquent de l’INR. Adaptation de la posologie de 
+Contrôle plus fréquent de l’INR. Adaptation de la posologie de
 l’antivitamine K pendant le traitement par l'androgène et après son arrêt.
-Augmentation du risque hémorragique par effet direct sur la 
+Augmentation du risque hémorragique par effet direct sur la
 coagulation et/ou les systèmes fibrinolytiques.
 
 29
 + ANTIPURINES
 Précaution d'emploi
-Contrôle plus fréquent de l'INR. Adaptation éventuelle de la posologie 
-de l'antivitamine K à la mise en route du traitement par 
+Contrôle plus fréquent de l'INR. Adaptation éventuelle de la posologie
+de l'antivitamine K à la mise en route du traitement par
 l'immunomodulateur et après son arrêt.
 Augmentation du risque hémorragique.
 + APREPITANT
 A prendre en compte
- 
-Risque de diminution de l’effet de l’antivitamine K par augmentation 
+
+Risque de diminution de l’effet de l’antivitamine K par augmentation
 + PARACETAMOL
 Précaution d'emploi
-Contrôle plus fréquent de l’INR. Adaptation éventuelle de la posologie 
-de l’antivitamine K pendant le traitement par le paracétamol et après 
+Contrôle plus fréquent de l’INR. Adaptation éventuelle de la posologie
+de l’antivitamine K pendant le traitement par le paracétamol et après
 son arrêt.
-Risque d’augmentation de l’effet de l’antivitamine K et du risque 
-hémorragique en cas de prise de paracétamol aux doses 
+Risque d’augmentation de l’effet de l’antivitamine K et du risque
+hémorragique en cas de prise de paracétamol aux doses
 PARACETAMOL
 + ANTIVITAMINES K
 Précaution d'emploi
-Contrôle plus fréquent de l’INR. Adaptation éventuelle de la posologie 
-de l’antivitamine K pendant le traitement par le paracétamol et après 
+Contrôle plus fréquent de l’INR. Adaptation éventuelle de la posologie
+de l’antivitamine K pendant le traitement par le paracétamol et après
 son arrêt.
-Risque d’augmentation de l’effet de l’antivitamine K et du risque 
-hémorragique en cas de prise de paracétamol aux doses 
+Risque d’augmentation de l’effet de l’antivitamine K et du risque
+hémorragique en cas de prise de paracétamol aux doses
 maximales (4 g/j) pendant au moins 4 jours.
 + FLUCLOXACILLINE
 Association DECONSEILLEE
-Si l’association ne peut être évitée, surveillance étroite avec mesure de 
+Si l’association ne peut être évitée, surveillance étroite avec mesure de
 la 5-oxoproline urinaire.
-Risque accru d'acidose métabolique à trou anionique élevé, 
-notamment en cas d'insuffisance rénale sévère, de sepsis, de 
-facteurs prédisposant à la déplétion en glutathion (malnutrition, 
-alcoolisme chronique…), ainsi qu’en cas d’utilisation de 
+Risque accru d'acidose métabolique à trou anionique élevé,
+notamment en cas d'insuffisance rénale sévère, de sepsis, de
+facteurs prédisposant à la déplétion en glutathion (malnutrition,
+alcoolisme chronique…), ainsi qu’en cas d’utilisation de
