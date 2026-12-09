@@ -584,7 +584,7 @@ export function parseRetrievalInteractionResponse(
         "supplements the Algerian SmPC and never replaces it.",
     absenceNotice:
       optionalString(envelope.absenceNotice) ??
-      "No listed interaction is not evidence that the combination is safe.",
+      "Absence of a listed interaction is not evidence that the combination is safe.",
     noListedInteraction: envelope.noListedInteraction === true || interactions.length === 0,
   };
 }

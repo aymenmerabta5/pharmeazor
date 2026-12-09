@@ -36,12 +36,19 @@ web and mobile agent screens, Docker/Caddy deployment definitions.
 
 Owner: `____`
 
-- [ ] Decide the light path (display versions only) or the full refresh
-      (corpus changed). The light path is enough for the checkpoint; the full
-      refresh is only needed if new documents were collected.
+- [x] Decide the light path (display versions only) or the full refresh
+      (corpus changed). The corpus is unchanged since 2026-11-20/21, so the
+      light path applies; `docs/VERSIONS.md` records every layer.
 - [ ] Show a version line in the answer: source, authority, publication date,
-      collection date, Thesaurus edition (when used), graph build id.
+      collection date, Thesaurus edition (when used), graph build id. Blocked
+      on two gaps recorded in `docs/VERSIONS.md`: the graph build id is not on
+      the answer wire, and the mobile surface has no sources list.
 - [ ] Record one before/after refresh measurement if the corpus is refreshed.
+      Not applicable on the light path.
+- [ ] Repair the stale embedding artifact before the demo: the local artifact
+      does not match the current chunker, so the chunk index is empty
+      (`No precomputed vector for chunk …`). Regenerate the cleaning context
+      stage and the embeddings, then `bun run retrieval:ingest:vectors`.
 
 Commands:
 
