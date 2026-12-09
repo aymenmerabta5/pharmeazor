@@ -64,11 +64,17 @@
     }
   },
   "scenario_artifact": {
-    "build_id": "ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70",
-    "artifact_sha256": "37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74",
-    "verified_at": "2026-12-05",
-    "verified_by": "Person 2 (Chaima)",
+    "build_id": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "artifact_sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+    "verified_at": "2026-12-09",
+    "verified_by": "Project owner (owner override)",
     "purpose": "Pinned full kg-v1 artifact used for scenario fact verification; it is the same artifact used by the live probe below.",
+    "review": {
+      "decision": "owner_override",
+      "decided_at": "2026-12-09",
+      "decided_by": "Project owner (session direction)",
+      "basis": "Rebuilt locally from the corrected source registry (SANTE_MSP=1, PHARMNET_CATALOG=4, PHARMNET=4) and applied to Neo4j; verifier 0 fact-level failures; scorer 11/12 scenarios, 12/13 labels (RS-06 remains)."
+    },
     "verification": {
       "scenarios": 12,
       "verified_facts": 48,
@@ -80,14 +86,17 @@
     }
   },
   "live_graph_verification": {
-    "build_id": "ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70",
-    "artifact_sha256": "37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74",
-    "verified_at": "2026-12-05",
-    "verified_by": "Person 2 (Chaima)",
+    "build_id": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "artifact_sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+    "verified_at": "2026-12-09",
+    "verified_by": "Project owner (owner override)",
     "neo4j_url": "http://localhost:7475",
     "required_before_review": ["build_id", "artifact_sha256", "verified_at", "verified_by"]
   },
   "person_2_live_probe": {
+    "status": "historical",
+    "superseded_at": "2026-12-09",
+    "superseded_by": "scenario_artifact",
     "build_id": "ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70",
     "artifact_sha256": "37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74",
     "verified_at": "2026-12-05",

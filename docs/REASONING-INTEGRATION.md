@@ -117,11 +117,11 @@ nodes). The scenario manifest records verification of 48 facts, 486
 properties, 220 explicit comparisons, 9 skipped assertions, 9 warnings, and 0
 fact failures for that build.
 
-The local registry artifact in
-`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is a different,
-earlier build (`6225e7e1…`, SHA-256 `e706aedc…`, 2,781 nodes / 14,438 edges,
-generated 2026-12-03). A fresh `bun run reasoning:scenarios:verify` against it
-verifies 48 facts, 486 properties and 220 explicit comparisons with 9 skipped
-assertions, 9 warnings and 0 fact-level failures, but fails the two
-manifest-identity checks. The pinned artifact is not present in this checkout,
-so the recorded verifier run cannot be re-executed against it here.
+The pinned registry artifact in
+`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is build
+`d13453fd…` (SHA-256 `42a2dd6b…`, 3,187 nodes / 14,869 edges, 406 document
+nodes), rebuilt on 2026-12-09 from the corrected source registry and published
+in R2 (`bun run retrieval:fetch:graph`). `bun run reasoning:scenarios:verify`
+passes against it: 48 facts, 486 properties, 220 explicit comparisons, 9
+skipped assertions, 9 warnings and 0 failures. The earlier `ea87ae…` pin and
+the local `6225e7…` artifact are historical.

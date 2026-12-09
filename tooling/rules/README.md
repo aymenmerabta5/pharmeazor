@@ -348,7 +348,15 @@ in advance.
   verifier resolves it from the registry. The local artifact still records
   `SANTE_MSP = 2`, so `reasoning:scenarios:verify` still fails the four
   authority assertions plus the two pinned-artifact identity assertions until
-  the graph is rebuilt and re-pinned. See CHK-136 and CHK-137.
+  the graph is rebuilt and re-pinned. The verifier now also refuses a
+  non-pinned artifact unless `--provisional` is passed, and a provisional
+  result is never a pass. The real registry was restored from R2 (it already
+  had `SANTE_MSP=1`) and `PHARMNET_CATALOG` was synced to 4. The graph was then
+  rebuilt from the corrected registry (`d13453fd…` / `42a2dd6b…`, 3,187 nodes /
+  14,869 edges), applied and verified in Neo4j with 0 mismatches, published to
+  R2, and re-pinned by owner override. `reasoning:scenarios:verify` now passes
+  with 0 fact-level failures; the scorer stays at 11/12 because RS-06 does not
+  emit `disallowed_relationship`. See CHK-136 to CHK-140.
 
 ## 6. Pending work (NOT STARTED)
 
@@ -391,7 +399,7 @@ Each item begins only on project-owner approval:
 | Work                               | Blocked by                                                                                                                                                     | Evidence                                                                |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Peer review of RS-09 and RS-10     | manual scenario review; the labels are approved only under Person 4's 2026-12-04 owner override, and the rule-engine owner countersigned Q4/U-09 on 2026-12-04 | `REASONING-RULES.md` §5.1/§6; `manifest.json` `owner_approval_override` |
-| Pinned-artifact scoring baseline   | the pinned `ea87ae...` artifact is absent; the 2026-12-07 score uses local `6225e7...`; Q3/Q5/Q8/Q10 remain unsigned                                           | `manifest.json` (`scoring_run`, `partial_review`)                       |
+| Pinned-artifact scoring baseline   | the pin is now `d13453fd…`; the 2026-12-07 score remains historical against `6225e7…`; RS-06 remains open; Q3/Q5/Q8/Q10 remain unsigned                        | `manifest.json` (`scoring_run`, `partial_review`)                       |
 | Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6           |
 | Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`           |
 | Document `MENTIONS` evidence       | 3,344 published MENTIONS edges are live, derived only from approved text-span evidence and its document link                                                   | `retrieval:graph:publish`; live graph counts                            |
