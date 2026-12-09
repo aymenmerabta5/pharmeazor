@@ -25,6 +25,10 @@ export type AgentConflictType = RetrievalConflictType;
 
 const MAX_DOCUMENTS = 24;
 const MAX_CONFLICTS = 8;
+const MAX_REGISTRY_LOOKUPS = 3;
+const MAX_REGISTRY_PRODUCTS = 8;
+const MAX_INTERACTION_LOOKUPS = 3;
+const MAX_INTERACTION_ROWS = 8;
 const EXCERPT_LENGTH = 320;
 
 /** One retrieved passage, as the source panel renders it. */
@@ -74,6 +78,63 @@ export interface AgentEvidenceConflict {
   readonly numbersCompared: boolean;
 }
 
+/** One register row, as the identity card renders it. */
+export interface AgentEvidenceRegistryProduct {
+  readonly registrationNumber: string;
+  readonly brand: string;
+  readonly dci: string | null;
+  readonly dciCode: string | null;
+  readonly form: string | null;
+  readonly dosage: string | null;
+  readonly pack: string | null;
+  readonly schedule: string | null;
+  readonly holder: string | null;
+  readonly holderCountry: string | null;
+  readonly productType: string | null;
+  readonly registrationStatus: string;
+  readonly withdrawalDate: string | null;
+  readonly withdrawalReason: string | null;
+  readonly shelfLife: string | null;
+  readonly isCombination: boolean;
+  readonly inScope: boolean;
+}
+
+/** One register lookup of the turn, with the boundary text the tool returned. */
+export interface AgentEvidenceRegistryLookup {
+  readonly query: string;
+  readonly kind: string;
+  readonly products: readonly AgentEvidenceRegistryProduct[];
+  readonly total: number;
+  readonly truncated: boolean;
+  readonly disclaimer: string;
+}
+
+/** One ANSM Thesaurus row, as the interaction alert renders it. */
+export interface AgentEvidenceInteractionRow {
+  readonly pairKey: string;
+  readonly a: string;
+  readonly b: string;
+  readonly severity: string;
+  readonly severityRank: number;
+  readonly severityLabels: readonly string[];
+  readonly riskText: string | null;
+  readonly sourceId: string;
+  readonly sourceUrl: string;
+  readonly edition: string;
+}
+
+/** One interaction lookup, including the absence notice when nothing is listed. */
+export interface AgentEvidenceInteractionLookup {
+  readonly a: string;
+  readonly b: string | null;
+  readonly interactions: readonly AgentEvidenceInteractionRow[];
+  readonly total: number;
+  readonly truncated: boolean;
+  readonly disclaimer: string;
+  readonly absenceNotice: string;
+  readonly noListedInteraction: boolean;
+}
+
 export interface AgentEvidence {
   /** Number of corpus searches this answer is built on. */
   readonly searchCount: number;
@@ -84,6 +145,10 @@ export interface AgentEvidence {
   readonly unknownCitations: readonly string[];
   /** Numbers in the answer that no retrieved passage states. */
   readonly unsupportedNumbers: readonly string[];
+  /** Deterministic register lookups this answer used. */
+  readonly registryLookups: readonly AgentEvidenceRegistryLookup[];
+  /** Deterministic ANSM interaction lookups this answer used. */
+  readonly interactionLookups: readonly AgentEvidenceInteractionLookup[];
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -219,13 +284,147 @@ function parseConflicts(value: unknown): AgentEvidenceConflict[] {
   return conflicts.slice(0, MAX_CONFLICTS);
 }
 
+function parseRegistryProduct(value: unknown): AgentEvidenceRegistryProduct | null {
+  const product = asRecord(value);
+  if (!product) return null;
+  const registrationNumber = text(product.registrationNumber);
+  const brand = text(product.brand);
+  const registrationStatus = text(product.registrationStatus);
+  if (!registrationNumber || !brand || !registrationStatus) return null;
+  return {
+    registrationNumber,
+    brand,
+    dci: text(product.dci),
+    dciCode: text(product.dciCode),
+    form: text(product.form),
+    dosage: text(product.dosage),
+    pack: text(product.pack),
+    schedule: text(product.schedule),
+    holder: text(product.holder),
+    holderCountry: text(product.holderCountry),
+    productType: text(product.productType),
+    registrationStatus,
+    withdrawalDate: date(product.withdrawalDate),
+    withdrawalReason: text(product.withdrawalReason),
+    shelfLife: text(product.shelfLife),
+    isCombination: product.isCombination === true,
+    inScope: product.inScope === true,
+  };
+}
+
+function count(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : fallback;
+}
+
+function parseRegistryLookup(value: unknown): AgentEvidenceRegistryLookup | null {
+  const output = asRecord(value);
+  if (!output) return null;
+  const disclaimer = text(output.disclaimer);
+  if (!disclaimer) return null;
+  const products: AgentEvidenceRegistryProduct[] = [];
+  if (Array.isArray(output.products)) {
+    for (const entry of output.products) {
+      const product = parseRegistryProduct(entry);
+      if (product) products.push(product);
+      if (products.length >= MAX_REGISTRY_PRODUCTS) break;
+    }
+  }
+  const query = text(output.query) ?? "";
+  if (!query && products.length === 0) return null;
+  return {
+    query,
+    kind: text(output.kind) ?? "",
+    products,
+    total: Math.max(products.length, count(output.total, products.length)),
+    truncated: output.truncated === true,
+    disclaimer,
+  };
+}
+
+function parseInteractionRow(value: unknown): AgentEvidenceInteractionRow | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const pairKey = text(row.pairKey);
+  const a = text(row.a);
+  const b = text(row.b);
+  const severity = text(row.severity);
+  const severityRank = level(row.severityRank);
+  const sourceId = text(row.sourceId);
+  const sourceUrl = text(row.sourceUrl);
+  const edition = text(row.edition);
+  if (
+    !pairKey ||
+    !a ||
+    !b ||
+    !severity ||
+    severityRank === null ||
+    severityRank < 1 ||
+    severityRank > 4 ||
+    !sourceId ||
+    !sourceUrl ||
+    !edition
+  ) {
+    return null;
+  }
+  return {
+    pairKey,
+    a,
+    b,
+    severity,
+    severityRank: Math.trunc(severityRank),
+    severityLabels: stringList(row.severityLabels).slice(0, 8),
+    riskText: text(row.riskText),
+    sourceId,
+    sourceUrl,
+    edition,
+  };
+}
+
+function parseInteractionLookup(value: unknown): AgentEvidenceInteractionLookup | null {
+  const output = asRecord(value);
+  if (!output) return null;
+  const a = text(output.a);
+  const disclaimer = text(output.disclaimer);
+  if (!a || !disclaimer) return null;
+  const interactions: AgentEvidenceInteractionRow[] = [];
+  if (Array.isArray(output.interactions)) {
+    for (const entry of output.interactions) {
+      const row = parseInteractionRow(entry);
+      if (row) interactions.push(row);
+      if (interactions.length >= MAX_INTERACTION_ROWS) break;
+    }
+  }
+  const noListedInteraction = output.noListedInteraction === true;
+  const absenceNotice = text(output.absenceNotice) ?? "";
+  // Without the server-rendered absence notice, "not listed" would read as a
+  // clearance. Drop the lookup instead of presenting that inference.
+  if (interactions.length === 0 && (!noListedInteraction || !absenceNotice)) return null;
+  return {
+    a,
+    b: text(output.b),
+    interactions,
+    total: Math.max(interactions.length, 1, count(output.total, interactions.length)),
+    truncated: output.truncated === true,
+    disclaimer,
+    absenceNotice,
+    noListedInteraction,
+  };
+}
+
 function excerptOf(content: string): { excerpt: string; truncated: boolean } {
   if (content.length <= EXCERPT_LENGTH) return { excerpt: content, truncated: false };
   return { excerpt: `${content.slice(0, EXCERPT_LENGTH).trimEnd()}…`, truncated: true };
 }
 
 /** The numbers an answer may state: every retrieved field plus the question. */
-function allowedNumbers(chunks: readonly ParsedChunk[], question: string | null): Set<string> {
+function allowedNumbers(
+  chunks: readonly ParsedChunk[],
+  question: string | null,
+  registries: readonly AgentEvidenceRegistryLookup[],
+  interactions: readonly AgentEvidenceInteractionLookup[],
+): Set<string> {
   const texts: string[] = [];
   for (const chunk of chunks) {
     texts.push(
@@ -239,24 +438,95 @@ function allowedNumbers(chunks: readonly ParsedChunk[], question: string | null)
       chunk.extractedAt ?? "",
     );
   }
+  for (const lookup of registries) {
+    texts.push(lookup.query, lookup.disclaimer, lookup.kind);
+    for (const product of lookup.products) {
+      texts.push(
+        product.registrationNumber,
+        product.brand,
+        product.dci ?? "",
+        product.dciCode ?? "",
+        product.form ?? "",
+        product.dosage ?? "",
+        product.pack ?? "",
+        product.schedule ?? "",
+        product.holder ?? "",
+        product.holderCountry ?? "",
+        product.productType ?? "",
+        product.registrationStatus,
+        product.withdrawalDate ?? "",
+        product.withdrawalReason ?? "",
+        product.shelfLife ?? "",
+      );
+    }
+  }
+  for (const lookup of interactions) {
+    texts.push(lookup.a, lookup.b ?? "", lookup.disclaimer, lookup.absenceNotice);
+    for (const row of lookup.interactions) {
+      texts.push(
+        row.severity,
+        row.riskText ?? "",
+        row.edition,
+        row.sourceId,
+        row.a,
+        row.b,
+        ...row.severityLabels,
+      );
+    }
+  }
   if (question) texts.push(question);
   return numericClaimSet(texts);
+}
+
+/** The non-search tool outputs of one turn, already validated by their adapters. */
+export interface AgentEvidenceToolOutputs {
+  readonly registries?: readonly Record<string, unknown>[];
+  readonly interactions?: readonly Record<string, unknown>[];
 }
 
 /**
  * Project the corpus searches of one turn into evidence.
  *
- * Returns null when the turn never searched the corpus, so a graph-reasoning
- * answer keeps its own source list instead of an empty panel. A search that
- * returned zero passages still produces evidence: "the corpus was searched and
- * found nothing" is a different fact from "no search happened".
+ * Returns null when the turn used none of the evidence tools, so a
+ * graph-reasoning answer keeps its own source list instead of an empty panel. A
+ * search that returned zero passages still produces evidence: "the corpus was
+ * searched and found nothing" is a different fact from "no search happened".
+ * Register and interaction lookups are deterministic rows, so they produce an
+ * evidence panel even when the turn never searched the corpus.
  */
 export function agentEvidenceFromOutputs(
   outputs: readonly Record<string, unknown>[],
   answerText: string,
   question: string | null,
+  tools: AgentEvidenceToolOutputs = {},
 ): AgentEvidence | null {
-  if (outputs.length === 0) return null;
+  const registries: AgentEvidenceRegistryLookup[] = [];
+  const seenRegistry = new Set<string>();
+  for (const output of tools.registries ?? []) {
+    const lookup = parseRegistryLookup(output);
+    if (!lookup) continue;
+    const key = `${lookup.kind}\u0000${lookup.query}`;
+    if (seenRegistry.has(key)) continue;
+    seenRegistry.add(key);
+    registries.push(lookup);
+    if (registries.length >= MAX_REGISTRY_LOOKUPS) break;
+  }
+
+  const interactionLookups: AgentEvidenceInteractionLookup[] = [];
+  const seenInteraction = new Set<string>();
+  for (const output of tools.interactions ?? []) {
+    const lookup = parseInteractionLookup(output);
+    if (!lookup) continue;
+    const key = `${lookup.a}\u0000${lookup.b ?? ""}`;
+    if (seenInteraction.has(key)) continue;
+    seenInteraction.add(key);
+    interactionLookups.push(lookup);
+    if (interactionLookups.length >= MAX_INTERACTION_LOOKUPS) break;
+  }
+
+  if (outputs.length === 0 && registries.length === 0 && interactionLookups.length === 0) {
+    return null;
+  }
 
   const byChunkId = new Map<string, ParsedChunk>();
   for (const output of outputs) {
@@ -317,9 +587,16 @@ export function agentEvidenceFromOutputs(
     unknownCitations: validation.unknown,
     unsupportedNumbers: unsupportedNumericClaims(
       stripCitationReferences(answerText),
-      allowedNumbers(chunks, question),
+      allowedNumbers(chunks, question, registries, interactionLookups),
     ),
+    registryLookups: registries,
+    interactionLookups,
   };
+}
+
+/** Map the wire overlaps of a turn that has no evidence projection. */
+export function agentEvidenceConflicts(value: unknown): AgentEvidenceConflict[] {
+  return parseConflicts(value);
 }
 
 /** True when the answer carries a finding the reader must not overlook. */

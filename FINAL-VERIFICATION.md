@@ -29,9 +29,9 @@ green because the change looks correct.
 | -------------------- | ----------------------------------------------------------- | ----------- | ------------------------------------------------------ |
 | Typecheck            | `bun run typecheck`                                         | **PASS**    | 23/23 tasks, no type errors                            |
 | Workspace format     | `bun run format:check`                                      | **PASS**    | 25/25 tasks                                            |
-| Root format          | `bunx --no-install oxfmt --check .`                         | **PASS**    | 1,747 files                                            |
+| Root format          | `bunx --no-install oxfmt --check .`                         | **PASS**    | 1,776 files                                            |
 | Lint (all stages)    | `bun run lint:all`                                          | **PASS**    | All stages green, typecheck 23/23                      |
-| Tests                | `bun run test`                                              | **PASS**    | 1,270 pass, 1 skipped, 0 fail, 11 tasks                |
+| Tests                | `bun run test`                                              | **PASS**    | 1,298 pass, 1 skipped, 0 fail, 11 tasks                |
 | Build                | `bun run build`                                             | **PASS**    | CI Build job passed on `a1ae545`; local network failed |
 | Harness build        | `bun x --cwd apps/harness eve build --skip-sandbox-prewarm` | **PASS**    | Nitro server built, 9.94 MB output                     |
 | Web build            | `bun run --cwd apps/web build`                              | **PASS**    | Next.js 16.4.6, 47 pages, exit 0                       |
@@ -106,14 +106,14 @@ before joining, so the spaces carry no meaning; they were trimmed and all 10
 | `pharmeazor-eve`  | 62 pass, 0 fail (11 files)          |
 | `@repo/benchmark` | 258 pass, 1 skip, 0 fail (32 files) |
 | `@repo/services`  | 164 pass, 0 fail (16 files)         |
-| `web`             | 76 pass, 0 fail (11 files)          |
-| `mobile`          | 32 pass, 0 fail (7 files)           |
+| `web`             | 102 pass, 0 fail (12 files)         |
+| `mobile`          | 34 pass, 0 fail (7 files)           |
 | `@repo/billing`   | 18 pass, 0 fail (2 files)           |
 | `@repo/email`     | 3 pass, 0 fail (2 run summaries)    |
 | `@repo/analytics` | 2 pass, 0 fail                      |
 | `@repo/testing`   | 1 pass, 0 fail                      |
 
-Total: **1,270 passed, 1 skipped, 0 failed**. The skipped test is the live Groq
+Total: **1,298 passed, 1 skipped, 0 failed**. The skipped test is the live Groq
 smoke test in `packages/benchmark/tests/smoke/live.test.ts`; it is skipped by
 design without a model endpoint.
 
@@ -320,18 +320,21 @@ After the replay above, the corpus evidence projection moved to
 sources panel, grounding banner and relation count the web already had. The
 modified tree re-ran the affected gates:
 
-| Gate             | Command                                   | Result              | Evidence                                                  |
-| ---------------- | ----------------------------------------- | ------------------- | --------------------------------------------------------- |
-| Typecheck        | `bun run lint:all` (typecheck stage)      | **PASS**            | 23/23 tasks; contracts 12 files                           |
-| Workspace format | `bun run format:check`                    | **PASS**            | 25/25 tasks                                               |
-| Root format      | `bunx --no-install oxfmt --check .`       | **PASS**            | 1,747 files                                               |
-| Lint             | `bun run lint:all`                        | **PASS**            | 23/23 tasks                                               |
-| Tests            | `bun run test`                            | **PASS**            | 11/11 tasks; mobile 32, web 76, total 1,270               |
-| Architecture     | `bunx --bun ghostinit@0.1.0 check --json` | **PASS**            | 0 blockers, 0 high, 0 medium                              |
-| Generated state  | `bunx --bun ghostinit@0.1.0 sync --check` | **PASS**            | `inSync: true`                                            |
-| Build            | `bun run build`                           | **NOT RUN locally** | Delegated to CI; local sandbox prewarm is network-blocked |
+| Gate             | Command                                   | Result   | Evidence                                           |
+| ---------------- | ----------------------------------------- | -------- | -------------------------------------------------- |
+| Typecheck        | `bun run lint:all` (typecheck stage)      | **PASS** | 23/23 tasks; contracts 12 files                    |
+| Workspace format | `bun run format:check`                    | **PASS** | 25/25 tasks                                        |
+| Root format      | `bunx --no-install oxfmt --check .`       | **PASS** | 1,776 files                                        |
+| Lint             | `bun run lint:all`                        | **PASS** | 23/23 tasks                                        |
+| Tests            | `bun run test`                            | **PASS** | 11/11 tasks; mobile 34, web 102, total 1,298       |
+| Architecture     | `bunx --bun ghostinit@0.1.0 check --json` | **PASS** | 0 blockers, 0 high, 0 medium                       |
+| Generated state  | `bunx --bun ghostinit@0.1.0 sync --check` | **PASS** | `inSync: true`                                     |
+| Build            | `bun run build`                           | **PASS** | CI run 48420024841, 8/8 jobs, full sandbox prewarm |
 
-The retrieval, name, chain, scenario and scorer gates were not re-run for this
-addendum: the change touches the presentation projection and mobile rendering,
-not the corpus, embeddings, graph artifact, resolver or scorer. Their recorded
-results above remain the evidence for those layers.
+The full `bun run build` was not re-run locally because the sandbox prewarm is
+network-blocked in this checkout; GitHub Actions ran it on `a1e4ac3` and all
+eight jobs passed, including the Eve sandbox image prewarm. The retrieval, name,
+chain, scenario and scorer gates were not re-run for this addendum: the change
+touches the presentation projection and mobile rendering, not the corpus,
+embeddings, graph artifact, resolver or scorer. Their recorded results above
+remain the evidence for those layers.

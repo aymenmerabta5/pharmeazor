@@ -3,8 +3,8 @@
  *
  * The shared projection lives in `@repo/contracts` so the mobile surface reads
  * the same wire with the same rules. This adapter only walks the web message
- * shape: it scopes the turn, collects the searches that completed, and hands
- * their outputs to `agentEvidenceFromOutputs`.
+ * shape: it scopes the turn, collects the evidence tools that completed, and
+ * hands their outputs to the shared model.
  */
 
 import {
@@ -28,13 +28,18 @@ export type {
 export type { AgentConflictType } from "@repo/contracts";
 
 const SEARCH_TOOL_NAME = "search_medical_corpus";
+const REGISTRY_TOOL_NAME = "lookup_algerian_registry";
+const INTERACTION_TOOL_NAME = "check_interaction";
 
-/** The search calls a turn made, in order, from Eve's tool parts. */
-function searchOutputs(messages: readonly AgentMessageLike[]): Record<string, unknown>[] {
+/** The completed calls of one named tool, in order, from Eve's tool parts. */
+function toolOutputs(
+  messages: readonly AgentMessageLike[],
+  name: string,
+): Record<string, unknown>[] {
   const outputs: Record<string, unknown>[] = [];
   for (const message of messages) {
     for (const part of message.parts) {
-      if (part.type !== "tool" || part.name !== SEARCH_TOOL_NAME) continue;
+      if (part.type !== "tool" || part.name !== name) continue;
       if (part.state !== "completed") continue;
       const output = agentToolOutput(part.output);
       if (output) outputs.push(output);
@@ -59,8 +64,8 @@ function lastUserText(messages: readonly AgentMessageLike[], beforeIndex: number
 /**
  * Build the evidence panel for one assistant message.
  *
- * Returns null when the turn never searched the corpus, so a graph-reasoning
- * answer keeps its own source list instead of an empty panel.
+ * Returns null when the turn used none of the evidence tools, so a
+ * graph-reasoning answer keeps its own source list instead of an empty panel.
  */
 export function messageEvidence(
   messages: readonly AgentMessageLike[],
@@ -69,7 +74,7 @@ export function messageEvidence(
 ): AgentEvidence | null {
   const messageIndex = messages.findIndex((message) => message.id === messageId);
   const scoped = messageIndex >= 0 ? messages.slice(0, messageIndex + 1) : messages;
-  // Only the current question's searches ground this answer. A passage from an
+  // Only the current question's calls ground this answer. A passage from an
   // earlier turn is still cited history, but a number it happens to contain
   // must not validate a claim the current search did not return.
   let turnStart = 0;
@@ -79,9 +84,14 @@ export function messageEvidence(
       break;
     }
   }
+  const turn = scoped.slice(turnStart);
   return agentEvidenceFromOutputs(
-    searchOutputs(scoped.slice(turnStart)),
+    toolOutputs(turn, SEARCH_TOOL_NAME),
     answerText,
     lastUserText(messages, messageIndex),
+    {
+      registries: toolOutputs(turn, REGISTRY_TOOL_NAME),
+      interactions: toolOutputs(turn, INTERACTION_TOOL_NAME),
+    },
   );
 }

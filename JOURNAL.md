@@ -189,4 +189,36 @@ the working dates in this repository; entries are append-only.
   still missing) and `docs/RETRIEVAL.md` to name the shared projection.
 - Gates: `bun run test` 11/11 tasks, `lint:all` 23/23, workspace format 25/25,
   root format 1,747 files, pinned `ghostinit check` 0 findings and
-  `sync --check` in sync. The full build stays delegated to CI, as before.
+  `sync --check` in sync. CI run `48420024841` then passed all eight jobs on
+  `a1e4ac3`, including the full build and Eve sandbox prewarm.
+
+## 2026-12-10 – generative answer surface with json-render
+
+- Added the shared answer-UI contract in `packages/contracts/src/agent-ui.ts`:
+  the closed block catalog (10 semantic blocks, no HTML/Markdown escape hatch),
+  the (a)–(d) parser that keeps the letters while labels are localized, a
+  deterministic spec builder from the validated answer and evidence, and a
+  semantic validator (known chunk ids, ANSM rank 1–4, mandatory absence notice,
+  bounds, forbidden props).
+- Extended the evidence projection with the register and interaction lookups
+  (`lookup_algerian_registry`, `check_interaction`): rows now produce evidence
+  even without a corpus search, their text feeds numeric validation, and a
+  "not listed" lookup without the server absence notice is dropped rather than
+  presented as a clearance.
+- Web and mobile both render the spec through json-render 0.24.0 (pinned
+  exact) behind a double gate: the semantic validator, then the catalog
+  validator. A spec that fails either check falls back to the validated prose.
+  Interactive controls stay outside the renderer, and the model never authors
+  layout.
+- Mobile parity: the answer bubble is wired to the React Native renderer and
+  the source panel gained cited-link rows; `agent-conversation.tsx` was split
+  so the bubble lives in `assistant-bubble.tsx` and stays under the 150-line
+  architecture limit.
+- Tests: shared parsing/building/validation (EN/FR/AR, injection-as-prop,
+  closed vocabulary, citation membership, rank, absence, bounds) plus the
+  registry/interaction evidence projection on both adapters. Web 102 pass /
+  12 files, mobile 34 pass / 7 files.
+- Gates: `lint:all` 23/23, workspace format 25/25, root format 1,776 files,
+  root test 11/11 tasks, pinned `ghostinit check` 0 findings and
+  `sync --check` in sync. The full build is delegated to CI; the local sandbox
+  prewarm is network-blocked.

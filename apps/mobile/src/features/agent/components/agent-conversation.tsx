@@ -2,12 +2,9 @@ import * as React from "react";
 import { ActivityIndicator, FlatList, View, type ListRenderItemInfo } from "react-native";
 import { LeafGlyph } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
-import { traceAuthorityOverlaps, type ChatMessage } from "../model";
+import type { ChatMessage } from "../model";
 import type { NamespaceTranslate } from "@/lib/i18n";
-import { AgentConflicts } from "./agent-conflicts";
-import { AgentGroundingBanner } from "./agent-grounding-banner";
-import { AgentSources } from "./agent-sources";
-import { AgentTrace } from "./agent-trace";
+import { AssistantBubble } from "./assistant-bubble";
 
 /**
  * The running conversation.
@@ -84,37 +81,6 @@ const UserBubble = React.memo(function UserBubble({
   return (
     <View className="max-w-[85%] self-end rounded-3xl bg-primary px-4 py-3">
       <Text className="text-[15px] leading-6 text-primary-foreground">{message.text}</Text>
-    </View>
-  );
-});
-
-const AssistantBubble = React.memo(function AssistantBubble({
-  message,
-  streaming,
-  t,
-}: {
-  message: ChatMessage;
-  streaming: boolean;
-  t: NamespaceTranslate<"agent">;
-}): React.JSX.Element {
-  return (
-    <View className="max-w-[92%] flex-row items-start gap-2 self-start">
-      <View className="mt-0.5 size-7 items-center justify-center rounded-full bg-secondary">
-        <LeafGlyph size={13} toneClassName="bg-primary" />
-      </View>
-      <View className="flex-1 rounded-3xl border border-border bg-card px-4 py-3">
-        <AgentTrace trace={message.trace ?? []} streaming={streaming} t={t} />
-        <AgentGroundingBanner evidence={message.evidence ?? null} t={t} />
-        {message.text ? (
-          <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
-        ) : null}
-        {/* The evidence panel already lists its measured overlaps; use the wire
-            overlaps only when a turn has no evidence panel. */}
-        {message.evidence ? null : (
-          <AgentConflicts overlaps={traceAuthorityOverlaps(message.trace ?? [])} t={t} />
-        )}
-        <AgentSources evidence={message.evidence ?? null} t={t} />
-      </View>
     </View>
   );
 });

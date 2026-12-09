@@ -18,6 +18,8 @@
   "dependencies": {
     "@better-auth/expo": "1.7.25",
     "@expo/metro-runtime": "~57.0.18",
+    "@json-render/core": "0.24.0",
+    "@json-render/react-native": "0.24.0",
     "@orpc/client": "1.16.2",
     "@orpc/react-query": "1.16.2",
     "@orpc/server": "1.16.2",

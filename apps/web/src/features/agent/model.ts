@@ -1,4 +1,5 @@
 import {
+  extractAnswerLinks,
   parseAuthorityOverlaps,
   parseReasoningResponse,
   type RetrievalWireOverlap,
@@ -643,30 +644,14 @@ export interface AgentSource {
 const markdownLinkPattern = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
 const bareUrlPattern = /https?:\/\/[^\s<>()"']+/g;
 
-function sourceHost(url: string): string {
-  try {
-    return new URL(url).host.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
-
 /** Extract the links an answer cites, without inventing provenance. */
 export function extractSources(text: string): AgentSource[] {
-  // A URL shown as a code sample is not a citation.
-  const prose = text.replace(/(```|~~~)[\s\S]*?\1/g, "").replace(/`[^`\n]*`/g, "");
-  const sources = new Map<string, AgentSource>();
-  for (const match of prose.matchAll(markdownLinkPattern)) {
-    const url = match[2];
-    if (!url || sources.has(url)) continue;
-    const label = match[1]?.trim() || sourceHost(url);
-    sources.set(url, { key: url, label, url, host: sourceHost(url) });
-  }
-  for (const url of prose.match(bareUrlPattern) ?? []) {
-    if (sources.has(url)) continue;
-    sources.set(url, { key: url, label: sourceHost(url), url, host: sourceHost(url) });
-  }
-  return [...sources.values()].slice(0, 8);
+  return extractAnswerLinks(text).map((link) => ({
+    key: link.url,
+    label: link.label,
+    url: link.url,
+    host: link.host,
+  }));
 }
 
 /** Hide raw Markdown links and bare URLs; the source list carries those links. */

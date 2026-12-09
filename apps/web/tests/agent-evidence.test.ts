@@ -242,3 +242,166 @@ describe("agent evidence projection", () => {
     expect(evidence?.documents[0]?.content).toBe(long);
   });
 });
+
+function toolPart(name: string, output: unknown): AgentMessagePartLike {
+  return { type: "tool", name, state: "completed", output };
+}
+
+const REGISTRY_OUTPUT = {
+  query: "Doliprane",
+  kind: "brand",
+  products: [
+    {
+      registrationNumber: "135/01",
+      brand: "DOLIPRANE 500 mg",
+      dci: "Paracétamol",
+      dciCode: "N02BE01",
+      form: "Comprimé",
+      dosage: "500 mg",
+      pack: "Boîte de 20",
+      schedule: "Liste II",
+      holder: "SANOFI",
+      holderCountry: "Algérie",
+      productType: "medicament",
+      registrationStatus: "registered",
+      withdrawalDate: null,
+      withdrawalReason: null,
+      shelfLife: "36 mois",
+      isCombination: false,
+      inScope: true,
+    },
+  ],
+  total: 3,
+  truncated: true,
+  disclaimer: "Register data for information only.",
+};
+
+const INTERACTION_ROW = {
+  pairKey: "ASPIRINE|WARFARINE",
+  a: "Aspirine",
+  b: "Warfarine",
+  severity: "Association déconseillée",
+  severityRank: 2,
+  severityLabels: ["Association déconseillée", "Majorée"],
+  riskText: "Risque hémorragique majoré. Maximum 2 g par jour.",
+  sourceId: "ANSM-TH",
+  sourceUrl: "https://example.test/ansm/thesaurus",
+  edition: "2026",
+};
+
+function interactionOutput(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    a: "Aspirine",
+    b: "Warfarine",
+    interactions: [INTERACTION_ROW],
+    total: 1,
+    truncated: false,
+    disclaimer: "Thesaurus data for information only.",
+    absenceNotice: "A pair not listed is not a proof of absence of interaction.",
+    noListedInteraction: false,
+    ...overrides,
+  };
+}
+
+describe("agent evidence from register and interaction lookups", () => {
+  it("produces evidence from a register lookup without a corpus search", () => {
+    const answer = "Cette spécialité est enregistrée.";
+    const evidence = messageEvidence(
+      conversation("Doliprane ?", answer, toolPart("lookup_algerian_registry", REGISTRY_OUTPUT)),
+      "a1",
+      answer,
+    );
+
+    expect(evidence).not.toBeNull();
+    expect(evidence?.searchCount).toBe(0);
+    expect(evidence?.documents).toEqual([]);
+    expect(evidence?.registryLookups).toHaveLength(1);
+    expect(evidence?.registryLookups[0]).toMatchObject({
+      query: "Doliprane",
+      kind: "brand",
+      total: 3,
+      truncated: true,
+    });
+    expect(evidence?.registryLookups[0]?.products[0]).toMatchObject({
+      registrationNumber: "135/01",
+      registrationStatus: "registered",
+    });
+  });
+
+  it("deduplicates repeated register lookups of the same query", () => {
+    const answer = "Enregistrée.";
+    const messages: AgentMessageLike[] = [
+      { id: "u1", role: "user", parts: [{ type: "text", text: "Doliprane ?" }] },
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [
+          toolPart("lookup_algerian_registry", REGISTRY_OUTPUT),
+          toolPart("lookup_algerian_registry", { ...REGISTRY_OUTPUT }),
+          { type: "text", text: answer },
+        ],
+      },
+    ];
+
+    expect(messageEvidence(messages, "a1", answer)?.registryLookups).toHaveLength(1);
+  });
+
+  it("accepts numbers the interaction row itself states", () => {
+    const answer = "Ne pas dépasser 2 g par jour.";
+    const evidence = messageEvidence(
+      conversation(
+        "Aspirine et warfarine ?",
+        answer,
+        toolPart("check_interaction", interactionOutput()),
+      ),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.interactionLookups).toHaveLength(1);
+    expect(evidence?.interactionLookups[0]?.interactions[0]).toMatchObject({
+      pairKey: "ASPIRINE|WARFARINE",
+      severityRank: 2,
+      edition: "2026",
+    });
+    expect(evidence?.unsupportedNumbers).toEqual([]);
+  });
+
+  it("drops a 'not listed' lookup that has no absence notice", () => {
+    const answer = "Pas d'interaction listée.";
+    const evidence = messageEvidence(
+      conversation(
+        "Aspirine et warfarine ?",
+        answer,
+        toolPart(
+          "check_interaction",
+          interactionOutput({ interactions: [], total: 0, absenceNotice: "" }),
+        ),
+      ),
+      "a1",
+      answer,
+    );
+
+    expect(evidence).toBeNull();
+  });
+
+  it("keeps the absence lookup with its server-rendered notice", () => {
+    const answer = "Pas d'interaction listée.";
+    const evidence = messageEvidence(
+      conversation(
+        "Aspirine et warfarine ?",
+        answer,
+        toolPart(
+          "check_interaction",
+          interactionOutput({ interactions: [], total: 0, noListedInteraction: true }),
+        ),
+      ),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.interactionLookups).toHaveLength(1);
+    expect(evidence?.interactionLookups[0]?.noListedInteraction).toBe(true);
+    expect(evidence?.interactionLookups[0]?.absenceNotice).toContain("not a proof");
+  });
+});

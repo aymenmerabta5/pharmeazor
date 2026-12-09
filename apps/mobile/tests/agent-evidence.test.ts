@@ -119,6 +119,83 @@ describe("mobile agent evidence", () => {
   });
 });
 
+function traceCall(name: string, output: unknown, id = "t1"): EveTraceEntry {
+  return {
+    type: "call",
+    id,
+    kind: "tool",
+    name,
+    label: null,
+    state: "completed",
+    hidden: false,
+    input: null,
+    inputText: "",
+    output,
+    error: null,
+  };
+}
+
+describe("mobile register and interaction evidence", () => {
+  test("projects a register lookup without a corpus search", () => {
+    const evidence = evidenceFromTrace(
+      [
+        traceCall("lookup_algerian_registry", {
+          query: "Doliprane",
+          kind: "brand",
+          products: [
+            {
+              registrationNumber: "135/01",
+              brand: "DOLIPRANE 500 mg",
+              dci: "Paracétamol",
+              registrationStatus: "registered",
+            },
+          ],
+          total: 1,
+          truncated: false,
+          disclaimer: "Register data for information only.",
+        }),
+      ],
+      "Cette spécialité est enregistrée.",
+      "Doliprane ?",
+    );
+
+    expect(evidence).not.toBeNull();
+    expect(evidence?.searchCount).toBe(0);
+    expect(evidence?.registryLookups[0]?.products[0]?.brand).toBe("DOLIPRANE 500 mg");
+  });
+
+  test("keeps an absence lookup only with the server notice", () => {
+    const base = {
+      a: "Aspirine",
+      b: "Warfarine",
+      interactions: [],
+      total: 0,
+      truncated: false,
+      disclaimer: "Thesaurus data for information only.",
+      noListedInteraction: true,
+    };
+    const kept = evidenceFromTrace(
+      [
+        traceCall("check_interaction", {
+          ...base,
+          absenceNotice: "A pair not listed is not a proof of absence of interaction.",
+        }),
+      ],
+      "Pas d'interaction listée.",
+      "Aspirine et warfarine ?",
+    );
+    const dropped = evidenceFromTrace(
+      [traceCall("check_interaction", { ...base, absenceNotice: "" })],
+      "Pas d'interaction listée.",
+      "Aspirine et warfarine ?",
+    );
+
+    expect(kept?.interactionLookups).toHaveLength(1);
+    expect(kept?.interactionLookups[0]?.noListedInteraction).toBe(true);
+    expect(dropped).toBeNull();
+  });
+});
+
 describe("agent trace relation count", () => {
   test("names the measured overlaps beside the passage count", () => {
     const steps = agentTrace([

@@ -9,5 +9,8 @@
     "lint": "oxlint --deny-warnings .",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check ."
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }

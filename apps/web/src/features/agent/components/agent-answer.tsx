@@ -1,12 +1,16 @@
 "use client";
-import type * as React from "react";
+import * as React from "react";
 import { Copy, RefreshCw, ThumbsUp } from "lucide-react";
 import type { RetrievalWireOverlap } from "@repo/contracts";
+import { agentEvidenceConflicts, extractAnswerLinks } from "@repo/contracts";
+import { JSONUIProvider, Renderer } from "@json-render/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { AgentEvidence } from "../evidence";
 import { answerDisplayText, extractSources } from "../model";
+import { agentAnswerRegistry } from "../generative/registry";
+import { agentAnswerSpec } from "../generative/spec";
 import { AgentConflicts } from "./agent-conflicts";
 import { AgentFollowUps } from "./agent-follow-ups";
 import { AgentGroundingBanner } from "./agent-grounding-banner";
@@ -32,6 +36,21 @@ export function AgentAnswer({
 }): React.JSX.Element | null {
   const t = useSurfaceTranslations("agent");
   const sources = extractSources(text);
+  // The spec is a deterministic projection of the answer and its validated
+  // evidence: the model never authors layout, and a spec that fails either
+  // validator falls back to the prose exactly as streamed.
+  const spec = React.useMemo(
+    () =>
+      agentAnswerSpec({
+        text,
+        evidence,
+        links: extractAnswerLinks(text),
+        conflicts: agentEvidenceConflicts(overlaps),
+        streaming: busy && isLast,
+      }),
+    [text, evidence, overlaps, busy, isLast],
+  );
+
   if (!text.trim()) return null;
 
   const copyAnswer = async (): Promise<void> => {
@@ -45,17 +64,25 @@ export function AgentAnswer({
 
   return (
     <>
-      {evidence ? <AgentGroundingBanner evidence={evidence} /> : null}
-      <AgentMarkdown text={text} streaming={busy && isLast} />
-      {/* The evidence panel already lists its measured overlaps; use the wire
-          overlaps only when a turn has no evidence panel. */}
-      {evidence ? null : <AgentConflicts overlaps={overlaps} />}
-      <AgentSources
-        documents={evidence?.documents ?? []}
-        conflicts={evidence?.conflicts ?? []}
-        sources={sources}
-      />
-      <p className="mt-4 text-xs leading-5 text-muted-foreground">{t("patientContextNote")}</p>
+      {spec ? (
+        <JSONUIProvider registry={agentAnswerRegistry}>
+          <Renderer spec={spec} registry={agentAnswerRegistry} />
+        </JSONUIProvider>
+      ) : (
+        <>
+          {evidence ? <AgentGroundingBanner evidence={evidence} /> : null}
+          <AgentMarkdown text={text} streaming={busy && isLast} />
+          {/* The evidence panel already lists its measured overlaps; use the wire
+              overlaps only when a turn has no evidence panel. */}
+          {evidence ? null : <AgentConflicts overlaps={overlaps} />}
+          <AgentSources
+            documents={evidence?.documents ?? []}
+            conflicts={evidence?.conflicts ?? []}
+            sources={sources}
+          />
+          <p className="mt-4 text-xs leading-5 text-muted-foreground">{t("patientContextNote")}</p>
+        </>
+      )}
       <div className="mt-4 flex items-center gap-1 text-muted-foreground">
         <Button
           type="button"

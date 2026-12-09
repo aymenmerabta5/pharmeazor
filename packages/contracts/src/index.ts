@@ -79,6 +79,7 @@ export {
   type NumericClaim,
 } from "./retrieval-numeric";
 export {
+  agentEvidenceConflicts,
   agentEvidenceFromOutputs,
   agentToolOutput,
   evidenceHasBlock,
@@ -87,7 +88,32 @@ export {
   type AgentEvidenceConflict,
   type AgentEvidenceConflictEntry,
   type AgentEvidenceDocument,
+  type AgentEvidenceInteractionLookup,
+  type AgentEvidenceInteractionRow,
+  type AgentEvidenceRegistryLookup,
+  type AgentEvidenceRegistryProduct,
+  type AgentEvidenceToolOutputs,
 } from "./agent-evidence";
+export {
+  AGENT_UI_BLOCK_TYPES,
+  AGENT_UI_CATALOG,
+  AGENT_UI_SPEC_VERSION,
+  buildAgentAnswerSpec,
+  extractAnswerLinks,
+  parseAgentAnswer,
+  validateAgentAnswerSpec,
+  type AgentAnswerLetter,
+  type AgentAnswerLink,
+  type AgentAnswerSpecInput,
+  type AgentUiBlockType,
+  type AgentUiElement,
+  type AgentUiIssue,
+  type AgentUiIssueCode,
+  type AgentUiSectionKey,
+  type AgentUiSpec,
+  type AgentUiValidation,
+  type ParsedAgentAnswer,
+} from "./agent-ui";
 
 export const ErrorCode = {
   UNAUTHORIZED: "UNAUTHORIZED",

@@ -135,6 +135,15 @@ needs real document pairs and a pharmacist's judgement, not generated examples.
   states a number no retrieved passage contains. The projection lives once in
   `packages/contracts/src/agent-evidence.ts`, so web and mobile apply the same
   rule.
+- **Delivered generative answer surface, on both surfaces:** the imposed
+  (a)–(d) answer is parsed into a closed catalog of semantic blocks (sections,
+  grounding alert, interaction alert or absence with the four ANSM levels,
+  register identity, source conflicts, source list, source-gap notice, limits
+  notice) and rendered with json-render 0.24.0. The model never authors layout:
+  the spec is built deterministically from the validated answer and evidence,
+  then checked by a semantic validator and by the catalog validator; a spec that
+  fails either gate falls back to the validated prose. There is no generic HTML
+  or Markdown block in the catalog.
 - **Not delivered:** the document-version comparison view (source history over
   time). The corpus records `publicationDate`, `collectedAt` and `extractedAt`,
   but there is no side-by-side version UI.
