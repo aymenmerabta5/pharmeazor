@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import type { ReasoningEvidenceBundle, ReasoningEvidencePort } from "@repo/modules/retrieval";
 
 import { GroqReasoningError, type ReasoningModelPort } from "../src/adapters/reasoning/groq";
+import { GraphReasoningPatternError } from "../src/adapters/retrieval/graph-reasoning";
 import { createReasoningService } from "../src/reasoning/service";
 import {
   conflictingBundle,
@@ -85,6 +86,19 @@ describe("reasoning service", () => {
 
     expect(result.source).toBe("fallback");
     expect(result.fallbackReason).toBe("model_timeout");
+  });
+
+  it("returns the disallowed-relationship verdict when the allowlist rejects the pattern", async () => {
+    const result = await service(
+      new FakeEvidence(
+        new GraphReasoningPatternError("TREATS is not an approved reasoning pattern"),
+      ),
+      new FakeModel(JSON.stringify(validModelOutput())),
+    ).answer({ question: "Is ACTIFED related to N02BE01?", principalId: "user_1" });
+
+    expect(result.source).toBe("fallback");
+    expect(result.fallbackReason).toBe("unsupported_relationship");
+    expect(result.verdict).toBe("disallowed_relationship");
   });
 
   it("does not call the model when no evidence passed validation", async () => {

@@ -66,11 +66,17 @@
     }
   },
   "scenario_artifact": {
-    "build_id": "ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70",
-    "artifact_sha256": "37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74",
-    "verified_at": "2026-12-05",
-    "verified_by": "Person 2 (Chaima)",
+    "build_id": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "artifact_sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+    "verified_at": "2026-12-09",
+    "verified_by": "Project owner (owner override)",
     "purpose": "Pinned full kg-v1 artifact used for scenario fact verification; it is the same artifact used by the live probe below.",
+    "review": {
+      "decision": "owner_override",
+      "decided_at": "2026-12-09",
+      "decided_by": "Project owner (session direction)",
+      "basis": "Rebuilt locally from the corrected source registry (SANTE_MSP=1, PHARMNET_CATALOG=4, PHARMNET=4) and applied to Neo4j; verifier 0 fact-level failures; scorer 11/12 scenarios, 12/13 labels (RS-06 remains)."
+    },
     "verification": {
       "scenarios": 12,
       "verified_facts": 48,
@@ -82,14 +88,17 @@
     }
   },
   "live_graph_verification": {
-    "build_id": "ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70",
-    "artifact_sha256": "37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74",
-    "verified_at": "2026-12-05",
-    "verified_by": "Person 2 (Chaima)",
+    "build_id": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "artifact_sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+    "verified_at": "2026-12-09",
+    "verified_by": "Project owner (owner override)",
     "neo4j_url": "http://localhost:7475",
     "required_before_review": ["build_id", "artifact_sha256", "verified_at", "verified_by"]
   },
   "person_2_live_probe": {
+    "status": "historical",
+    "superseded_at": "2026-12-09",
+    "superseded_by": "scenario_artifact",
     "build_id": "ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70",
     "artifact_sha256": "37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74",
     "verified_at": "2026-12-05",
@@ -567,10 +576,35 @@
     "enabled_at": "2026-12-07",
     "enabled_by": "Explicit repository-owner direction in session"
   },
-  "scoring_run": {
-    "run_at": "2026-12-09T17:34:27.187Z",
+  "latest_scoring_run": {
+    "run_at": "2026-12-09T19:10:10.641Z",
     "command": "bun run reasoning:scenarios:score -- --json --out tooling/rules/eval/reasoning-scenarios/results/score-2026-12-09.json",
     "report": "tooling/rules/eval/reasoning-scenarios/results/score-2026-12-09.json",
+    "artifact": {
+      "path": "tooling/cleaning-lab/output/registry-graph/registry-graph.json",
+      "build_id": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+      "artifact_sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+      "nodes": 3187,
+      "edges": 14869,
+      "identity_matches_pinned": true
+    },
+    "summary": {
+      "scenarios": 12,
+      "passed": 12,
+      "failed": 0,
+      "labels_expected": 13,
+      "labels_observed": 13,
+      "scenario_score": 1,
+      "label_score": 1,
+      "provisional": false
+    },
+    "rs06_fix": "The path validator now maps an edge type outside kg-v1 to edge_type_not_allowed (clause allowlist, verdict disallowed_relationship) instead of a structural failure with a null verdict; the reasoning service maps GraphReasoningPatternError to an unsupported_relationship fallback carrying the disallowed_relationship verdict."
+  },
+  "scoring_run": {
+    "superseded_by": "latest_scoring_run",
+    "run_at": "2026-12-07T15:52:25.183Z",
+    "command": "bun run reasoning:scenarios:score -- --json --out tooling/rules/eval/reasoning-scenarios/results/score-2026-12-07.json",
+    "report": "tooling/rules/eval/reasoning-scenarios/results/score-2026-12-07.json",
     "artifact": {
       "path": "tooling/cleaning-lab/output/registry-graph/registry-graph.json",
       "build_id": "85171841567adbd7e8d872a603369794164dc8aef021af5db6a72677ffacbd9a",

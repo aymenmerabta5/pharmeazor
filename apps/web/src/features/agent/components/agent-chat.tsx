@@ -14,7 +14,12 @@ import {
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
 import { messageEvidence } from "../evidence";
-import { conversationDisplayText, messageText, messageTrace } from "../model";
+import {
+  conversationDisplayText,
+  messageAuthorityOverlaps,
+  messageText,
+  messageTrace,
+} from "../model";
 import { AgentChatHeader } from "./agent-chat-header";
 import { AgentComposer } from "./agent-composer";
 import { AgentDropZone } from "./agent-drop-zone";
@@ -78,6 +83,7 @@ export function AgentChat({
                         text={text}
                         trace={trace}
                         evidence={evidenceByMessage.get(message.id) ?? null}
+                        overlaps={messageAuthorityOverlaps(message)}
                         streaming={message.metadata?.status === "streaming"}
                         isLast={message.id === lastAssistantId}
                         busy={conversation.busy}

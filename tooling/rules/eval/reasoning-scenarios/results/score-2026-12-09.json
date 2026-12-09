@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-09T17:34:27.187Z",
+  "generatedAt": "2026-12-09T19:10:10.641Z",
   "scoringEnabled": true,
   "artifact": {
-    "path": "D:\\MyWork\\pharmeazor\\tooling\\cleaning-lab\\output\\registry-graph\\registry-graph.json",
-    "buildId": "85171841567adbd7e8d872a603369794164dc8aef021af5db6a72677ffacbd9a",
-    "sha256": "0f435d7df6f41d193ec1e66d22fedaa1a68178f280cb338e435a715c1739ce95",
-    "nodes": 3164,
-    "edges": 14846,
-    "generatedAt": "2026-12-09T17:33:15.385Z",
-    "provisional": true,
-    "pinnedBuildId": "ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70",
-    "pinnedSha256": "37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74",
-    "identityMatchesPin": false
+    "path": "C:\\Users\\lahla\\Documents\\pharmeazor\\tooling\\cleaning-lab\\output\\registry-graph\\registry-graph.json",
+    "buildId": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+    "nodes": 3187,
+    "edges": 14869,
+    "generatedAt": "2026-12-09T17:12:21.105Z",
+    "provisional": false,
+    "pinnedBuildId": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "pinnedSha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+    "identityMatchesPin": true
   },
   "summary": {
     "scenarios": 12,

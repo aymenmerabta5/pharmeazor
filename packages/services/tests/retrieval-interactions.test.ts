@@ -78,7 +78,7 @@ describe("interaction lookup policy", () => {
     expect(result.noListedInteraction).toBe(true);
     expect(result.absenceNotice).toBe(INTERACTION_ABSENCE_NOTICE);
     expect(result.absenceNotice).toContain("not evidence");
-    expect(result.absenceNotice).toContain("Never present it as 'no risk'");
+    expect(result.absenceNotice).toContain("Never present 'not listed' as 'no risk'");
   });
 
   it("reports an unavailable table instead of answering from memory", async () => {

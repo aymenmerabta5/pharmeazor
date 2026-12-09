@@ -5,12 +5,17 @@
  *   bun run reasoning:scenarios:verify
  *   bun run reasoning:scenarios:verify -- --artifact <path>
  *   bun run reasoning:scenarios:verify -- --build-id <id> --sha256 <hash>
+ *   bun run reasoning:scenarios:verify -- --provisional
  *
  * The verifier never writes. It checks that every real node, edge, property,
  * build fact, membership, and structure claim in scenarios.jsonl resolves on
  * the supplied artifact, that synthetic fixtures have not leaked into the
  * published graph, and that the manifest's scenario-artifact identity agrees
  * with the artifact. The latest live-probe identity is recorded separately.
+ *
+ * It refuses to compare facts against an artifact that is not the manifest's
+ * pinned one unless `--provisional` is passed. A provisional result reports
+ * `identity_matches_pinned: false` and is never a pass.
  *
  * It does not score answers, approve labels, or replace manual review.
  */
@@ -73,6 +78,7 @@ interface Options {
   readonly registry: string;
   readonly buildId?: string;
   readonly sha256?: string;
+  readonly provisional: boolean;
   readonly json: boolean;
   readonly help: boolean;
 }
@@ -204,6 +210,7 @@ function parseArgs(argv: readonly string[]): Options {
     registry: DEFAULT_REGISTRY,
     buildId: undefined as string | undefined,
     sha256: undefined as string | undefined,
+    provisional: false,
     json: false,
     help: false,
   };
@@ -226,6 +233,7 @@ function parseArgs(argv: readonly string[]): Options {
     else if (arg === "--registry") options.registry = valueAt((index += 1), arg);
     else if (arg === "--build-id") options.buildId = valueAt((index += 1), arg);
     else if (arg === "--sha256") options.sha256 = valueAt((index += 1), arg);
+    else if (arg === "--provisional") options.provisional = true;
     else if (arg === "--json") options.json = true;
     else if (arg === "--help" || arg === "-h") options.help = true;
     else throw new Error(`unknown argument: ${arg}`);
@@ -249,6 +257,7 @@ function usage(): string {
     `  --registry <path>   sources.csv for authority references (default: ${DEFAULT_REGISTRY})`,
     "  --build-id <id>     require this build id",
     "  --sha256 <hash>     require this artifact sha256",
+    "  --provisional       compare facts against a non-pinned artifact; never a pass",
     "  --json              machine-readable output",
     "  --help              show this text",
     "",
@@ -1420,12 +1429,99 @@ function verifyScenarioLabels(
   };
 }
 
+interface ArtifactIdentity {
+  readonly pinnedBuildId?: string;
+  readonly pinnedSha256?: string;
+  readonly actualBuildId: string;
+  readonly actualSha256: string;
+  readonly matchesPinned: boolean;
+  /** True when `--provisional` allowed a non-pinned artifact through. */
+  readonly provisional: boolean;
+  readonly mismatches: readonly string[];
+}
+
+/**
+ * Compare the artifact on disk with the manifest pins *before* any fact is
+ * compared.
+ *
+ * A local artifact is useful for diagnosis, but it must never be reported as a
+ * verified pass: `--provisional` allows the comparison and forces the result to
+ * `provisional`. The manifest records the same artifact in three places
+ * (`scenario_artifact`, `live_graph_verification`, `person_2_live_probe`); they
+ * must agree with each other as well.
+ */
+function verifyArtifactIdentity(
+  manifestValue: unknown,
+  artifact: LoadedArtifact,
+  options: Options,
+): ArtifactIdentity {
+  const manifest = requireRecord(manifestValue, "manifest");
+  const pin = (key: string): { buildId?: string; sha256?: string } => {
+    const value = manifest[key];
+    if (!isRecord(value)) return {};
+    return {
+      buildId: typeof value.build_id === "string" ? value.build_id : undefined,
+      sha256: typeof value.artifact_sha256 === "string" ? value.artifact_sha256 : undefined,
+    };
+  };
+
+  const scenario = pin("scenario_artifact");
+  const mismatches: string[] = [];
+  if (!scenario.buildId || !scenario.sha256) {
+    mismatches.push(
+      "manifest scenario_artifact identity is empty; record the verified build id and artifact sha256 after review",
+    );
+  } else {
+    if (scenario.buildId !== artifact.buildId) {
+      mismatches.push(
+        `manifest scenario_artifact.build_id ${scenario.buildId} does not match artifact ${artifact.buildId}`,
+      );
+    }
+    if (scenario.sha256 !== artifact.sha256) {
+      mismatches.push(
+        `manifest scenario_artifact.artifact_sha256 ${scenario.sha256} does not match artifact ${artifact.sha256}`,
+      );
+    }
+    for (const key of ["live_graph_verification", "person_2_live_probe"] as const) {
+      const record = manifest[key];
+      if (isRecord(record) && record.status === "historical") continue;
+      const other = pin(key);
+      if (!other.buildId || !other.sha256) continue;
+      if (other.buildId !== scenario.buildId || other.sha256 !== scenario.sha256) {
+        mismatches.push(
+          `manifest ${key} identity ${other.buildId}/${other.sha256} does not match ` +
+            `scenario_artifact ${scenario.buildId}/${scenario.sha256}`,
+        );
+      }
+    }
+  }
+  if (options.buildId && options.buildId !== artifact.buildId) {
+    mismatches.push(
+      `requested build id ${options.buildId} does not match artifact ${artifact.buildId}`,
+    );
+  }
+  if (options.sha256 && options.sha256 !== artifact.sha256) {
+    mismatches.push(
+      `requested sha256 ${options.sha256} does not match artifact ${artifact.sha256}`,
+    );
+  }
+
+  const matchesPinned = mismatches.length === 0;
+  return {
+    pinnedBuildId: scenario.buildId,
+    pinnedSha256: scenario.sha256,
+    actualBuildId: artifact.buildId,
+    actualSha256: artifact.sha256,
+    matchesPinned,
+    provisional: !matchesPinned && options.provisional,
+    mismatches,
+  };
+}
+
 function verifyManifest(
   checker: Checker,
   manifestValue: unknown,
   scenarios: readonly Scenario[],
-  artifact: LoadedArtifact,
-  options: Options,
 ): void {
   const manifest = requireRecord(manifestValue, "manifest");
   const status = typeof manifest.status === "string" ? manifest.status : undefined;
@@ -1435,33 +1531,6 @@ function verifyManifest(
     ? manifest.live_graph_verification
     : undefined;
   const scenarioArtifact = isRecord(manifest.scenario_artifact) ? manifest.scenario_artifact : live;
-  const recordedBuildId =
-    scenarioArtifact && typeof scenarioArtifact.build_id === "string"
-      ? scenarioArtifact.build_id
-      : undefined;
-  const recordedSha =
-    scenarioArtifact && typeof scenarioArtifact.artifact_sha256 === "string"
-      ? scenarioArtifact.artifact_sha256
-      : undefined;
-
-  if (recordedBuildId && recordedBuildId !== artifact.buildId) {
-    checker.fail(
-      `manifest scenario_artifact.build_id ${recordedBuildId} does not match artifact ${artifact.buildId}`,
-    );
-  }
-  if (recordedSha && recordedSha !== artifact.sha256) {
-    checker.fail(
-      `manifest scenario_artifact.artifact_sha256 ${recordedSha} does not match artifact ${artifact.sha256}`,
-    );
-  }
-  if (options.buildId && options.buildId !== artifact.buildId) {
-    checker.fail(
-      `requested build id ${options.buildId} does not match artifact ${artifact.buildId}`,
-    );
-  }
-  if (options.sha256 && options.sha256 !== artifact.sha256) {
-    checker.fail(`requested sha256 ${options.sha256} does not match artifact ${artifact.sha256}`);
-  }
 
   if (status === "manually_reviewed") {
     if (annotators.length === 0) {
@@ -1595,12 +1664,6 @@ function verifyManifest(
       }
     }
   }
-
-  if (!recordedBuildId || !recordedSha) {
-    checker.warnings.push(
-      "manifest scenario_artifact identity is empty; record the verified build id and artifact sha256 after review",
-    );
-  }
 }
 
 function countByStatus(scenarios: readonly Scenario[]): Record<string, number> {
@@ -1627,10 +1690,45 @@ async function main(): Promise<void> {
 
   const artifactText = await readText(artifactPath);
   const artifact = loadArtifact(parseJson(artifactText, artifactPath), artifactText);
+  const manifest = parseJson(await readText(manifestPath), manifestPath);
+  const identity = verifyArtifactIdentity(manifest, artifact, options);
+  if (!identity.matchesPinned && !identity.provisional) {
+    const failures = [
+      ...identity.mismatches,
+      "use --provisional to compare facts against this artifact; that result can never be a pass",
+    ];
+    if (options.json) {
+      console.log(
+        JSON.stringify(
+          {
+            status: "failed",
+            artifact: {
+              path: artifactPath,
+              buildId: artifact.buildId,
+              sha256: artifact.sha256,
+            },
+            identity,
+            failures,
+            warnings: [],
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      console.error("Artifact identity does not match the pinned scenario artifact:");
+      for (const mismatch of identity.mismatches) console.error(`  - ${mismatch}`);
+      console.error(
+        "Use --provisional to compare facts against this local artifact; that result can never be a pass.",
+      );
+    }
+    process.exitCode = 1;
+    return;
+  }
+
   const registry = loadRegistry(await readText(registryPath), registryPath);
   const scenarios = loadScenarios(await readText(scenarioPath));
   const resolvedSourceReferences = resolveSourceReferences(scenarios, registry);
-  const manifest = parseJson(await readText(manifestPath), manifestPath);
   const fixtures = parseJson(await readText(fixturePath), fixturePath);
 
   const checker = new Checker();
@@ -1642,10 +1740,13 @@ async function main(): Promise<void> {
   }
   const labels = verifyScenarioLabels(checker, requireRecord(manifest, "manifest"), scenarios);
   verifyFixtures(checker, fixtures, scenarios, artifact);
-  verifyManifest(checker, manifest, scenarios, artifact, options);
+  verifyManifest(checker, manifest, scenarios);
 
+  const status =
+    checker.failures.length > 0 ? "failed" : identity.provisional ? "provisional" : "passed";
   const result = {
-    status: checker.failures.length === 0 ? "passed" : "failed",
+    status,
+    identity,
     artifact: {
       path: artifactPath,
       schemaVersion: artifact.schemaVersion,
@@ -1677,6 +1778,9 @@ async function main(): Promise<void> {
     console.log(`  schema:   ${artifact.schemaVersion}`);
     console.log(`  buildId:  ${artifact.buildId}`);
     console.log(`  sha256:   ${artifact.sha256}`);
+    console.log(
+      `  identity: ${identity.matchesPinned ? "PINNED" : `NOT PINNED${identity.provisional ? " (PROVISIONAL)" : ""}`}`,
+    );
     console.log(`  graph:    ${artifact.nodes.length} nodes, ${artifact.edges.length} edges`);
     console.log("");
     console.log(
@@ -1699,10 +1803,16 @@ async function main(): Promise<void> {
       for (const failure of checker.failures) console.log(`    - ${failure}`);
     }
     console.log("");
-    console.log(checker.failures.length === 0 ? "  result: PASS" : "  result: FAIL");
+    console.log(
+      checker.failures.length > 0
+        ? "  result: FAIL"
+        : identity.provisional
+          ? "  result: PROVISIONAL (artifact is not the pinned one)"
+          : "  result: PASS",
+    );
   }
 
-  if (checker.failures.length > 0) process.exitCode = 1;
+  if (checker.failures.length > 0 || identity.provisional) process.exitCode = 1;
 }
 
 main().catch((error: unknown) => {

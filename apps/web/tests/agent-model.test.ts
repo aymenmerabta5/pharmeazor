@@ -7,6 +7,7 @@ import {
   groupAgentConversations,
   isAdminAccount,
   messageAttachments,
+  messageAuthorityOverlaps,
   messageText,
   messageTrace,
   reasoningTurnText,
@@ -387,5 +388,73 @@ describe("agent attachments", () => {
 
   it("ignores messages without a file part", () => {
     expect(messageAttachments(message([{ type: "text", text: "Hello" }]))).toEqual([]);
+  });
+});
+
+describe("agent source disagreements", () => {
+  const message = (parts: AgentMessageLike["parts"]): AgentMessageLike => ({
+    id: "m1",
+    role: "assistant",
+    parts,
+  });
+  const overlap = {
+    medicineIds: ["MED001"],
+    sectionCodes: ["dosage"],
+    claimScope: "clinical",
+    entries: [
+      {
+        chunkId: "a",
+        sourceId: "ANPP_RCP",
+        sourceName: "ANPP",
+        authorityLevel: 1,
+        authorityLabel: "Official",
+        claimScope: "clinical",
+      },
+      {
+        chunkId: "b",
+        sourceId: "BDPM_FR",
+        sourceName: "BDPM",
+        authorityLevel: 3,
+        authorityLabel: "Foreign",
+        claimScope: "clinical",
+      },
+    ],
+    preferredChunkId: "a",
+    preferredAuthorityLevel: 1,
+    authorityGap: 2,
+    numericDivergence: ["500 mg"],
+    numbersCompared: true,
+  };
+
+  it("reads authority overlaps from tool output", () => {
+    const overlaps = messageAuthorityOverlaps(
+      message([
+        { type: "tool", name: "search_medical_corpus", output: { authorityOverlaps: [overlap] } },
+      ]),
+    );
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.entries.map((entry) => entry.authorityLevel)).toEqual([1, 3]);
+  });
+
+  it("deduplicates the same overlap reported twice", () => {
+    expect(
+      messageAuthorityOverlaps(
+        message([
+          {
+            type: "tool",
+            name: "search_medical_corpus",
+            output: { authorityOverlaps: [overlap, overlap] },
+          },
+        ]),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("ignores tool output without overlaps", () => {
+    expect(
+      messageAuthorityOverlaps(
+        message([{ type: "tool", name: "search_medical_corpus", output: { chunks: [] } }]),
+      ),
+    ).toEqual([]);
   });
 });

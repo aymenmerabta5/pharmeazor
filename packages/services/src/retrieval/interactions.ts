@@ -21,9 +21,9 @@ export const INTERACTION_DISCLAIMER =
   "Always check the Algerian product information for the registered product.";
 
 export const INTERACTION_ABSENCE_NOTICE =
-  "The Thesaurus lists no interaction for this pair. That is not evidence that the " +
-  "combination is safe: the absence may reflect missing data, and the SmPC remains the " +
-  "reference. Never present it as 'no risk'.";
+  "Absence of a listed interaction is not evidence that the combination is safe: it may " +
+  "reflect missing data, and the SmPC remains the reference. Never present 'not listed' " +
+  "as 'no risk'.";
 
 export const INTERACTION_LIMITS = {
   maxQueryChars: 128,

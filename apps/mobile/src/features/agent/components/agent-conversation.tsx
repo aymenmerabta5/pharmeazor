@@ -2,8 +2,9 @@ import type * as React from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { LeafGlyph } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
-import type { ChatMessage } from "../model";
+import { traceAuthorityOverlaps, type ChatMessage } from "../model";
 import type { NamespaceTranslate } from "@/lib/i18n";
+import { AgentConflicts } from "./agent-conflicts";
 import { AgentTrace } from "./agent-trace";
 
 /**
@@ -62,6 +63,7 @@ export function AgentConversation({
               {message.text ? (
                 <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
               ) : null}
+              <AgentConflicts overlaps={traceAuthorityOverlaps(message.trace ?? [])} t={t} />
             </View>
           </View>
         ),

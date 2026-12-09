@@ -1,0 +1,265 @@
+# Week 5 and Week 6 plan
+
+- **Week 5 checkpoint:** Friday 2026-12-11 - update, sources, explainability, tools.
+- **Week 6 checkpoint / defense:** Friday 2026-12-18 - agent, platform, submission, defense.
+- The two weeks are compressed into one week (2026-12-09 → 2026-12-18).
+
+This is a working checklist. Every open item names the exact command or file, an
+owner placeholder, and the evidence that closes it. Read `AGENTS.md` before
+starting: no item is closed by disabling a check or by presenting an unverified
+claim as measured.
+
+## Current baseline (2026-12-09)
+
+| Gate                                        | State                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `bun run typecheck`                         | 23/23 packages pass                                                                               |
+| `bun run test`                              | 11/11 workspace tasks pass                                                                        |
+| `bun run lint:all` / `bun run format:check` | pass                                                                                              |
+| `bun run reasoning:scenarios:verify`        | **PASS** against pinned artifact `d13453fd…` / `42a2dd6b…` (48 facts, 486 properties, 0 failures) |
+| `bun run reasoning:scenarios:score`         | **12/12 scenarios, 13/13 labels** (`results/score-2026-12-09.json`)                               |
+| Benchmark (50 questions)                    | committed; RAG 41/50, GraphRAG 39/50, raw 25/50, oracle 49/50                                     |
+| Corpus                                      | 40 medicines, 5 contributing sources, 454 verified document rows                                  |
+| Interactions                                | ANSM Thesaurus: 1,697 pairs, 2,086 class memberships                                              |
+
+Already delivered, do not rebuild: multi-source collection with provenance,
+40-medicine list across the three classes, section extraction, clean corpus,
+hybrid retrieval, cited answers with the numeric-claim gate, Algerian register
+lookup, ANSM interaction lookup, Neo4j graph, 12-scenario reasoning engine,
+web and mobile agent screens, Docker/Caddy deployment definitions.
+
+---
+
+## Week 5 (9-11 Dec)
+
+### 1. Update and versions
+
+Owner: `____`
+
+- [x] Decide the light path (display versions only) or the full refresh
+      (corpus changed). The corpus is unchanged since 2026-11-20/21, so the
+      light path applies; `docs/VERSIONS.md` records every layer.
+- [ ] Show a version line in the answer: source, authority, publication date,
+      collection date, Thesaurus edition (when used), graph build id. Blocked
+      on two gaps recorded in `docs/VERSIONS.md`: the graph build id is not on
+      the answer wire, and the mobile surface has no sources list.
+- [ ] Record one before/after refresh measurement if the corpus is refreshed.
+      Not applicable on the light path.
+- [ ] Repair the stale embedding artifact before the demo: the local artifact
+      does not match the current chunker, so the chunk index is empty
+      (`No precomputed vector for chunk …`). Regenerate the cleaning context
+      stage and the embeddings, then `bun run retrieval:ingest:vectors`.
+
+Commands:
+
+```bash
+# Light path: current provenance
+cd tooling/collection-lab
+python main.py sources
+python main.py report
+
+# Full refresh only if the corpus changed
+python main.py verify
+python main.py extract
+python main.py report
+cd ../cleaning-lab
+python run.py
+cd ../embedding-lab
+python run.py embed
+cd ../..
+bun run retrieval:import:documents
+bun run retrieval:ingest:vectors
+bun run retrieval:graph:build
+bun run retrieval:graph:apply -- --apply
+bun run retrieval:graph:verify
+```
+
+Acceptance: one answer visibly shows the source date, the collection date, the
+authority level and the graph build id; the build id matches the pinned artifact.
+
+### 2. Cite the sources
+
+Owner: `____`
+
+- [ ] Fill the 10-question audit below: every claim has a citation, every
+      citation resolves to a real passage, no unsourced number.
+- [ ] Fix any answer that fails before moving on.
+
+| #   | Question asked | Cited chunk id | Source | Authority | Date | Pass? |
+| --- | -------------- | -------------- | ------ | --------- | ---- | ----- |
+| 1   |                |                |        |           |      |       |
+| 2   |                |                |        |           |      |       |
+| 3   |                |                |        |           |      |       |
+| 4   |                |                |        |           |      |       |
+| 5   |                |                |        |           |      |       |
+| 6   |                |                |        |           |      |       |
+| 7   |                |                |        |           |      |       |
+| 8   |                |                |        |           |      |       |
+| 9   |                |                |        |           |      |       |
+| 10  |                |                |        |           |      |       |
+
+Commands:
+
+```bash
+bun run dev            # open http://localhost:3000/agent
+bun run test           # citation and numeric-gate tests
+```
+
+Acceptance: 10/10 rows pass, or every failure is fixed and re-run.
+
+### 3. Manage versions and conflicts
+
+Owner: `____`
+
+- [ ] Display `authorityOverlaps` in the answer: the preferred source plus the
+      flagged source, never one silently.
+- [ ] Show `numericDivergence` when two sources give different values.
+- [ ] Exercise one real disagreement from the corpus (a medicine where two
+      sources give different strengths or doses).
+
+Files: `packages/services/src/retrieval/authority.ts`,
+`packages/api/src/adapters/retrieval/postgres.ts`,
+`apps/web/src/features/agent/components/agent-answer.tsx`,
+`apps/web/src/features/agent/components/agent-sources.tsx`.
+
+Acceptance: one screenshot with "disagreement detected - official source
+retained - other source flagged".
+
+### 4. Display the trace
+
+Owner: `____`
+
+- [ ] Verify the trace shows tool calls, retrieval counts, graph arm status,
+      timings and the final verdict.
+- [ ] Keep it collapsed by default and readable when opened.
+
+Files: `apps/web/src/features/agent/components/agent-trace.tsx`,
+`agent-trace-step.tsx`, `agent-trace-call.tsx`, `agent-trace-tag.tsx`.
+
+Acceptance: one screenshot of the trace for a question that used two tools.
+
+### 5. At least one real tool
+
+Owner: `____`
+
+All five tools are already wired to real data. Pick two and record their real
+output for the checkpoint:
+
+- [ ] `lookup_algerian_registry("DOLIPRANE")` - returns register rows with
+      dispensing schedule and holder.
+- [ ] `check_interaction("warfarine", "paracétamol")` - returns
+      `ANTIVITAMINES K|PARACETAMOL`, précaution d'emploi (rank 3), with risk text.
+- [ ] `search_medical_corpus("AUGMENTIN contre-indications")` - returns cited
+      SmPC chunks.
+
+Commands:
+
+```bash
+cd tooling/collection-lab && python main.py verify && cd ../..
+docker compose --env-file .env.local up -d postgres neo4j
+bun run retrieval:ensure-schema
+```
+
+Acceptance: two queries with their returned rows (not canned answers).
+
+---
+
+## Week 6 (12-18 Dec)
+
+### 6. Autonomous chaining
+
+Owner: `____`
+
+- [ ] Define and test three end-to-end scripts. Each must use at least two tools
+      chosen by the agent, not hard-coded by the caller.
+- [ ] Document the stop conditions (retrieval budget, depth policy, ambiguity
+      stops).
+
+Suggested scripts:
+
+1. Brand → substance → corpus → answer: "Quelles sont les contre-indications de
+   DOLIPRANE ?" (registry resolves the brand, corpus finds the SmPC).
+2. Interaction check: "Peut-on associer warfarine et paracétamol ?" (Thesaurus
+   level + SmPC passage).
+3. Ambiguity: "Pour un patient âgé sous AUGMENTIN, quelles précautions ?"
+   (multi-dossier membership must be surfaced, not guessed).
+
+Acceptance: three transcripts with tool sequence, citations and final answer.
+
+### 7. Final platform
+
+Owner: `____`
+
+- [ ] Freeze the UI; no new features after the Week-5 checkpoint.
+- [ ] Run the full application locally and fix loading/error states.
+- [ ] Check web/mobile parity for the agent surface
+      (`apps/web/src/features/agent`, `apps/mobile/src/features/agent`).
+- [ ] Deploy once and verify `/api/health`.
+- [ ] Prepare a demo account with a live subscription or admin role.
+
+Commands:
+
+```bash
+bun run build
+bun run start:production
+# deployment: see docs/DOCKER_DEPLOYMENT.md
+```
+
+Acceptance: the three scripts work on the deployed platform, web and mobile.
+
+### 8. Complete submission
+
+Owner: `____`
+
+- [ ] Repository at a tagged commit, clean working tree.
+- [ ] Data bundle: decide how "data" is handed over (archive, R2 export with
+      credentials removed, or generated artifacts). The raw corpus is not in
+      git. Write the restore instructions.
+- [ ] Journal: `README.md`, `docs/`, `tooling/rules/README.md`,
+      `tooling/rules/TEST-RESULTS.md`, `docs/benchmark.md`, this plan, with the
+      final entries.
+- [ ] Professor's list: `cd tooling/collection-lab && python main.py export-list`.
+- [ ] Final project report (PDF) assembled from the docs.
+- [ ] Reproduce the benchmark from a clean checkout plus the data bundle.
+
+Acceptance: a teammate who did not build the project can restore the data and
+run `bun run test` and the benchmark from the submission alone.
+
+### 9. Defense
+
+Owner: `____`
+
+- [ ] 10-15 slides: problem, architecture, sources, conflicts, trace, tools,
+      benchmark numbers, limitations.
+- [ ] Timed demo of the three scripts.
+- [ ] Backup screenshots plus a screen recording.
+- [ ] Q&A prep: the 12 interface questions, known limits, and why each design
+      choice was made.
+- [ ] One timed dry run before 2026-12-18.
+
+Acceptance: a full dry run under 20 minutes with the demo working.
+
+---
+
+## Daily schedule
+
+| Day             | Focus                                                               |
+| --------------- | ------------------------------------------------------------------- |
+| Wed 9           | Freeze scope, assign owners, start the audit and the conflict UI    |
+| Thu 10          | Trace view, version line, optional corpus refresh, first dry run    |
+| Fri 11          | **Week-5 checkpoint**: sources, one conflict, trace, two real tools |
+| Sat 12 - Sun 13 | Report skeleton, slides, data bundle, keep the build green          |
+| Mon 14          | Agent chaining scripts, platform cleanup, mobile parity             |
+| Tue 15          | Deployment run and health check                                     |
+| Wed 16          | Submission assembly: tag, data README, journal, professor's list    |
+| Thu 17          | Rehearse end to end, record the backup demo, Q&A                    |
+| Fri 18          | **Week-6 checkpoint / defense**                                     |
+
+## Risks
+
+1. **Data handover** is the least defined deliverable. Decide by 11 Dec.
+2. **Deployment** must be done on the 15th, not the 17th.
+3. **Report writing** is the item most often left to the last night; start it on 12 Dec.
+4. Keep the honest limits in the defense: Recall@20 below target,
+   contraindication completeness 3-4/9, the Thesaurus frozen at September 2023,
+   and the benchmark sign-off being a student's.

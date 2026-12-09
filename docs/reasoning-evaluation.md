@@ -1,6 +1,6 @@
 # Reasoning evaluation — scenario matrix and interface questions
 
-- **Status:** all 12 scenarios are reviewed; scoring is enabled without an owner-approval precondition. The 2026-12-09 run passes 12/12 scenarios and 13/13 labels against the local `851718...` artifact after the RS-06 fix. That result is provisional and is not a baseline; the pinned `ea87ae...` artifact is absent from this checkout.
+- **Status:** all 12 scenarios are reviewed; scoring is enabled without an owner-approval precondition. The 2026-12-09 run against the pinned `d13453fd…` artifact passes 12/12 scenarios and 13/13 labels (scores 1.0); the 2026-12-07 run (11/12, 12/13) is historical. The artifact was rebuilt from the corrected registry and re-pinned by owner override (SHA-256 `42a2dd6b…`), and `bun run reasoning:scenarios:verify` passes with 0 fact-level failures.
 - **Scope:** test and evaluation groundwork for the rule engine, the multi-hop graph adapter, and the LLM integration.
 - **Not in scope:** runtime API design, Cypher implementation, prompt design, or a committed baseline against the pinned artifact.
 
@@ -45,25 +45,27 @@ brands, plus all 40 medicine groups and all eight sources; it had no document
 nodes. Those sample counts are not full-graph counts. The scenario verification
 described below uses the full artifact, not that sample.
 
-The scenario dataset was created on 2026-12-03. Its manifest records verification
-on 2026-12-05 against build
+The scenario dataset was created on 2026-12-03. Its first manifest verification
+(2026-12-05) pinned build
 `ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`,
 SHA-256
 `37020c857a2c30667431c4a216c604ab4214aac3e4e19854cc660ed864bfff74`,
 with 3,156 nodes, 12,676 edges, 2,095 `MedicinalProduct` nodes and 40
-`MedicineGroup` nodes. That recorded check covers graph data, not reasoning
-labels or runtime behavior. The verified build lists 10 AUGMENTIN-family
-products under both MED013 and MED014, and 307 products under MED001.
+`MedicineGroup` nodes. That pin is now historical. That recorded check covers
+graph data, not reasoning labels or runtime behavior.
 
-The same artifact is applied to the live graph on the environment that recorded
-the probe. It is not present in this checkout. A fresh
-`bun run reasoning:scenarios:verify` against the 2026-12-09 local rebuild
-(`851718...`, SHA-256 `0f435d...`, 3,164 nodes / 14,846 edges, including 383
-document nodes) fails the two manifest-identity checks while all 48 scenario
-facts still verify (486 properties, 220 explicit comparisons, 9 skipped
-assertions, 9 warnings, 0 fact-level failures). The local artifact is not the
-pinned build; the 48/48 fact result is a check of the local artifact, not a
-reproduction of the `ea87ae...` pin.
+On 2026-12-09 the artifact was rebuilt from the corrected source registry
+(`SANTE_MSP=1`, `PHARMNET_CATALOG=4`, `PHARMNET=4`), applied to Neo4j and
+re-pinned by owner override as build
+`d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a`,
+SHA-256
+`42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd`,
+with 3,187 nodes, 14,869 edges, 2,101 `MedicinalProduct`, 406 `Document` and 40
+`MedicineGroup` nodes. `bun run reasoning:scenarios:verify` passes against it:
+48 facts, 486 properties, 220 explicit comparisons, 9 skipped assertions, 9
+warnings, 0 failures. The artifact is published in R2 and can be fetched with
+`bun run retrieval:fetch:graph`. The earlier local artifact (`6225e7…`) is a
+historical record only.
 
 ### Synthetic fixtures are marked
 
@@ -116,6 +118,12 @@ This is not a baseline. The 2026-12-09 run scores the local `851718...` artifact
 `ea87ae00...` / `37020c85...` artifact. The result is labelled
 `provisional: true` in the report and must always be quoted with that artifact
 identity. It is not a live-verified baseline and does not replace the verifier.
+
+The 2026-12-09 run (`results/score-2026-12-09.json`, generated
+`2026-12-09T19:10:10.641Z`) supersedes it: **12/12 scenarios and 13/13 labels**
+(scores 1.0) against the pinned `d13453fd…` / `42a2dd6b…` artifact
+(`identityMatchesPin: true`, `provisional: false`). RS-06 now emits both
+`excluded_unpublished` and `disallowed_relationship`.
 
 ## 3. Behaviour labels and scoring surfaces
 
@@ -1091,11 +1099,12 @@ The 2-hop query returned 1 of 72 candidate paths; the 3-hop query 1 of 133; the
 
 The 2026-12-05 probe used build `ea87ae00…` (SHA-256 `37020c85…`), which is
 the applied artifact and the manifest pin. That artifact is not present in this
-checkout. The local artifact is the 2026-12-09 rebuild `851718…` (3,164 nodes /
-14,846 edges), so a fresh `bun run reasoning:scenarios:verify` run fails the two
-identity checks while verifying all 48 facts. The bundle result below was
-recorded on the pinned-build environment and has not been re-run against this
-local artifact.
+checkout. The local artifact is the earlier `6225e7e1…` build (2,781 nodes /
+14,438 edges), so a fresh `bun run reasoning:scenarios:verify` run stops at the
+identity gate; `--provisional` is required to compare facts, and it reports the
+four `SANTE_MSP` authority mismatches (artifact 2, registry 1). The bundle
+result below was recorded on the pinned-build environment and has not been
+re-run against this local artifact.
 
 The complete evidence-bundle path is also live-verified. The bundle command reads
 the path, the `REGISTERED_IN` source chain and the build edge counts, runs

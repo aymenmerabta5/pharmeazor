@@ -79,6 +79,7 @@ describe("agent trace", () => {
         { kind: "query", text: "paracetamol 500 mg" },
         { kind: "count", noun: "passage", value: 3 },
       ],
+      overlaps: [],
       error: null,
     });
     expect(steps[2]).toMatchObject({

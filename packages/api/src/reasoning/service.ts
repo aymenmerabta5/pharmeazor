@@ -24,6 +24,7 @@ import {
   type ReasoningModelPort,
   type ReasoningModelResponse,
 } from "../adapters/reasoning/groq";
+import { GraphReasoningPatternError } from "../adapters/retrieval/graph-reasoning";
 
 /**
  * Reasoning application service.
@@ -108,7 +109,22 @@ export function createReasoningService(
       let rawBundle: ReasoningEvidenceBundle;
       try {
         rawBundle = await dependencies.evidence.loadBundle(input);
-      } catch {
+      } catch (error) {
+        // The path planner rejected the requested relationship type. That is a
+        // policy answer ("this relationship is not allowed"), not an outage:
+        // return the adopted verdict instead of a generic evidence failure.
+        if (error instanceof GraphReasoningPatternError) {
+          warn("reasoning relationship rejected by the allowlist");
+          return fallback(
+            unavailableBundle(
+              input.question,
+              "The requested relationship is outside the approved reasoning patterns.",
+            ),
+            "unsupported_relationship",
+            {},
+            "disallowed_relationship",
+          );
+        }
         warn("reasoning evidence load failed");
         return fallback(
           unavailableBundle(input.question, "The verified evidence bundle could not be loaded."),

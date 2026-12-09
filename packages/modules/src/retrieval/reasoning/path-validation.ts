@@ -287,21 +287,28 @@ export function validateReasoningPath(path: ReasoningGraphPath): ReasoningPathVa
 
   const firstRelationshipIssue = relationshipIssues[0];
   if (firstRelationshipIssue) {
-    // R-07/V-09: an edge type outside the published schema is not a structural
-    // accident, it is outside the approved traversal allowlist (RC-04). The
-    // conclusion engine must be able to say `disallowed_relationship`, not
-    // abstain with no verdict. Other relationship defects stay structural.
-    const disallowed = firstRelationshipIssue.code === "unknown-edge-type";
+    // A type outside kg-v1 is a policy rejection, not a malformed record: the
+    // caller asked for a relationship the approved set does not contain, and
+    // the user-facing verdict is that the relationship is disallowed.
+    if (firstRelationshipIssue.code === "unknown-edge-type") {
+      return failureResult(path, {
+        code: "edge_type_not_allowed",
+        clause: "allowlist",
+        message: firstRelationshipIssue.message,
+        ...(firstRelationshipIssue.subject === undefined
+          ? {}
+          : { subject: firstRelationshipIssue.subject }),
+        verdict: "disallowed_relationship",
+      });
+    }
     return failureResult(path, {
-      code: disallowed ? "edge_type_not_allowed" : firstRelationshipIssue.code,
-      clause: disallowed ? "allowlist" : "relationship",
-      message: disallowed
-        ? `${firstRelationshipIssue.message} The edge type is outside the approved reasoning allowlist (R-04).`
-        : firstRelationshipIssue.message,
+      code: firstRelationshipIssue.code,
+      clause: "relationship",
+      message: firstRelationshipIssue.message,
       ...(firstRelationshipIssue.subject === undefined
         ? {}
         : { subject: firstRelationshipIssue.subject }),
-      verdict: disallowed ? "disallowed_relationship" : null,
+      verdict: null,
     });
   }
 

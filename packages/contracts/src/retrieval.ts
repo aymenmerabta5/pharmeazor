@@ -227,7 +227,15 @@ function conflictTypeValue(value: unknown): RetrievalConflictType {
   return isRetrievalConflictType(value) ? value : "authority";
 }
 
-function parseOverlaps(value: unknown): RetrievalWireOverlap[] {
+/**
+ * Read authority overlaps from a tool payload.
+ *
+ * Tolerant by design: an older harness, a tool that returns no overlaps, or a
+ * non-retrieval output all yield an empty list instead of breaking the turn.
+ * A malformed overlap entry still throws, because a half-parsed disagreement
+ * is worse than none.
+ */
+export function parseAuthorityOverlaps(value: unknown): RetrievalWireOverlap[] {
   if (!Array.isArray(value)) return [];
   const overlaps: RetrievalWireOverlap[] = [];
   for (const entry of value) {
@@ -367,7 +375,7 @@ export function parseRetrievalSearchResponse(payload: unknown): RetrievalWireRes
       "Source authority, lower wins: 1 = ANPP SmPC/leaflet and Ministry of Health nomenclature; " +
         "2 = reserved; 3 = foreign institutional reference; " +
         "4 = Algerian professional / secondary.",
-    authorityOverlaps: parseOverlaps(envelope.authorityOverlaps),
+    authorityOverlaps: parseAuthorityOverlaps(envelope.authorityOverlaps),
     diagnostics: {
       embeddingModel: optionalString(diagnostics.embeddingModel) ?? "unknown",
       rerankerModel: optionalString(diagnostics.rerankerModel),
@@ -605,7 +613,7 @@ export function parseRetrievalInteractionResponse(
         "supplements the Algerian SmPC and never replaces it.",
     absenceNotice:
       optionalString(envelope.absenceNotice) ??
-      "No listed interaction is not evidence that the combination is safe.",
+      "Absence of a listed interaction is not evidence that the combination is safe.",
     noListedInteraction: envelope.noListedInteraction === true || interactions.length === 0,
   };
 }

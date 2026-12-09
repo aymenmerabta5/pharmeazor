@@ -41,6 +41,7 @@ export {
   buildCitationStamp,
   formatRetrievalDate,
   isRetrievalConflictType,
+  parseAuthorityOverlaps,
   parseRetrievalInteractionResponse,
   parseRetrievalRegistryResponse,
   parseRetrievalSearchResponse,

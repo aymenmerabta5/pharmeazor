@@ -23,6 +23,7 @@ export default defineTool({
     "The Thesaurus is frozen at the September 2023 edition, so state the edition. " +
     "An absent interaction is NOT evidence of safety: if nothing is listed, say the Thesaurus " +
     "lists no interaction and repeat the absence notice - never say the combination is safe. " +
+    "A listed interaction never clears the pair either: absence is still not safety. " +
     "Names are matched exactly (accents and case folded) against Thesaurus substances and " +
     "classes; for an Algerian brand, first call lookup_algerian_registry and pass its `dci`.",
   inputSchema: z.object({

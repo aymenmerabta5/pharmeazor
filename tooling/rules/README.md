@@ -350,15 +350,18 @@ in advance.
   and `verify`), and `authority.ts` now reserves level 2: official Algerian is
   1, foreign institutional is 3, Algerian professional is 4. Scenarios reference
   `authorityLevel` as `{"fromSource":"SANTE_MSP"}` (protocol v2) and the
-  verifier resolves it from the registry. The registry and corpus were rebuilt:
-  the local artifact is `851718…` / `0f435d…` (3,164 nodes / 14,846 edges) and
-  records `SANTE_MSP = 1` and `PHARMNET_CATALOG = 4`. `reasoning:scenarios:verify`
-  now fails only the two pinned-artifact identity checks; all 48 facts verify
-  (CHK-138). RS-06 was fixed so the structural `unknown-edge-type` rejection
-  emits `disallowed_relationship` / `edge_type_not_allowed`, and the rescore
-  passes 12/12 scenarios and 13/13 labels against the local artifact
-  (`results/score-2026-12-09.json`). That score remains provisional because the
-  pinned `ea87ae…` artifact is absent (CHK-139). See CHK-136 and CHK-137.
+  verifier resolves it from the registry. The local artifact still records
+  `SANTE_MSP = 2`, so `reasoning:scenarios:verify` still fails the four
+  authority assertions plus the two pinned-artifact identity assertions until
+  the graph is rebuilt and re-pinned. The verifier now also refuses a
+  non-pinned artifact unless `--provisional` is passed, and a provisional
+  result is never a pass. The real registry was restored from R2 (it already
+  had `SANTE_MSP=1`) and `PHARMNET_CATALOG` was synced to 4. The graph was then
+  rebuilt from the corrected registry (`d13453fd…` / `42a2dd6b…`, 3,187 nodes /
+  14,869 edges), applied and verified in Neo4j with 0 mismatches, published to
+  R2, and re-pinned by owner override. `reasoning:scenarios:verify` now passes
+  with 0 fact-level failures, and the RS-06 fix brings the scorer to 12/12
+  scenarios and 13/13 labels. See CHK-136 to CHK-141.
 
 ## 6. Pending work (NOT STARTED)
 
@@ -403,7 +406,7 @@ Each item begins only on project-owner approval:
 | Work                               | Blocked by                                                                                                                                                     | Evidence                                                                |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Peer review of RS-09 and RS-10     | manual scenario review; the labels are approved only under Person 4's 2026-12-04 owner override, and the rule-engine owner countersigned Q4/U-09 on 2026-12-04 | `REASONING-RULES.md` §5.1/§6; `manifest.json` `owner_approval_override` |
-| Pinned-artifact scoring baseline   | the pinned `ea87ae...` artifact is absent; the 2026-12-09 score uses local `851718...` and is provisional; Q3/Q5/Q8/Q10 remain unsigned                        | `manifest.json` (`scoring_run`, `partial_review`)                       |
+| Pinned-artifact scoring baseline   | the pin is now `d13453fd…`; the 2026-12-07 score remains historical against `6225e7…`; RS-06 is fixed (CHK-141); Q3/Q5/Q8/Q10 remain unsigned                  | `manifest.json` (`scoring_run`, `partial_review`)                       |
 | Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6           |
 | Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`           |
 | Document `MENTIONS` evidence       | 3,344 published MENTIONS edges are live, derived only from approved text-span evidence and its document link                                                   | `retrieval:graph:publish`; live graph counts                            |
@@ -892,14 +895,13 @@ and build jobs pass. The package-access cause is recorded in §10.
 - The scenario rows remain `real_source_derived_pending_live_verification` as
   a data-status marker, even though the labels are `approved_with_owner_override`
   under the recorded 2026-12-04 project-owner override.
-  `reasoning:scenarios:verify` fails in this checkout only on the two
-  manifest-identity checks: the local `851718…` artifact verifies all 48 facts
-  with 0 fact-level failures, but it is not the pinned `ea87ae…` build. The
-  older `f3cb1dd6…` and `6225e7…` measurements are historical and are not the
-  current artifact. Scoring is enabled and the 2026-12-09 rescore passes 12/12
-  scenarios and 13/13 labels against the local artifact; the score is
-  provisional, and the manual review protocol is still unsigned
-  (`manifest.json`).
+  `reasoning:scenarios:verify` passes against the pinned `d13453fd…` artifact
+  (48 facts, 486 properties, 0 fact-level failures; CHK-140). The earlier
+  `6225e7…` artifact and the 2026-12-05 `f3cb1dd6…` rebuild (four `SANTE_MSP`
+  `authorityLevel` checks, 2 vs 1) are historical results, not the current
+  artifact. Scoring is enabled and the 2026-12-09 run scores 12/12 scenarios
+  and 13/13 labels against the pinned artifact; the manual review protocol is
+  still unsigned (`manifest.json`).
 - The 2026-12-04 architecture analysis was a static source read. The same-day
   graph work added an executed live Neo4j check, an evidence-bundle check and a
   document-edge check; PostgreSQL was also queried for the document import.

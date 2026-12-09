@@ -1,11 +1,13 @@
 "use client";
 import type * as React from "react";
 import { Copy, RefreshCw, ThumbsUp } from "lucide-react";
+import type { RetrievalWireOverlap } from "@repo/contracts";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { AgentEvidence } from "../evidence";
 import { answerDisplayText, extractSources } from "../model";
+import { AgentConflicts } from "./agent-conflicts";
 import { AgentFollowUps } from "./agent-follow-ups";
 import { AgentGroundingBanner } from "./agent-grounding-banner";
 import { AgentMarkdown } from "./agent-markdown";
@@ -14,6 +16,7 @@ import { AgentSources } from "./agent-sources";
 export function AgentAnswer({
   text,
   evidence,
+  overlaps,
   isLast,
   busy,
   onAsk,
@@ -21,6 +24,7 @@ export function AgentAnswer({
 }: {
   text: string;
   evidence: AgentEvidence | null;
+  overlaps: readonly RetrievalWireOverlap[];
   isLast: boolean;
   busy: boolean;
   onAsk(question: string): void;
@@ -43,6 +47,9 @@ export function AgentAnswer({
     <>
       {evidence ? <AgentGroundingBanner evidence={evidence} /> : null}
       <AgentMarkdown text={text} streaming={busy && isLast} />
+      {/* The evidence panel already lists its measured overlaps; use the wire
+          overlaps only when a turn has no evidence panel. */}
+      {evidence ? null : <AgentConflicts overlaps={overlaps} />}
       <AgentSources
         documents={evidence?.documents ?? []}
         conflicts={evidence?.conflicts ?? []}

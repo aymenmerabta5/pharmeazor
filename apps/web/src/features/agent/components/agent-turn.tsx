@@ -1,6 +1,7 @@
 "use client";
 import type * as React from "react";
 import { Plus } from "lucide-react";
+import type { RetrievalWireOverlap } from "@repo/contracts";
 import type { AgentEvidence } from "../evidence";
 import type { AgentTraceEntry } from "../model";
 import { AgentAnswer } from "./agent-answer";
@@ -16,6 +17,7 @@ export function AgentTurn({
   text,
   trace,
   evidence,
+  overlaps,
   streaming,
   isLast,
   busy,
@@ -25,6 +27,7 @@ export function AgentTurn({
   text: string;
   trace: readonly AgentTraceEntry[];
   evidence: AgentEvidence | null;
+  overlaps: readonly RetrievalWireOverlap[];
   streaming: boolean;
   isLast: boolean;
   busy: boolean;
@@ -44,6 +47,7 @@ export function AgentTurn({
         <AgentAnswer
           text={text}
           evidence={evidence}
+          overlaps={overlaps}
           isLast={isLast}
           busy={busy}
           onAsk={onAsk}

@@ -117,17 +117,11 @@ nodes). The scenario manifest records verification of 48 facts, 486
 properties, 220 explicit comparisons, 9 skipped assertions, 9 warnings, and 0
 fact failures for that build.
 
-The local registry artifact in
-`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is the
-2026-12-09 rebuild (`851718…`, SHA-256 `0f435d…`, 3,164 nodes / 14,846 edges,
-including 383 document nodes). It was built after the source-authority
-correction, so it records `SANTE_MSP = 1` and `PHARMNET_CATALOG = 4`. A fresh
-`bun run reasoning:scenarios:verify` against it
-verifies 48 facts, 486 properties and 220 explicit comparisons with 9 skipped
-assertions, 9 warnings and 0 fact-level failures, but fails the two
-manifest-identity checks. The pinned artifact is not present in this checkout,
-so the recorded verifier run cannot be re-executed against it here.
-
-The 2026-12-09 rescore (`results/score-2026-12-09.json`) passes 12/12 scenarios
-and 13/13 labels against the local artifact after the RS-06 fix. It remains
-provisional because the artifact is not the pinned `ea87ae…` build.
+The pinned registry artifact in
+`tooling/cleaning-lab/output/registry-graph/registry-graph.json` is build
+`d13453fd…` (SHA-256 `42a2dd6b…`, 3,187 nodes / 14,869 edges, 406 document
+nodes), rebuilt on 2026-12-09 from the corrected source registry and published
+in R2 (`bun run retrieval:fetch:graph`). `bun run reasoning:scenarios:verify`
+passes against it: 48 facts, 486 properties, 220 explicit comparisons, 9
+skipped assertions, 9 warnings and 0 failures. The earlier `ea87ae…` pin and
+the local `6225e7…` artifact are historical.
