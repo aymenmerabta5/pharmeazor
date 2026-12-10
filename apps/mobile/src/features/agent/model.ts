@@ -188,6 +188,18 @@ function capConversation(messages: readonly ChatMessage[]): readonly ChatMessage
     : messages;
 }
 
+/** The most recent prompt the person sent, which a retry re-asks. */
+export function lastUserText(messages: readonly ChatMessage[]): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message?.role !== "user") continue;
+    // An attachment-only prompt has no text to resend; retrying an older
+    // question would ask something the person did not just ask.
+    return message.text.trim() || null;
+  }
+  return null;
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)

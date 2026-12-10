@@ -8,7 +8,9 @@ import type { NamespaceTranslate } from "@/lib/i18n";
 import { agentAnswerRegistry } from "../generative/registry";
 import { agentAnswerSpec, agentSafetySpec } from "../generative/spec";
 import { traceAuthorityOverlaps, type ChatMessage } from "../model";
+import { AgentAnswerControls } from "./agent-answer-controls";
 import { AgentConflicts } from "./agent-conflicts";
+import { AgentFollowUps } from "./agent-follow-ups";
 import { AgentGroundingBanner } from "./agent-grounding-banner";
 import { AgentSources } from "./agent-sources";
 import { AgentTrace } from "./agent-trace";
@@ -24,10 +26,24 @@ import { AgentTrace } from "./agent-trace";
 export const AssistantBubble = React.memo(function AssistantBubble({
   message,
   streaming,
+  isLast,
+  busy,
+  copied,
+  copyFailed,
+  onCopy,
+  onRetry,
+  onAsk,
   t,
 }: {
   message: ChatMessage;
   streaming: boolean;
+  isLast: boolean;
+  busy: boolean;
+  copied: boolean;
+  copyFailed: boolean;
+  onCopy(message: ChatMessage): Promise<void>;
+  onRetry(): void;
+  onAsk(question: string): void;
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element {
   const overlaps = React.useMemo(
@@ -96,6 +112,16 @@ export const AssistantBubble = React.memo(function AssistantBubble({
             </Text>
           </>
         )}
+        <AgentAnswerControls
+          copied={copied}
+          copyFailed={copyFailed}
+          canCopy={message.text.trim().length > 0}
+          canRetry={isLast && !busy}
+          onCopy={() => void onCopy(message)}
+          onRetry={onRetry}
+          t={t}
+        />
+        {isLast && !busy ? <AgentFollowUps onAsk={onAsk} disabled={busy} t={t} /> : null}
       </View>
     </View>
   );

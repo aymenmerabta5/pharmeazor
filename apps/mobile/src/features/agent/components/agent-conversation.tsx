@@ -20,16 +20,33 @@ export function AgentConversation({
   pending,
   error,
   scrollRef,
+  copiedAnswerId,
+  copyFailedAnswerId,
+  onCopyAnswer,
+  onRetryAnswer,
+  onAsk,
   t,
 }: {
   messages: readonly ChatMessage[];
   pending: boolean;
   error: string | null;
   scrollRef: React.RefObject<FlatList<ChatMessage> | null>;
+  copiedAnswerId: number | null;
+  copyFailedAnswerId: number | null;
+  onCopyAnswer(message: ChatMessage): Promise<void>;
+  onRetryAnswer(): void;
+  onAsk(question: string): void;
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element {
   const lastIndex = messages.length - 1;
   const lastMessage = messages[lastIndex];
+  let lastAssistantIndex = -1;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === "assistant") {
+      lastAssistantIndex = index;
+      break;
+    }
+  }
   // A live trace already shows the turn working; a second marker would only
   // repeat it.
   const liveTrace = lastMessage?.role === "assistant" && (lastMessage.trace?.length ?? 0) > 0;
@@ -38,9 +55,30 @@ export function AgentConversation({
       item.role === "user" ? (
         <UserBubble message={item} />
       ) : (
-        <AssistantBubble message={item} streaming={pending && index === lastIndex} t={t} />
+        <AssistantBubble
+          message={item}
+          streaming={pending && index === lastIndex}
+          isLast={index === lastAssistantIndex}
+          busy={pending}
+          copied={copiedAnswerId === item.id}
+          copyFailed={copyFailedAnswerId === item.id}
+          onCopy={onCopyAnswer}
+          onRetry={onRetryAnswer}
+          onAsk={onAsk}
+          t={t}
+        />
       ),
-    [lastIndex, pending, t],
+    [
+      copiedAnswerId,
+      copyFailedAnswerId,
+      lastAssistantIndex,
+      lastIndex,
+      onAsk,
+      onCopyAnswer,
+      onRetryAnswer,
+      pending,
+      t,
+    ],
   );
 
   return (

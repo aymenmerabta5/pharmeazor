@@ -39,7 +39,11 @@ export interface AgentViewProps {
   suggestions: readonly AgentSuggestion[];
   composer: React.ReactNode;
   scrollRef: React.RefObject<FlatList<ChatMessage> | null>;
-  onSuggestion: (question: string) => void;
+  onAsk: (question: string) => void;
+  copiedAnswerId: number | null;
+  copyFailedAnswerId: number | null;
+  onCopyAnswer(message: ChatMessage): Promise<void>;
+  onRetryAnswer(): void;
   share: AgentShare;
   t: NamespaceTranslate<"agent">;
 }
@@ -59,7 +63,11 @@ export function AgentView({
   suggestions,
   composer,
   scrollRef,
-  onSuggestion,
+  onAsk,
+  copiedAnswerId,
+  copyFailedAnswerId,
+  onCopyAnswer,
+  onRetryAnswer,
   share,
   t,
 }: AgentViewProps): React.JSX.Element {
@@ -99,7 +107,7 @@ export function AgentView({
       ) : !subscribed ? (
         <AgentUpgrade onManagePlan={onManagePlan} t={t} />
       ) : messages.length === 0 ? (
-        <AgentEmpty suggestions={suggestions} onSuggestion={onSuggestion} error={error} t={t} />
+        <AgentEmpty suggestions={suggestions} onSuggestion={onAsk} error={error} t={t} />
       ) : (
         <SourceDocumentProvider>
           <AgentConversation
@@ -107,6 +115,11 @@ export function AgentView({
             pending={pending}
             error={error}
             scrollRef={scrollRef}
+            copiedAnswerId={copiedAnswerId}
+            copyFailedAnswerId={copyFailedAnswerId}
+            onCopyAnswer={onCopyAnswer}
+            onRetryAnswer={onRetryAnswer}
+            onAsk={onAsk}
             t={t}
           />
         </SourceDocumentProvider>

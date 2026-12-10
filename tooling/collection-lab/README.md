@@ -250,8 +250,10 @@ the split the workflow document prescribes ("browser-triggered download" vs.
   tried (as written, de-accented, upper case, capitalised, plus the
   equivalent INN);
 - the portal only covers part of the list — 15 of the 40 medicines have a
-  published RCP (48 documents). The rest is exactly where the Algerian
-  nomenclature and the ANPP dossiers come in.
+  published RCP (48 documents), and 14 are usable in the clean corpus (36
+  verified rows) because MED030's only ANPP file was a wrong-drug PDF and was
+  rejected. The rest is exactly where the Algerian nomenclature and the ANPP
+  dossiers come in.
 
 ### Getting the Algerian official sources to work
 
@@ -433,11 +435,12 @@ extractor.
 
 ## 9. Known limitations
 
-- The ANPP RCP portal publishes RCPs for 15 of the 40 medicines only. It was
-  queried 462 times (DCI spellings + every official Algerian brand name) and
-  answered for 58 of them, so the gap is in the portal, not in the search.
-  For the other 25 the official evidence is the nomenclature itself, which the
-  corpus now carries.
+- The ANPP RCP portal publishes RCPs for 15 of the 40 medicines only; after
+  validation 14 are usable in the corpus (MED030's only file was a wrong-drug
+  PDF). It was queried 462 times (DCI spellings + every official Algerian brand
+  name) and answered for 58 of them, so the gap is in the portal, not in the
+  search. For the medicines without a usable RCP the official evidence is the
+  nomenclature itself, which the corpus now carries.
 - The ANPP website (`anpp.dz`) publishes only four product dossiers, so it
   adds nothing for this list.
 - The French BDPM product API (`/api/produit/by-medicament`) returns HTTP 500;

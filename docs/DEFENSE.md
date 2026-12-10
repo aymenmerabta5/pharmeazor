@@ -120,15 +120,15 @@ Name the gaps before the jury does:
   dataset still needs a human spot check.
 - The name fixture is independently verified but `pending_human_spot_check`.
 - The production reasoning adapter has not been migrated to the new resolver.
-- The full sources panel, document-version/as-of view, ten annotated
-  disagreements, and the 20-notice extraction recall number are not delivered.
+- The document-version/as-of view, ten annotated disagreements, and the
+  20-notice extraction recall number are not delivered. The sources panel and
+  its mobile parity are delivered, as is the json-render answer surface.
 - The mobile and web trees carry larger in-flight refactors that this pass did
   not own.
 
 Then the next step, in order: human spot-check the name fixture; run the live
 `pass^3`; annotate ten real disagreements; measure extraction recall on 20
-notices; finish the sources panel and mobile parity on top of the in-flight
-work.
+notices; build the document-version comparison view.
 
 ### 11:00–12:00 — Questions
 
@@ -213,9 +213,10 @@ fixture is not pharmacist-reviewed, and the scored reasoning path still uses an
 older exact-fold resolver. Each has a named next step.
 
 **What is not delivered?**
-The full sources panel and its mobile parity, document versions/as-of, ten
-annotated disagreements, the 20-notice extraction recall number, json-render,
-and the live agent score. `docs/SUBMISSION.md` lists each one with the reason.
+The document-version comparison view, ten annotated disagreements, the
+20-notice extraction recall number, and the live agent score. The sources panel,
+its mobile parity and the json-render answer surface are delivered.
+`docs/SUBMISSION.md` lists each remaining item with the reason.
 
 ## 4. Claim discipline
 

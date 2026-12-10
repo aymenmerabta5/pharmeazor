@@ -1,6 +1,8 @@
 import type * as React from "react";
+import { useCallback } from "react";
 import { useRouter } from "expo-router";
 import { useAgentScope } from "./use-agent-scope";
+import { useAgentAnswerActions } from "./use-agent-answer-actions";
 import { useAgentConversation } from "./use-agent-conversation";
 import { useAgentShare } from "./use-agent-share";
 import { useInitialAgentPrompt } from "./use-initial-agent-prompt";
@@ -71,6 +73,17 @@ function AgentSession({
   const t = useTranslations("agent");
   const welcomeT = useTranslations("welcome");
   const conversation = useAgentConversation(t("waiting"), t("requestError"));
+  const answerActions = useAgentAnswerActions({
+    messages: conversation.messages,
+    pending: conversation.pending,
+    send: conversation.send,
+  });
+  const ask = useCallback(
+    (question: string) => {
+      void conversation.send(question);
+    },
+    [conversation.send],
+  );
   const share = useAgentShare({
     eveSessionId: conversation.sessionId,
     messages: conversation.messages,
@@ -103,7 +116,11 @@ function AgentSession({
       pending={conversation.pending}
       suggestions={suggestions}
       scrollRef={scrollRef}
-      onSuggestion={(question) => void conversation.send(question)}
+      onAsk={ask}
+      copiedAnswerId={answerActions.copiedId}
+      copyFailedAnswerId={answerActions.copyFailedId}
+      onCopyAnswer={answerActions.copyAnswer}
+      onRetryAnswer={answerActions.retry}
       share={share}
       composer={
         <AgentPrompt
