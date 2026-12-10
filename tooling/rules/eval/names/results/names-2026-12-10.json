@@ -1,0 +1,2446 @@
+{
+  "reportVersion": "register-names-measurement-v1",
+  "generatedAt": "2026-12-10T09:17:34.274Z",
+  "resolverVersion": "medicine-name-resolution-v1",
+  "dataset": {
+    "id": "register-names-v1",
+    "sha256": "44be961bf762982bca9b1cf803473812ce4f1b9b18ca681abc4c3ffd2949c635",
+    "cases": 51
+  },
+  "artifact": {
+    "schemaVersion": "kg-v1",
+    "buildId": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    "sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",
+    "nodes": 3187
+  },
+  "index": {
+    "entries": 1655,
+    "products": 1034,
+    "substances": 210,
+    "classes": 30,
+    "dossiers": 40,
+    "organizations": 341
+  },
+  "settings": {
+    "candidateLimit": 20,
+    "maxEditDistance": 2,
+    "topK": 3,
+    "fuzzy": true
+  },
+  "summary": {
+    "cases": 51,
+    "verdictAccuracy": 1,
+    "top1Accuracy": 1,
+    "top3Recall": 0.9613475177304964,
+    "topKPrecision": 0.9929078014184398,
+    "exactSetRate": 1,
+    "silentResolutions": 0,
+    "falseResolutions": 0,
+    "latencyMs": {
+      "median": 6.391200000000026,
+      "p95": 11.113499999999988,
+      "max": 13.848099999999988
+    },
+    "ambiguityFlagRate": 1,
+    "typoRecoveryRate": 1,
+    "conflictFlagRate": 1,
+    "fuzzyCorrections": 10,
+    "nearMatchCases": 5
+  },
+  "baseline": {
+    "cases": 51,
+    "verdictAccuracy": 0.7254901960784313,
+    "top1Accuracy": 0.7659574468085106,
+    "top3Recall": 0.7257683215130024,
+    "topKPrecision": 0.7659574468085106,
+    "exactSetRate": 0.7441860465116279,
+    "silentResolutions": 0,
+    "falseResolutions": 0
+  },
+  "categories": [
+    {
+      "category": "ambiguous_conflict",
+      "cases": 5,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 0.8699999999999999,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "atc_code",
+      "cases": 4,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "brand_exact",
+      "cases": 8,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "brand_understated",
+      "cases": 4,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "brand_variant",
+      "cases": 5,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "dci_exact",
+      "cases": 5,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "dci_salt",
+      "cases": 4,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 0.8333333333333333,
+      "topKPrecision": 0.9166666666666666,
+      "exactSetRate": null,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "dossier_combination",
+      "cases": 3,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "not_found",
+      "cases": 4,
+      "verdictAccuracy": 1,
+      "top1Accuracy": null,
+      "top3Recall": null,
+      "topKPrecision": null,
+      "exactSetRate": null,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "registration",
+      "cases": 4,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    },
+    {
+      "category": "typo",
+      "cases": 5,
+      "verdictAccuracy": 1,
+      "top1Accuracy": 1,
+      "top3Recall": 0.9,
+      "topKPrecision": 1,
+      "exactSetRate": 1,
+      "silentResolutions": 0,
+      "falseResolutions": 0
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "NM-01",
+      "category": "brand_exact",
+      "query": "CO-DOLYC 500MG/30MG COMPRIME",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:053d633bf53fa5060ab81ae4a6a34609"
+      ],
+      "candidateIds": [
+        "product:053d633bf53fa5060ab81ae4a6a34609"
+      ],
+      "topIds": [
+        "product:053d633bf53fa5060ab81ae4a6a34609"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 7.367999999999995,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:053d633bf53fa5060ab81ae4a6a34609"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-02",
+      "category": "brand_exact",
+      "query": "ACEPRAL CARDIO 100MG COMPRIME",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "candidateIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "topIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 4.314699999999988,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:174aa960f6cc46a010a756e5ce52d788"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-03",
+      "category": "brand_exact",
+      "query": "APIGEN 3MG/ML COLLYRE EN SOLUTION",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:ff89b6fcbaf18ac8196d9edf38c599f6"
+      ],
+      "candidateIds": [
+        "product:ff89b6fcbaf18ac8196d9edf38c599f6"
+      ],
+      "topIds": [
+        "product:ff89b6fcbaf18ac8196d9edf38c599f6"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 4.147600000000011,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-04",
+      "category": "brand_exact",
+      "query": "BI-OROGYL 1,5MUI/250MG COMPRIME PELLICULE",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:0548cafb6f0e57dc48a9c42f5032b67e"
+      ],
+      "candidateIds": [
+        "product:0548cafb6f0e57dc48a9c42f5032b67e"
+      ],
+      "topIds": [
+        "product:0548cafb6f0e57dc48a9c42f5032b67e"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 3.5253999999999905,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:0548cafb6f0e57dc48a9c42f5032b67e"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-05",
+      "category": "brand_exact",
+      "query": "CEBREX 100 100MG GELULE",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:b8493b0a38a6025f193077bd22d8bfa9"
+      ],
+      "candidateIds": [
+        "product:b8493b0a38a6025f193077bd22d8bfa9"
+      ],
+      "topIds": [
+        "product:b8493b0a38a6025f193077bd22d8bfa9"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 4.123699999999985,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:b8493b0a38a6025f193077bd22d8bfa9"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-06",
+      "category": "brand_exact",
+      "query": "DERMA-T 1% (10MG/ML) SOLUTION DERMIQUE",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "candidateIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "topIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 3.7280999999999835,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:02ec01d2a6bfe62f797d8f94d132a152"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-07",
+      "category": "brand_exact",
+      "query": "GIZLAN-PLUS 300/12,5 300MG/12,5MG COMPRIME PELLICULE",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:01ce90ae302de08410757a7fe229f542"
+      ],
+      "candidateIds": [
+        "product:01ce90ae302de08410757a7fe229f542"
+      ],
+      "topIds": [
+        "product:01ce90ae302de08410757a7fe229f542"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 4.102100000000007,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:01ce90ae302de08410757a7fe229f542"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-08",
+      "category": "brand_exact",
+      "query": "METHYCARE 250MG COMPRIME PELLICULE",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:03bd25907b85cc522f98cc444b99f5b0"
+      ],
+      "candidateIds": [
+        "product:03bd25907b85cc522f98cc444b99f5b0"
+      ],
+      "topIds": [
+        "product:03bd25907b85cc522f98cc444b99f5b0"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 5.9506999999999834,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:03bd25907b85cc522f98cc444b99f5b0"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-09",
+      "category": "brand_variant",
+      "query": "ibumal 200 mg gélule",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:089d1a5606812cae9c9f25f672d3006a"
+      ],
+      "candidateIds": [
+        "product:089d1a5606812cae9c9f25f672d3006a"
+      ],
+      "topIds": [
+        "product:089d1a5606812cae9c9f25f672d3006a"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 6.876200000000011,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:089d1a5606812cae9c9f25f672d3006a"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-10",
+      "category": "brand_variant",
+      "query": "  ACEPRAL   CARDIO   100 MG   ",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "candidateIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "topIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 7.0077,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:174aa960f6cc46a010a756e5ce52d788"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-11",
+      "category": "brand_variant",
+      "query": "BI OROGYL 1.5 MUI / 250 MG comprimé pelliculé",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:0548cafb6f0e57dc48a9c42f5032b67e"
+      ],
+      "candidateIds": [
+        "product:0548cafb6f0e57dc48a9c42f5032b67e"
+      ],
+      "topIds": [
+        "product:0548cafb6f0e57dc48a9c42f5032b67e"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 5.273300000000006,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:0548cafb6f0e57dc48a9c42f5032b67e"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-12",
+      "category": "brand_variant",
+      "query": "derma t 1 % solution dermique",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "candidateIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "topIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 5.619799999999998,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:02ec01d2a6bfe62f797d8f94d132a152"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-13",
+      "category": "brand_variant",
+      "query": "zitromicine 250mg comprime pellicule",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:0007583c045c5873982a1a610e449669"
+      ],
+      "candidateIds": [
+        "product:0007583c045c5873982a1a610e449669"
+      ],
+      "topIds": [
+        "product:0007583c045c5873982a1a610e449669"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 5.344599999999986,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:0007583c045c5873982a1a610e449669"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-14",
+      "category": "brand_understated",
+      "query": "DOLIPRANE 300MG",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:2deceb331b85fdedb16714f902dbe7e1",
+        "product:703b9c79780c2cc63e4de2d985730bdf"
+      ],
+      "candidateIds": [
+        "product:2deceb331b85fdedb16714f902dbe7e1",
+        "product:703b9c79780c2cc63e4de2d985730bdf"
+      ],
+      "topIds": [
+        "product:2deceb331b85fdedb16714f902dbe7e1",
+        "product:703b9c79780c2cc63e4de2d985730bdf"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 8.698900000000009,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "product:2deceb331b85fdedb16714f902dbe7e1",
+          "product:703b9c79780c2cc63e4de2d985730bdf"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-15",
+      "category": "brand_understated",
+      "query": "PROFENID 100MG",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:9d1c21efd6b8d97039d2e2f2ed03b2f4",
+        "product:b8c63cb03dc0c01e60a897e64653ee64"
+      ],
+      "candidateIds": [
+        "product:9d1c21efd6b8d97039d2e2f2ed03b2f4",
+        "product:b8c63cb03dc0c01e60a897e64653ee64"
+      ],
+      "topIds": [
+        "product:9d1c21efd6b8d97039d2e2f2ed03b2f4",
+        "product:b8c63cb03dc0c01e60a897e64653ee64"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 6.186000000000007,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "product:9d1c21efd6b8d97039d2e2f2ed03b2f4",
+          "product:b8c63cb03dc0c01e60a897e64653ee64"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-16",
+      "category": "brand_understated",
+      "query": "PARALGAN 500MG",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:6f2ce780e393feeddc4d7d0d601cd88f",
+        "product:f683cbf27cb84f677ad3161ad30ba99b"
+      ],
+      "candidateIds": [
+        "product:6f2ce780e393feeddc4d7d0d601cd88f",
+        "product:f683cbf27cb84f677ad3161ad30ba99b"
+      ],
+      "topIds": [
+        "product:6f2ce780e393feeddc4d7d0d601cd88f",
+        "product:f683cbf27cb84f677ad3161ad30ba99b"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 8.659800000000018,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "product:6f2ce780e393feeddc4d7d0d601cd88f",
+          "product:f683cbf27cb84f677ad3161ad30ba99b"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-17",
+      "category": "brand_understated",
+      "query": "EXPANDOL 500MG",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:398ac0a88d4c7ff3dfc8da579dff722b",
+        "product:73134d464076f885328e02a1c5b8d26a"
+      ],
+      "candidateIds": [
+        "product:398ac0a88d4c7ff3dfc8da579dff722b",
+        "product:73134d464076f885328e02a1c5b8d26a"
+      ],
+      "topIds": [
+        "product:398ac0a88d4c7ff3dfc8da579dff722b",
+        "product:73134d464076f885328e02a1c5b8d26a"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "brand_key",
+      "durationMs": 13.848099999999988,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "product:398ac0a88d4c7ff3dfc8da579dff722b",
+          "product:73134d464076f885328e02a1c5b8d26a"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-18",
+      "category": "dci_exact",
+      "query": "amoxicilline",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "med:MED013",
+        "substance:AMOXICILLINE"
+      ],
+      "candidateIds": [
+        "med:MED013",
+        "substance:AMOXICILLINE"
+      ],
+      "topIds": [
+        "med:MED013",
+        "substance:AMOXICILLINE"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 9.084900000000005,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "med:MED013",
+          "substance:AMOXICILLINE"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-19",
+      "category": "dci_exact",
+      "query": "IBUPROFÈNE",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "med:MED002",
+        "substance:IBUPROFENE"
+      ],
+      "candidateIds": [
+        "med:MED002",
+        "substance:IBUPROFENE"
+      ],
+      "topIds": [
+        "med:MED002",
+        "substance:IBUPROFENE"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 6.9097999999999615,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "med:MED002",
+          "substance:IBUPROFENE"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-20",
+      "category": "dci_exact",
+      "query": "paracétamol",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "med:MED001",
+        "substance:PARACETAMOL"
+      ],
+      "candidateIds": [
+        "med:MED001",
+        "substance:PARACETAMOL"
+      ],
+      "topIds": [
+        "med:MED001",
+        "substance:PARACETAMOL"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 9.382600000000025,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "med:MED001",
+          "substance:PARACETAMOL"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-21",
+      "category": "dci_exact",
+      "query": "AMLODIPINE",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "med:MED027",
+        "substance:AMLODIPINE"
+      ],
+      "candidateIds": [
+        "med:MED027",
+        "substance:AMLODIPINE"
+      ],
+      "topIds": [
+        "med:MED027",
+        "substance:AMLODIPINE"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 6.560599999999965,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "med:MED027",
+          "substance:AMLODIPINE"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-22",
+      "category": "dci_exact",
+      "query": "nébivolol",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "med:MED036",
+        "substance:NEBIVOLOL"
+      ],
+      "candidateIds": [
+        "med:MED036",
+        "substance:NEBIVOLOL"
+      ],
+      "topIds": [
+        "med:MED036",
+        "substance:NEBIVOLOL"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 11.113499999999988,
+      "baseline": {
+        "verdict": "ambiguous",
+        "verdictCorrect": true,
+        "ids": [
+          "med:MED036",
+          "substance:NEBIVOLOL"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-23",
+      "category": "dci_salt",
+      "query": "amoxicilline trihydrate",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "substance:AMOXICILLINE (TRIHYDRATE)",
+        "substance:AMOXICILLINE SOUS FORME TRIHYDRATEE",
+        "substance:AMOXICILLINE TRIHYDRATE E EXPRIME EN AMOXICILLINE ANHYDRE",
+        "substance:AMOXICILLINE TRIHYDRATE EXPRIME EN AMOXICILLINE",
+        "substance:AMOXICILLINE TRIHYDRATEE (AMOXICILLINE)",
+        "substance:AMOXICILLINE TRIHYDRATEE EXPRIME EN AMOXICILLINE",
+        "substance:AMOXICILLINE TRIHYDRATEE EXPRIMEE EN AMOXICILLINE",
+        "substance:AMOXICILLINE** (SOUS FORME TRIHYDRATEE)",
+        "substance:AMOXICILLINE**(SOUS FORME TRIHYDRATEE)"
+      ],
+      "candidateIds": [
+        "substance:AMOXICILLINE (TRIHYDRATE)",
+        "substance:AMOXICILLINE TRIHYDRATE EXPRIME EN AMOXICILLINE",
+        "substance:AMOXICILLINE TRIHYDRATE E EXPRIME EN AMOXICILLINE ANHYDRE",
+        "substance:AMOXICILLINE",
+        "substance:AMOXICILLINE SODIQUE",
+        "substance:AMOXICILLINE (SODIQUE)",
+        "substance:AMOXICILLINE SODIQUE (AMOXICILLINE)",
+        "substance:AMOXICILLINE SOUS FORME TRIHYDRATEE",
+        "substance:AMOXICILLINE** (SOUS FORME SODIQUE)",
+        "substance:AMOXICILLINE**(SOUS FORME TRIHYDRATEE)",
+        "substance:AMOXICILLINE TRIHYDRATEE (AMOXICILLINE)",
+        "substance:AMOXICILLINE** (SOUS FORME TRIHYDRATEE)",
+        "substance:AMOXICILLINE SODIQUE EXPRIME EN AMOXICILLINE",
+        "substance:AMOXICILLINE TRIHYDRATEE EXPRIME EN AMOXICILLINE",
+        "substance:AMOXICILLINE TRIHYDRATEE EXPRIMEE EN AMOXICILLINE"
+      ],
+      "topIds": [
+        "substance:AMOXICILLINE (TRIHYDRATE)",
+        "substance:AMOXICILLINE TRIHYDRATE EXPRIME EN AMOXICILLINE",
+        "substance:AMOXICILLINE TRIHYDRATE E EXPRIME EN AMOXICILLINE ANHYDRE"
+      ],
+      "top1Hit": true,
+      "top3Recall": 0.3333333333333333,
+      "topKPrecision": 1,
+      "exactSet": null,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "ingredient_key",
+      "durationMs": 10.265899999999988,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": false,
+        "ids": [
+          "substance:AMOXICILLINE (TRIHYDRATE)"
+        ],
+        "top1Hit": true,
+        "top3Recall": 0.1111111111111111,
+        "topKPrecision": 1,
+        "exactSet": null
+      }
+    },
+    {
+      "caseId": "NM-24",
+      "category": "dci_salt",
+      "query": "cefuroxime axetil",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "substance:CEFUROXIME AXETIL EXPRIME EN CEFUROXIME",
+        "substance:CEFUROXIME** AXETIL"
+      ],
+      "candidateIds": [
+        "substance:CEFUROXIME** AXETIL",
+        "substance:CEFUROXIME AXETIL EXPRIME EN CEFUROXIME",
+        "substance:CEFUROXIME",
+        "substance:CEFUROXIME SODIQUE EXPRIME EN CEFUROXIME"
+      ],
+      "topIds": [
+        "substance:CEFUROXIME** AXETIL",
+        "substance:CEFUROXIME AXETIL EXPRIME EN CEFUROXIME",
+        "substance:CEFUROXIME"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 0.6666666666666666,
+      "exactSet": null,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "ingredient_key",
+      "durationMs": 6.0077,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": false,
+        "ids": [
+          "substance:CEFUROXIME** AXETIL"
+        ],
+        "top1Hit": true,
+        "top3Recall": 0.5,
+        "topKPrecision": 1,
+        "exactSet": null
+      }
+    },
+    {
+      "caseId": "NM-25",
+      "category": "dci_salt",
+      "query": "périndopril arginine",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "substance:PERINDOPRIL ARGININE",
+        "substance:PERINDOPRIL ARGININE (PERINDOPRIL)"
+      ],
+      "candidateIds": [
+        "substance:PERINDOPRIL ARGININE",
+        "substance:PERINDOPRIL ARGININE (PERINDOPRIL)"
+      ],
+      "topIds": [
+        "substance:PERINDOPRIL ARGININE",
+        "substance:PERINDOPRIL ARGININE (PERINDOPRIL)"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": null,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 4.733200000000011,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": false,
+        "ids": [
+          "substance:PERINDOPRIL ARGININE"
+        ],
+        "top1Hit": true,
+        "top3Recall": 0.5,
+        "topKPrecision": 1,
+        "exactSet": null
+      }
+    },
+    {
+      "caseId": "NM-26",
+      "category": "dci_salt",
+      "query": "méthyldopa anhydre sous forme sesquihydratée",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "substance:METHYLDOPA ANHYDRE SOUS FORME SESQUIHYDRATEE"
+      ],
+      "candidateIds": [
+        "substance:METHYLDOPA ANHYDRE SOUS FORME SESQUIHYDRATEE"
+      ],
+      "topIds": [
+        "substance:METHYLDOPA ANHYDRE SOUS FORME SESQUIHYDRATEE"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": null,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 4.371600000000001,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "substance:METHYLDOPA ANHYDRE SOUS FORME SESQUIHYDRATEE"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": null
+      }
+    },
+    {
+      "caseId": "NM-27",
+      "category": "dossier_combination",
+      "query": "amoxicilline + acide clavulanique",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "med:MED014"
+      ],
+      "candidateIds": [
+        "med:MED014"
+      ],
+      "topIds": [
+        "med:MED014"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 4.226200000000006,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "med:MED014"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-28",
+      "category": "dossier_combination",
+      "query": "paracétamol + codéine",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "med:MED011"
+      ],
+      "candidateIds": [
+        "med:MED011"
+      ],
+      "topIds": [
+        "med:MED011"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_label",
+      "durationMs": 3.9616999999999507,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "med:MED011"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-29",
+      "category": "dossier_combination",
+      "query": "COTRIMOXAZOLE",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "med:MED023"
+      ],
+      "candidateIds": [
+        "med:MED023"
+      ],
+      "topIds": [
+        "med:MED023"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "exact_alias",
+      "durationMs": 5.301999999999964,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "med:MED023"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-30",
+      "category": "atc_code",
+      "query": "J01DD04",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "class:J01DD04"
+      ],
+      "candidateIds": [
+        "class:J01DD04"
+      ],
+      "topIds": [
+        "class:J01DD04"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "atc_code",
+      "durationMs": 1.4909000000000106,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "class:J01DD04"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-31",
+      "category": "atc_code",
+      "query": "J01FA10",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "class:J01FA10"
+      ],
+      "candidateIds": [
+        "class:J01FA10"
+      ],
+      "topIds": [
+        "class:J01FA10"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "atc_code",
+      "durationMs": 1.5524000000000342,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "class:J01FA10"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-32",
+      "category": "atc_code",
+      "query": "N02BE01",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "class:N02BE01"
+      ],
+      "candidateIds": [
+        "class:N02BE01"
+      ],
+      "topIds": [
+        "class:N02BE01"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "atc_code",
+      "durationMs": 1.2772999999999683,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "class:N02BE01"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-33",
+      "category": "atc_code",
+      "query": "C09AA05",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "class:C09AA05"
+      ],
+      "candidateIds": [
+        "class:C09AA05"
+      ],
+      "topIds": [
+        "class:C09AA05"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "atc_code",
+      "durationMs": 0.9107000000000198,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "class:C09AA05"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-34",
+      "category": "registration",
+      "query": "318/13 E 215/24",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:01583835000f074e954b463b1424d79f"
+      ],
+      "candidateIds": [
+        "product:01583835000f074e954b463b1424d79f"
+      ],
+      "topIds": [
+        "product:01583835000f074e954b463b1424d79f"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "registration",
+      "durationMs": 2.8829000000000065,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:01583835000f074e954b463b1424d79f"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-35",
+      "category": "registration",
+      "query": "039/04 B 006/98/23",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:07a9e7a01de2419ec6ce62dc046aa8fe"
+      ],
+      "candidateIds": [
+        "product:07a9e7a01de2419ec6ce62dc046aa8fe"
+      ],
+      "topIds": [
+        "product:07a9e7a01de2419ec6ce62dc046aa8fe"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "registration",
+      "durationMs": 3.286799999999971,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:07a9e7a01de2419ec6ce62dc046aa8fe"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-36",
+      "category": "registration",
+      "query": "003/12 A 131/06/23",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "candidateIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "topIds": [
+        "product:174aa960f6cc46a010a756e5ce52d788"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "registration",
+      "durationMs": 2.137200000000007,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:174aa960f6cc46a010a756e5ce52d788"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-37",
+      "category": "registration",
+      "query": "173/07 B 147/06/22",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "candidateIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "topIds": [
+        "product:02ec01d2a6bfe62f797d8f94d132a152"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": "registration",
+      "durationMs": 2.255399999999952,
+      "baseline": {
+        "verdict": "resolved",
+        "verdictCorrect": true,
+        "ids": [
+          "product:02ec01d2a6bfe62f797d8f94d132a152"
+        ],
+        "top1Hit": true,
+        "top3Recall": 1,
+        "topKPrecision": 1,
+        "exactSet": true
+      }
+    },
+    {
+      "caseId": "NM-38",
+      "category": "typo",
+      "query": "DOLIPRAN",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:158889ce09f58559d9d7c0619be57a76",
+        "product:2deceb331b85fdedb16714f902dbe7e1",
+        "product:6f5a8c706b450a044cf24e5fc74b6501",
+        "product:703b9c79780c2cc63e4de2d985730bdf",
+        "product:c8d2066067e6582f4e624b739021c1c1",
+        "product:d46949acfda5986d010dfd16569aee85"
+      ],
+      "candidateIds": [
+        "product:158889ce09f58559d9d7c0619be57a76",
+        "product:2deceb331b85fdedb16714f902dbe7e1",
+        "product:6f5a8c706b450a044cf24e5fc74b6501",
+        "product:703b9c79780c2cc63e4de2d985730bdf",
+        "product:c8d2066067e6582f4e624b739021c1c1",
+        "product:d46949acfda5986d010dfd16569aee85"
+      ],
+      "topIds": [
+        "product:158889ce09f58559d9d7c0619be57a76",
+        "product:2deceb331b85fdedb16714f902dbe7e1",
+        "product:6f5a8c706b450a044cf24e5fc74b6501"
+      ],
+      "top1Hit": true,
+      "top3Recall": 0.5,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [],
+      "basis": "fuzzy",
+      "durationMs": 11.173100000000034,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-39",
+      "category": "typo",
+      "query": "GENTACIN",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:e00f46129667f4e51000c5ca14f1168d"
+      ],
+      "candidateIds": [
+        "product:e00f46129667f4e51000c5ca14f1168d"
+      ],
+      "topIds": [
+        "product:e00f46129667f4e51000c5ca14f1168d"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [
+        "product:65d4cc13d7bcc22f4332034ad1035fa9",
+        "product:c39630deb7f050f0219be1bb044e689d",
+        "product:e93336f1743bd4879e53a23292ae3786"
+      ],
+      "basis": "fuzzy",
+      "durationMs": 9.098599999999976,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-40",
+      "category": "typo",
+      "query": "ZITROMICIN",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:0007583c045c5873982a1a610e449669",
+        "product:cbf200cd48fcea27e13ed92edf981986"
+      ],
+      "candidateIds": [
+        "product:0007583c045c5873982a1a610e449669",
+        "product:cbf200cd48fcea27e13ed92edf981986"
+      ],
+      "topIds": [
+        "product:0007583c045c5873982a1a610e449669",
+        "product:cbf200cd48fcea27e13ed92edf981986"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [],
+      "basis": "fuzzy",
+      "durationMs": 8.918000000000006,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-41",
+      "category": "ambiguous_conflict",
+      "query": "NEXOPAN",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:128af43ec69fe2fc50be62392985491f",
+        "product:98ad1d8290b24f5f72715ee8997e3f23",
+        "product:f7144b919ba84f0fc965a2eeedda9a93"
+      ],
+      "candidateIds": [
+        "product:128af43ec69fe2fc50be62392985491f",
+        "product:98ad1d8290b24f5f72715ee8997e3f23",
+        "product:f7144b919ba84f0fc965a2eeedda9a93"
+      ],
+      "topIds": [
+        "product:128af43ec69fe2fc50be62392985491f",
+        "product:98ad1d8290b24f5f72715ee8997e3f23",
+        "product:f7144b919ba84f0fc965a2eeedda9a93"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [],
+      "basis": "fuzzy",
+      "durationMs": 6.7520000000000095,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-42",
+      "category": "typo",
+      "query": "MATADOR 25",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:40b96327b0ed5a770f9c113de848ec9e"
+      ],
+      "candidateIds": [
+        "product:40b96327b0ed5a770f9c113de848ec9e"
+      ],
+      "topIds": [
+        "product:40b96327b0ed5a770f9c113de848ec9e"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [
+        "product:b9a86a8dfa22270b8e5561ca4fafb3b0"
+      ],
+      "basis": "fuzzy",
+      "durationMs": 7.288499999999999,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-43",
+      "category": "typo",
+      "query": "IBUMA",
+      "expectVerdict": "resolved",
+      "verdict": "resolved",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:089d1a5606812cae9c9f25f672d3006a"
+      ],
+      "candidateIds": [
+        "product:089d1a5606812cae9c9f25f672d3006a"
+      ],
+      "topIds": [
+        "product:089d1a5606812cae9c9f25f672d3006a"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [],
+      "basis": "fuzzy",
+      "durationMs": 6.41089999999997,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-44",
+      "category": "ambiguous_conflict",
+      "query": "XAREG",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:075651115cd5aeac213a496e46284a8e",
+        "product:46ad79d7667c5cbaf208c96246bdac95",
+        "product:7b2e6afe76a32938890c26f47b6d3665",
+        "product:ef61c595ac139034669009235a5f8b55"
+      ],
+      "candidateIds": [
+        "product:075651115cd5aeac213a496e46284a8e",
+        "product:46ad79d7667c5cbaf208c96246bdac95",
+        "product:7b2e6afe76a32938890c26f47b6d3665",
+        "product:ef61c595ac139034669009235a5f8b55"
+      ],
+      "topIds": [
+        "product:075651115cd5aeac213a496e46284a8e",
+        "product:46ad79d7667c5cbaf208c96246bdac95",
+        "product:7b2e6afe76a32938890c26f47b6d3665"
+      ],
+      "top1Hit": true,
+      "top3Recall": 0.75,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [
+        "product:ac4a5fc3228b0187f9f938fc4649f339",
+        "product:2796f645b8e78870bd44bab9d5b53d9b",
+        "product:386c6f03aef1a703c4e89b906f2053b2",
+        "product:78a592259b661843f8fd6421b73e0103"
+      ],
+      "basis": "fuzzy",
+      "durationMs": 6.920400000000029,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-45",
+      "category": "ambiguous_conflict",
+      "query": "DICLOFAZ",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:07a9e7a01de2419ec6ce62dc046aa8fe",
+        "product:5369ef76622df3c84c0325cb528dc28e",
+        "product:88cf0fb0f6ca6581358677671e155d93"
+      ],
+      "candidateIds": [
+        "product:07a9e7a01de2419ec6ce62dc046aa8fe",
+        "product:5369ef76622df3c84c0325cb528dc28e",
+        "product:88cf0fb0f6ca6581358677671e155d93"
+      ],
+      "topIds": [
+        "product:07a9e7a01de2419ec6ce62dc046aa8fe",
+        "product:5369ef76622df3c84c0325cb528dc28e",
+        "product:88cf0fb0f6ca6581358677671e155d93"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [
+        "product:4e0eebd7d74370f6d3b801ea0b84c409"
+      ],
+      "basis": "fuzzy",
+      "durationMs": 7.591599999999971,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-46",
+      "category": "ambiguous_conflict",
+      "query": "CAMOXYL",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:64e950078b2b8a7cab6a371eb536f519",
+        "product:6e67200f8d7f20b49df3ad67fca830ad",
+        "product:9183ecc815526cfb9984f9cd46a93bfe",
+        "product:bb0f9f914d6c03dea6d466bf191bda97",
+        "product:f7b145f1fa71beb3571780f975c73300"
+      ],
+      "candidateIds": [
+        "product:6e67200f8d7f20b49df3ad67fca830ad",
+        "product:f7b145f1fa71beb3571780f975c73300",
+        "product:64e950078b2b8a7cab6a371eb536f519",
+        "product:9183ecc815526cfb9984f9cd46a93bfe",
+        "product:bb0f9f914d6c03dea6d466bf191bda97"
+      ],
+      "topIds": [
+        "product:6e67200f8d7f20b49df3ad67fca830ad",
+        "product:f7b145f1fa71beb3571780f975c73300",
+        "product:64e950078b2b8a7cab6a371eb536f519"
+      ],
+      "top1Hit": true,
+      "top3Recall": 0.6,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [
+        "product:0f669cfd0ea181945e77c2d4a72a583e",
+        "product:34b0c7cbb5ebe1ff38b485c6978e29c3"
+      ],
+      "basis": "fuzzy",
+      "durationMs": 8.692999999999984,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-47",
+      "category": "ambiguous_conflict",
+      "query": "PARACETXL",
+      "expectVerdict": "ambiguous",
+      "verdict": "ambiguous",
+      "verdictCorrect": true,
+      "expectedIds": [
+        "product:126bbff08c1dcaff7ff27349b7cdee99",
+        "product:8705506aa1a47cee458053985eaadd50",
+        "product:f87a33d5a4337997fbe654c7a53018b7"
+      ],
+      "candidateIds": [
+        "product:126bbff08c1dcaff7ff27349b7cdee99",
+        "product:8705506aa1a47cee458053985eaadd50",
+        "product:f87a33d5a4337997fbe654c7a53018b7"
+      ],
+      "topIds": [
+        "product:126bbff08c1dcaff7ff27349b7cdee99",
+        "product:8705506aa1a47cee458053985eaadd50",
+        "product:f87a33d5a4337997fbe654c7a53018b7"
+      ],
+      "top1Hit": true,
+      "top3Recall": 1,
+      "topKPrecision": 1,
+      "exactSet": true,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": true,
+      "nearMatches": [],
+      "basis": "fuzzy",
+      "durationMs": 10.118899999999996,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": false,
+        "ids": [],
+        "top1Hit": false,
+        "top3Recall": 0,
+        "topKPrecision": null,
+        "exactSet": false
+      }
+    },
+    {
+      "caseId": "NM-48",
+      "category": "not_found",
+      "query": "QUANTIVEX",
+      "expectVerdict": "not_found",
+      "verdict": "not_found",
+      "verdictCorrect": true,
+      "expectedIds": [],
+      "candidateIds": [],
+      "topIds": [],
+      "top1Hit": null,
+      "top3Recall": null,
+      "topKPrecision": null,
+      "exactSet": null,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": null,
+      "durationMs": 8.078100000000006,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": true,
+        "ids": [],
+        "top1Hit": null,
+        "top3Recall": null,
+        "topKPrecision": null,
+        "exactSet": null
+      }
+    },
+    {
+      "caseId": "NM-49",
+      "category": "not_found",
+      "query": "FLURBIPONIX",
+      "expectVerdict": "not_found",
+      "verdict": "not_found",
+      "verdictCorrect": true,
+      "expectedIds": [],
+      "candidateIds": [],
+      "topIds": [],
+      "top1Hit": null,
+      "top3Recall": null,
+      "topKPrecision": null,
+      "exactSet": null,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": null,
+      "durationMs": 7.741900000000044,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": true,
+        "ids": [],
+        "top1Hit": null,
+        "top3Recall": null,
+        "topKPrecision": null,
+        "exactSet": null
+      }
+    },
+    {
+      "caseId": "NM-50",
+      "category": "not_found",
+      "query": "VEXOMAR",
+      "expectVerdict": "not_found",
+      "verdict": "not_found",
+      "verdictCorrect": true,
+      "expectedIds": [],
+      "candidateIds": [],
+      "topIds": [],
+      "top1Hit": null,
+      "top3Recall": null,
+      "topKPrecision": null,
+      "exactSet": null,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": null,
+      "durationMs": 6.391200000000026,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": true,
+        "ids": [],
+        "top1Hit": null,
+        "top3Recall": null,
+        "topKPrecision": null,
+        "exactSet": null
+      }
+    },
+    {
+      "caseId": "NM-51",
+      "category": "not_found",
+      "query": "TRIPHALON",
+      "expectVerdict": "not_found",
+      "verdict": "not_found",
+      "verdictCorrect": true,
+      "expectedIds": [],
+      "candidateIds": [],
+      "topIds": [],
+      "top1Hit": null,
+      "top3Recall": null,
+      "topKPrecision": null,
+      "exactSet": null,
+      "allExpectedFound": true,
+      "silentResolution": false,
+      "falseResolution": false,
+      "fuzzyBasis": false,
+      "nearMatches": [],
+      "basis": null,
+      "durationMs": 8.952800000000025,
+      "baseline": {
+        "verdict": "not_found",
+        "verdictCorrect": true,
+        "ids": [],
+        "top1Hit": null,
+        "top3Recall": null,
+        "topKPrecision": null,
+        "exactSet": null
+      }
+    }
+  ],
+  "equivalence": {
+    "samples": 12,
+    "exactMatches": 12,
+    "microPrecision": 1,
+    "microRecall": 1,
+    "microF1": 1,
+    "macroF1": 1,
+    "resolverGroups": 377
+  },
+  "equivalenceSamples": [
+    {
+      "productId": "product:03331646522b40aaf92fc3551029cb5e",
+      "brand": "CELECOMEX",
+      "why": "Largest equivalence group (17).",
+      "expected": 17,
+      "returned": 17,
+      "truePositives": 17,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:047bb71cb238da66d7127d1967a1d772",
+      "brand": "COXIBREX",
+      "why": "Large NSAID group (15).",
+      "expected": 15,
+      "returned": 15,
+      "truePositives": 15,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:12c0399576ce9af0f0654164906ef743",
+      "brand": "DARTIX",
+      "why": "Fixed-dose combination (13).",
+      "expected": 13,
+      "returned": 13,
+      "truePositives": 13,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:04eec770aedf1e72b82c1ac141b78876",
+      "brand": "PROMIVOL",
+      "why": "Beta-blocker group (13).",
+      "expected": 13,
+      "returned": 13,
+      "truePositives": 13,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:0b730d5b9ffcf33504eafee3e9e8139e",
+      "brand": "NARUFENE 2%",
+      "why": "Liquid ibuprofen group (13).",
+      "expected": 13,
+      "returned": 13,
+      "truePositives": 13,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:0c51b9894f7dba1e8a471b857220482e",
+      "brand": "CO-IRBEK",
+      "why": "Combination with decimal comma (12).",
+      "expected": 12,
+      "returned": 12,
+      "truePositives": 12,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:01ce90ae302de08410757a7fe229f542",
+      "brand": "GIZLAN-PLUS 300/12,5",
+      "why": "Brand contains strength, group size 11.",
+      "expected": 11,
+      "returned": 11,
+      "truePositives": 11,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:075651115cd5aeac213a496e46284a8e",
+      "brand": "TAREG",
+      "why": "Valsartan group (12).",
+      "expected": 12,
+      "returned": 12,
+      "truePositives": 12,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:07a9e7a01de2419ec6ce62dc046aa8fe",
+      "brand": "DICLOFAL",
+      "why": "Gastro-resistant form normalises to comprime pellicule (10).",
+      "expected": 10,
+      "returned": 10,
+      "truePositives": 10,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:b3df06d70f0e15497191b134b637142c",
+      "brand": "AMOXYPEN",
+      "why": "Two amoxicilline salts with the same dose and form.",
+      "expected": 2,
+      "returned": 2,
+      "truePositives": 2,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:03bd25907b85cc522f98cc444b99f5b0",
+      "brand": "METHYCARE",
+      "why": "Hydrate phrase folds to the same substance (3).",
+      "expected": 3,
+      "returned": 3,
+      "truePositives": 3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    },
+    {
+      "productId": "product:0f15dfc76b66e58959bac9851f5173de",
+      "brand": "AMLODAL",
+      "why": "Singleton; must not merge with a different amlodipine form.",
+      "expected": 1,
+      "returned": 1,
+      "truePositives": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "exact": true,
+      "extraIds": [],
+      "missingIds": []
+    }
+  ],
+  "thresholds": {
+    "min_top1_accuracy": 0.98,
+    "min_top3_recall": 0.9,
+    "min_topk_precision": 0.98,
+    "min_verdict_accuracy": 0.98,
+    "min_exact_set_rate": 0.95,
+    "max_silent_resolutions": 0,
+    "max_false_resolutions": 0,
+    "min_equivalence_exact_matches": 12
+  },
+  "thresholdFailures": []
+}

@@ -25,6 +25,13 @@ against commits up to `864ab8cb`.
 | Corpus                                      | 40 medicines, 5 contributing sources, 454 verified document rows                                  |
 | Interactions                                | ANSM Thesaurus: 1,697 pairs, 2,086 class memberships                                              |
 
+New evidence recorded on 2026-12-10: register-name evaluation 51 cases
+(verdict 100%, top-1 100%, precision 99.3%, 0 silent) in
+`tooling/rules/eval/names/results/names-2026-12-10.json`; reasoning chains 7/7
+gold sets equal the independent closure; the professor's list exported for 40
+medicines; the retrieval index rebuilt from the embedding artifact (7,245
+chunks).
+
 Already delivered, do not rebuild: multi-source collection with provenance,
 40-medicine list across the three classes, section extraction, clean corpus,
 hybrid retrieval, cited answers with the numeric-claim gate, Algerian register
@@ -48,10 +55,11 @@ Owner: `____`
       still not on the answer wire (checked 2026-12-10), so this stays open.
 - [x] Record one before/after refresh measurement if the corpus is refreshed.
       Not applicable: the corpus is unchanged on the light path.
-- [ ] Repair the stale embedding artifact before the demo: the local artifact
-      does not match the current chunker, so the chunk index is empty
-      (`No precomputed vector for chunk …`). Regenerate the cleaning context
-      stage and the embeddings, then `bun run retrieval:ingest:vectors`.
+- [x] Repair the stale embedding artifact before the demo: the context stage
+      matches the artifact (`4d7f61db…`), and the artifact was ingested as the
+      chunk source (`bun run retrieval:ingest:artifact`): 528 documents, 7,245
+      chunks, all embedded and retokenized. The artifact uses chunk-identity
+      v1; re-embed with the current v2 chunker before claiming a v2 index.
 
 Commands:
 
@@ -165,8 +173,8 @@ output for the checkpoint:
       `ANTIVITAMINES K|PARACETAMOL`, précaution d'emploi (rank 3), with risk text
       (CHK-142).
 - [ ] `search_medical_corpus("AUGMENTIN contre-indications")` - returns cited
-      SmPC chunks. Blocked: the chunk index is empty (stale embedding artifact,
-      see `docs/VERSIONS.md`).
+      SmPC chunks. The index is now populated (7,245 chunks); the remaining
+      need is the query-time embedding service (`retrieval-embeddings`).
 
 Commands:
 
@@ -238,7 +246,9 @@ Owner: `____`
 - [x] Journal: `README.md`, `docs/`, `tooling/rules/README.md`,
       `tooling/rules/TEST-RESULTS.md`, `docs/benchmark.md`, this plan, plus
       `JOURNAL.md`, `docs/SUBMISSION.md` and `FINAL-VERIFICATION.md`.
-- [ ] Professor's list: `cd tooling/collection-lab && python main.py export-list`.
+- [x] Professor's list: `cd tooling/collection-lab && python main.py export-list`
+      wrote `data/reports/professors_list.csv` for 40 medicines; column E still
+      has 1 manual confirmation.
 - [ ] Final project report (PDF) assembled from the docs.
 - [ ] Reproduce the benchmark from a clean checkout plus the data bundle.
 
