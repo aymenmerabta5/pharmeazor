@@ -17,10 +17,10 @@ ordering: `rag` sorts by the recorded reciprocal-rank-fusion score, while
 `rag-rerank` keeps the cross-encoder order. `rag` is an ordering ablation over
 the reranker-selected 12, not a reranker-off arm; `rerankGain` therefore
 measures the cross-encoder's ordering effect, not its effect on which passages
-are returned. The graph arm reads
-`data/v1/retrieval-trace-graph.jsonl` and exits with a clear error if it is
-absent; it never falls back to the base trace and cannot silently report a graph
-number measured without a graph.
+are returned. The graph arm reads the locally recorded
+`data/v1/retrieval-trace-graph.jsonl` (gitignored, not committed) and exits with
+a clear error if it is absent; it never falls back to the base trace and cannot
+silently report a graph number measured without a graph.
 
 The deltas are the point, not any single score:
 
@@ -54,9 +54,11 @@ single-review scores are preserved in
 [`runs/PROVISIONAL_BASELINES.md`](./runs/PROVISIONAL_BASELINES.md); the measured
 historical `evidenceGain` was **+52 percentage points** (raw 16% correct, oracle
 68% correct). The filename is historical. Those are single-review benchmark
-scores, not a clinical recommendation. The five current runs are committed under
-`runs/` and adjudicated in [`docs/benchmark.md`](../../docs/benchmark.md); their
-human-review field is 0/50, so `arms report` prints `N/A` for human rates.
+scores, not a clinical recommendation. The five current runs are adjudicated in
+[`docs/benchmark.md`](../../docs/benchmark.md) and summarized in
+[`runs/arms-report.md`](./runs/arms-report.md); the per-run outputs are
+gitignored. Their human-review field is 0/50, so `arms report` prints `N/A` for
+human rates.
 `runs/retrieval-baseline.json` is the CI gate reference and is deliberately
 retained.
 
@@ -174,8 +176,8 @@ passages, so no live reranker is needed to compare orderings:
   reranker-off retrieval arm.
 - `rag-rerank` keeps the trace's recorded cross-encoder order and refuses to run
   if the trace has no rerank scores.
-- `rag-graph` reads the committed graph trace in its recorded order. If that
-  trace is absent it exits with `RAG + graph is not ready`.
+- `rag-graph` reads the locally recorded graph trace in its recorded order. If
+  that trace is absent it exits with `RAG + graph is not ready`.
 
 A true no-reranker arm needs a trace recorded with the reranker disabled; the
 current 12-passage trace cannot provide one.
@@ -248,8 +250,8 @@ the existing strict fields. The literal signature is
 project owner confirmed that reviewer is a licensed pharmacist.
 
 The old per-run artifacts were cleared when the package moved to five arms. The
-five-arm runs are now committed under `runs/` and adjudicated in
-[`docs/benchmark.md`](../../docs/benchmark.md): raw 25/50, oracle 49/50,
+five-arm runs are adjudicated in [`docs/benchmark.md`](../../docs/benchmark.md)
+(run outputs are gitignored; the report is committed): raw 25/50, oracle 49/50,
 rag 36/50, rag-rerank 41/50, rag-graph 39/50. The old single-review scores are
 preserved as a historical record in
 [`runs/PROVISIONAL_BASELINES.md`](./runs/PROVISIONAL_BASELINES.md): raw 8/50
@@ -283,10 +285,10 @@ From the repository root:
   scoring time; they read `data/v1/retrieval-trace.jsonl` in different orders.
   Regenerate that trace with `bun run retrieval:trace:benchmark` after changing
   the index, embedding model, or retrieval configuration, then re-run the gate
-  and the arms. `rag-graph` replays the committed graph trace
-  (`data/v1/retrieval-trace-graph.jsonl`); its generation run is adjudicated in
-  `docs/benchmark.md` but has no human review, so `graphGain` prints `N/A` in
-  the arms report.
+  and the arms. `rag-graph` replays the locally recorded graph trace
+  (`data/v1/retrieval-trace-graph.jsonl`, gitignored); its generation run is
+  adjudicated in `docs/benchmark.md` but has no human review, so `graphGain`
+  prints `N/A` in the arms report.
 - **No LLM judge.** Correctness is deterministic signals plus human review. The
   deterministic layer is advisory and conservative by design.
 - **Provider outages are reported, never worked around.** No silent model or

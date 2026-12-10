@@ -379,7 +379,7 @@ hash, one provenance row per medicine and per source).
 | -------------------------------------------- | --------- | ------------- | -------------------------------------------------- |
 | SANTE_MSP — official Algerian nomenclature   | 1         | 39            | the official register (downloaded by hand, parsed) |
 | ANPP RCP — official Algerian SmPC            | 1         | 36            | the priority clinical source                       |
-| Pharm'Net catalogue — Algerian register      | 2         | 40            | names and registration status, no leaflets         |
+| Pharm'Net catalogue — Algerian register      | 4         | 40            | names and registration status, no leaflets         |
 | BDPM_FR — ANSM product pages (SmPC + notice) | 3         | 190           | French institutional reference                     |
 | DailyMed — US FDA labels                     | 3         | 149           | US institutional reference                         |
 

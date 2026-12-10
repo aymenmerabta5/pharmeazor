@@ -26,7 +26,8 @@ export function AgentRail({
 }: {
   conversation: ReturnType<typeof useAgentConversation>;
   account: ReturnType<typeof useAgentAccount>;
-  onCollapse(): void;
+  /** Omitted when the rail is the only navigation, so it cannot be hidden. */
+  onCollapse?: () => void;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
   return (
@@ -39,16 +40,18 @@ export function AgentRail({
         <AgentBrandMark />
       </Link>
       <div className="mt-6 flex flex-col items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onCollapse}
-          aria-label={t("collapseSidebar")}
-          className="size-10 rounded-lg text-muted-foreground hover:bg-accent hover:text-primary"
-        >
-          <PanelLeft className="size-5" strokeWidth={1.75} aria-hidden />
-        </Button>
+        {onCollapse ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onCollapse}
+            aria-label={t("collapseSidebar")}
+            className="size-10 rounded-lg text-muted-foreground hover:bg-accent hover:text-primary"
+          >
+            <PanelLeft className="size-5" strokeWidth={1.75} aria-hidden />
+          </Button>
+        ) : null}
         <Button
           type="button"
           size="icon"

@@ -33,14 +33,14 @@ Never commit `.env` or `.env.local`.
 
 ## What is measured
 
-| Area                                  | Result                                                      | Record                                                                   |
-| ------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Retrieval, 50 questions, deployed arm | 41/50 answer-correct, 82%                                   | [docs/benchmark.md](docs/benchmark.md)                                   |
-| Reasoning scenarios, 12 cases         | 12/12 scenarios, 13/13 labels (pinned artifact)             | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §2          |
-| Multi-hop chains, 7 cases             | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated               | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §12         |
-| Name resolution, 51 queries           | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0 | [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md) |
-| Name equivalence, 12 groups           | 12/12 exact, P/R/F1 = 1                                     | same                                                                     |
-| Agent trajectory evals                | suite ready; live run blocked by Groq HTTP 403              | [docs/AGENT-EVALS.md](docs/AGENT-EVALS.md)                               |
+| Area                                                | Result                                                           | Record                                                                   |
+| --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Retrieval, 50 questions, `rag-rerank` benchmark arm | 41/50 answer-correct, 82% (benchmark harness, not the Eve agent) | [docs/benchmark.md](docs/benchmark.md)                                   |
+| Reasoning scenarios, 12 cases                       | 12/12 scenarios, 13/13 labels (pinned artifact)                  | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §2          |
+| Multi-hop chains, 7 cases                           | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                    | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §12         |
+| Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0      | [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md) |
+| Name equivalence, 12 groups                         | 12/12 exact, P/R/F1 = 1                                          | same                                                                     |
+| Agent trajectory evals                              | suite ready; live run blocked by Groq HTTP 403                   | [docs/AGENT-EVALS.md](docs/AGENT-EVALS.md)                               |
 
 The exact-fold baseline for name resolution scores 72.5% verdict, 76.6% top-1,
 and 74.4% exact set on the same fixture. The gap is the measured contribution of
@@ -114,6 +114,8 @@ uncommitted mobile/web findings, is in [FINAL-VERIFICATION.md](FINAL-VERIFICATIO
 | [docs/SUBMISSION.md](docs/SUBMISSION.md)                                 | Requirement-to-artifact map, measured table, honest limits |
 | [JOURNAL.md](JOURNAL.md)                                                 | Engineering log: what changed and why                      |
 | [docs/DEFENSE.md](docs/DEFENSE.md)                                       | Demo run sheet, Q&A, claim discipline                      |
+| [docs/DEFENSE-ONE-PAGER.md](docs/DEFENSE-ONE-PAGER.md)                   | Architecture on one page                                   |
+| [docs/DATA.md](docs/DATA.md)                                             | Data delivery decision, bucket manifest, restore           |
 | [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md)                           | Gate replay and unrun checks                               |
 | [docs/benchmark.md](docs/benchmark.md)                                   | 50-question, five-arm retrieval and generation benchmark   |
 | [docs/sources.md](docs/sources.md)                                       | Per-source collection table and corpus funnel              |

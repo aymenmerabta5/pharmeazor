@@ -24,8 +24,6 @@ import type {
 } from "./agent-evidence";
 import { evidenceHasBlock } from "./agent-evidence";
 
-export const AGENT_UI_SPEC_VERSION = 1;
-
 export const AGENT_UI_BLOCK_TYPES = [
   "AnswerStack",
   "AnswerSection",

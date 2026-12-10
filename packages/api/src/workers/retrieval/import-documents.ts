@@ -16,10 +16,11 @@
  */
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import { desc, eq } from "drizzle-orm";
 
 import { stripFrontMatter } from "@repo/modules/retrieval";
 import { db, pool } from "@repo/database";
-import { retrievalDocuments } from "@repo/database/retrieval";
+import { retrievalDocuments, retrievalDocumentVersions } from "@repo/database/retrieval";
 import { sha256 } from "@repo/modules/retrieval/hash";
 import { cliCursor } from "./cli";
 import { stringValue, stringArray } from "./json";
@@ -85,6 +86,92 @@ export interface DocumentRecord {
   readonly contentMarkdown: string;
   readonly metadata: Record<string, unknown>;
   readonly updatedAt: Date;
+}
+
+export interface DocumentVersionRecord {
+  readonly versionId: string;
+  readonly artifactId: string;
+  readonly documentId: string;
+  readonly contentSha256: string;
+  readonly supersededBySha256: string;
+  readonly publicationDate: Date | null;
+  readonly collectedAt: Date | null;
+  readonly revisionDate: Date | null;
+  readonly snapshot: Record<string, unknown>;
+  readonly supersededAt: Date;
+}
+
+/** The live-row fields a version snapshot needs; a full drizzle row satisfies it. */
+export interface StoredDocument {
+  readonly artifactId: string;
+  readonly documentId: string;
+  readonly sourceId: string;
+  readonly sourceName: string;
+  readonly authorityLevel: number;
+  readonly title: string;
+  readonly sourceUrls: readonly string[];
+  readonly publicationDate: Date | null;
+  readonly collectedAt: Date | null;
+  readonly revisionDate: Date | null;
+  readonly contentSha256: string;
+  readonly contentMarkdown: string;
+  readonly metadata: unknown;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+/**
+ * The archived snapshot of a live document row that a new version replaces.
+ *
+ * A re-import with the same content hash is not a version: it returns null.
+ * The snapshot keeps identity, content and provenance as plain JSON, with the
+ * dates stringified so the archive is stable whatever the driver does with
+ * Date values.
+ */
+export function documentVersionRecord(
+  previous: StoredDocument,
+  next: DocumentRecord,
+): DocumentVersionRecord | null {
+  if (previous.contentSha256 === next.contentSha256) return null;
+  return {
+    versionId: `${previous.artifactId}:${previous.contentSha256}`,
+    artifactId: previous.artifactId,
+    documentId: previous.documentId,
+    contentSha256: previous.contentSha256,
+    supersededBySha256: next.contentSha256,
+    publicationDate: previous.publicationDate,
+    collectedAt: previous.collectedAt,
+    revisionDate: previous.revisionDate,
+    snapshot: {
+      artifactId: previous.artifactId,
+      documentId: previous.documentId,
+      sourceId: previous.sourceId,
+      sourceName: previous.sourceName,
+      authorityLevel: previous.authorityLevel,
+      title: previous.title,
+      sourceUrls: [...previous.sourceUrls],
+      publicationDate: previous.publicationDate?.toISOString() ?? null,
+      collectedAt: previous.collectedAt?.toISOString() ?? null,
+      revisionDate: previous.revisionDate?.toISOString() ?? null,
+      contentSha256: previous.contentSha256,
+      contentMarkdown: previous.contentMarkdown,
+      metadata: previous.metadata,
+      createdAt: previous.createdAt.toISOString(),
+      updatedAt: previous.updatedAt.toISOString(),
+    },
+    supersededAt: next.updatedAt,
+  };
+}
+
+/** Every superseded snapshot of one artifact, newest first. */
+export async function readDocumentHistory(
+  artifactId: string,
+): Promise<(typeof retrievalDocumentVersions.$inferSelect)[]> {
+  return db
+    .select()
+    .from(retrievalDocumentVersions)
+    .where(eq(retrievalDocumentVersions.artifactId, artifactId))
+    .orderBy(desc(retrievalDocumentVersions.supersededAt));
 }
 
 const HELP = `Import clean document metadata for the registry graph
@@ -288,6 +375,19 @@ async function readManifest(
 
 async function writeDocuments(records: readonly DocumentRecord[]): Promise<void> {
   for (const record of records) {
+    const [previous] = await db
+      .select()
+      .from(retrievalDocuments)
+      .where(eq(retrievalDocuments.artifactId, record.artifactId))
+      .limit(1);
+    if (previous) {
+      const version = documentVersionRecord(previous, record);
+      if (version) {
+        // The unique (artifact, hash) index makes a repeated import a no-op,
+        // so two concurrent imports cannot double-archive the same version.
+        await db.insert(retrievalDocumentVersions).values(version).onConflictDoNothing();
+      }
+    }
     await db
       .insert(retrievalDocuments)
       .values(record)

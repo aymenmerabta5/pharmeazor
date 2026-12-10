@@ -72,7 +72,8 @@ suites were implemented later. The current status is recorded at the start of
 
 ### 2.2 Multi-hop reasoning rules (R-05, R-06)
 
-- **Files/functions:** `path-validation.ts` — `REASONING_MAX_DEPTH = 2`,
+- **Files/functions:** `path-validation.ts` — `REASONING_MAX_DEPTH = 4`
+  (it was 2 when this audit was written; raised for the four-hop chain work),
   `REASONING_DEPTH_POLICY`, the depth clause after the allowlist;
   `conclusion.ts` propagates V-11.
 - **Tests:** two-hop supported conclusion; the allowlist-conforming

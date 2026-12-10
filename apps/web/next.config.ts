@@ -72,7 +72,7 @@ const config: NextConfig = {
     // in an iframe, so the challenge host is allowed explicitly.
     const turnstileSources = "https://challenges.cloudflare.com";
     const contentSecurityPolicy =
-      "default-src 'self'; script-src 'self' " +
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " +
       inlineScriptSources +
       " " +
       turnstileSources +

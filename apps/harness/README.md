@@ -6,8 +6,8 @@ Standalone diagnostic: from the repository root run bun run eve:dev
 Integrated Next.js projects use the root bun run dev/build/start lifecycle.
 Docs: node_modules/eve/docs/README.md
 
-On hosted Vercel, agent/sandbox.ts retains Vercel Sandbox. Other hosts use the
-catalog-pinned just-bash interpreter, which provides a virtual filesystem and shell
-commands without host binaries or network isolation. Runtime auto-installation is
+On hosted Vercel, agent/sandbox.ts retains Vercel Sandbox. Other hosts run
+DockerSandbox from a pinned sandbox image (agent/sandbox/sandbox.ts), with the
+agent's network access denied by policy. Runtime auto-installation is
 disabled: install:bootstrap owns
 the dependency graph and missing dependencies fail with setup guidance.

@@ -58,18 +58,6 @@ export async function createContext(headers: Headers): Promise<ApiContext> {
   };
 }
 
-export function requireUser(ctx: ApiContext) {
-  if (!ctx.user?.id) throw new Error("UNAUTHORIZED");
-  if (ctx.user.banned) throw new Error("ACCOUNT_SUSPENDED");
-  return ctx.user;
-}
-
-export function requireAdmin(ctx: ApiContext) {
-  const user = requireUser(ctx);
-  if (user.role !== "admin" && user.role !== "superAdmin") throw new Error("FORBIDDEN");
-  return user;
-}
-
 export function applyApiContextResponseHeaders(response: Response, context: ApiContext): Response {
   const cookie = Reflect.get(context, "featureFlagSetCookie");
   if (typeof cookie !== "string" || cookie.length === 0) return response;

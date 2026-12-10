@@ -19,8 +19,8 @@ measurement.
 
 Counts are the committed snapshot in `docs/data/corpus-funnel.json`: verified
 source rows (`relevance_status=verified`) from
-`tooling/collection-lab/data/metadata/documents.csv` plus the
-`PHARMNET_CATALOG` register rows. The source policy and collection methods come
+`tooling/collection-lab/data/metadata/documents.csv`, which already includes the
+40 `PHARMNET_CATALOG` register rows. The source policy and collection methods come
 from `tooling/collection-lab/config.yaml`; authority levels and identities come
 from that canonical registry, with
 `tooling/collection-lab/data/metadata/sources.csv` as its derived cache. The
@@ -38,10 +38,14 @@ JSON is the count this report cites.
 | **Total**          |                                             |           |               |          |       **454** |                                    |            |                                 |
 
 Coverage against the project rule "at least three sources, including one
-official source" is **39 of 40 medicines**, not 40 of 40. `MED028` (nifédipine)
-has three sources (`BDPM_FR`, `DAILYMED`, `PHARMNET_CATALOG`) but none is an
-official Algerian source. `MED012` (néfopam) reaches three sources with the
-Pharm'Net catalogue and has one official source (`SANTE_MSP`).
+official source" is **39 of 40 medicines at the collection-row level**: the
+`MED028` (nifédipine) `SANTE_MSP` row is `MANUAL`, so it is not counted among the
+39 verified rows. The cleaned corpus still covers all 40 medicines: the shared
+Ministry of Health nomenclature workbook is parsed for every one of them, and
+the manifest carries `MED028__SRC_SANTE_MSP__NOMENCLATURE` at authority 1
+alongside its `BDPM_FR`, `DAILYMED` and `PHARMNET_CATALOG` documents. `MED012`
+(néfopam) likewise reaches three sources and has one official source
+(`SANTE_MSP`).
 
 Seven additional `BDPM_FR` rows were marked `needs_review` and two were
 rejected; they are excluded from the verified count. The collection table also
@@ -327,7 +331,9 @@ the notes below describe the baseline run, not the current local database.
   `embeddings/manifest.json`, `embeddings/chunks.jsonl`, `embeddings/vectors.npy`
   and `embeddings/run-report.json` all return HTTP 404. A full bucket scan found
   1,692 objects, none of them a `.npy`.
-- No `vectors.npy` exists locally (`tooling/embedding-lab/output/` is absent).
+- At the time of the baseline, no `vectors.npy` existed locally
+  (`tooling/embedding-lab/output/` was absent). It is present now (7,245 rows on
+  `BAAI/bge-m3`) but gitignored, so it is not a committed artifact.
 - At the time of the baseline, the export and the production chunker agreed. A
   fresh `bun run retrieval:ingest:dry` on 2026-11-29 reported **528 documents and
   7,245 chunks**, 7,245 of them contextualized, zero fallback chunks, and the
@@ -383,7 +389,8 @@ behaviour: a missing marker must never import a partial tree.
   the lexical arm returns zero candidates for five of the ten Arabic questions.
 - The out-of-corpus set has five questions. It checks absence-term leakage and
   gives a score distribution, but it cannot calibrate an abstention threshold.
-- The baseline uses the exported 7,245-chunk v1 corpus. The v2 chunker in
-  `chunk.ts` has not been re-indexed, so absolute numbers will move when the
-  artifact is regenerated; the before/after contextual delta is the durable
-  result.
+- The baseline uses the exported 7,245-chunk v1 corpus, which is still the
+  selected index. The section-aware v2 chunker (`chunk-identity-v2`) was indexed
+  separately for measurement (see [`benchmark.md`](./benchmark.md) §V2), not
+  promoted, so absolute numbers will move when the production artifact is
+  regenerated; the before/after contextual delta is the durable result.

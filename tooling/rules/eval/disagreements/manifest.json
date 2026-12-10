@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "dataset_id": "source-disagreements-v1",
+  "review_status": "pending_pharmacist_annotation",
+  "review_note": "The scaffold is unlabelled. A pharmacist must spot and annotate at least 10 real disagreements between sources; no record may be generated, guessed or inferred.",
+  "created_at": "2026-12-10",
+  "documentation": ["README.md"],
+  "annotation_file": "annotations.jsonl",
+  "template_file": "annotation-template.jsonl",
+  "annotator_requirement": "pharmacist",
+  "claim_types": ["max_dose", "contraindication", "interaction_level", "other"],
+  "authority_scale": {
+    "registry": "tooling/collection-lab/data/metadata/sources.csv",
+    "direction": "lower_number_is_higher_authority",
+    "documented_levels": {
+      "1": "official Algerian agency or ministry source",
+      "2": "reserved; no source uses it",
+      "3": "foreign institutional source",
+      "4": "Algerian professional source"
+    },
+    "retention_rule": "Retain the higher-authority source (the lower number). Retaining the other source, or either source at equal authority, requires authorityOverrideReason with a clinical or documentary justification."
+  },
+  "thresholds": {
+    "min_records": 10,
+    "require_distinct_medicine_section_pairs": true,
+    "authority_override_requires_reason": true
+  },
+  "record_counts": {
+    "annotated": 0,
+    "distinct_medicine_section_pairs": 0
+  }
+}

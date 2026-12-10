@@ -97,7 +97,6 @@ export {
 export {
   AGENT_UI_BLOCK_TYPES,
   AGENT_UI_CATALOG,
-  AGENT_UI_SPEC_VERSION,
   buildAgentAnswerSpec,
   buildAgentSafetySpec,
   extractAnswerLinks,

@@ -1,21 +1,19 @@
 import * as React from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { formatRetrievalDate, type AgentEvidenceDocument } from "@repo/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
+import {
+  AgentSourceDocumentActionRow,
+  type AgentSourceDocumentActions,
+} from "./agent-source-document-actions";
 
 function authorityVariant(level: number): "default" | "secondary" | "outline" | "destructive" {
   if (level === 1) return "default";
   if (level === 2) return "outline";
   if (level === 3) return "secondary";
   return "outline";
-}
-
-function openSource(url: string): void {
-  // Only a web link is opened; any other scheme stays inert data.
-  if (!/^https?:\/\//i.test(url)) return;
-  void Linking.openURL(url).catch(() => undefined);
 }
 
 /**
@@ -30,13 +28,14 @@ export function AgentSourceRow({
   document,
   index,
   t,
+  documentActions,
 }: {
   document: AgentEvidenceDocument;
   index: number;
   t: NamespaceTranslate<"agent">;
+  documentActions: AgentSourceDocumentActions | null;
 }): React.JSX.Element {
   const [expanded, setExpanded] = React.useState(false);
-  const url = document.sourceUrl;
   return (
     <View className="rounded-2xl border border-border bg-card px-3 py-3">
       <View className="flex-row flex-wrap items-center gap-2">
@@ -95,15 +94,7 @@ export function AgentSourceRow({
           ) : null}
         </>
       ) : null}
-      {url ? (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => openSource(url)}
-          className="mt-1 min-h-9 justify-center self-start active:opacity-70"
-        >
-          <Text className="text-[11px] font-medium text-primary">{t("openSource")}</Text>
-        </Pressable>
-      ) : null}
+      {documentActions ? <AgentSourceDocumentActionRow actions={documentActions} t={t} /> : null}
     </View>
   );
 }

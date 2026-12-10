@@ -5,6 +5,7 @@ import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { AgentSuggestion, ChatMessage } from "../model";
+import { SourceDocumentProvider } from "../source-document-provider";
 import { AgentAccountBar } from "./agent-account-bar";
 import { AgentConversation } from "./agent-conversation";
 import { AgentEmpty } from "./agent-empty";
@@ -100,13 +101,15 @@ export function AgentView({
       ) : messages.length === 0 ? (
         <AgentEmpty suggestions={suggestions} onSuggestion={onSuggestion} error={error} t={t} />
       ) : (
-        <AgentConversation
-          messages={messages}
-          pending={pending}
-          error={error}
-          scrollRef={scrollRef}
-          t={t}
-        />
+        <SourceDocumentProvider>
+          <AgentConversation
+            messages={messages}
+            pending={pending}
+            error={error}
+            scrollRef={scrollRef}
+            t={t}
+          />
+        </SourceDocumentProvider>
       )}
       {subscribed ? (
         <View className="border-t border-border bg-background px-3 pb-2 pt-2">{composer}</View>

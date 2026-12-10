@@ -1,6 +1,7 @@
 // @allow-long 370: authenticated Eve proxy keeps admission, bounded requests, ownership claims, and streaming in one security boundary
 import "server-only";
 import { agentAdmissionPort } from "./admission-adapter";
+import { validateEveRequestAttachments } from "./attachments";
 import { reconcileExpiredEveAdmissions } from "./admission-reconcile";
 import { agentSessionOwnershipPort } from "./ownership-adapter";
 import { resolveAuthenticatedEveActor, type AuthenticatedEveActor } from "./actor";
@@ -257,6 +258,14 @@ export async function handleEveFacadeRequest(request: Request): Promise<Response
     if (decision.route.method === "POST") {
       const parsed = await readBoundedJson(request);
       if (!parsed.ok) return parsed.response;
+      const attachmentRejection = validateEveRequestAttachments(parsed.value);
+      if (attachmentRejection !== null) {
+        return privateResponse(
+          attachmentRejection.status,
+          attachmentRejection.code,
+          attachmentRejection.message,
+        );
+      }
       body = { ...parsed.value };
       Reflect.deleteProperty(body, "forwardedPrincipal");
       if (decision.route.kind === "create" || decision.route.kind === "follow") {

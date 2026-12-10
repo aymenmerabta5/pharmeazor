@@ -55,6 +55,7 @@ export const env = createEnv({
     S3_ENDPOINT: process.env.S3_ENDPOINT,
     S3_PUBLIC_URL: process.env.S3_PUBLIC_URL,
     UPLOADS_DIR: process.env.UPLOADS_DIR,
+    SOURCE_CORPUS_RAW_ROOT: process.env.SOURCE_CORPUS_RAW_ROOT,
   },
 });
 

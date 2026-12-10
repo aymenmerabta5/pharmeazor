@@ -1,6 +1,6 @@
 # Implementation Status — @repo/benchmark
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-10_
 
 ## Current state
 
@@ -14,10 +14,11 @@ reranker-selected: its 12 passages were chosen after cross-encoder reranking.
 `rag` sorts those 12 by RRF and `rag-rerank` keeps the cross-encoder order, so
 the pair measures ordering only, not a reranker-off retrieval arm. A true
 no-reranker baseline needs a trace recorded with the reranker disabled. The
-`rag-graph` generation arm replays the committed graph trace and refuses to run
-when that file is absent; it never falls back to the base trace. Graph retrieval
-itself is scored in V2 below. The deterministic retrieval gate has a committed
-baseline and was left unchanged.
+`rag-graph` generation arm replays a locally recorded graph trace and refuses to
+run when that file is absent; it never falls back to the base trace. Graph
+retrieval itself is scored in V2 below. The deterministic retrieval gate has a
+committed baseline and was left unchanged. The graph trace is not committed (see
+"Local verification after the five-arm cleanup").
 
 The old per-run artifacts (`raw-*`, `oracle-*`, `rag-*`, `compare-*.md`, and the
 generated `retrieval-metrics.json`) were cleared when the arm registry changed.
@@ -33,7 +34,7 @@ now corresponds to `rag-rerank`, not the fusion-order `rag` arm.
 | Oracle arm (`oracle`)         | implemented, tested; 2026-12-06 run completed; adjudicated; human 0/50             |
 | RAG arm (`rag`)               | implemented; fusion ordering over the recorded reranker-selected 12; ordering-only |
 | RAG + reranker (`rag-rerank`) | implemented; same trace in cross-encoder order; adjudicated; human 0/50            |
-| RAG + graph (`rag-graph`)     | generation arm replays the committed graph trace; adjudicated; human 0/50          |
+| RAG + graph (`rag-graph`)     | generation arm replays a locally recorded graph trace; adjudicated; human 0/50     |
 | Retrieval gate                | unchanged; recall/precision/MRR/nDCG baseline committed                            |
 | Deterministic evaluation      | implemented, advisory only                                                         |
 | Human review + reconciliation | implemented; historical 150/150 responses scored once; current five arms 0/250     |
@@ -91,7 +92,7 @@ run is listed as missing; an arm with no human review shows `N/A`, never `0%`.
 
 The graph generation arm completed a 50/50 run on 2026-12-06 and is adjudicated
 at 39/50 in `docs/benchmark.md`, but it has no human review, so `graphGain`
-still prints `N/A` in `arms report`. It replays the committed graph trace rather
+still prints `N/A` in `arms report`. It replays the recorded graph trace rather
 than the base trace, and fails with `RAG + graph is not ready` if that trace is
 absent. Graph retrieval itself is scored in V2 below.
 
@@ -323,11 +324,13 @@ for that change. The checks actually run at that time:
 junctions pointed at a deleted directory; no lockfile or dependency version
 changed.
 
-The graph trace is now committed at `data/v1/retrieval-trace-graph.jsonl`
-(2026-12-04), so that last check no longer reflects the current tree: the arm
-loads its trace instead of failing for a missing one. A `rag-graph` run completed
-on 2026-12-06 and is adjudicated at 39/50 in `docs/benchmark.md`; it has no human
-review.
+The graph trace is **not** committed: `.gitignore` excludes
+`data/v1/retrieval-trace*.jsonl` except the base trace, and
+`data/v1/retrieval-trace-graph.jsonl` is absent from the checkout (the 2026-12-04
+recording was local only). When the trace exists, the arm loads it instead of
+failing for a missing one; record it with `bun run retrieval:trace:benchmark` and
+`RETRIEVAL_GRAPH_ENABLED=true`. A `rag-graph` run completed on 2026-12-06 and is
+adjudicated at 39/50 in `docs/benchmark.md`; it has no human review.
 
 ## Remaining work
 
@@ -339,9 +342,11 @@ review.
 3. Add judge-based generation metrics as a nightly trend, not a merge gate.
 4. Seek a human review of the completed `rag-graph` run; the single-reviewer
    adjudication is in `docs/benchmark.md`.
-5. Re-count the v2 chunk preview with the BGE-M3 tokenizer and migrate the v1
-   gold labels by span overlap before comparing a v2 index to the published v1
-   baseline.
+5. Decide whether to promote `chunk-identity-v2`. It is measured, not selected:
+   with deterministic notes it gains 8.67 pp evidence@10 but ties candidate@50
+   at 72.00%, and with model notes it trails V1 (43.00% vs 62.67% evidence@10).
+   Promotion needs a full re-index plus gold, trace and baseline migration
+   (`docs/benchmark.md` §V2).
 6. Restore the generator-owned seven-day dependency release-age delay when a
    GhostInit release supports Bun 1.4.5 (repository follow-up, not benchmark
    scope).

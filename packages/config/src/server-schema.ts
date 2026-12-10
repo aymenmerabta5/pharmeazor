@@ -94,4 +94,5 @@ export const serverSchema = {
   S3_ENDPOINT: z.union([z.string().url(), z.literal("")]).optional(),
   S3_PUBLIC_URL: z.union([z.string().url(), z.literal("")]).optional(),
   UPLOADS_DIR: z.string().min(1).default("./data/uploads"),
+  SOURCE_CORPUS_RAW_ROOT: z.string().min(1).optional(),
 } as const;

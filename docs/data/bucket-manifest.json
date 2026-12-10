@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-10",
+  "command": "python tooling/bucket_operations.py status",
+  "bucket": "pharmeazor",
+  "provider": "Cloudflare R2 (S3-compatible)",
+  "objects": {
+    "collection-raw": { "prefix": "collection-lab/raw/", "remote": 340, "local": 340 },
+    "collection-metadata": { "prefix": "collection-lab/metadata/", "remote": 10, "local": 10 },
+    "collection-reports": { "prefix": "collection-lab/reports/", "remote": 11, "local": 11 },
+    "collection-input": { "prefix": "collection-lab/input/", "remote": 5, "local": 5 },
+    "collection-recon": { "prefix": "collection-lab/recon/", "remote": 0, "local": 0 },
+    "collection-logs": { "prefix": "collection-lab/logs/", "remote": 5, "local": 5 },
+    "collection-quarantine": { "prefix": "collection-lab/quarantine/", "remote": 2, "local": 2 },
+    "collection-evaluation": { "prefix": "collection-lab/evaluation/", "remote": 0, "local": 0 },
+    "cleaning-output": { "prefix": "cleaning-lab/", "remote": 1321, "local": 2202 },
+    "embedding-output": { "prefix": "embedding-lab/", "remote": 13, "local": 13 }
+  },
+  "remoteObjectTotal": 1707,
+  "notes": [
+    "The status command reports 'in sync' when the remote dataset carries its marker and the local tree is non-empty; it does not compare object sets.",
+    "cleaning-output has more local files than remote objects; the bucket is not a byte-for-byte mirror of the local cleaning tree.",
+    "The embedding artifact is complete only when embeddings/manifest.json is present; the cleaning output only when manifest.jsonl is present."
+  ]
+}

@@ -1,15 +1,43 @@
 import * as React from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { AgentEvidenceConflict, AgentEvidenceDocument } from "@repo/contracts";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
+import { useSourceDocumentActions } from "./source-document-context";
 import { AgentSourceConflicts } from "./agent-source-conflicts";
+import { openExternalSource } from "./agent-source-document-actions";
 import { AgentSourceRow } from "./agent-source-row";
 
-function openSource(url: string): void {
-  // Only a web link is opened; any other scheme stays inert data.
-  if (!/^https?:\/\//i.test(url)) return;
-  void Linking.openURL(url).catch(() => undefined);
+/** One source document's action group, keyed by the first passage that carries it. */
+interface SourceDocumentGroup {
+  readonly chunkId: string;
+  readonly sourceUrl: string | null;
+}
+
+/**
+ * One action group per source document.
+ *
+ * Retrieval returns several passages from the same document, so document-level
+ * actions are grouped by the artifact prefix of the chunk id: the first passage
+ * carries them, and a later passage still supplies the external URL when the
+ * first one had none.
+ */
+function documentActionGroups(
+  documents: readonly AgentEvidenceDocument[],
+): ReadonlyMap<string, SourceDocumentGroup> {
+  const byArtifact = new Map<string, { chunkId: string; sourceUrl: string | null }>();
+  for (const document of documents) {
+    const artifactId = document.chunkId.split("#")[0] || document.chunkId;
+    const existing = byArtifact.get(artifactId);
+    if (!existing) {
+      byArtifact.set(artifactId, { chunkId: document.chunkId, sourceUrl: document.sourceUrl });
+    } else if (!existing.sourceUrl && document.sourceUrl) {
+      existing.sourceUrl = document.sourceUrl;
+    }
+  }
+  const byChunk = new Map<string, SourceDocumentGroup>();
+  for (const group of byArtifact.values()) byChunk.set(group.chunkId, group);
+  return byChunk;
 }
 
 /**
@@ -33,6 +61,8 @@ export function AgentSources({
   sources: readonly { label: string; url: string; host: string }[];
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element {
+  const sourceDocument = useSourceDocumentActions();
+  const actionGroups = React.useMemo(() => documentActionGroups(documents), [documents]);
   const citedCount = documents.filter((document) => document.cited).length;
   const documentUrls = new Set(
     documents.flatMap((document) => (document.sourceUrl ? [document.sourceUrl] : [])),
@@ -59,9 +89,31 @@ export function AgentSources({
         </Text>
       ) : null}
       <View className="mt-2 gap-2">
-        {documents.map((document, index) => (
-          <AgentSourceRow key={document.chunkId} document={document} index={index} t={t} />
-        ))}
+        {documents.map((document, index) => {
+          const group = actionGroups.get(document.chunkId);
+          return (
+            <AgentSourceRow
+              key={document.chunkId}
+              document={document}
+              index={index}
+              t={t}
+              documentActions={
+                group
+                  ? {
+                      chunkId: group.chunkId,
+                      sourceUrl: group.sourceUrl,
+                      downloading: sourceDocument?.downloadingChunkId === group.chunkId,
+                      notice:
+                        sourceDocument?.notice?.chunkId === group.chunkId
+                          ? sourceDocument.notice.kind
+                          : null,
+                      onDownload: (chunkId: string) => sourceDocument?.download(chunkId),
+                    }
+                  : null
+              }
+            />
+          );
+        })}
       </View>
       {extraLinks.length > 0 ? (
         <View className="mt-3 gap-2">
@@ -70,7 +122,7 @@ export function AgentSources({
               key={source.url}
               accessibilityRole="link"
               accessibilityLabel={t("openSource") + ": " + source.label}
-              onPress={() => openSource(source.url)}
+              onPress={() => openExternalSource(source.url)}
               className="rounded-2xl border border-border bg-card px-3 py-3 active:opacity-70"
             >
               <Text numberOfLines={1} className="text-sm font-medium text-foreground">

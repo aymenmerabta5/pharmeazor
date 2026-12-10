@@ -92,10 +92,11 @@ environment.**
 - Hybrid retrieval is implemented as specified: dense `pgvector` + BM25 + RRF +
   cross-encoder reranking, with an optional published-graph arm. The pipeline
   and its evidence are in `docs/RETRIEVAL.md` and `docs/benchmark.md`.
-- The 50-question benchmark compares five arms on the same questions. The
-  deployed `rag-rerank` arm answers 41/50 correctly and is 82% correct at answer
-  level; raw is 25/50. The full table, denominators, and reproduction steps are
-  in `docs/benchmark.md`.
+- The 50-question benchmark compares five arms on the same questions. Its
+  `rag-rerank` prompt arm answers 41/50 correctly (82% at answer level); raw is
+  25/50. This is the benchmark harness over the recorded retrieval trace, not the
+  Eve agent. The full table, denominators, and reproduction steps are in
+  `docs/benchmark.md`.
 - Citation validation is code, not prompt text: a cited chunk must be in the
   retrieved candidate set, and a number must appear verbatim in the cited
   passage or the answer is blocked.
@@ -171,7 +172,9 @@ needs real document pairs and a pharmacist's judgement, not generated examples.
   local: PostgreSQL with pgvector and a BM25 postings index; the graph arm reads
   the published Neo4j projection.
 - The key is server-only. Cached and offline runs are the default for
-  evaluation; the benchmark is replayable from committed traces.
+  evaluation; the retrieval gate and the arms that read the V1 base trace are
+  replayable from committed data. The graph arm needs its graph trace recorded
+  locally (it is gitignored).
 - Agents are used as a bounded tool-calling loop, not a multi-agent
   free-for-all. The measured retrieval comparison is in `docs/benchmark.md`;
   the agent trajectory suite is in `apps/harness/evals/`.
@@ -185,23 +188,24 @@ evaluation is pending the model run.**
   shape, citation presence, numeric check, confidence stamp, abstention, and
   injection-as-data behaviour.
 - Trap coverage: close names are measured in the name fixture
-  (`XAREG`, `DICLOFAZ`, `CAMOXYL`, `PARACETXL`, `NEXOPAN`); out-of-scope refusal
-  and abstention are in the scenario and eval suites.
+  (`XAREG`, `DICLOFAZ`, `CAMOXYL`, `PARACETXL`, `NEXOPAN`); abstention is
+  exercised by the eval suite (`corpus-empty-abstention`). The committed
+  reasoning-scenario suite has no out-of-scope case.
 - **Not delivered:** judge-based generation metrics on the full 50-question set.
   That run needs the model endpoint.
 
 ## Measured results in one table
 
-| Area                                  | Result                                                      | Evidence                             |
-| ------------------------------------- | ----------------------------------------------------------- | ------------------------------------ |
-| Retrieval, 50 questions, deployed arm | 41/50 answer-correct, 82%                                   | `docs/benchmark.md`                  |
-| Reasoning scenarios                   | 12/12 scenarios, 13/13 labels (pinned artifact)             | `docs/reasoning-evaluation.md` §2    |
-| Multi-hop chains                      | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated               | `docs/reasoning-evaluation.md` §12   |
-| Name resolution, 51 queries           | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0 | `docs/name-resolution-evaluation.md` |
-| Name equivalence, 12 groups           | exact 12/12, P/R/F1 = 1                                     | same                                 |
-| Agent evals                           | suite and stubs ready; live run blocked by Groq 403         | `docs/AGENT-EVALS.md`                |
-| Extraction recall, 20 notices         | not measured                                                | —                                    |
-| Source disagreements                  | not annotated                                               | —                                    |
+| Area                                                | Result                                                           | Evidence                             |
+| --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
+| Retrieval, 50 questions, `rag-rerank` benchmark arm | 41/50 answer-correct, 82% (benchmark harness, not the Eve agent) | `docs/benchmark.md`                  |
+| Reasoning scenarios                                 | 12/12 scenarios, 13/13 labels (pinned artifact)                  | `docs/reasoning-evaluation.md` §2    |
+| Multi-hop chains                                    | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                    | `docs/reasoning-evaluation.md` §12   |
+| Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0      | `docs/name-resolution-evaluation.md` |
+| Name equivalence, 12 groups                         | exact 12/12, P/R/F1 = 1                                          | same                                 |
+| Agent evals                                         | suite and stubs ready; live run blocked by Groq 403              | `docs/AGENT-EVALS.md`                |
+| Extraction recall, 20 notices                       | not measured                                                     | —                                    |
+| Source disagreements                                | not annotated                                                    | —                                    |
 
 ## What is deliberately not claimed
 

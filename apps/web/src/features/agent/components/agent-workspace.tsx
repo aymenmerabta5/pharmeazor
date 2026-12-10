@@ -28,7 +28,14 @@ export function AgentWorkspace({
       data-agent-nav={showSidebar ? "sidebar" : rail.collapsed ? "none" : "rail"}
     >
       {showSidebar ? (
-        <AgentConversationSidebar conversation={conversation} account={account} />
+        <>
+          {/* Below lg the full sidebar is hidden, so the rail keeps history,
+              account and theme reachable in the conversation layout. */}
+          <div className="lg:hidden">
+            <AgentRail conversation={conversation} account={account} />
+          </div>
+          <AgentConversationSidebar conversation={conversation} account={account} />
+        </>
       ) : rail.collapsed ? null : (
         <AgentRail conversation={conversation} account={account} onCollapse={rail.toggle} />
       )}

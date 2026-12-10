@@ -4,11 +4,13 @@ import { resolve } from "node:path";
 
 import {
   documentRecordFromManifest,
+  documentVersionRecord,
   importDocuments,
   parseImportDocumentsArgs,
   selectDocumentRows,
   type DocumentRecord,
   type ManifestRow,
+  type StoredDocument,
 } from "../src/workers/retrieval/import-documents";
 
 const ROW: ManifestRow = {
@@ -132,6 +134,44 @@ describe("document metadata importer", () => {
       partId: "rcp",
       title: "RCP AMOXIL",
     });
+  });
+
+  it("archives the previous row when a re-import changes the content", () => {
+    const previous: StoredDocument = {
+      artifactId: "MED013__SRC_ANPP__RCP",
+      documentId: "MED013__SRC_ANPP__DOC001",
+      sourceId: "SRC_ANPP",
+      sourceName: "ANPP",
+      authorityLevel: 1,
+      title: "RCP AMOXIL",
+      sourceUrls: ["https://example.test/rcp"],
+      publicationDate: new Date("2024-01-02T00:00:00.000Z"),
+      collectedAt: new Date("2026-12-04T10:00:00.000Z"),
+      revisionDate: new Date("2024-06-01T00:00:00.000Z"),
+      contentSha256: "c".repeat(64),
+      contentMarkdown: "# Old\n",
+      metadata: { artifact_type: "document" },
+      createdAt: new Date("2026-12-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+    };
+    const next = documentRecordFromManifest(ROW, MARKDOWN, new Date("2026-12-10T00:00:00.000Z"));
+
+    const version = documentVersionRecord(previous, next);
+    expect(version).toMatchObject({
+      versionId: `MED013__SRC_ANPP__RCP:${"c".repeat(64)}`,
+      artifactId: "MED013__SRC_ANPP__RCP",
+      documentId: "MED013__SRC_ANPP__DOC001",
+      contentSha256: "c".repeat(64),
+      supersededBySha256: "b".repeat(64),
+      supersededAt: new Date("2026-12-10T00:00:00.000Z"),
+    });
+    expect(version?.snapshot).toMatchObject({
+      contentMarkdown: "# Old\n",
+      publicationDate: "2024-01-02T00:00:00.000Z",
+      collectedAt: "2026-12-04T10:00:00.000Z",
+    });
+    // Re-importing the same content is not a new version.
+    expect(documentVersionRecord(previous, { ...next, contentSha256: "c".repeat(64) })).toBeNull();
   });
 
   it("does not write during a dry run", async () => {

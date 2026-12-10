@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Copy, RefreshCw, ThumbsUp } from "lucide-react";
+import { Copy, RefreshCw } from "lucide-react";
 import type { RetrievalWireOverlap } from "@repo/contracts";
 import { agentEvidenceConflicts, extractAnswerLinks } from "@repo/contracts";
 import { JSONUIProvider, Renderer } from "@json-render/react";
@@ -12,6 +12,7 @@ import { answerDisplayText, extractSources } from "../model";
 import { agentAnswerRegistry } from "../generative/registry";
 import { agentAnswerSpec, agentSafetySpec } from "../generative/spec";
 import { AgentConflicts } from "./agent-conflicts";
+import { AgentDocumentViewerProvider } from "../agent-document-viewer";
 import { AgentFollowUps } from "./agent-follow-ups";
 import { AgentGroundingBanner } from "./agent-grounding-banner";
 import { AgentMarkdown } from "./agent-markdown";
@@ -66,7 +67,7 @@ export function AgentAnswer({
   };
 
   return (
-    <>
+    <AgentDocumentViewerProvider documents={evidence?.documents ?? []}>
       {spec ? (
         <JSONUIProvider registry={agentAnswerRegistry}>
           <Renderer spec={spec} registry={agentAnswerRegistry} />
@@ -108,16 +109,6 @@ export function AgentAnswer({
           variant="ghost"
           size="icon"
           className="size-8 rounded-lg"
-          aria-label={t("markHelpful")}
-          onClick={() => toast.success(t("feedbackThanks"))}
-        >
-          <ThumbsUp className="size-4" aria-hidden />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-8 rounded-lg"
           aria-label={t("retryAnswer")}
           disabled={busy}
           onClick={onRetry}
@@ -125,7 +116,7 @@ export function AgentAnswer({
           <RefreshCw className="size-4" aria-hidden />
         </Button>
       </div>
-      {isLast && !busy ? <AgentFollowUps onAsk={onAsk} busy={busy} /> : null}
-    </>
+      {isLast && !busy ? <AgentFollowUps onAsk={onAsk} /> : null}
+    </AgentDocumentViewerProvider>
   );
 }

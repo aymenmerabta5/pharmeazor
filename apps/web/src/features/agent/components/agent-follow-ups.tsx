@@ -9,13 +9,7 @@ const FOLLOW_UPS = [
   "followUpDoseDisagreement",
 ] as const;
 
-export function AgentFollowUps({
-  onAsk,
-  busy,
-}: {
-  onAsk(question: string): void;
-  busy: boolean;
-}): React.JSX.Element {
+export function AgentFollowUps({ onAsk }: { onAsk(question: string): void }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
   return (
     <section className="mt-10" aria-labelledby="agent-follow-ups">
@@ -32,9 +26,8 @@ export function AgentFollowUps({
             <button
               key={key}
               type="button"
-              disabled={busy}
               onClick={() => onAsk(question)}
-              className="flex min-h-14 items-center justify-between gap-4 rounded-xl border border-border/80 bg-card px-5 py-3 text-start text-[0.9375rem] leading-6 text-foreground transition-[border-color,background-color] duration-150 hover:border-primary/30 hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50"
+              className="flex min-h-14 items-center justify-between gap-4 rounded-xl border border-border/80 bg-card px-5 py-3 text-start text-[0.9375rem] leading-6 text-foreground transition-[border-color,background-color] duration-150 hover:border-primary/30 hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               <span>{question}</span>
               <ArrowRight

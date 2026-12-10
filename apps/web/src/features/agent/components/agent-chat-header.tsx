@@ -1,20 +1,28 @@
 "use client";
 import type * as React from "react";
-import { Plus, Share2 } from "lucide-react";
+import { Link2, Plus, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
 import { AgentBrandMark } from "./agent-brand-mark";
 
-/** The conversation header: title, share action, and the mobile new-chat action. */
+/**
+ * The conversation header: title, shared-link manager, share action, and the
+ * mobile new-chat action.
+ *
+ * The manager has its own persistent trigger because a share toast is
+ * transient: the links stay revocable after it disappears.
+ */
 export function AgentChatHeader({
   title,
   share,
   onNewChat,
+  onOpenShares,
 }: {
   title: string | null;
   share: ReturnType<typeof useAgentConversation>["share"];
   onNewChat(): void;
+  onOpenShares(): void;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
   return (
@@ -26,6 +34,16 @@ export function AgentChatHeader({
         </h1>
       </div>
       <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-9 rounded-lg"
+          aria-label={t("manageLinks")}
+          onClick={onOpenShares}
+        >
+          <Link2 className="size-4" aria-hidden />
+        </Button>
         <Button
           type="button"
           variant="outline"

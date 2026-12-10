@@ -1,9 +1,11 @@
 "use client";
-import type * as React from "react";
+import * as React from "react";
 import { ExternalLink, ShieldAlert } from "lucide-react";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { AgentEvidenceConflict, AgentEvidenceDocument } from "../evidence";
 import type { AgentSource } from "../model";
+import { sourceDocumentActions } from "../document-viewer";
+import { useAgentDocumentActions } from "../agent-document-viewer";
 import { AgentSourceConflicts } from "./agent-source-conflicts";
 import { AgentSourceRow } from "./agent-source-row";
 
@@ -15,6 +17,10 @@ import { AgentSourceRow } from "./agent-source-row";
  * the collection date, and whether the finished answer actually cited it. A
  * measured overlap between sources is shown above the list with the rule that
  * resolved it, so a reader can see why one source led.
+ *
+ * Document actions (view the original, download it) are grouped by the artifact
+ * prefix of the chunk id and carried by the first passage of each document, so
+ * several passages of one document never repeat them.
  */
 export function AgentSources({
   documents,
@@ -26,6 +32,8 @@ export function AgentSources({
   sources: readonly AgentSource[];
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
+  const documentViewer = useAgentDocumentActions();
+  const actionGroups = React.useMemo(() => sourceDocumentActions(documents), [documents]);
   const citedCount = documents.filter((document) => document.cited).length;
   const documentUrls = new Set(
     documents.flatMap((document) => (document.sourceUrl ? [document.sourceUrl] : [])),
@@ -53,9 +61,26 @@ export function AgentSources({
         </p>
       ) : null}
       <ul className="mt-2 divide-y divide-border/70 border-y border-border/70">
-        {documents.map((document, index) => (
-          <AgentSourceRow key={document.chunkId} document={document} index={index} t={t} />
-        ))}
+        {documents.map((document, index) => {
+          const group = actionGroups.get(document.chunkId);
+          return (
+            <AgentSourceRow
+              key={document.chunkId}
+              document={document}
+              index={index}
+              t={t}
+              documentActions={
+                group
+                  ? {
+                      chunkId: group.chunkId,
+                      sourceUrl: group.sourceUrl,
+                      onOpen: documentViewer.openDocument,
+                    }
+                  : null
+              }
+            />
+          );
+        })}
       </ul>
       {extraLinks.length > 0 ? (
         <ul className="mt-3 divide-y divide-border/70 border-y border-border/70">

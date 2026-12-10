@@ -66,6 +66,62 @@ export const retrievalDocuments = pgTable("retrieval_documents", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Superseded document snapshots.
+ *
+ * `retrieval_documents` keeps one live row per artifact, so a revised notice
+ * would otherwise overwrite its predecessor in place. Every write whose
+ * content hash changes archives the outgoing row here first: the snapshot is
+ * the full previous row (dates stringified), keyed by artifact plus hash. That
+ * is what makes "what did this document say before, and when did it change"
+ * answerable without touching the live retrieval path.
+ */
+export const retrievalDocumentVersions = pgTable(
+  "retrieval_document_versions",
+  {
+    versionId: text("version_id").primaryKey(),
+    artifactId: text("artifact_id").notNull(),
+    documentId: text("document_id").notNull(),
+    contentSha256: text("content_sha256").notNull(),
+    supersededBySha256: text("superseded_by_sha256"),
+    publicationDate: timestamp("publication_date", { withTimezone: true }),
+    collectedAt: timestamp("collected_at", { withTimezone: true }),
+    revisionDate: timestamp("revision_date", { withTimezone: true }),
+    snapshot: jsonb("snapshot").notNull(),
+    supersededAt: timestamp("superseded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("retrieval_document_versions_artifact_sha_idx").on(
+      table.artifactId,
+      table.contentSha256,
+    ),
+    index("retrieval_document_versions_artifact_idx").on(table.artifactId),
+    index("retrieval_document_versions_superseded_at_idx").on(table.supersededAt),
+  ],
+);
+
+/**
+ * The original collected file behind a clean document.
+ *
+ * The cleaning manifest keeps only the clean Markdown; the source document id
+ * joins back to the collection metadata, where the raw file path, the true
+ * source URL and the content hash live. The viewer resolves a chunk to its
+ * artifact, the artifact to this row, and this row to a stored object.
+ */
+export const retrievalSourceFiles = pgTable("retrieval_source_files", {
+  documentId: text("document_id").primaryKey(),
+  medicineId: text("medicine_id"),
+  sourceId: text("source_id").notNull(),
+  sourceUrl: text("source_url"),
+  finalUrl: text("final_url"),
+  filePath: text("file_path").notNull(),
+  contentType: text("content_type"),
+  fileSize: integer("file_size"),
+  sha256: text("sha256"),
+  collectedAt: timestamp("collected_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const retrievalChunks = pgTable(
   "retrieval_chunks",
   {

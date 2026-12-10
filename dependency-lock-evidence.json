@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-09T23:42:36.873Z",
-  "lockSha256": "6c766c3ec7aef492feccbb867f2ce1a2bfd1f30a510e63fe992fc086882a8bf0",
+  "auditedAt": "2026-12-10T00:52:26.516Z",
+  "lockSha256": "bc87a37fd376753bb5a6dfef18619fc0d61e035969abeeb2ef4f83b16194190f",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -702,6 +702,336 @@
       "integrity": "sha512-bohkA1SmJ9rJQG+tNsY8gWrdSo+pJazdjI+dTW+Wt2eg+UuwejXuYOkZDVcWRBCt6MH1dhHo0UuDau0jUmu/+Q=="
     },
     {
+      "package": "@embedpdf/core",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:14.170Z",
+      "integrity": "sha512-1jqhVuC/mdXfClZ+IRMpKwgdJnY/o4jb7n7WIRChToxikJEStYthF2+HuNRLyHX5FoR4RL+p5J7LFKWdG3GJ5A=="
+    },
+    {
+      "package": "@embedpdf/core-acrojs",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:08.916Z",
+      "integrity": "sha512-WdYplzdSKq8uvdbS9Nn++zn2KchqtwBPCUuuG61tSia2lpwsBQaztgIhuuAebguGfE1VZtul21bLcIrnuT200A=="
+    },
+    {
+      "package": "@embedpdf/core-annotation",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:56:43.446Z",
+      "integrity": "sha512-Ppy9sGCh8KcwO1xEcnanztK8cmAQ8paq5Svnh0GeyZLpkqr6ni/v54lJibZV71Cked2ohJOEGpgqHHv+FAB+Ag=="
+    },
+    {
+      "package": "@embedpdf/core-fonts",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:48:21.455Z",
+      "integrity": "sha512-li67tDGRF6zp7jpK41LoMExLaqjWRcM7GKY0mMrrWbDJVH7tFZVhYeq7s0YdfXjZ6RBw7tm/Y5CJr/RBaXGo7A=="
+    },
+    {
+      "package": "@embedpdf/core-form",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:25.014Z",
+      "integrity": "sha512-GGYxYTYOv9FE7Ma19u/W8oymHEXKIYGEJsAtbLYWywZgL2ql6/3yGBUL5TZy0pWXEKNJymOwFd/1EBO1VpVaww=="
+    },
+    {
+      "package": "@embedpdf/core-geometry",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:51.326Z",
+      "integrity": "sha512-uLI7MaeYsRifITUR8RM/Kl7HkU629e4yYsxKbRyA2ZvpV/4C2ZLdrFSSbAWZ3NOwo1bJ9WSpwNTH79/i4quhlw=="
+    },
+    {
+      "package": "@embedpdf/core-js-sandbox",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:55:58.677Z",
+      "integrity": "sha512-OZnLJot4+KHy7fdhaJPxpgOJtW7r7M4C5PkvM2X9EgHAPiKf7/bUnTMgsGJMYYyOl466L6QKrXZQdxgVHBywnQ=="
+    },
+    {
+      "package": "@embedpdf/core-signature",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:59.594Z",
+      "integrity": "sha512-hx+e9owGofgFBGzT05xx/cdUccda7NXFjaH39t0YQzIeZB/z6W4NuWgEQFdsF0AyEdBljqHdbnTigrVKm+qoZQ=="
+    },
+    {
+      "package": "@embedpdf/core-stage",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:16.588Z",
+      "integrity": "sha512-zR6Wl7gp/LnlJUYI85y4CUoCVpRn66VNm+P3bnhpv/wOTIah/1gH7OoJ07FbR+CWweAD41qgoxh8flDtwtykhA=="
+    },
+    {
+      "package": "@embedpdf/core-text",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:52:20.340Z",
+      "integrity": "sha512-PmPjYbynQMq6Yejgn3XCm4lcN1Ir9MgVCzOZuKQDCwwP+vwdmWaFjsRWNCdghwGIHcSWXU5JjJHVZR7YBqwzgg=="
+    },
+    {
+      "package": "@embedpdf/core-ui",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:52:55.817Z",
+      "integrity": "sha512-PcxcrHkLF+uXL86jIFQsmxo+M91/qy13dnUZAfe+f3csbjFePb5m1Cy/ccOnzLtfegW+xOmYQnINrDJyqH+qqw=="
+    },
+    {
+      "package": "@embedpdf/default-fallback-fonts",
+      "version": "1.0.1",
+      "publishedAt": "2026-11-11T23:27:17.940Z",
+      "integrity": "sha512-Z9qeQ2mfjyhjmhLG4+LtTa/78LepJf8uVsE3d2vs741HKOi4/Ki8jyTEcRM/gPdPeCz98d9dXV6428C81A718Q=="
+    },
+    {
+      "package": "@embedpdf/default-signature-fonts",
+      "version": "1.0.1",
+      "publishedAt": "2026-11-11T23:22:47.592Z",
+      "integrity": "sha512-k7nx5hWfzLPSs400NcMa1qU0OeRdl+n6fLlvEEcOYWTrSHYW78l3qIV6++i5AEt/OpZPcCL7mQOzCtt5Nr9prw=="
+    },
+    {
+      "package": "@embedpdf/default-stamps",
+      "version": "1.0.0",
+      "publishedAt": "2026-11-06T23:17:49.374Z",
+      "integrity": "sha512-K8UvYQaid4GCcaN8AdOXPXUg2BAf1H+eZqCBs477jsywX5I4R34GmKCZKJAt+l8hoaOiQGA6fgKtBGx3yPRzEw=="
+    },
+    {
+      "package": "@embedpdf/engine",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:52:45.538Z",
+      "integrity": "sha512-CFdbdZ7appBkTNyauFbskvRIVOD0LRk/h8j07M+Z2uR0diatIKFSTe0FguRNm2rr1UMmkNAE+p9mXM6cH5xXBQ=="
+    },
+    {
+      "package": "@embedpdf/engine-core",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:52:59.098Z",
+      "integrity": "sha512-tRBDyTrFiNmAJ+Rv9d44nVaNmhu488mvaYxbBeG8Mj4vN14Hay5gJ82cCtL482tpjctXKNU6n3mYqTL2F1lQ/g=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:49:29.134Z",
+      "integrity": "sha512-TyaT4+mCSo2PDzhGI5xG+NpB2b2zhSnOJH4scmqde4+RdoNb3RYqu/j2k+k3yD1C0slx6GHuWZyQEURvq6mBeQ=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-darwin-arm64",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:47:23.614Z",
+      "integrity": "sha512-i/OGNZCto5ZNwfbIJrYBEdl27D3B6jqe0Uo3Lc/oOTAhaX/tpmoYONglt/biL6DnVUKJa6qupexd6wxW9jnOxg=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-darwin-x64",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:47:29.005Z",
+      "integrity": "sha512-GNsWeuk/+vuiErxOQA2RE8U43rpuRxgMiYMdoYgtw7lXzXzVPb3YNxolGJknhyV1U7cwhldx+t1wrK7l7gxrXg=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-linux-arm64",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:49:23.695Z",
+      "integrity": "sha512-8CJhtXlGzaZmnjddU+h6lEu2ZBj0v97+Y2pUQumsqgfAtei4QzW2L19VBFURRrekRmAy3mYkpCSsj8DvET3T7Q=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-linux-x64",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:47:56.548Z",
+      "integrity": "sha512-LlIHPXDnAbAfsEyppJYEnd4rWbEh4BEUDZOVpuvNnIC7Yz4aAkn/hgFhq/ErpHuQ98sBpw2+TJ0r7OR8KM1Tbw=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-linuxmusl-arm64",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:47:59.843Z",
+      "integrity": "sha512-be/xelsOZfwVZd6VLa7qsWVen8Is27ZqqPVNnmjd5kYVuNueMjCl1CqwBeMXopf5l5LNMlUt/lrXTX3qfWhjcg=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-linuxmusl-x64",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:48:33.688Z",
+      "integrity": "sha512-YA2WV613d3wqhYxaamLGVx+lxRmT8+8dgmtmuisyvwao4UZOaIuIMsGT/y0SmXz93oRVA2rRtbTkB17IOzfs0A=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-wasm32",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:49:37.526Z",
+      "integrity": "sha512-tPxD4iKNQL39aJUoBfCaBI7O2o0P/yB9esaL5hh6JU/rtbo2PW5h9I94uq7TEzt2lejG+LNDHPu6hGSc3pL5pA=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-win32-arm64",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:43.944Z",
+      "integrity": "sha512-K+Xm+8/MyJmdE48p0xpSD/Gbk+gHfxf4aBcztcwMl8de/f6tu9u4+T5V0QLfs6GiWVyrDHsp2/rssXGhTHa8KQ=="
+    },
+    {
+      "package": "@embedpdf/engine-runtime-win32-x64",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:48:47.488Z",
+      "integrity": "sha512-r09q4xNQ/f5rw6BGeIyyHawfsS4X9tPRlh6j389hA6mkwTSUfKZ4fj6+dbjO0nuMiQzstDalacNYv4PvwARuZw=="
+    },
+    {
+      "package": "@embedpdf/engine-services",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:49:51.317Z",
+      "integrity": "sha512-1o7wAiwICORnetexT1fiU7dac1ncJXw2mNPPc0FlYevwuQZenIgOAes63tinwuPHGlWwYqWpzNF9L5R4LSs9gA=="
+    },
+    {
+      "package": "@embedpdf/plugin-actions",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:52:08.181Z",
+      "integrity": "sha512-0+QzGmBqDe6okOpiRJu+TMbYm3kAGm1ClJJ/bRiUqNBaGKt5GYETB9zjWxAFEiP6xnVUvUqAiJd3NUY78N6IMQ=="
+    },
+    {
+      "package": "@embedpdf/plugin-annotation",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:13.733Z",
+      "integrity": "sha512-5cmv7vn9ClNlyYJjEBcEPXcetBfiaDnP4qdCgsgzdn7togNP5LYpoNo8ejtrUjDkbGUv7H0VuCLoxhYPmgBYeg=="
+    },
+    {
+      "package": "@embedpdf/plugin-attachment",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:53:37.739Z",
+      "integrity": "sha512-HHKLeogkxH1bWtvFMn6GRnZereQfpF/CallZGvDxg3LDsqEM2rzA9fN3QLqSLv+xJzRAC3n/Wj2aRn1jG/U8bQ=="
+    },
+    {
+      "package": "@embedpdf/plugin-commands",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:49:33.292Z",
+      "integrity": "sha512-2oYjLmM2WCKUTOrH6JMGM+co6O/Kd8n8nmHscr4MBlamYjaz29UspYX76e/fgwUedNkKhh43ETrwFN6F8JlNqQ=="
+    },
+    {
+      "package": "@embedpdf/plugin-fonts",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:49:14.959Z",
+      "integrity": "sha512-QXbXlY9HDhWOJZocsZ1hsuoGfGhQksgNCRaXFac8gCkUFT/rqhzyKfKESmp1fnrGfZScETjmFWz7CNn0Zuv0iQ=="
+    },
+    {
+      "package": "@embedpdf/plugin-form",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:10.113Z",
+      "integrity": "sha512-eRZKZY58x7q54HzrgRKUN0Cx9RygXfbwW+7IVLFDR+MucwN/wYVg50HhNBQYz+p3MVMcL1HGQI8ghNT9uDVqcg=="
+    },
+    {
+      "package": "@embedpdf/plugin-history",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:28.447Z",
+      "integrity": "sha512-3iFRkgzYvvVo0Rm/oQcVRjWrjL50ve7PWMvMdFzRYKQclcprfVP7YAjcUAW9tiS0IxOuThMO8g5t2W1VrJ24AA=="
+    },
+    {
+      "package": "@embedpdf/plugin-i18n",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:52:25.065Z",
+      "integrity": "sha512-u00r8vfNkXoo+iZFQeURX8TFqy2XdbJ/pbID72N273qlLnchpUuBf62demTHOOVFBRAnX1kS1KbRJwKzvEXMlA=="
+    },
+    {
+      "package": "@embedpdf/plugin-interaction",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:26.900Z",
+      "integrity": "sha512-o/AMd9frXWQ+OFBQC7l5UP4VnJLxNKfL3Owlw0QBmwrqAYgmN5Y6axWzT/gAfG0Th97HKEoMneirUi7s9lV+UQ=="
+    },
+    {
+      "package": "@embedpdf/plugin-link",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:00.694Z",
+      "integrity": "sha512-Jl7aGn9R0JPI6HNUH90etbrYGH8SRv2DPH5DFJw60krBQS0tXpS1Q9d28i2NqB6rGCrEpPart6EPR2/xK1JqJA=="
+    },
+    {
+      "package": "@embedpdf/plugin-measurement",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:52:33.512Z",
+      "integrity": "sha512-LJuHmJ1eksfeWml0pBXu+dijeZ6fJF9CuUx+OcKM1APfSc/Tiah+tkdCa0zOSjEUNhbZQYMe7+lElq9GsesxGQ=="
+    },
+    {
+      "package": "@embedpdf/plugin-metadata",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:30.757Z",
+      "integrity": "sha512-2o5hATSOGVdgUd/ejbw/7B7kF603/TuQ69OQwD3fSFmCX/qP03mX2FgUiKl3aWOWx69ha/ZrQNT5fsJRRZkZdg=="
+    },
+    {
+      "package": "@embedpdf/plugin-outline",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:42.049Z",
+      "integrity": "sha512-QAas1Xabi98z4cDT4mX+n6tTf+aVJMr8cOVmBnF/JqGar1IfwLmXziE2eOLwUBqBJxWPeoyA0b8ZTbJwVyoAPw=="
+    },
+    {
+      "package": "@embedpdf/plugin-page-edit",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:45.778Z",
+      "integrity": "sha512-2sqonDX55Js7uYllYsy5QlQaxXVjmI0rT5E0z/mOyBjQhav2VJZYWU6rZl3ZqUro0ZJ8YslWLrH61b6P6kjl5A=="
+    },
+    {
+      "package": "@embedpdf/plugin-redaction",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:49:55.542Z",
+      "integrity": "sha512-joiQOeKH8GpsBlOKB4Aj49zeUsVCn9I2z7Dslg4OQJ/+Jf7b1mMEZyECRsZTl8QvhQiX9/S0UZePNvo8uHlm4Q=="
+    },
+    {
+      "package": "@embedpdf/plugin-render",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:48:56.750Z",
+      "integrity": "sha512-DnT6LCbgCjep8nmaU5+VjORsA1uBvW/o1+3q9MKnmc+7LJ6YneiyQkchsxyBJ0swz8AoR2jr0R+Fcb23DrRAMw=="
+    },
+    {
+      "package": "@embedpdf/plugin-search",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:53:35.852Z",
+      "integrity": "sha512-aD7+FC1xRocOs1z35BrY1EDiAK7QHGE04EQe1cnaXknl+OiIqpBlWjFTnXa3rRUw1u/sLZXR8gzYJS5Wj/Ob4w=="
+    },
+    {
+      "package": "@embedpdf/plugin-selection",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:51.869Z",
+      "integrity": "sha512-AsiO88SNxstFvWJxtsJ1Q4L0TVozDBiwaXzHtK4OOZKZ4LW56yKFmxYdsl1lcoTUksNb3ruKrOHjuXbC12hGXg=="
+    },
+    {
+      "package": "@embedpdf/plugin-shell",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:52:36.500Z",
+      "integrity": "sha512-KfMJJECv0kpx8zkWPbxTYnpDA2LyPOEqBru0+PHiHVbJ8VdYoVvAKjZESK7bcuYFBzeL+8dGKw+UJqrcubX0JQ=="
+    },
+    {
+      "package": "@embedpdf/plugin-signature",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:02.265Z",
+      "integrity": "sha512-MbtXZZvmjl1LKhLeg0ZZuKtetYBDx8YYygS1wtk5ncsBBe/E3teExUaIKIWessm5jrPMuIlId/iO+Uix7sMZ1g=="
+    },
+    {
+      "package": "@embedpdf/plugin-stage",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:47.243Z",
+      "integrity": "sha512-uW7X7TQ2EsMcwmG1s6PyPivKVSdl1PP6P8n2F6qC1UoLxhZv+YbRzBpbmhQ8TQ7mAEyQFMkRultGn0Zl8xexdg=="
+    },
+    {
+      "package": "@embedpdf/plugin-stamp",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:48.847Z",
+      "integrity": "sha512-PAtmRmbBW5E8xHfCethEfuyBIyON4nPjPfePVr/zyiH8yLWHail3qieSmMmuO0tmhCDDA6AgpTWvUBdbbDCrZw=="
+    },
+    {
+      "package": "@embedpdf/plugin-view-manager",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:50:38.840Z",
+      "integrity": "sha512-8JrecKXj8zp1a5J+lN2XTP1ejURkuEP8czFJttRrxJLTAQ8pKtcbPahoxcNeBQIM4T/mjy5roB0g8pobfeKqcQ=="
+    },
+    {
+      "package": "@embedpdf/react",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:27.844Z",
+      "integrity": "sha512-4J5GgOhhvpi8XzEqg/pRCVS/QLfxGzsZu77B23EOWjhYx1c7xniXX0GO7FNM3lSkLt5aUjqhanPwPy46jcfeGg=="
+    },
+    {
+      "package": "@embedpdf/viewer",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:54:15.150Z",
+      "integrity": "sha512-0TTC223GSWBEsf3L3knV091VgavuGde9268k2GWlTJaUyZA4gtFRmeq82bDxA9cIS8lCTz92hmAKsSkuBFnINw=="
+    },
+    {
+      "package": "@embedpdf/viewer-chrome",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:08.003Z",
+      "integrity": "sha512-csnG6IHKdpqkDrITK4/KphF4LC+ATz+ieVIwee6YdsE8DUUGRnQJzNYTgeLNAbqInM/YKGrJGoy2z+qwLVtVgg=="
+    },
+    {
+      "package": "@embedpdf/viewer-react",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:21.476Z",
+      "integrity": "sha512-lPQhFpfFy2s+DbyxuWX67IrM1VOjv0gjXJumEyKDrC2yhitQcXR6agddZtheSWaMp7i8FZ9gkjhOumeQVNJ9Uw=="
+    },
+    {
+      "package": "@embedpdf/web",
+      "version": "3.5.0",
+      "publishedAt": "2026-12-01T13:51:03.578Z",
+      "integrity": "sha512-aS6i40KfHoUahYC8Iz69psZNA8qUfWUxLtcYf1lqyIsAhhEib2KGeRIRycChAB4CCEzwyT5HHkUp0M2D1U7TFQ=="
+    },
+    {
       "package": "@emnapi/core",
       "version": "1.11.3",
       "publishedAt": "2026-07-25T07:00:26.679Z",
@@ -1372,6 +1702,24 @@
       "version": "29.6.3",
       "publishedAt": "2023-08-21T12:38:59.210Z",
       "integrity": "sha512-u3UPsIilWKOM3F9CXtrG8LEJmNxwoCQC/XVj4IKYXvvpx7QIi/Kg1LI5uDmDpKlac62NUtX7eLjRh+jVZcLOzw=="
+    },
+    {
+      "package": "@jitl/quickjs-ffi-types",
+      "version": "0.31.0",
+      "publishedAt": "2024-09-07T20:32:47.527Z",
+      "integrity": "sha512-1yrgvXlmXH2oNj3eFTrkwacGJbmM0crwipA3ohCrjv52gBeDaD7PsTvFYinlAnqU8iPME3LGP437yk05a2oejw=="
+    },
+    {
+      "package": "@jitl/quickjs-singlefile-browser-release-sync",
+      "version": "0.31.0",
+      "publishedAt": "2024-09-07T20:32:52.557Z",
+      "integrity": "sha512-JctBiLmRpxEp83gJWhDcBuFqm5X7T683OLmncN9g0chAHkC8+y5cJmgknaAk5Rb/ANDR3pXMMnGdnGXDdysfBQ=="
+    },
+    {
+      "package": "@jitl/quickjs-wasmfile-release-sync",
+      "version": "0.31.0",
+      "publishedAt": "2024-09-07T20:32:58.730Z",
+      "integrity": "sha512-hYduecOByj9AsAfsJhZh5nA6exokmuFC8cls39+lYmTCGY51bgjJJJwReEu7Ff7vBWaQCL6TeDdVlnp2WYz0jw=="
     },
     {
       "package": "@jridgewell/gen-mapping",
@@ -2134,6 +2482,12 @@
       "version": "2.0.3",
       "publishedAt": "2026-05-01T19:05:19.014Z",
       "integrity": "sha512-+oL3HPFRIZ1St2K50lWCXiioIgSoxzz7R1J3uF6neO2yl1sgmpgY6XXJH4BdpoDkMWznQTeYF6oWNDZLCdQ4eQ=="
+    },
+    {
+      "package": "@peculiar/utils",
+      "version": "4.1.1",
+      "publishedAt": "2026-11-16T10:39:46.558Z",
+      "integrity": "sha512-Iw+pcp/fKEmKFhM3GCBXWBnfI/KvgZiAnquogvkQf+ExvrVSaj6H0Exa3nU0LgyNRpgnOFyFFpm4T2jAcvbJ0Q=="
     },
     {
       "package": "@peculiar/x509",
@@ -3660,6 +4014,12 @@
       "integrity": "sha512-HWYi1THkOqguCiO+vwj09ZkQFD2kKEsejYHAYCtX0D80WVdoDnvRc9IukXX/jeb0T9NRWJnRtqwdbHltnFjwXA=="
     },
     {
+      "package": "asn1js",
+      "version": "4.1.0",
+      "publishedAt": "2026-11-19T19:10:29.779Z",
+      "integrity": "sha512-kcL7adqQpfp+n+18Hh43X5bmN97JSULs26OpJSycfQA6pWXxxPUgMZc+SqfmB3im32zno+u2qxCd7fTJxVai+A=="
+    },
+    {
       "package": "atomically",
       "version": "2.1.1",
       "publishedAt": "2026-02-08T17:18:56.843Z",
@@ -3832,6 +4192,12 @@
       "version": "3.1.2",
       "publishedAt": "2022-01-28T05:02:37.661Z",
       "integrity": "sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg=="
+    },
+    {
+      "package": "bytestreamjs",
+      "version": "3.0.0",
+      "publishedAt": "2026-10-16T12:04:55.261Z",
+      "integrity": "sha512-QJYdJHpGNj4dAfRrgQAu8V5OEFVgiALJ8YFR4c1BuNYzvoDU86yEg+9SXu/AbGyMaLAn17qdMmwsCc2Ry2nHPg=="
     },
     {
       "package": "camelcase",
@@ -6768,6 +7134,12 @@
       "integrity": "sha512-0Z++uU8mvB0EvCPAEUq9BGiPcSravzJ+RPdXfjYlzXffqsogisiKRQqI6ctrSSJ6n985vxrgKtQ5n4sRINcJZg=="
     },
     {
+      "package": "pkijs",
+      "version": "4.0.1",
+      "publishedAt": "2026-10-27T11:55:32.016Z",
+      "integrity": "sha512-hs6jHBg+Y9ZZ9r5w2CHnKXkGPOr3qWfkLfnZGlbNkP2hceGZ6EgjnTS7tqwbugHXx5mCqoSf4TUH2nu1diirnA=="
+    },
+    {
       "package": "playwright",
       "version": "1.65.1",
       "publishedAt": "2026-11-13T21:15:10.738Z",
@@ -6976,6 +7348,12 @@
       "version": "6.0.2",
       "publishedAt": "2021-01-10T00:00:15.086Z",
       "integrity": "sha512-iHZWu+q3IdFZFX36ro/lKBkSvfkztY5Y7HMiPlOUjhupPcG2JMfst2KKEpu5XndviX/3UhFbRngUPNKtgvtZiA=="
+    },
+    {
+      "package": "quickjs-emscripten-core",
+      "version": "0.31.0",
+      "publishedAt": "2024-09-07T20:32:49.541Z",
+      "integrity": "sha512-oQz8p0SiKDBc1TC7ZBK2fr0GoSHZKA0jZIeXxsnCyCs4y32FStzCW4d1h6E1sE0uHDMbGITbk2zhNaytaoJwXQ=="
     },
     {
       "package": "radash",

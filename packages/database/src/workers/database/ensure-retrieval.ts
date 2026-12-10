@@ -43,6 +43,41 @@ CREATE TABLE IF NOT EXISTS retrieval_documents (
   updated_at         timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS retrieval_document_versions (
+  version_id           text PRIMARY KEY,
+  artifact_id          text NOT NULL,
+  document_id          text NOT NULL,
+  content_sha256       text NOT NULL,
+  superseded_by_sha256 text,
+  publication_date     timestamptz,
+  collected_at         timestamptz,
+  revision_date        timestamptz,
+  snapshot             jsonb NOT NULL,
+  superseded_at        timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS retrieval_document_versions_artifact_sha_idx
+  ON retrieval_document_versions (artifact_id, content_sha256);
+CREATE INDEX IF NOT EXISTS retrieval_document_versions_artifact_idx
+  ON retrieval_document_versions (artifact_id);
+CREATE INDEX IF NOT EXISTS retrieval_document_versions_superseded_at_idx
+  ON retrieval_document_versions (superseded_at);
+
+CREATE TABLE IF NOT EXISTS retrieval_source_files (
+  document_id   text PRIMARY KEY,
+  medicine_id   text,
+  source_id     text NOT NULL,
+  source_url    text,
+  final_url     text,
+  file_path     text NOT NULL,
+  content_type  text,
+  file_size     integer,
+  sha256        text,
+  collected_at  timestamptz,
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS retrieval_source_files_source_idx
+  ON retrieval_source_files (source_id);
+
 CREATE TABLE IF NOT EXISTS retrieval_chunks (
   chunk_id               text PRIMARY KEY,
   chunk_uid              text NOT NULL DEFAULT '',

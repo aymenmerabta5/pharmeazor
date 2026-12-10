@@ -1,21 +1,32 @@
 "use client";
 import type * as React from "react";
-import { ExternalLink } from "lucide-react";
+import { Download, ExternalLink, FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatRetrievalDate } from "@repo/contracts";
 import type { SurfaceTranslate } from "@/lib/translations";
 import type { AgentEvidenceDocument } from "../evidence";
+import { isHttpUrl, sourceDocumentUrl } from "../document-viewer";
 
-function authorityVariant(level: number): "default" | "secondary" | "outline" | "destructive" {
+export function authorityVariant(
+  level: number,
+): "default" | "secondary" | "outline" | "destructive" {
   if (level === 1) return "default";
   if (level === 2) return "outline";
   if (level === 3) return "secondary";
   return "outline";
 }
 
-/** A source URL is opened only when it is a web link; any other scheme is data. */
-function isHttpUrl(value: string | null): value is string {
-  return value !== null && /^https?:\/\//i.test(value);
+/**
+ * Document-level controls, carried by the first passage of one source document.
+ *
+ * Retrieval returns several passages per document, so the viewer and download
+ * actions are grouped by the artifact prefix of the chunk id instead of being
+ * repeated on every passage.
+ */
+export interface AgentSourceDocumentActions {
+  readonly chunkId: string;
+  readonly sourceUrl: string | null;
+  readonly onOpen: (chunkId: string) => void;
 }
 
 /**
@@ -30,11 +41,14 @@ export function AgentSourceRow({
   document,
   index,
   t,
+  documentActions,
 }: {
   document: AgentEvidenceDocument;
   index: number;
   t: SurfaceTranslate<"agent">;
+  documentActions: AgentSourceDocumentActions | null;
 }): React.JSX.Element {
+  const sourceUrl = documentActions ? documentActions.sourceUrl : document.sourceUrl;
   return (
     <li className="py-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -84,9 +98,39 @@ export function AgentSourceRow({
           </p>
         </details>
       ) : null}
-      {isHttpUrl(document.sourceUrl) ? (
+      {documentActions ? (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {isHttpUrl(sourceUrl) ? (
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {t("openSource")}
+              <ExternalLink className="size-3" aria-hidden />
+            </a>
+          ) : null}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => documentActions.onOpen(documentActions.chunkId)}
+            className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <FileText className="size-3" aria-hidden />
+            {t("sourceViewDocument")}
+          </button>
+          <a
+            href={sourceDocumentUrl(documentActions.chunkId, true)}
+            className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <Download className="size-3" aria-hidden />
+            {t("sourceDownload")}
+          </a>
+        </div>
+      ) : isHttpUrl(sourceUrl) ? (
         <a
-          href={document.sourceUrl}
+          href={sourceUrl}
           target="_blank"
           rel="noreferrer noopener"
           className="mt-1.5 inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"

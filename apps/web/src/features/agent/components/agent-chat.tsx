@@ -58,6 +58,7 @@ export function AgentChat({
           title={conversation.title}
           share={conversation.share}
           onNewChat={conversation.newChat}
+          onOpenShares={conversation.share.openManager}
         />
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="min-h-0 flex-1">

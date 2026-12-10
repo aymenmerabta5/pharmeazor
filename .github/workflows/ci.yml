@@ -73,6 +73,90 @@ jobs:
         run: bun run --cwd packages/benchmark benchmark retrieval evaluate
 
   # ---------------------------------------------------------------------
+  # Stage 1c — offline evaluations. Deterministic dataset checks and the
+  # harness eval inventory: no model calls, no judge, no database, no
+  # network. The graph-backed verifiers and the lexical RAG baseline read
+  # generated artifacts under tooling/*/output, which are gitignored; they
+  # run when a checkout carries them and report a warning otherwise. The
+  # `eve eval --list` inventory check always runs.
+  # ---------------------------------------------------------------------
+  offline-evaluations:
+    name: Offline evaluations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile
+      - name: Check the harness eval inventory
+        # `eve eval --list` discovers and imports the eval files without
+        # starting a server or calling a model, so it needs no credentials.
+        run: |
+          output="$(bun run --cwd apps/harness eval:list)"
+          printf '%s\n' "$output"
+          missing=0
+          for eval_id in \
+            corpus-empty-abstention \
+            corpus-grounding \
+            dose-compute \
+            dose-verify-mismatch \
+            graph-reasoning \
+            injection-as-data \
+            interaction-thesaurus \
+            registry-routing \
+            smoke; do
+            if ! grep -q "^${eval_id} " <<<"$output"; then
+              echo "::error::harness eval ${eval_id} is missing"
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - name: Run the register-name evaluation
+        run: |
+          if [ ! -f tooling/cleaning-lab/output/registry-graph/registry-graph.json ]; then
+            echo "::warning::registry-graph.json is absent (gitignored); the register-name evaluation did not run"
+            exit 0
+          fi
+          bun run names:verify
+          bun run names:measure -- --assert
+      - name: Verify reasoning scenarios
+        run: |
+          for path in \
+            tooling/cleaning-lab/output/registry-graph/registry-graph.json \
+            tooling/collection-lab/data/metadata/sources.csv; do
+            if [ ! -f "$path" ]; then
+              echo "::warning::$path is absent (gitignored); the reasoning scenario verification did not run"
+              exit 0
+            fi
+          done
+          bun run reasoning:scenarios:verify
+      - name: Verify reasoning chains
+        run: |
+          if [ ! -f tooling/cleaning-lab/output/registry-graph/registry-graph.json ]; then
+            echo "::warning::registry-graph.json is absent (gitignored); the reasoning chain verification did not run"
+            exit 0
+          fi
+          bun run reasoning:chains:verify
+      - name: Run the offline lexical RAG baseline
+        # The evaluator validates the frozen corpus hash, the benchmark hashes,
+        # the gold chunks, and the absence terms itself; it only needs Python
+        # and the gitignored exported corpus. Reports go to the runner temp
+        # directory so the working tree stays clean.
+        run: |
+          if [ ! -f tooling/cleaning-lab/output/context/embed-input.jsonl ]; then
+            echo "::warning::embed-input.jsonl is absent (gitignored); the lexical RAG baseline did not run"
+            exit 0
+          fi
+          python3 tooling/cleaning-lab/eval/evaluate_rag_baseline.py \
+            --output "$RUNNER_TEMP/rag-baseline.json" \
+            --markdown "$RUNNER_TEMP/rag-baseline.md"
+
+  # ---------------------------------------------------------------------
   # Stage 2 — generated state. The generator owns the module registry, the
   # API contract, the router, and the database schema barrel. Drift there
   # means the committed source no longer matches what the generator would

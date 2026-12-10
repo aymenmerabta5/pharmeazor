@@ -2,6 +2,7 @@ export { handleEveFacadeRequest } from "./facade";
 export { handleEveAiUsageCallback } from "./ai-usage-callback";
 export { handleEveLifecycleCallback } from "./lifecycle-callback";
 export { handleAgentConversationsRequest } from "./conversations-http";
+export { handleAgentDocumentRequest } from "./documents-http";
 export {
   handleAgentShareForkRequest,
   handleAgentSharePublicRequest,

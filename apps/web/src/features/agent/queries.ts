@@ -1,5 +1,12 @@
 import { useEveAgent, type UseEveAgentOptions } from "eve/react";
 import { installEveFacadeFetch } from "@/lib/eve-facade-fetch";
+import {
+  contentDispositionFileName,
+  looksLikeExtractedText,
+  sourceDocumentKind,
+  sourceDocumentUrl,
+  type SourceDocumentView,
+} from "./document-viewer";
 
 // The Eve client appends its protocol prefix (`/eve/v1`) to the base URL.
 // Rewrite that suffix before the request leaves the browser so the facade is
@@ -11,4 +18,72 @@ installEveFacadeFetch();
  */
 export function useAgentSession(options: Omit<UseEveAgentOptions, "baseUrl"> = {}) {
   return useEveAgent({ ...options, baseUrl: "/api/agent/harness/v1" });
+}
+
+/** A document request that answered with an HTTP error. */
+export class SourceDocumentRequestError extends Error {
+  constructor(readonly httpStatus: number) {
+    super(`The source document request failed with ${httpStatus}.`);
+    this.name = "SourceDocumentRequestError";
+  }
+}
+
+/**
+ * Read one served document, classifying it by its real media type.
+ *
+ * The request is same-origin with the session cookie, so the route resolves
+ * the caller itself; no owner, path or URL is sent. A PDF is kept as bytes for
+ * EmbedPDF, text is read for the scrollable text view, and anything else is
+ * cancelled instead of being pulled into memory for a preview we cannot show.
+ */
+export async function readSourceDocument(
+  chunkId: string,
+  signal: AbortSignal,
+): Promise<SourceDocumentView> {
+  const response = await fetch(sourceDocumentUrl(chunkId), {
+    signal,
+    credentials: "same-origin",
+    headers: { Accept: "application/pdf, text/*;q=0.9, */*;q=0.1" },
+  });
+  if (!response.ok) throw new SourceDocumentRequestError(response.status);
+  const contentType = response.headers.get("content-type") ?? "";
+  const fileName = contentDispositionFileName(response.headers.get("content-disposition"));
+  const kind = sourceDocumentKind(contentType);
+  if (kind === "pdf") {
+    const bytes = await response.arrayBuffer();
+    return {
+      chunkId,
+      status: "ready",
+      kind,
+      contentType,
+      fileName,
+      extracted: false,
+      pdf: new Blob([bytes], { type: "application/pdf" }),
+      text: null,
+    };
+  }
+  if (kind === "text") {
+    const text = await response.text();
+    return {
+      chunkId,
+      status: "ready",
+      kind,
+      contentType,
+      fileName,
+      extracted: looksLikeExtractedText(contentType, fileName),
+      pdf: null,
+      text,
+    };
+  }
+  await response.body?.cancel();
+  return {
+    chunkId,
+    status: "ready",
+    kind,
+    contentType,
+    fileName,
+    extracted: false,
+    pdf: null,
+    text: null,
+  };
 }
