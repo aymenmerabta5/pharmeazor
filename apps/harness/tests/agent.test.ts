@@ -55,7 +55,12 @@ describe("Eve agent model provider", () => {
     expect(agent).toBeDefined();
   });
 
-  it("defaults to Groq when no provider is configured", () => {
+  it("defaults to OpenRouter when no provider is configured", () => {
+    expect(resolveAgentModelConfig()).toEqual(OPENROUTER_CONFIG);
+  });
+
+  it("keeps the Groq provider selectable", () => {
+    process.env.AGENT_MODEL_PROVIDER = "groq";
     expect(resolveAgentModelConfig()).toEqual(GROQ_CONFIG);
   });
 

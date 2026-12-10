@@ -90,7 +90,7 @@ If asked for evidence, open: docs/SUBMISSION.md (introduction and B4), apps/harn
 <!--
 Say: follow the pipeline left to right: collection, cleaning, sections, normalization, retrieval, reasoning, agent, then the two surfaces. The model is one component in the loop, not the system.
 
-If asked what runs where: embeddings and reranking are local; the model runs through Eve and is provider-selectable (Groq openai/gpt-oss-120b by default, OpenRouter's free router for the demo); PostgreSQL holds chunks, vectors and lexical postings; Neo4j holds the derived graph projection.
+If asked what runs where: embeddings and reranking are local; the model runs through Eve and is provider-selectable (OpenRouter's free router by default for the demo, Groq openai/gpt-oss-120b selectable); PostgreSQL holds chunks, vectors and lexical postings; Neo4j holds the derived graph projection.
 
 If asked for evidence, open: docs/DEFENSE-ONE-PAGER.md (the diagram and layers) and AGENTS.md §Retrieval Architecture.
 -->
@@ -206,7 +206,7 @@ If asked for evidence, open: apps/harness/agent/instructions.md, apps/harness/ag
 <!--
 Say: this is the run sheet in docs/DEFENSE.md. The demo is offline-first: every primary step reads a committed fixture or the local registry artifact, so a provider outage does not take the defence down.
 
-If a step fails: Groq 403, skip the live agent turn; Neo4j down, run the offline chain verifier and show the committed result; web server down, demo the CLI measurements and the docs.
+If a step fails: model provider unavailable, skip the live agent turn; Neo4j down, run the offline chain verifier and show the committed result; web server down, demo the CLI measurements and the docs.
 
 If asked for evidence, open: docs/DEFENSE.md §2 (demo run sheet) and §5 (failure fallbacks).
 -->

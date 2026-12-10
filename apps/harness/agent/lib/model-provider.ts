@@ -13,10 +13,12 @@ import type { EveLanguageModel } from "eve";
  *   AGENT_MODEL_ID=openrouter/free
  *   OPENROUTER_API_KEY=...
  *
- * Groq remains the default when no provider is set, which keeps an existing
- * deployment working without a new variable. The credential is validated
- * lazily, on the first model call, so a build with a placeholder key still
- * compiles; `instrumentation/startup.ts` also checks it when the server starts.
+ * OpenRouter is the default when no provider is set. Set
+ * `AGENT_MODEL_PROVIDER=groq` to run Groq `openai/gpt-oss-120b`; that branch is
+ * maintained alongside OpenRouter, not replaced by it. The credential is
+ * validated lazily, on the first model call, so a build with a placeholder key
+ * still compiles; `instrumentation/startup.ts` also checks it when the server
+ * starts.
  */
 
 export const AGENT_MODEL_PROVIDERS = ["groq", "openrouter"] as const;
@@ -52,7 +54,7 @@ export interface AgentModelConfig {
 
 function parseProvider(raw: string | undefined): AgentModelProvider {
   const value = raw?.trim().toLowerCase();
-  if (!value) return "groq";
+  if (!value) return "openrouter";
   if (value === "groq" || value === "openrouter") return value;
   throw new Error(`AGENT_MODEL_PROVIDER must be "groq" or "openrouter"; received "${raw ?? ""}".`);
 }

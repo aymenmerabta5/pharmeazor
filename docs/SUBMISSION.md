@@ -169,8 +169,9 @@ needs real document pairs and a pharmacist's judgement, not generated examples.
 
 - The chain is collect → clean → chunk/contextualise → index → hybrid retrieve
   → rerank → compose → cite → verify.
-- The model runs through the Eve harness: Groq `openai/gpt-oss-120b` by default,
-  or `openrouter/free` when `AGENT_MODEL_PROVIDER=openrouter`. Retrieval is
+- The model runs through the Eve harness: OpenRouter `openrouter/free` by
+  default, or Groq `openai/gpt-oss-120b` when `AGENT_MODEL_PROVIDER=groq`.
+  Retrieval is
   local: PostgreSQL with pgvector and a BM25 postings index; the graph arm reads
   the published Neo4j projection.
 - The key is server-only. Cached and offline runs are the default for
@@ -247,5 +248,5 @@ evaluation is pending the model run.**
 - PostgreSQL 18.7 with pgvector 0.8.7; Neo4j 5.26.34 Community.
 - `GROQ_API_KEY` and `OPENROUTER_API_KEY` are server-only. Never commit `.env`
   or `.env.local`.
-- Groq is used only through the harness; retrieval embeddings and reranking run
-  locally.
+- Generation runs through the harness (OpenRouter by default, Groq selectable);
+  retrieval embeddings and reranking run locally.

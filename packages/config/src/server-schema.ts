@@ -78,7 +78,7 @@ export const serverSchema = {
   FEATURE_FLAG_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2500),
   AI_GATEWAY_API_KEY: z.string().min(1).default("REPLACE_WITH_AI_GATEWAY_API_KEY"),
   GROQ_API_KEY: z.string().min(1).default("REPLACE_WITH_GROQ_API_KEY"),
-  AGENT_MODEL_PROVIDER: z.enum(["groq", "openrouter"]).default("groq"),
+  AGENT_MODEL_PROVIDER: z.enum(["groq", "openrouter"]).default("openrouter"),
   AGENT_MODEL_ID: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().min(1).optional(),
