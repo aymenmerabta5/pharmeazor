@@ -49,15 +49,29 @@ export interface GraphRetrievalInput {
 }
 
 /**
+ * One graph-arm result: the fused candidates plus the identity of the graph
+ * they were read from.
+ *
+ * `buildId` is the published registry build the arm served. It is null only
+ * when the adapter cannot name one (no published entity matched, or the graph
+ * is unreachable); a successful read always carries it so the answer can show
+ * which graph produced its evidence.
+ */
+export interface GraphRetrievalOutcome {
+  readonly candidates: readonly RankedCandidate[];
+  readonly buildId: string | null;
+}
+
+/**
  * Optional third retrieval arm over published graph evidence.
  *
  * The adapter owns both the Neo4j read and the exact-quote bridge back to
  * `retrieval_chunks`. It must return only chunk ids that exist in the hybrid
- * index and must apply `RetrievalFilter` before ranking. Returning `[]` is the
- * normal state while no published graph exists.
+ * index and must apply `RetrievalFilter` before ranking. `candidates: []` is
+ * the normal state while no published graph exists.
  */
 export interface GraphRetrievalPort {
-  search(input: GraphRetrievalInput): Promise<RankedCandidate[]>;
+  search(input: GraphRetrievalInput): Promise<GraphRetrievalOutcome>;
 }
 
 export interface RerankInput {

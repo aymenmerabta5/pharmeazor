@@ -119,6 +119,7 @@ export type {
   DenseSearchInput,
   EmbeddingPort,
   GraphRetrievalInput,
+  GraphRetrievalOutcome,
   GraphRetrievalPort,
   LexicalSearchInput,
   RerankInput,

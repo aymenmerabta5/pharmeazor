@@ -15,6 +15,7 @@ import { AgentShareDialog } from "./agent-share-dialog";
 import { AgentSkeleton } from "./agent-skeleton";
 import { AgentUpgrade } from "./agent-upgrade";
 import type { AgentShare } from "../use-agent-share";
+import type { ScrollToEndHandler } from "../use-scroll-to-end";
 import type { NamespaceTranslate } from "@/lib/i18n";
 
 export interface AgentAccount {
@@ -39,6 +40,7 @@ export interface AgentViewProps {
   suggestions: readonly AgentSuggestion[];
   composer: React.ReactNode;
   scrollRef: React.RefObject<FlatList<ChatMessage> | null>;
+  onScroll: ScrollToEndHandler;
   onAsk: (question: string) => void;
   copiedAnswerId: number | null;
   copyFailedAnswerId: number | null;
@@ -63,6 +65,7 @@ export function AgentView({
   suggestions,
   composer,
   scrollRef,
+  onScroll,
   onAsk,
   copiedAnswerId,
   copyFailedAnswerId,
@@ -115,6 +118,7 @@ export function AgentView({
             pending={pending}
             error={error}
             scrollRef={scrollRef}
+            onScroll={onScroll}
             copiedAnswerId={copiedAnswerId}
             copyFailedAnswerId={copyFailedAnswerId}
             onCopyAnswer={onCopyAnswer}

@@ -56,7 +56,15 @@ export default eveChannel({
   // reached without a cross-site browser origin, which is exactly how
   // `eve eval` starts its local host. It never authenticates a production
   // request, so the deployed boundary is unchanged.
-  auth: [localDev(), proxyAuth],
+  //
+  // Order matters: the application proxy also reaches Eve over loopback with
+  // no browser Origin, so `localDev()` would otherwise authenticate the
+  // proxy's request itself (principal `local-dev`) before the Basic credential
+  // is checked. That made every forwarded end-user principal untrusted and the
+  // session route answered 403 "Caller is not authorized to assert a forwarded
+  // principal". The proxy credential is tried first, and `localDev()` remains
+  // the fallback for a direct loopback call such as `eve eval`.
+  auth: [proxyAuth, localDev()],
   trustedForwarders: (forwarder) =>
     forwarder.authenticator === "http-basic" &&
     forwarder.principalId === PROXY_USERNAME &&

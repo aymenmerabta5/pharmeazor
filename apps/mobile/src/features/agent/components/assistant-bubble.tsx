@@ -105,6 +105,8 @@ export const AssistantBubble = React.memo(function AssistantBubble({
               documents={message.evidence?.documents ?? []}
               conflicts={message.evidence?.conflicts ?? []}
               sources={extractAnswerLinks(message.text)}
+              graphBuildId={message.evidence?.graphBuildId ?? null}
+              thesaurusEdition={message.evidence?.thesaurusEdition ?? null}
               t={t}
             />
             <Text className="mt-4 text-xs leading-5 text-muted-foreground">

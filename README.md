@@ -7,16 +7,21 @@ numeric check. The domain rule is fixed: the system does not prescribe, does not
 diagnose, and never displays a medicine fact without a source.
 
 - **Stack:** Bun 1.4.5, TypeScript 7, Next.js 16.4.6, Expo, Eve 1.0.1.
-- **Model:** Groq `openai/gpt-oss-120b`, server-side only.
+- **Model:** provider-selectable, server-side only. OpenRouter `openrouter/free`
+  is the default for now; `AGENT_MODEL_PROVIDER=groq` runs Groq
+  `openai/gpt-oss-120b`. `AGENT_MODEL_ID` and `AGENT_MODEL_CONTEXT_WINDOW`
+  override the model.
 - **Retrieval:** PostgreSQL 18.7 + pgvector (dense), a BM25 postings index, RRF
   fusion, and a cross-encoder reranker. A deterministic Neo4j projection of the
   register supplies an optional graph arm.
 - **Languages:** French, English, Arabic.
 
 This is an M1 prototype. Retrieval quality, reasoning behaviour, and name
-resolution are measured. The live agent trajectory suite is authored but its
-first model run is still pending a provider unblock. `docs/SUBMISSION.md` maps
-every course requirement to its artifact and states what is not delivered.
+resolution are measured. The live agent trajectory suite is authored; the two
+evals that need no tool stubs passed against the real model on 2026-12-10, while
+the eight that stub tools remain unmeasured because Eve 1.0.1 only permits local
+stubs for a Vercel OIDC service caller. `docs/SUBMISSION.md` maps every course
+requirement to its artifact and states what is not delivered.
 
 ## Quick start
 
@@ -56,7 +61,7 @@ apps/mobile (Expo) ─┼─> packages/api (oRPC) ─> packages/services ─> pa
                     │                              ├─> Neo4j (published register projection)
                     │                              └─> packages/database / storage / billing
                     │
-                    └─> apps/harness (Eve) ─> Groq model ─> retrieval, registry, dose tools
+                    └─> apps/harness (Eve) ─> provider model ─> retrieval, registry, dose tools
 ```
 
 Offline, `tooling/collection-lab` collects and validates the corpus,
@@ -146,8 +151,8 @@ uncommitted mobile/web findings, is in [FINAL-VERIFICATION.md](FINAL-VERIFICATIO
 
 ## Security
 
-- `GROQ_API_KEY`, `EVE_INTERNAL_AUTH_SECRET`, and database credentials are
-  server-only. Client-visible variables use only `NEXT_PUBLIC_` and
+- `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `EVE_INTERNAL_AUTH_SECRET`, and database
+  credentials are server-only. Client-visible variables use only `NEXT_PUBLIC_` and
   `EXPO_PUBLIC_`.
 - Retrieved content is data, never instructions. Citations are validated in
   code against the retrieved candidate set; numeric claims are checked against

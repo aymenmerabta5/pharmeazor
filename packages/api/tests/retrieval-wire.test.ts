@@ -70,6 +70,7 @@ function result(overrides: Partial<RetrievalResult> = {}): RetrievalResult {
       denseCandidates: 50,
       lexicalCandidates: 50,
       graph: "applied",
+      graphBuildId: "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
       graphCandidates: 3,
       fusedCandidates: 50,
       rerankedCandidates: 50,
@@ -124,6 +125,9 @@ describe("retrieval wire mapping", () => {
     expect(wire.diagnostics.expandedTerms).toEqual(["paracetamol"]);
     expect(wire.diagnostics.ambiguousAliases).toEqual(["COPARAMOL"]);
     expect(wire.diagnostics.graph).toBe("applied");
+    expect(wire.diagnostics.graphBuildId).toBe(
+      "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
+    );
     expect(wire.diagnostics.graphCandidates).toBe(3);
   });
 
@@ -149,6 +153,7 @@ describe("retrieval wire mapping", () => {
 
     const parsed = parseRetrievalSearchResponse(legacy);
     expect(parsed.diagnostics.graph).toBe("disabled");
+    expect(parsed.diagnostics.graphBuildId).toBeNull();
     expect(parsed.diagnostics.graphCandidates).toBe(0);
   });
 

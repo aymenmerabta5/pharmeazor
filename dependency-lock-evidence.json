@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-10T00:52:26.516Z",
-  "lockSha256": "bc87a37fd376753bb5a6dfef18619fc0d61e035969abeeb2ef4f83b16194190f",
+  "auditedAt": "2026-12-10T13:04:48.702Z",
+  "lockSha256": "a12036d4cedbf231aaae567c5535a1fc56f3a46a492f51e81f134cd62f5e56ed",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -1876,6 +1876,12 @@
       "version": "2.4.0",
       "publishedAt": "2026-08-27T13:02:42.588Z",
       "integrity": "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA=="
+    },
+    {
+      "package": "@openrouter/ai-sdk-provider",
+      "version": "3.1.0",
+      "publishedAt": "2026-09-19T08:32:01.806Z",
+      "integrity": "sha512-BQy1TA9fKrh47s9ivsO6FY5QimN7GUF0i8Qon3pkxQclEgShso0dClpcWn8OIyPLEZZPFaFKgI8TW4S/O0p0Dw=="
     },
     {
       "package": "@orpc/client",

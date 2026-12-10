@@ -102,6 +102,8 @@ function registryLookup(overrides: Record<string, unknown> = {}) {
 function evidence(overrides: Partial<AgentEvidence> = {}): AgentEvidence {
   return {
     searchCount: 1,
+    graphBuildId: null,
+    thesaurusEdition: null,
     documents: [document()],
     conflicts: [],
     citedChunkIds: [CHUNK_ID],
@@ -247,7 +249,23 @@ describe("buildAgentAnswerSpec", () => {
       "AnswerSection",
       "LimitNotice",
     ]);
-    expect(findType(spec!, "SourceList")).toMatchObject({ documents: [{ chunkId: CHUNK_ID }] });
+    expect(findType(spec!, "SourceList")).toMatchObject({
+      documents: [{ chunkId: CHUNK_ID }],
+      graphBuildId: null,
+      thesaurusEdition: null,
+    });
+  });
+
+  it("carries the graph build and Thesaurus edition into the source list", () => {
+    const spec = buildAgentAnswerSpec({
+      text: ["**(a) Short answer.** x.", "**(c) Sources.** [chunk-1] ANPP SmPC."].join("\n"),
+      evidence: evidence({ graphBuildId: "build-abc", thesaurusEdition: "2026" }),
+    });
+
+    expect(findType(spec!, "SourceList")).toMatchObject({
+      graphBuildId: "build-abc",
+      thesaurusEdition: "2026",
+    });
   });
 
   it("keeps the model's own source lines when no structured source exists", () => {

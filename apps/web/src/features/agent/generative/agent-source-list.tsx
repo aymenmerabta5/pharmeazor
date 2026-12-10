@@ -15,6 +15,8 @@ export function AgentSourceList({
   props: {
     documents: readonly AgentEvidenceDocument[];
     links: readonly { label: string; url: string; host: string }[];
+    graphBuildId: string | null;
+    thesaurusEdition: string | null;
   };
 }): React.JSX.Element {
   const sources = props.links.map((link) => ({
@@ -23,5 +25,13 @@ export function AgentSourceList({
     url: link.url,
     host: link.host,
   }));
-  return <AgentSources documents={props.documents} conflicts={[]} sources={sources} />;
+  return (
+    <AgentSources
+      documents={props.documents}
+      conflicts={[]}
+      sources={sources}
+      graphBuildId={props.graphBuildId}
+      thesaurusEdition={props.thesaurusEdition}
+    />
+  );
 }

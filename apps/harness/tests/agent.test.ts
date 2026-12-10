@@ -1,28 +1,107 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import agent from "../agent/agent";
-import { requireGroqApiKey } from "../agent/lib/groq.ts";
+import {
+  createAgentModel,
+  resolveAgentModelConfig,
+  requireAgentModelApiKey,
+  type AgentModelConfig,
+} from "../agent/lib/model-provider.ts";
 
-const originalKey = process.env.GROQ_API_KEY;
+const MODEL_ENV_KEYS = [
+  "AGENT_MODEL_PROVIDER",
+  "AGENT_MODEL_ID",
+  "AGENT_MODEL_CONTEXT_WINDOW",
+  "GROQ_API_KEY",
+  "OPENROUTER_API_KEY",
+  "OPENROUTER_BASE_URL",
+  "OPENROUTER_APP_TITLE",
+  "OPENROUTER_HTTP_REFERER",
+] as const;
 
-afterEach(() => {
-  if (originalKey === undefined) delete process.env.GROQ_API_KEY;
-  else process.env.GROQ_API_KEY = originalKey;
-});
+const originalEnv = Object.fromEntries(
+  MODEL_ENV_KEYS.map((key) => [key, process.env[key]]),
+) as Record<(typeof MODEL_ENV_KEYS)[number], string | undefined>;
 
-describe("Eve agent smoke", () => {
+function clearModelEnv(): void {
+  for (const key of MODEL_ENV_KEYS) delete process.env[key];
+}
+
+function restoreModelEnv(): void {
+  for (const key of MODEL_ENV_KEYS) {
+    const value = originalEnv[key];
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
+
+beforeEach(clearModelEnv);
+afterEach(restoreModelEnv);
+
+const GROQ_CONFIG: AgentModelConfig = {
+  provider: "groq",
+  modelId: "openai/gpt-oss-120b",
+  contextWindowTokens: 131_072,
+};
+
+const OPENROUTER_CONFIG: AgentModelConfig = {
+  provider: "openrouter",
+  modelId: "openrouter/free",
+  contextWindowTokens: 200_000,
+};
+
+describe("Eve agent model provider", () => {
   it("loads the generated agent definition", () => {
     expect(agent).toBeDefined();
   });
 
-  it("rejects a missing or placeholder Groq key without echoing it", () => {
+  it("defaults to OpenRouter when no provider is configured", () => {
+    expect(resolveAgentModelConfig()).toEqual(OPENROUTER_CONFIG);
+  });
+
+  it("keeps the Groq provider selectable", () => {
+    process.env.AGENT_MODEL_PROVIDER = "groq";
+    expect(resolveAgentModelConfig()).toEqual(GROQ_CONFIG);
+  });
+
+  it("selects the OpenRouter free router when configured", () => {
+    process.env.AGENT_MODEL_PROVIDER = "openrouter";
+    expect(resolveAgentModelConfig()).toEqual(OPENROUTER_CONFIG);
+  });
+
+  it("honours an explicit model id and context window", () => {
+    process.env.AGENT_MODEL_PROVIDER = "openrouter";
+    process.env.AGENT_MODEL_ID = "meta-llama/llama-3.3-70b-instruct:free";
+    process.env.AGENT_MODEL_CONTEXT_WINDOW = "32768";
+    expect(resolveAgentModelConfig()).toEqual({
+      provider: "openrouter",
+      modelId: "meta-llama/llama-3.3-70b-instruct:free",
+      contextWindowTokens: 32_768,
+    });
+  });
+
+  it("rejects an unknown provider", () => {
+    process.env.AGENT_MODEL_PROVIDER = "anthropic";
+    expect(() => resolveAgentModelConfig()).toThrow(
+      /AGENT_MODEL_PROVIDER must be "groq" or "openrouter"/,
+    );
+  });
+
+  it("rejects an invalid context window", () => {
+    process.env.AGENT_MODEL_CONTEXT_WINDOW = "0";
+    expect(() => resolveAgentModelConfig()).toThrow(
+      /AGENT_MODEL_CONTEXT_WINDOW must be a positive integer/,
+    );
+  });
+
+  it("validates the Groq key without echoing it", () => {
     process.env.GROQ_API_KEY = "";
-    expect(() => requireGroqApiKey()).toThrow(/GROQ_API_KEY is not configured/);
+    expect(() => requireAgentModelApiKey(GROQ_CONFIG)).toThrow(/GROQ_API_KEY is not configured/);
 
     process.env.GROQ_API_KEY = "REPLACE_WITH_GROQ_API_KEY";
     let message = "";
     try {
-      requireGroqApiKey();
+      requireAgentModelApiKey(GROQ_CONFIG);
     } catch (error) {
       message = error instanceof Error ? error.message : String(error);
     }
@@ -30,6 +109,23 @@ describe("Eve agent smoke", () => {
     expect(message).not.toContain("REPLACE_WITH_GROQ_API_KEY");
 
     process.env.GROQ_API_KEY = "gsk_test_only_key";
-    expect(requireGroqApiKey()).toBe("gsk_test_only_key");
+    expect(requireAgentModelApiKey(GROQ_CONFIG)).toBe("gsk_test_only_key");
+  });
+
+  it("validates the OpenRouter key without echoing it", () => {
+    delete process.env.OPENROUTER_API_KEY;
+    expect(() => requireAgentModelApiKey(OPENROUTER_CONFIG)).toThrow(
+      /OPENROUTER_API_KEY is not configured/,
+    );
+
+    process.env.OPENROUTER_API_KEY = "sk-or-v1-test-only-key";
+    expect(requireAgentModelApiKey(OPENROUTER_CONFIG)).toBe("sk-or-v1-test-only-key");
+  });
+
+  it("constructs the selected model without a key so builds stay credential-free", () => {
+    delete process.env.OPENROUTER_API_KEY;
+    const model = createAgentModel(OPENROUTER_CONFIG);
+    expect(model.provider).toBe("openrouter");
+    expect(model.modelId).toBe("openrouter/free");
   });
 });

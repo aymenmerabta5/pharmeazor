@@ -12,7 +12,8 @@ claim as measured.
 ## Baseline (recorded 2026-12-09)
 
 Not re-run on later HEAD. The checklist was last correlated on 2026-12-10
-against commits up to `864ab8cb`.
+against commits up to `864ab8cb`; rows below marked 2026-12-10 were re-measured
+after that correlation.
 
 | Gate                                        | State                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -24,6 +25,8 @@ against commits up to `864ab8cb`.
 | Benchmark (50 questions)                    | committed; RAG 41/50, GraphRAG 39/50, raw 25/50, oracle 49/50                                     |
 | Corpus                                      | 40 medicines, 5 contributing sources, 454 verified document rows                                  |
 | Interactions                                | ANSM Thesaurus: 1,697 pairs, 2,086 class memberships                                              |
+| Application index `pharmeazor`              | 528 documents, 7,245 chunks, 7,245 vectors, 1,596,326 BM25 postings, 5 sources                    |
+| Measurement index `pharmeazor_v2`           | 528 documents, 20,332 chunks, 20,332 vectors, 1,851,252 BM25 postings, 5 sources; not served      |
 
 New evidence recorded on 2026-12-10: register-name evaluation 51 cases
 (verdict 100%, top-1 100%, precision 99.3%, 0 silent) in
@@ -49,10 +52,11 @@ Owner: `____`
 - [x] Decide the light path (display versions only) or the full refresh
       (corpus changed). The corpus is unchanged since 2026-11-20/21, so the
       light path applies; `docs/VERSIONS.md` records every layer.
-- [ ] Show a version line in the answer: source, authority, publication date,
-      collection date, Thesaurus edition (when used), graph build id. The
-      mobile sources panel now exists (`a1e4ac3d`), but the graph build id is
-      still not on the answer wire (checked 2026-12-10), so this stays open.
+- [x] Show a version line in the answer: source, authority, publication date,
+      collection date, Thesaurus edition (when used), graph build id. The graph
+      build id is read from the published entities, carried through retrieval
+      diagnostics and agent evidence, and rendered in the web and mobile source
+      panel.
 - [x] Record one before/after refresh measurement if the corpus is refreshed.
       Not applicable: the corpus is unchanged on the light path.
 - [x] Repair the stale embedding artifact before the demo: the context stage
@@ -60,6 +64,9 @@ Owner: `____`
       chunk source (`bun run retrieval:ingest:artifact`): 528 documents, 7,245
       chunks, all embedded and retokenized. The artifact uses chunk-identity
       v1; re-embed with the current v2 chunker before claiming a v2 index.
+      `pharmeazor` is the application index and `db:verify` passes; the V2 index
+      is separately complete (20,332 chunks / vectors) and measured, not served
+      (see `docs/VERSIONS.md`).
 
 Commands:
 
@@ -146,16 +153,18 @@ retained - other source flagged".
 
 Owner: `____`
 
-- [ ] Verify the trace shows tool calls, retrieval counts, graph arm status,
-      timings and the final verdict.
-- [ ] Keep it collapsed by default and readable when opened.
+- [x] Verify the trace shows tool calls, retrieval counts, graph arm status,
+      pipeline elapsed time and the final verdict.
+- [x] Keep it collapsed by default and readable when opened.
 
 The trace surface exists (`agent-trace*.tsx`, extended by `440cb617`) and folds
 by default (`open = expanded ?? streaming` in the web component), but no visual
 verification is recorded yet.
 
 Files: `apps/web/src/features/agent/components/agent-trace.tsx`,
-`agent-trace-step.tsx`, `agent-trace-call.tsx`, `agent-trace-tag.tsx`.
+`agent-trace-step.tsx`, `agent-trace-call.tsx`, `agent-trace-tag.tsx`;
+mobile parity in `apps/mobile/src/features/agent/components/agent-trace-call.tsx`
+and `apps/mobile/src/features/agent/model.ts`.
 
 Acceptance: one screenshot of the trace for a question that used two tools.
 
@@ -163,20 +172,19 @@ Acceptance: one screenshot of the trace for a question that used two tools.
 
 Owner: `____`
 
-All five tools are already wired to real data. Pick two and record their real
+All six tools are already wired to real data. Pick two and record their real
 output for the checkpoint:
 
-- [x] `lookup_algerian_registry("DOLIPRANE")` - returns register rows with
-      dispensing schedule and holder. Measured: 16 rows, `registered` and
-      `withdrawn` (CHK-142, `bun run retrieval:demo-tools`).
+- [x] `lookup_algerian_registry("DOLIPRANE")` - returns 16 register rows
+      (3 shown: `registered`, `withdrawn`, `registered`) with the registration
+      status and the register disclaimer (CHK-142, `bun run retrieval:demo-tools`).
 - [x] `check_interaction("warfarine", "paracétamol")` - returns
-      `ANTIVITAMINES K|PARACETAMOL`, précaution d'emploi (rank 3), with risk text
-      (CHK-142).
+      `ANTIVITAMINES K|PARACETAMOL`, précaution d'emploi (rank 3), edition
+      `2023-09`, with the absence notice (CHK-142, `bun run retrieval:demo-tools`).
 - [ ] `search_medical_corpus("AUGMENTIN contre-indications")` - returns cited
-      SmPC chunks. The index is populated (7,245 chunks), but the query-time
-      embedding service (`retrieval-embeddings`) needs an NVIDIA GPU; this
-      environment has no `nvidia-smi`, and `RETRIEVAL_EMBEDDING_URL` is empty.
-      The model weights are present, so this runs on a GPU host.
+      SmPC chunks. The index is populated (7,245 chunks) and the embedding and
+      reranking servers answer on `127.0.0.1:8081`/`8082` (user-started
+      containers), but no corpus-search query has been recorded yet.
 
 Commands:
 

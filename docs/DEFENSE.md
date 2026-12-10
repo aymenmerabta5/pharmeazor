@@ -242,7 +242,7 @@ Never say:
 
 | Failure                              | Fallback                                                                        | What to say                                                                                  |
 | ------------------------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Groq 403 / no model                  | Skip the live agent turn; show the eval suite and the committed method          | "The live run is blocked at the provider; the suite and assertions are committed."           |
+| Model provider failure               | Skip the live agent turn; show the eval suite and the committed method          | "The live run is blocked at the provider; the suite and assertions are committed."           |
 | Neo4j down                           | Run `reasoning:chains:verify` (offline) and show the committed result JSON      | "The chain verifier is artifact-only; the live measurement is recorded."                     |
 | Web dev server fails                 | Demo the CLI measurements and the docs                                          | "The web tree has an in-flight refactor; the evaluated surface is the library."              |
 | Registry artifact missing or changed | Do not regenerate silently; show the committed report and the identity mismatch | "The fixture is pinned to a build id and SHA-256; a different artifact invalidates the run." |

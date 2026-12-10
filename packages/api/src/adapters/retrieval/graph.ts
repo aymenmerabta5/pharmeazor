@@ -1,7 +1,7 @@
 import type {
   GraphRetrievalInput,
+  GraphRetrievalOutcome,
   GraphRetrievalPort,
-  RankedCandidate,
 } from "@repo/services/retrieval";
 import type { Neo4jClient } from "./neo4j-http";
 import {
@@ -49,10 +49,12 @@ export function createNeo4jGraphRetrieval(options: GraphRetrievalOptions): Graph
   const chunkLimit = Math.max(candidateLimit, options.chunkLimit ?? DEFAULT_CHUNK_LIMIT);
 
   return {
-    async search(input: GraphRetrievalInput): Promise<RankedCandidate[]> {
+    async search(input: GraphRetrievalInput): Promise<GraphRetrievalOutcome> {
       const terms = graphMatchTerms(input.terms);
       const graph = await readPublishedGraph(options.client, { terms }, options.limits);
-      if (graph.evidence.length === 0 && graph.anchors.length === 0) return [];
+      if (graph.evidence.length === 0 && graph.anchors.length === 0) {
+        return { candidates: [], buildId: graph.buildId };
+      }
 
       const artifactIds = [...new Set(graph.evidence.map((entry) => entry.artifactId))];
       const quotes = [...new Set(graph.evidence.map((entry) => entry.quote))];
@@ -80,13 +82,16 @@ export function createNeo4jGraphRetrieval(options: GraphRetrievalOptions): Graph
       ]);
 
       const limit = Math.min(input.limit, candidateLimit);
-      return mergeGraphCandidates(
-        [
-          bridgeGraphEvidence(graph.evidence, evidenceRows, limit),
-          bridgeGraphAnchors(graph.anchors, anchorRows, limit),
-        ],
-        limit,
-      );
+      return {
+        candidates: mergeGraphCandidates(
+          [
+            bridgeGraphEvidence(graph.evidence, evidenceRows, limit),
+            bridgeGraphAnchors(graph.anchors, anchorRows, limit),
+          ],
+          limit,
+        ),
+        buildId: graph.buildId,
+      };
     },
   };
 }

@@ -37,7 +37,7 @@ export function AgentTraceCallBody({ call }: { call: AgentTraceCall }): React.JS
       {call.details.length > 0 ? (
         <p className="mt-0.5 break-words text-xs leading-5 text-muted-foreground">
           {call.details.map((detail, index) => (
-            <React.Fragment key={detail.kind}>
+            <React.Fragment key={`${detail.kind}-${index}`}>
               {index > 0 ? <span aria-hidden> · </span> : null}
               {renderDetail(detail, t)}
             </React.Fragment>
@@ -54,6 +54,18 @@ export function AgentTraceCallBody({ call }: { call: AgentTraceCall }): React.JS
 function renderDetail(detail: AgentCallDetail, t: SurfaceTranslate<"agent">): React.ReactNode {
   if (detail.kind === "query") {
     return <span dir="auto">“{detail.text}”</span>;
+  }
+  if (detail.kind === "duration") {
+    return <span>{t("traceElapsed", { value: detail.ms })}</span>;
+  }
+  if (detail.kind === "status") {
+    const key =
+      detail.label === "graph"
+        ? "traceGraphStatus"
+        : detail.label === "rerank"
+          ? "traceRerankStatus"
+          : "traceVerdict";
+    return <span>{t(key, { value: detail.value })}</span>;
   }
   return <span>{t(countKey(detail.noun, detail.value), { count: detail.value })}</span>;
 }

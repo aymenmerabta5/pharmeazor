@@ -59,6 +59,16 @@ export function AgentTraceCallBody({
 
 function detailText(detail: AgentCallDetail, t: NamespaceTranslate<"agent">): string {
   if (detail.kind === "query") return `“${detail.text}”`;
+  if (detail.kind === "duration") return t("traceElapsed", { value: detail.ms });
+  if (detail.kind === "status") {
+    const key =
+      detail.label === "graph"
+        ? "traceGraphStatus"
+        : detail.label === "rerank"
+          ? "traceRerankStatus"
+          : "traceVerdict";
+    return t(key, { value: detail.value });
+  }
   return t(countKey(detail.noun, detail.value), { count: detail.value });
 }
 

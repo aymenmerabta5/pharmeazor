@@ -70,6 +70,7 @@ export function toRetrievalWireResponse(
       denseCandidates: result.diagnostics.denseCandidates,
       lexicalCandidates: result.diagnostics.lexicalCandidates,
       graph: result.diagnostics.graph,
+      graphBuildId: result.diagnostics.graphBuildId,
       graphCandidates: result.diagnostics.graphCandidates,
       fusedCandidates: result.diagnostics.fusedCandidates,
       rerankedCandidates: result.diagnostics.rerankedCandidates,

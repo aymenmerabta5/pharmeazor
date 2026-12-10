@@ -89,6 +89,8 @@ export function AgentAnswer({
             documents={evidence?.documents ?? []}
             conflicts={evidence?.conflicts ?? []}
             sources={sources}
+            graphBuildId={evidence?.graphBuildId ?? null}
+            thesaurusEdition={evidence?.thesaurusEdition ?? null}
           />
           <p className="mt-4 text-xs leading-5 text-muted-foreground">{t("patientContextNote")}</p>
         </>

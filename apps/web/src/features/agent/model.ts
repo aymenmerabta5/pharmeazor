@@ -437,7 +437,13 @@ export type AgentCallCountNoun = "passage" | "row" | "result" | "relation";
  */
 export type AgentCallDetail =
   | { readonly kind: "query"; readonly text: string }
-  | { readonly kind: "count"; readonly noun: AgentCallCountNoun; readonly value: number };
+  | { readonly kind: "count"; readonly noun: AgentCallCountNoun; readonly value: number }
+  | {
+      readonly kind: "status";
+      readonly label: "graph" | "rerank" | "verdict";
+      readonly value: string;
+    }
+  | { readonly kind: "duration"; readonly ms: number };
 
 export interface AgentTraceReasoning {
   readonly type: "reasoning";
@@ -540,6 +546,29 @@ function callDetails(part: AgentMessagePartLike): AgentCallDetail[] {
   if (Array.isArray(overlaps) && overlaps.length > 0) {
     details.push({ kind: "count", noun: "relation", value: overlaps.length });
   }
+  // The retrieval diagnostics are the trace's evidence that each stage ran:
+  // the optional graph arm, the reranker, and the wall time of the pipeline.
+  const diagnostics = asRecord(output.diagnostics);
+  if (diagnostics) {
+    const graph = diagnostics.graph;
+    if (typeof graph === "string" && graph.trim()) {
+      details.push({ kind: "status", label: "graph", value: graph.trim() });
+    }
+    const rerank = diagnostics.rerank;
+    if (typeof rerank === "string" && rerank.trim()) {
+      details.push({ kind: "status", label: "rerank", value: rerank.trim() });
+    }
+    const elapsedMs = diagnostics.elapsedMs;
+    if (typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0) {
+      details.push({ kind: "duration", ms: Math.round(elapsedMs) });
+    }
+  }
+  // The reasoning tool returns a validated verdict; the trace states it rather
+  // than leaving the reader to open the answer for the final decision.
+  const verdict = output.verdict;
+  if (typeof verdict === "string" && verdict.trim()) {
+    details.push({ kind: "status", label: "verdict", value: verdict.trim() });
+  }
   return details;
 }
 
@@ -553,39 +582,78 @@ export function isStoppedCall(state: AgentCallState): boolean {
   return state === "failed" || state === "blocked" || state === "rejected" || state === "cancelled";
 }
 
+interface PositionedTraceEntry {
+  readonly entry: AgentTraceEntry;
+  readonly step: number;
+  readonly order: number;
+}
+
+/** A reasoning block is the thought that produced the calls in its step. */
+function traceRank(entry: AgentTraceEntry): number {
+  return entry.type === "reasoning" ? 0 : 1;
+}
+
+function traceStep(part: AgentMessagePartLike): number {
+  return typeof part.stepIndex === "number" && Number.isFinite(part.stepIndex) ? part.stepIndex : 0;
+}
+
 /**
  * The reasoning and calls a turn produced, in order.
  *
  * Eve already decides which calls a reader should see: task controls and calls
  * whose tool set `label: false` stay out, because they describe bookkeeping
  * rather than work on the answer.
+ *
+ * Parts arrive ordered by when Eve finished projecting them, which is not
+ * always when the model produced them: a provider can stream its reasoning
+ * while the tool call it motivates is already requested, so the reasoning
+ * completes after the call. `stepIndex` groups the parts of one model run, and
+ * the reasoning in a run always comes before the calls it produced, so the
+ * trace is sorted by step and then puts reasoning first. The original order
+ * breaks ties inside a step, keeping parallel calls in the order requested.
  */
 export function messageTrace(message: AgentMessageLike): AgentTraceEntry[] {
-  const entries: AgentTraceEntry[] = [];
+  const positioned: PositionedTraceEntry[] = [];
   for (const part of message.parts) {
     if (part.type === "reasoning") {
       const text = part.text?.trim();
       if (!text) continue;
-      entries.push({
-        type: "reasoning",
-        id: part.id ?? `reasoning:${entries.length}`,
-        text,
-        streaming: part.state === "streaming",
+      positioned.push({
+        entry: {
+          type: "reasoning",
+          id: part.id ?? `reasoning:${positioned.length}`,
+          text,
+          streaming: part.state === "streaming",
+        },
+        step: traceStep(part),
+        order: positioned.length,
       });
       continue;
     }
     if (part.type !== "tool" || part.hidden === true || part.kind === "control") continue;
-    entries.push({
-      type: "call",
-      id: part.callId ?? `call:${entries.length}`,
-      kind: callKind(part.kind),
-      name: part.name?.trim() ?? "",
-      label: part.label?.trim() || humaniseCallName(part.name),
-      state: callState(part.state),
-      details: callDetails(part),
-      error: errorText(part.error),
+    positioned.push({
+      entry: {
+        type: "call",
+        id: part.callId ?? `call:${positioned.length}`,
+        kind: callKind(part.kind),
+        name: part.name?.trim() ?? "",
+        label: part.label?.trim() || humaniseCallName(part.name),
+        state: callState(part.state),
+        details: callDetails(part),
+        error: errorText(part.error),
+      },
+      step: traceStep(part),
+      order: positioned.length,
     });
   }
+  const entries = positioned
+    .sort(
+      (left, right) =>
+        left.step - right.step ||
+        traceRank(left.entry) - traceRank(right.entry) ||
+        left.order - right.order,
+    )
+    .map((candidate) => candidate.entry);
   return entries.some((entry) => entry.type === "call" && entry.name === REASONING_TOOL_NAME)
     ? entries.filter((entry) => entry.type !== "reasoning")
     : entries;

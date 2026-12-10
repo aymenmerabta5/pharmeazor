@@ -88,7 +88,7 @@ function AgentSession({
     eveSessionId: conversation.sessionId,
     messages: conversation.messages,
   });
-  const scrollRef = useScrollToEnd(conversation.messages, conversation.pending);
+  const { ref: scrollRef, onScroll } = useScrollToEnd(conversation.messages, conversation.pending);
   useInitialAgentPrompt(
     initialPrompt,
     conversation.send,
@@ -116,6 +116,7 @@ function AgentSession({
       pending={conversation.pending}
       suggestions={suggestions}
       scrollRef={scrollRef}
+      onScroll={onScroll}
       onAsk={ask}
       copiedAnswerId={answerActions.copiedId}
       copyFailedAnswerId={answerActions.copyFailedId}

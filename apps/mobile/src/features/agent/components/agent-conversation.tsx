@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, View, type ListRenderItemInfo } from "reac
 import { LeafGlyph } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
 import type { ChatMessage } from "../model";
+import type { ScrollToEndHandler } from "../use-scroll-to-end";
 import type { NamespaceTranslate } from "@/lib/i18n";
 import { AssistantBubble } from "./assistant-bubble";
 
@@ -20,6 +21,7 @@ export function AgentConversation({
   pending,
   error,
   scrollRef,
+  onScroll,
   copiedAnswerId,
   copyFailedAnswerId,
   onCopyAnswer,
@@ -31,6 +33,7 @@ export function AgentConversation({
   pending: boolean;
   error: string | null;
   scrollRef: React.RefObject<FlatList<ChatMessage> | null>;
+  onScroll: ScrollToEndHandler;
   copiedAnswerId: number | null;
   copyFailedAnswerId: number | null;
   onCopyAnswer(message: ChatMessage): Promise<void>;
@@ -84,6 +87,8 @@ export function AgentConversation({
   return (
     <FlatList
       ref={scrollRef}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       accessibilityLabel={t("conversationLabel")}
       accessibilityLiveRegion="polite"
       className="flex-1"

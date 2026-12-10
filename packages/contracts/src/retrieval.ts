@@ -115,6 +115,8 @@ export interface RetrievalWireDiagnostics {
   readonly lexicalCandidates: number;
   /** `applied`, `disabled`, or `failed`; a failed graph arm still returns hybrid results. */
   readonly graph: string;
+  /** Build id of the published graph the arm read; null when it did not serve one. */
+  readonly graphBuildId: string | null;
   /** Graph candidates before fusion, after deduplication. */
   readonly graphCandidates: number;
   readonly fusedCandidates: number;
@@ -383,6 +385,7 @@ export function parseRetrievalSearchResponse(payload: unknown): RetrievalWireRes
       denseCandidates: requireNumber(diagnostics.denseCandidates ?? 0, "denseCandidates"),
       lexicalCandidates: requireNumber(diagnostics.lexicalCandidates ?? 0, "lexicalCandidates"),
       graph: optionalString(diagnostics.graph) ?? "disabled",
+      graphBuildId: optionalString(diagnostics.graphBuildId),
       graphCandidates: requireNumber(diagnostics.graphCandidates ?? 0, "graphCandidates"),
       fusedCandidates: requireNumber(diagnostics.fusedCandidates ?? 0, "fusedCandidates"),
       rerankedCandidates: requireNumber(diagnostics.rerankedCandidates ?? 0, "rerankedCandidates"),

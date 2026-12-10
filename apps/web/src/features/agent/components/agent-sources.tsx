@@ -26,10 +26,14 @@ export function AgentSources({
   documents,
   conflicts,
   sources,
+  graphBuildId,
+  thesaurusEdition,
 }: {
   documents: readonly AgentEvidenceDocument[];
   conflicts: readonly AgentEvidenceConflict[];
   sources: readonly AgentSource[];
+  graphBuildId: string | null;
+  thesaurusEdition: string | null;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
   const documentViewer = useAgentDocumentActions();
@@ -60,6 +64,18 @@ export function AgentSources({
       {documents.length > 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">
           {t("evidenceCitedCount", { cited: citedCount, total: documents.length })}
+        </p>
+      ) : null}
+      {graphBuildId || thesaurusEdition ? (
+        <p className="mt-1 flex flex-wrap gap-x-3 text-[0.6875rem] leading-5 text-muted-foreground">
+          {graphBuildId ? (
+            <span title={graphBuildId}>
+              {t("sourceGraphBuild", { id: `${graphBuildId.slice(0, 12)}…` })}
+            </span>
+          ) : null}
+          {thesaurusEdition ? (
+            <span>{t("sourceThesaurus", { edition: thesaurusEdition })}</span>
+          ) : null}
         </p>
       ) : null}
       <ul className="mt-2 divide-y divide-border/70 border-y border-border/70">

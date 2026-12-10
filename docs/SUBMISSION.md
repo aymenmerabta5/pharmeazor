@@ -169,7 +169,9 @@ needs real document pairs and a pharmacist's judgement, not generated examples.
 
 - The chain is collect → clean → chunk/contextualise → index → hybrid retrieve
   → rerank → compose → cite → verify.
-- The model is Groq `openai/gpt-oss-120b` through the Eve harness. Retrieval is
+- The model runs through the Eve harness: OpenRouter `openrouter/free` by
+  default, or Groq `openai/gpt-oss-120b` when `AGENT_MODEL_PROVIDER=groq`.
+  Retrieval is
   local: PostgreSQL with pgvector and a BM25 postings index; the graph arm reads
   the published Neo4j projection.
 - The key is server-only. Cached and offline runs are the default for
@@ -197,16 +199,16 @@ evaluation is pending the model run.**
 
 ## Measured results in one table
 
-| Area                                                | Result                                                           | Evidence                             |
-| --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
-| Retrieval, 50 questions, `rag-rerank` benchmark arm | 41/50 answer-correct, 82% (benchmark harness, not the Eve agent) | `docs/benchmark.md`                  |
-| Reasoning scenarios                                 | 12/12 scenarios, 13/13 labels (pinned artifact)                  | `docs/reasoning-evaluation.md` §2    |
-| Multi-hop chains                                    | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                    | `docs/reasoning-evaluation.md` §12   |
-| Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0      | `docs/name-resolution-evaluation.md` |
-| Name equivalence, 12 groups                         | exact 12/12, P/R/F1 = 1                                          | same                                 |
-| Agent evals                                         | suite and stubs ready; live run blocked by Groq 403              | `docs/AGENT-EVALS.md`                |
-| Extraction recall, 20 notices                       | not measured                                                     | —                                    |
-| Source disagreements                                | not annotated                                                    | —                                    |
+| Area                                                | Result                                                                                                 | Evidence                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| Retrieval, 50 questions, `rag-rerank` benchmark arm | 41/50 answer-correct, 82% (benchmark harness, not the Eve agent)                                       | `docs/benchmark.md`                  |
+| Reasoning scenarios                                 | 12/12 scenarios, 13/13 labels (pinned artifact)                                                        | `docs/reasoning-evaluation.md` §2    |
+| Multi-hop chains                                    | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                                                          | `docs/reasoning-evaluation.md` §12   |
+| Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0                                            | `docs/name-resolution-evaluation.md` |
+| Name equivalence, 12 groups                         | exact 12/12, P/R/F1 = 1                                                                                | same                                 |
+| Agent evals                                         | 2 of 10 no-stub evals passed; 8 stubbed evals blocked by the Groq 403 and Eve's local stub restriction | `docs/AGENT-EVALS.md`                |
+| Extraction recall, 20 notices                       | not measured                                                                                           | —                                    |
+| Source disagreements                                | not annotated                                                                                          | —                                    |
 
 ## What is deliberately not claimed
 
@@ -244,6 +246,7 @@ evaluation is pending the model run.**
 
 - Bun 1.4.5, Node 26, TypeScript 7.
 - PostgreSQL 18.7 with pgvector 0.8.7; Neo4j 5.26.34 Community.
-- `GROQ_API_KEY` is server-only. Never commit `.env` or `.env.local`.
-- Groq is used only through the harness; retrieval embeddings and reranking run
-  locally.
+- `GROQ_API_KEY` and `OPENROUTER_API_KEY` are server-only. Never commit `.env`
+  or `.env.local`.
+- Generation runs through the harness (OpenRouter by default, Groq selectable);
+  retrieval embeddings and reranking run locally.

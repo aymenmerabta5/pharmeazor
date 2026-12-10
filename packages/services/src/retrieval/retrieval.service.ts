@@ -175,6 +175,10 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
       // the embedding call and overlaps both hybrid arms. A graph outage is
       // contained here: retrieval continues with dense + lexical + rerank.
       let graphStatus: GraphRetrievalStatus = graph ? "applied" : "disabled";
+      // The build id the graph arm served, read from the same published
+      // entities as the candidates. It stays null when the arm is disabled,
+      // fails, or matches no published entity.
+      let graphBuildId: string | null = null;
       // The graph arm gets the same Latin vocabulary as the lexical arm: brand
       // aliases plus the Arabic glossary expansion. For a non-Arabic query the
       // plan adds no terms, so the graph input is unchanged.
@@ -183,15 +187,17 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         ? (async () => {
             const startedAt = now();
             try {
-              const candidates = await graph.search({
+              const outcome = await graph.search({
                 query,
                 terms: graphTerms,
                 limit: RETRIEVAL_LIMITS.graphCandidates,
                 filter,
               });
-              return normalizeGraphCandidates(candidates, RETRIEVAL_LIMITS.graphCandidates);
+              graphBuildId = outcome.buildId;
+              return normalizeGraphCandidates(outcome.candidates, RETRIEVAL_LIMITS.graphCandidates);
             } catch (cause) {
               graphStatus = "failed";
+              graphBuildId = null;
               dependencies.warn?.(
                 `Graph retrieval failed; returning hybrid results: ${
                   cause instanceof Error ? cause.message : "unknown error"
@@ -338,6 +344,7 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
             diversityDropped: 0,
             rerank: reranker ? "applied" : "disabled",
             graph: graphStatus,
+            graphBuildId: graphStatus === "applied" ? graphBuildId : null,
             elapsedMs: Math.round(now() - startedAt),
             queryVariants: queryPlan.variants.length,
             expandedTerms: expansion.expandedTerms,
@@ -484,6 +491,7 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           diversityDropped,
           rerank: rerankStatus,
           graph: graphStatus,
+          graphBuildId: graphStatus === "applied" ? graphBuildId : null,
           elapsedMs: Math.round(now() - startedAt),
           queryVariants: queryPlan.variants.length,
           expandedTerms: expansion.expandedTerms,
