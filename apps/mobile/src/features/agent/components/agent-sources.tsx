@@ -3,12 +3,10 @@ import { Pressable, View } from "react-native";
 import type { AgentEvidenceConflict, AgentEvidenceDocument } from "@repo/contracts";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
-import { useSourceDocumentActions } from "./source-document-context";
 import { AgentSourceConflicts } from "./agent-source-conflicts";
 import { openExternalSource } from "./agent-source-document-actions";
+import { AgentSourcePassages } from "./agent-source-passages";
 import { AgentSourceProvenance } from "./agent-source-provenance";
-import { AgentSourceRow } from "./agent-source-row";
-import { documentActionGroups } from "../source-groups";
 
 /**
  * The passages a mobile answer was built from.
@@ -35,8 +33,6 @@ export function AgentSources({
   thesaurusEdition: string | null;
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element {
-  const sourceDocument = useSourceDocumentActions();
-  const actionGroups = React.useMemo(() => documentActionGroups(documents), [documents]);
   const citedCount = documents.filter((document) => document.cited).length;
   const documentUrls = new Set(
     documents.flatMap((document) => (document.sourceUrl ? [document.sourceUrl] : [])),
@@ -67,33 +63,7 @@ export function AgentSources({
         thesaurusEdition={thesaurusEdition}
         t={t}
       />
-      <View className="mt-2 gap-2">
-        {documents.map((document, index) => {
-          const group = actionGroups.get(document.chunkId);
-          return (
-            <AgentSourceRow
-              key={document.chunkId}
-              document={document}
-              index={index}
-              t={t}
-              documentActions={
-                group
-                  ? {
-                      chunkId: group.chunkId,
-                      sourceUrl: group.sourceUrl,
-                      downloading: sourceDocument?.downloadingChunkId === group.chunkId,
-                      notice:
-                        sourceDocument?.notice?.chunkId === group.chunkId
-                          ? sourceDocument.notice.kind
-                          : null,
-                      onDownload: (chunkId: string) => sourceDocument?.download(chunkId),
-                    }
-                  : null
-              }
-            />
-          );
-        })}
-      </View>
+      <AgentSourcePassages documents={documents} />
       {extraLinks.length > 0 ? (
         <View className="mt-3 gap-2">
           {extraLinks.map((source) => (

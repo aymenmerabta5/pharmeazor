@@ -359,6 +359,8 @@
     "sourceAuthority": "Authority {level} · {label}",
     "sourceCited": "Cited",
     "sourceUncited": "Not cited in this answer",
+    "sourceShow": "Show sources ({count})",
+    "sourceHide": "Hide sources",
     "sourcePublished": "Published {date}",
     "sourceCollected": "Collected {date}",
     "sourcePassage": "Show the full passage",

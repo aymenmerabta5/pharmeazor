@@ -32,6 +32,8 @@ function document(overrides: Partial<AgentEvidenceDocument> = {}): AgentEvidence
     content: "Chez l'enfant de 18 kg, la dose est de 270 mg.",
     excerptTruncated: false,
     cited: true,
+    searchIndex: 0,
+    rank: 0,
     ...overrides,
   };
 }

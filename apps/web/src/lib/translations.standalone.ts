@@ -444,6 +444,8 @@ export interface SurfaceMessageKeys {
     | "sourcePassage"
     | "sourcePublished"
     | "sourceUncited"
+    | "sourceShow"
+    | "sourceHide"
     | "traceRelationOne"
     | "traceRelations"
     | "stop"

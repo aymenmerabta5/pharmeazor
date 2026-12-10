@@ -1,5 +1,5 @@
 import { defineState } from "eve/context";
-import { call, deliveries, delivery, reply, type Cause, type SessionView } from "eve/events";
+import { call, deliveries, delivery, part, reply, type Cause, type SessionView } from "eve/events";
 import { defineHook } from "eve/hooks";
 import { toolResultFrom } from "eve/tools";
 
@@ -11,7 +11,7 @@ import checkInteraction from "../tools/check_interaction.ts";
 import lookupAlgerianRegistry from "../tools/lookup_algerian_registry.ts";
 import reasonWithVerifiedEvidence from "../tools/reason_with_verified_evidence.ts";
 import searchMedicalCorpus from "../tools/search_medical_corpus.ts";
-import { evaluateGrounding } from "../lib/grounding-decision.ts";
+import { composeReplyText, evaluateGrounding, startsFromUser } from "../lib/grounding-decision.ts";
 
 /**
  * Enforce grounding on the conversational retrieval path.
@@ -51,6 +51,12 @@ interface CitationGuardState {
   /** Every number the returned passages and their stamps state. */
   readonly retrievedNumbers: readonly string[];
   /**
+   * Numbers the user's question stated. Kept across a corrective
+   * continuation, which answers the same question in a new turn and would
+   * otherwise lose the question's own numbers.
+   */
+  readonly questionNumbers: readonly string[];
+  /**
    * True when the previous turn queued this hook's continuation. The next
    * turn is the corrective turn even if its cause does not name the hook, so
    * a single failure cannot trigger a second continuation.
@@ -64,6 +70,7 @@ const guard = defineState<CitationGuardState>("pharmeazor.citation-guard", () =>
   sawEvidenceTool: false,
   retrievedChunkIds: [],
   retrievedNumbers: [],
+  questionNumbers: [],
   continuationQueued: false,
 }));
 
@@ -147,17 +154,22 @@ function listed(values: readonly string[], format: (value: string) => string): s
 export default defineHook({
   events: {
     "turn.started"(event, ctx) {
-      const correctiveTurn =
-        startedByThisHook(ctx.view, event.data.cause) || guard.get().continuationQueued;
+      const cause = event.data.cause;
+      const correctiveTurn = startedByThisHook(ctx.view, cause) || guard.get().continuationQueued;
+      // Evidence belongs to the question. A corrective continuation, or any
+      // other hook-started turn, still answers the same question and keeps the
+      // candidate set; only a new user message starts clean.
+      const requestedByUser = startsFromUser(
+        cause,
+        (deliveryId) => delivery(ctx.view, deliveryId)?.source,
+      );
       guard.update((current) => ({
         correctiveTurn,
-        // A corrective turn keeps the evidence from the turn it corrects: the
-        // model still sees the tool result in its conversation history. A new
-        // user turn starts with a clean candidate set.
-        sawCorpusSearch: correctiveTurn ? current.sawCorpusSearch : false,
-        sawEvidenceTool: correctiveTurn ? current.sawEvidenceTool : false,
-        retrievedChunkIds: correctiveTurn ? current.retrievedChunkIds : [],
-        retrievedNumbers: correctiveTurn ? current.retrievedNumbers : [],
+        sawCorpusSearch: requestedByUser ? false : current.sawCorpusSearch,
+        sawEvidenceTool: requestedByUser ? false : current.sawEvidenceTool,
+        retrievedChunkIds: requestedByUser ? [] : current.retrievedChunkIds,
+        retrievedNumbers: requestedByUser ? [] : current.retrievedNumbers,
+        questionNumbers: requestedByUser ? [] : current.questionNumbers,
         // The flag covers exactly the next turn; a later turn clears it.
         continuationQueued: false,
       }));
@@ -230,13 +242,20 @@ export default defineHook({
       if (event.data.outcome !== "completed") return;
       const current = guard.get();
 
-      const answer =
-        (event.data.reply ?? []).join("\n") ||
-        reply(ctx.view, event.data.turnId)
-          .map((part) => (typeof part.value === "string" ? part.value : ""))
-          .filter((text) => text.length > 0)
-          .join("\n");
+      const answer = composeReplyText(
+        event.data.reply,
+        (partId) => part(ctx.view, partId),
+        reply(ctx.view, event.data.turnId),
+      );
       if (answer.trim().length === 0) return;
+
+      // The corrective turn is a new turn for the same question: carry the
+      // numbers the question stated so a value such as "12 kg" stays grounded.
+      const asked = questionNumbers(ctx.view, event.data.turnId);
+      const questionNumberSet = [...new Set([...current.questionNumbers, ...asked])];
+      if (asked.length > 0) {
+        guard.update((state) => ({ ...state, questionNumbers: questionNumberSet }));
+      }
 
       // Validate even when no corpus search happened: a corpus-shaped citation
       // in an answer that never retrieved anything is invented by definition.
@@ -246,7 +265,7 @@ export default defineHook({
         answer,
         retrievedChunkIds: current.retrievedChunkIds,
         retrievedNumbers: current.retrievedNumbers,
-        questionNumbers: questionNumbers(ctx.view, event.data.turnId),
+        questionNumbers: questionNumberSet,
         sawCorpusSearch: current.sawCorpusSearch,
         sawEvidenceTool: current.sawEvidenceTool,
       });

@@ -490,6 +490,8 @@
     "sourcePassage": "عرض المقطع كاملاً",
     "sourcePublished": "نُشر في {date}",
     "sourceUncited": "غير مُستشهد به في هذه الإجابة",
+    "sourceShow": "إظهار المصادر ({count})",
+    "sourceHide": "إخفاء المصادر",
     "sourceViewDocument": "عرض المستند",
     "sourceDownload": "تنزيل",
     "sourceViewerTitle": "المستند المصدر",

@@ -472,6 +472,8 @@
     "sourcePassage": "Afficher le passage complet",
     "sourcePublished": "Publié le {date}",
     "sourceUncited": "Non cité dans cette réponse",
+    "sourceShow": "Afficher les sources ({count})",
+    "sourceHide": "Masquer les sources",
     "conflictAuthority": "Les sources diffèrent par leur autorité",
     "conflictComplementary": "Les passages couvrent des aspects différents",
     "conflictFreshness": "La source la plus autoritaire est la plus ancienne",

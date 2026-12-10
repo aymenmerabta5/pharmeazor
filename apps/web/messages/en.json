@@ -490,6 +490,8 @@
     "sourcePassage": "Show the full passage",
     "sourcePublished": "Published {date}",
     "sourceUncited": "Not cited in this answer",
+    "sourceShow": "Show sources ({count})",
+    "sourceHide": "Hide sources",
     "sourceViewDocument": "View document",
     "sourceDownload": "Download",
     "sourceViewerTitle": "Source document",

@@ -20,6 +20,33 @@
 const NUMBER = /\d+(?:[.,]\d+)?/gu;
 
 /**
+ * Characters that can continue a reference token.
+ *
+ * Corpus ids (`MED009__SRC_ANPP_RCP__DOC002__smpc#indications-0#1`), ATC codes
+ * (`N02BE01`) and document numbers (`DOC002`) carry digits that are not
+ * clinical quantities. A number inside such a token is a reference, not a
+ * claim; a quantity starts with a digit, so `500mg` and `2.4%` stay claims.
+ */
+const IDENTIFIER_BODY = /[A-Za-z0-9_:#-]/u;
+const IDENTIFIER_HEAD = /[A-Za-z_]/u;
+
+/**
+ * A zero-padded integer is a reference, not a quantity.
+ *
+ * Document numbers, section ordinals and date parts are written `002`, `05`,
+ * `007`; a clinical quantity is never zero-padded (`0,5 g`, not `05 g`). The
+ * rule is independent of the surrounding token, so a bare `002` stays a
+ * reference even when the answer writes it without its `DOC` prefix.
+ */
+const ZERO_PADDED = /^0\d+$/u;
+
+function startsInsideIdentifier(text: string, index: number): boolean {
+  let start = index;
+  while (start > 0 && IDENTIFIER_BODY.test(text[start - 1] ?? "")) start -= 1;
+  return IDENTIFIER_HEAD.test(text[start] ?? "");
+}
+
+/**
  * A unit immediately after the number, in the languages the corpus carries.
  * Kept in sync with the reasoning validator's original pattern.
  */
@@ -52,7 +79,10 @@ export function isSignificantNumericClaim(value: string, after: string): boolean
 
 /** Every numeric token in `text`, significant or not. */
 export function numericClaims(text: string): NumericClaim[] {
-  const normalized = normalizeNumericDigits(text);
+  return claimsOfNormalized(normalizeNumericDigits(text));
+}
+
+function claimsOfNormalized(normalized: string): NumericClaim[] {
   const claims: NumericClaim[] = [];
   for (const match of normalized.matchAll(NUMBER)) {
     const value = match[0];
@@ -70,12 +100,12 @@ export function numericClaims(text: string): NumericClaim[] {
 export function significantNumericClaims(text: string): NumericClaim[] {
   const normalized = normalizeNumericDigits(text);
   const claims: NumericClaim[] = [];
-  for (const match of normalized.matchAll(NUMBER)) {
-    const value = match[0];
-    const index = match.index ?? 0;
-    const after = normalized.slice(index + value.length);
-    if (!isSignificantNumericClaim(value, after)) continue;
-    claims.push({ value, normalized: value.replace(",", "."), index });
+  for (const claim of claimsOfNormalized(normalized)) {
+    if (startsInsideIdentifier(normalized, claim.index)) continue;
+    if (ZERO_PADDED.test(claim.value)) continue;
+    const after = normalized.slice(claim.index + claim.value.length);
+    if (!isSignificantNumericClaim(claim.value, after)) continue;
+    claims.push(claim);
   }
   return claims;
 }
@@ -91,7 +121,13 @@ export function numericClaimSet(texts: Iterable<string | null | undefined>): Set
   const numbers = new Set<string>();
   for (const text of texts) {
     if (!text) continue;
-    for (const claim of numericClaims(text)) numbers.add(claim.normalized);
+    const normalized = normalizeNumericDigits(text);
+    for (const claim of claimsOfNormalized(normalized)) {
+      // A reference token grounds a reference, never a clinical quantity.
+      if (startsInsideIdentifier(normalized, claim.index)) continue;
+      if (ZERO_PADDED.test(claim.value)) continue;
+      numbers.add(claim.normalized);
+    }
   }
   return numbers;
 }

@@ -486,6 +486,8 @@ export interface SurfaceMessageKeys {
     | "sourcePassage"
     | "sourcePublished"
     | "sourceUncited"
+    | "sourceShow"
+    | "sourceHide"
     | "sourceViewDocument"
     | "sourceDownload"
     | "sourceViewerTitle"

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 
 import citationGuard from "../agent/hooks/citation-guard.ts";
-import { evaluateGrounding, type GroundingInput } from "../agent/lib/grounding-decision.ts";
+import {
+  composeReplyText,
+  evaluateGrounding,
+  startsFromUser,
+  type GroundingInput,
+  type ReplyPartLike,
+} from "../agent/lib/grounding-decision.ts";
 
 /**
  * The citation guard hook has no public Eve test harness: `defineState` needs an
@@ -173,4 +179,72 @@ describe("citation guard grounding decisions", () => {
       if (testCase.missing) expect(decision.missingParts).toEqual(testCase.missing);
     });
   }
+});
+
+describe("citation guard reply composition", () => {
+  const replyPart = (value: string): ReplyPartLike => ({
+    partId: "wrun_1:0.1",
+    kind: "text",
+    value,
+  });
+
+  it("resolves the reply part ids instead of validating the ids themselves", () => {
+    const answer = composeReplyText(["wrun_1:0.1"], () => replyPart(COMPLETE), []);
+    expect(answer).toBe(COMPLETE);
+    expect(evaluateGrounding(input({ answer })).ok).toBe(true);
+  });
+
+  it("would reject the raw part ids, which is why they are resolved", () => {
+    // The defect this covers: `turn.settled.reply` is `string[]` of part ids,
+    // not text. Joining it produced one id per line, so every answer failed.
+    const decision = evaluateGrounding(input({ answer: "wrun_1:0.1" }));
+    expect(decision.ok).toBe(false);
+    expect(decision.missingParts).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("falls back to the turn's reply parts when an id is gone", () => {
+    const answer = composeReplyText(undefined, () => undefined, [replyPart(COMPLETE)]);
+    expect(answer).toBe(COMPLETE);
+  });
+
+  it("keeps text parts in order and ignores reasoning and non-text values", () => {
+    const parts: ReplyPartLike[] = [
+      { partId: "run.0", kind: "text", value: "**(a) Short answer.** 270 mg." },
+      { partId: "run.1", kind: "reasoning", value: "thinking" },
+      { partId: "run.2", kind: "text", value: "**(b) Explanation.** Child." },
+      { partId: "run.3", kind: "result", value: { ok: true } },
+    ];
+    const answer = composeReplyText(
+      parts.map((part) => part.partId),
+      (partId) => parts.find((part) => part.partId === partId),
+      [],
+    );
+    expect(answer).toBe("**(a) Short answer.** 270 mg.\n**(b) Explanation.** Child.");
+  });
+});
+
+describe("citation guard evidence retention", () => {
+  const sources = new Map([
+    ["user_delivery", { channel: "web" }],
+    ["hook_delivery", { hook: "citation-guard" }],
+    ["control_delivery", { control: "reset" }],
+  ]);
+
+  it("starts clean on a new user message", () => {
+    expect(startsFromUser({ deliveryId: "user_delivery" }, (id) => sources.get(id))).toBe(true);
+  });
+
+  it("keeps the candidate set across a hook continuation", () => {
+    expect(startsFromUser({ deliveryId: "hook_delivery" }, (id) => sources.get(id))).toBe(false);
+    expect(startsFromUser({ hook: "citation-guard" }, () => undefined)).toBe(false);
+  });
+
+  it("keeps the candidate set across a control delivery", () => {
+    expect(startsFromUser({ deliveryId: "control_delivery" }, (id) => sources.get(id))).toBe(false);
+  });
+
+  it("treats a turn without a cause or a recorded source as a user turn", () => {
+    expect(startsFromUser(undefined, () => undefined)).toBe(true);
+    expect(startsFromUser({ deliveryId: "unknown" }, () => undefined)).toBe(true);
+  });
 });

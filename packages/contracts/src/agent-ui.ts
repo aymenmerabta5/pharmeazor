@@ -95,6 +95,8 @@ const documentSchema = z.object({
   content: z.string().min(1).max(24000),
   excerptTruncated: z.boolean(),
   cited: z.boolean(),
+  searchIndex: z.number().int().min(0),
+  rank: z.number().int().min(0),
 });
 
 const conflictEntrySchema = z.object({
@@ -544,6 +546,8 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
         content: document.content,
         excerptTruncated: document.excerptTruncated,
         cited: document.cited,
+        searchIndex: document.searchIndex,
+        rank: document.rank,
       })),
       links: links.slice(0, 8).map((link) => ({
         label: link.label,

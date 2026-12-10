@@ -472,6 +472,8 @@
     "sourcePassage": "عرض المقطع كاملاً",
     "sourcePublished": "نُشر في {date}",
     "sourceUncited": "غير مُستشهد به في هذه الإجابة",
+    "sourceShow": "إظهار المصادر ({count})",
+    "sourceHide": "إخفاء المصادر",
     "conflictAuthority": "المصادر تختلف في درجة الاعتماد",
     "conflictComplementary": "المقاطع تغطي جوانب مختلفة",
     "conflictFreshness": "المصدر الأعلى اعتماداً هو الأقدم",

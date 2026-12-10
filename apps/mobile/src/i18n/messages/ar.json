@@ -359,6 +359,8 @@
     "sourceAuthority": "درجة الاعتماد {level} · {label}",
     "sourceCited": "مُستشهد به",
     "sourceUncited": "غير مُستشهد به في هذه الإجابة",
+    "sourceShow": "إظهار المصادر ({count})",
+    "sourceHide": "إخفاء المصادر",
     "sourcePublished": "نُشر في {date}",
     "sourceCollected": "جُمع في {date}",
     "sourcePassage": "عرض المقطع كاملاً",

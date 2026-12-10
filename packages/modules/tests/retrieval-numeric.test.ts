@@ -47,6 +47,30 @@ describe("numeric claim extraction", () => {
     expect(allowed.has("11")).toBe(true);
     expect(allowed.has("500")).toBe(true);
   });
+
+  it("keeps digits inside a reference token out of both sides of the check", () => {
+    const prose = "La section DOC002 et le code N02BE01 sont cités, voir aussi (MED009).";
+    expect(significantNumericClaims(prose)).toEqual([]);
+    expect(unsupportedNumericClaims(prose, numericClaimSet(["La dose est de 500 mg."]))).toEqual(
+      [],
+    );
+    const allowed = numericClaimSet(["Voir la section DOC002 du RCP."]);
+    expect(allowed.has("002")).toBe(false);
+  });
+
+  it("still treats a quantity written against its unit as a claim", () => {
+    expect(significantNumericClaims("Donner 500mg puis 30mL.").map((claim) => claim.value)).toEqual(
+      ["500", "30"],
+    );
+  });
+
+  it("treats a zero-padded integer as a reference, never a quantity", () => {
+    expect(significantNumericClaims("Voir la section 002 puis le lot 05.")).toEqual([]);
+    expect(unsupportedNumericClaims("Voir 002.", new Set())).toEqual([]);
+    expect(numericClaimSet(["Numéro 007"]).has("007")).toBe(false);
+    // A decimal that starts with zero is still a quantity.
+    expect(significantNumericClaims("0,5 mg").map((claim) => claim.value)).toEqual(["0,5"]);
+  });
 });
 
 describe("unsupported numeric claims", () => {

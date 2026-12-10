@@ -55,6 +55,10 @@ export interface AgentEvidenceDocument {
   readonly excerptTruncated: boolean;
   /** True when the finished answer cites this chunk id. */
   readonly cited: boolean;
+  /** Zero-based position of the search that returned this passage in the turn. */
+  readonly searchIndex: number;
+  /** Zero-based position of this passage in that search's final retrieval order. */
+  readonly rank: number;
 }
 
 export interface AgentEvidenceConflictEntry {
@@ -552,15 +556,18 @@ export function agentEvidenceFromOutputs(
     };
   }
 
-  const byChunkId = new Map<string, ParsedChunk>();
-  for (const output of outputs) {
-    if (!Array.isArray(output.chunks)) continue;
-    for (const entry of output.chunks) {
+  const byChunkId = new Map<string, { chunk: ParsedChunk; searchIndex: number; rank: number }>();
+  outputs.forEach((output, searchIndex) => {
+    if (!Array.isArray(output.chunks)) return;
+    output.chunks.forEach((entry, rank) => {
       const chunk = parseChunk(entry);
-      if (chunk && !byChunkId.has(chunk.chunkId)) byChunkId.set(chunk.chunkId, chunk);
-    }
-  }
-  const chunks = [...byChunkId.values()];
+      if (chunk && !byChunkId.has(chunk.chunkId)) {
+        byChunkId.set(chunk.chunkId, { chunk, searchIndex, rank });
+      }
+    });
+  });
+  const entries = [...byChunkId.values()];
+  const chunks = entries.map((entry) => entry.chunk);
   const chunkIds = chunks.map((chunk) => chunk.chunkId);
 
   const validation = validateCitations(answerText, chunkIds);
@@ -588,8 +595,8 @@ export function agentEvidenceFromOutputs(
     interactionLookups.flatMap((lookup) => lookup.interactions.map((row) => row.edition))[0] ??
     null;
 
-  const documents: AgentEvidenceDocument[] = chunks
-    .map((chunk) => {
+  const documents: AgentEvidenceDocument[] = entries
+    .map(({ chunk, searchIndex, rank }) => {
       const { excerpt, truncated } = excerptOf(chunk.content);
       return {
         chunkId: chunk.chunkId,
@@ -608,9 +615,21 @@ export function agentEvidenceFromOutputs(
         content: chunk.content,
         excerptTruncated: truncated || chunk.contentTruncated,
         cited: cited.has(chunk.chunkId),
+        searchIndex,
+        rank,
       };
     })
-    .sort((left, right) => Number(right.cited) - Number(left.cited))
+    // A cited passage is what the reader is being asked to verify, so cited
+    // documents come first; the rest stay visible as retrieved-but-unused.
+    // Inside each group the retrieval order is kept: the order of the searches
+    // in the turn, then the rank each search returned. The panel is evidence,
+    // not a relevance list, but it must not shuffle the ranking it reports.
+    .sort(
+      (left, right) =>
+        Number(right.cited) - Number(left.cited) ||
+        left.searchIndex - right.searchIndex ||
+        left.rank - right.rank,
+    )
     .slice(0, MAX_DOCUMENTS);
 
   return {

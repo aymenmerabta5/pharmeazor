@@ -116,6 +116,37 @@ describe("agent evidence projection", () => {
     expect(evidence?.citedChunkIds).toEqual([]);
   });
 
+  it("orders cited passages first, then by search and retrieval rank", () => {
+    const THIRD_CHUNK_ID = "MED002__SRC_BDPM_FR__DOC003__rcp#posologie-1#2";
+    const first = chunk({ chunkId: CHUNK_ID, content: "Premier passage." });
+    const second = chunk({ chunkId: OTHER_CHUNK_ID, content: "Deuxième passage." });
+    const third = chunk({ chunkId: THIRD_CHUNK_ID, content: "Troisième passage." });
+    const answer = `Deux réponses citées. [${OTHER_CHUNK_ID}] [${THIRD_CHUNK_ID}]`;
+    const messages: AgentMessageLike[] = [
+      { id: "u1", role: "user", parts: [{ type: "text", text: "Question ?" }] },
+      {
+        id: "a1",
+        role: "assistant",
+        parts: [searchPart([first, second]), searchPart([third]), { type: "text", text: answer }],
+      },
+    ];
+
+    const evidence = messageEvidence(messages, "a1", answer);
+    // Cited first: the second search's rank-0 passage outranks nothing here,
+    // it follows the first search's cited rank-1 passage because searches are
+    // ordered. The uncited passage stays last.
+    expect(evidence?.documents.map((document) => document.chunkId)).toEqual([
+      OTHER_CHUNK_ID,
+      THIRD_CHUNK_ID,
+      CHUNK_ID,
+    ]);
+    expect(evidence?.documents.map(({ searchIndex, rank }) => ({ searchIndex, rank }))).toEqual([
+      { searchIndex: 0, rank: 1 },
+      { searchIndex: 1, rank: 0 },
+      { searchIndex: 0, rank: 0 },
+    ]);
+  });
+
   it("flags a citation the search never returned", () => {
     const invented = "MED001__SRC_ANPP_RCP__DOC099__smpc#dosage-0#0";
     const answer = `La dose est de 270 mg. [${invented}]`;

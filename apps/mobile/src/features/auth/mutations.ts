@@ -2,7 +2,7 @@ import { identityClient } from "@/lib/auth-client";
 import type { IdentityOAuthProvider } from "@/lib/auth-model";
 
 export function signInWithOAuth(provider: IdentityOAuthProvider) {
-  return identityClient.signInWithOAuth({ provider, callbackURL: "/dashboard" });
+  return identityClient.signInWithOAuth({ provider, callbackURL: "/agent" });
 }
 
 export function signInWithEmail(input: { email: string; password: string; captchaToken?: string }) {
@@ -35,12 +35,12 @@ export function resetPassword(input: { newPassword: string; token: string }) {
   return identityClient.resetPassword(input);
 }
 export function requestMagicLink(email: string, captchaToken?: string) {
-  return identityClient.requestMagicLink({ email, callbackURL: "/dashboard", captchaToken });
+  return identityClient.requestMagicLink({ email, callbackURL: "/agent", captchaToken });
 }
 export function requestEmailVerification(email: string, captchaToken?: string) {
   return identityClient.requestEmailVerification({
     email,
-    callbackURL: "/dashboard",
+    callbackURL: "/agent",
     captchaToken,
   });
 }

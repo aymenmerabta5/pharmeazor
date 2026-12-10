@@ -4,10 +4,9 @@ import { ExternalLink, ShieldAlert } from "lucide-react";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { AgentEvidenceConflict, AgentEvidenceDocument } from "../evidence";
 import type { AgentSource } from "../model";
-import { isHttpUrl, sourceDocumentActions } from "../document-viewer";
-import { useAgentDocumentActions } from "../agent-document-viewer";
+import { isHttpUrl } from "../document-viewer";
 import { AgentSourceConflicts } from "./agent-source-conflicts";
-import { AgentSourceRow } from "./agent-source-row";
+import { AgentSourcePassages } from "./agent-source-passages";
 
 /**
  * The passages an answer was built from.
@@ -36,8 +35,6 @@ export function AgentSources({
   thesaurusEdition: string | null;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
-  const documentViewer = useAgentDocumentActions();
-  const actionGroups = React.useMemo(() => sourceDocumentActions(documents), [documents]);
   const citedCount = documents.filter((document) => document.cited).length;
   const documentUrls = new Set(
     documents.flatMap((document) => (document.sourceUrl ? [document.sourceUrl] : [])),
@@ -78,28 +75,7 @@ export function AgentSources({
           ) : null}
         </p>
       ) : null}
-      <ul className="mt-2 divide-y divide-border/70 border-y border-border/70">
-        {documents.map((document, index) => {
-          const group = actionGroups.get(document.chunkId);
-          return (
-            <AgentSourceRow
-              key={document.chunkId}
-              document={document}
-              index={index}
-              t={t}
-              documentActions={
-                group
-                  ? {
-                      chunkId: group.chunkId,
-                      sourceUrl: group.sourceUrl,
-                      onOpen: documentViewer.openDocument,
-                    }
-                  : null
-              }
-            />
-          );
-        })}
-      </ul>
+      <AgentSourcePassages documents={documents} />
       {extraLinks.length > 0 ? (
         <ul className="mt-3 divide-y divide-border/70 border-y border-border/70">
           {extraLinks.map((source) => (
