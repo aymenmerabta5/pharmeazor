@@ -16,86 +16,22 @@
 }
 
 /*
- * Agent surface skin.
+ * Agent surface.
  *
- * The assistant is a focused, warm workspace: cream paper, olive controls and
- * soft green selection. The palette is scoped to the agent shell so the rest of
- * the application keeps its shared semantic tokens.
+ * The assistant shares the application's semantic palette, so it matches the
+ * rest of the signed-in workspace (for example /profile) in light and dark
+ * mode alike. `.agent-shell` stays as the scope for the layout rules below.
  */
-.agent-shell {
-  --background: oklch(0.978 0.012 96.4);
-  --foreground: oklch(0.309 0.013 120.1);
-  --card: oklch(0.997 0.004 91.4);
-  --card-foreground: oklch(0.309 0.013 120.1);
-  --popover: oklch(0.997 0.004 91.4);
-  --popover-foreground: oklch(0.309 0.013 120.1);
-  --primary: oklch(0.527 0.073 119.1);
-  --primary-foreground: oklch(0.982 0.009 93.6);
-  --mark: oklch(0.527 0.073 119.1);
-  --mark-foreground: oklch(0.982 0.009 93.6);
-  --secondary: oklch(0.933 0.026 121.2);
-  --secondary-foreground: oklch(0.417 0.056 121.8);
-  --muted: oklch(0.948 0.019 93.7);
-  --muted-foreground: oklch(0.582 0.015 111.5);
-  --accent: oklch(0.956 0.016 118.1);
-  --accent-foreground: oklch(0.417 0.056 121.8);
-  --border: oklch(0.918 0.022 92.5);
-  --input: oklch(0.863 0.028 93.1);
-  --ring: oklch(0.527 0.073 119.1);
-  --sidebar: oklch(0.948 0.019 93.7);
-  --sidebar-foreground: oklch(0.309 0.013 120.1);
-  --sidebar-accent: oklch(0.933 0.026 121.2);
-  --sidebar-accent-foreground: oklch(0.417 0.056 121.8);
-  --sidebar-border: oklch(0.918 0.022 92.5);
-  --sidebar-ring: oklch(0.527 0.073 119.1);
-  --elevation-control: 0 1px 2px oklch(0.35 0.04 118 / 0.08);
-  --elevation-surface:
-    0 1px 2px oklch(0.35 0.04 118 / 0.05), 0 18px 40px -28px oklch(0.35 0.04 118 / 0.28);
-  --elevation-popover: 0 12px 30px -10px oklch(0.3 0.04 118 / 0.2);
-  --elevation-modal: 0 28px 70px -20px oklch(0.3 0.04 118 / 0.32);
-}
-
-.dark .agent-shell {
-  --background: var(--brand-dark-bg);
-  --foreground: var(--brand-dark-ink);
-  --card: var(--brand-dark-surface);
-  --card-foreground: var(--brand-dark-ink);
-  --popover: var(--brand-dark-elevated);
-  --popover-foreground: var(--brand-dark-ink);
-  --primary: var(--brand-dark-accent);
-  --primary-foreground: var(--brand-dark-on-accent);
-  --mark: var(--brand-dark-mark);
-  --mark-foreground: var(--brand-dark-mark-ink);
-  --secondary: var(--brand-dark-secondary);
-  --secondary-foreground: var(--brand-dark-secondary-ink);
-  --muted: var(--brand-dark-muted-surface);
-  --muted-foreground: var(--brand-dark-muted);
-  --accent: var(--brand-dark-accent-surface);
-  --accent-foreground: var(--brand-dark-accent-ink);
-  --border: var(--brand-dark-border);
-  --input: var(--brand-dark-input);
-  --ring: var(--brand-dark-accent);
-  --sidebar: var(--brand-dark-sidebar);
-  --sidebar-foreground: var(--brand-dark-ink);
-  --sidebar-accent: var(--brand-dark-sidebar-hover);
-  --sidebar-accent-foreground: var(--brand-dark-accent-ink);
-  --sidebar-border: var(--brand-dark-border-card);
-  --sidebar-ring: var(--brand-dark-accent);
-  --elevation-control: 0 1px 2px rgb(0 0 0 / 0.35);
-  --elevation-surface: 0 1px 2px rgb(0 0 0 / 0.3), 0 18px 40px -28px rgb(0 0 0 / 0.65);
-  --elevation-popover: 0 12px 30px -10px rgb(0 0 0 / 0.55);
-  --elevation-modal: 0 28px 70px -20px rgb(0 0 0 / 0.7);
-}
 
 .agent-brand-mark {
   background-image: linear-gradient(
     148deg,
-    oklch(0.615 0.078 117.5) 0%,
-    oklch(0.53 0.073 119.4) 55%,
-    oklch(0.465 0.064 120.5) 100%
+    color-mix(in oklch, var(--mark) 78%, white) 0%,
+    var(--mark) 55%,
+    color-mix(in oklch, var(--mark) 86%, black) 100%
   );
   box-shadow:
-    0 10px 22px -10px oklch(0.37 0.055 119 / 0.48),
+    0 10px 22px -10px color-mix(in oklch, var(--mark) 45%, transparent),
     inset 0 1px 0 oklch(1 0 0 / 0.22);
 }
 
@@ -107,9 +43,7 @@
 }
 
 .agent-composer {
-  box-shadow:
-    0 1px 2px oklch(0.35 0.04 118 / 0.04),
-    0 22px 45px -30px oklch(0.35 0.04 118 / 0.45);
+  box-shadow: var(--elevation-surface);
 }
 
 /*
@@ -163,79 +97,54 @@
     0 22px 45px -30px rgb(0 0 0 / 0.65);
 }
 /* ─── Pharmeazor immersive-surface design tokens ─────────────────────────── */
-/* Used by the chat and pricing surfaces only. Scoped to .ph-surface        */
-/* so the workspace shell theme is not affected.                               */
+/* The landing, pricing and menu surfaces keep their `--ph-*` vocabulary,   */
+/* but it is derived from the shared semantic theme so these pages match    */
+/* the signed-in workspace instead of carrying a separate cream palette.    */
 
 .ph-surface {
-  --ph-bg: #f5f2eb;
-  --ph-bg-card: #ffffff;
-  --ph-bg-sidebar: #efebe2;
-  --ph-bg-sidebar-hover: #e5e0d4;
-  --ph-bg-sidebar-active: #ddd8cc;
-  --ph-green: #3d5a27;
-  --ph-green-dark: #2f4620;
-  --ph-green-hover: #4a6b30;
-  --ph-green-light: #e8eddf;
-  --ph-green-pill: #e6ecdb;
-  --ph-on-green: #ffffff;
-  --ph-text: #1a1a14;
-  --ph-text-muted: #6b6b5a;
-  --ph-text-sidebar: #3a3a2e;
-  --ph-border: #ddd8cc;
-  --ph-border-card: #e8e4dc;
-  --ph-badge-official: #3d5a27;
-  --ph-badge-foreign: #8a8a78;
-  --ph-badge-differs: #a0603a;
-  --ph-tag-neutral-bg: #e8e8e0;
-  --ph-tag-warn-bg: #f3e8e0;
-  --ph-destructive: #a0452f;
-  --ph-on-destructive: #fdf7f4;
-  --ph-mark: #3d5a27;
-  --ph-on-mark: #ffffff;
-  --ph-input: #b9b3a3;
-  --ph-shadow-control: 0 1px 4px rgb(0 0 0 / 0.05);
-  --ph-shadow-popover: 0 4px 20px rgb(0 0 0 / 0.12);
+  --ph-bg: var(--background);
+  --ph-bg-card: var(--card);
+  --ph-bg-sidebar: var(--sidebar);
+  --ph-bg-sidebar-hover: var(--sidebar-accent);
+  --ph-bg-sidebar-active: var(--accent);
+  --ph-green: var(--primary);
+  --ph-green-dark: var(--secondary-foreground);
+  --ph-green-hover: color-mix(in oklch, var(--primary) 85%, white);
+  --ph-green-light: var(--secondary);
+  --ph-green-pill: var(--secondary);
+  --ph-on-green: var(--primary-foreground);
+  --ph-text: var(--foreground);
+  --ph-text-muted: var(--muted-foreground);
+  --ph-text-sidebar: var(--sidebar-foreground);
+  --ph-border: var(--border);
+  --ph-border-card: var(--border);
+  --ph-badge-official: var(--primary);
+  --ph-badge-foreign: var(--muted-foreground);
+  --ph-badge-differs: var(--warning);
+  --ph-tag-neutral-bg: var(--muted);
+  --ph-tag-warn-bg: color-mix(in oklch, var(--warning) 14%, var(--background));
+  --ph-destructive: var(--destructive);
+  --ph-on-destructive: var(--destructive-foreground);
+  --ph-mark: var(--mark);
+  --ph-on-mark: var(--mark-foreground);
+  --ph-input: var(--input);
+  --ph-shadow-control: var(--elevation-control);
+  --ph-shadow-popover: var(--elevation-popover);
   --ph-radius-card: 14px;
   --ph-radius-pill: 999px;
   --ph-rail-width: 56px;
   --ph-panel-width: 232px;
 
-  /* The surface's own primitives read the semantic tokens. Map them onto the
-     brand palette so a control inside the surface cannot fall back to the
-     neutral application theme. Portaled layers carry .ph-menu-sheet. */
-  --background: var(--ph-bg);
-  --foreground: var(--ph-text);
-  --card: var(--ph-bg-card);
-  --card-foreground: var(--ph-text);
-  --popover: var(--ph-bg-card);
-  --popover-foreground: var(--ph-text);
-  --primary: var(--ph-green);
-  --primary-foreground: var(--ph-on-green);
-  --mark: var(--ph-mark);
-  --mark-foreground: var(--ph-on-mark);
-  --secondary: var(--ph-green-pill);
-  --secondary-foreground: var(--ph-green-dark);
-  --muted: var(--ph-bg-sidebar);
-  --muted-foreground: var(--ph-text-muted);
-  --accent: var(--ph-green-pill);
-  --accent-foreground: var(--ph-green-dark);
-  --destructive: var(--ph-destructive);
-  --destructive-foreground: var(--ph-on-destructive);
-  --border: var(--ph-border);
-  --input: var(--ph-input);
-  --ring: var(--ph-green);
-
   background-color: var(--ph-bg);
   color: var(--ph-text);
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
   min-height: 100dvh;
 }
 
-/* The cream pages have their own palette, so the shared dark tokens never
-   reached them. These values are the evening grade of the same brand: a cool
-   pine ground, warm bone ink, and one luminous jade accent that carries dark
-   text on filled controls. The values come from the shared brand-dark.css so
-   the web surface and the native application cannot drift. */
+/* Dark mode keeps the surface's own vocabulary mapped to the shared
+   brand-dark palette: a cool pine ground, warm bone ink, and one luminous
+   jade accent that carries dark text on filled controls. The values come
+   from the shared brand-dark.css so the web surface and the native
+   application cannot drift. */
 .dark .ph-surface {
   --ph-bg: var(--brand-dark-bg);
   --ph-bg-card: var(--brand-dark-surface);
@@ -267,38 +176,8 @@
   --ph-shadow-popover: 0 8px 28px rgb(0 0 0 / 0.5);
 }
 
-/* The full-screen menu renders in a portal, outside the page's `.ph-surface`,
-   so it carries the same palette itself instead of falling back to the neutral
-   application theme. Its primitives read the semantic tokens, which are mapped
-   here onto the cream/olive values. */
-.ph-menu-sheet {
-  --background: var(--ph-bg);
-  --foreground: var(--ph-text);
-  --card: var(--ph-bg-card);
-  --card-foreground: var(--ph-text);
-  --popover: var(--ph-bg-card);
-  --popover-foreground: var(--ph-text);
-  --primary: var(--ph-green);
-  --primary-foreground: var(--ph-on-green);
-  --mark: var(--ph-mark);
-  --mark-foreground: var(--ph-on-mark);
-  --secondary: var(--ph-bg-sidebar-hover);
-  --secondary-foreground: var(--ph-text);
-  --muted: var(--ph-bg-sidebar-hover);
-  --muted-foreground: var(--ph-text-muted);
-  --accent: var(--ph-bg-sidebar-hover);
-  --accent-foreground: var(--ph-text);
-  --destructive: #a0452f;
-  --destructive-foreground: #fdf7f4;
-  --border: var(--ph-border);
-  --input: var(--ph-border);
-  --ring: var(--ph-green);
-}
-.dark .ph-menu-sheet {
-  --destructive: var(--brand-dark-destructive);
-  --destructive-foreground: var(--brand-dark-destructive-ink);
-  --input: var(--ph-input);
-}
+/* The full-screen menu renders in a portal, but it carries `.ph-surface`
+   itself, so it inherits the shared theme like every other surface. */
 
 /* Smooth focus rings for pharmeazor inputs */
 .ph-surface *:focus-visible {
