@@ -56,6 +56,11 @@ Files:
   retrieval trace, with the fused candidate list and the reranked top 12. It is
   committed because the CI retrieval gate scores it; regenerate it with
   `bun run retrieval:trace:benchmark` and re-baseline when the pipeline changes.
+  Its `authority_policy` string predates the authority-registry correction
+  (Pharm'Net is level 4 and level 2 is reserved now); it is historical
+  annotation, not a measurement, and the current policy lives in
+  `tooling/collection-lab/config.yaml` and
+  `packages/services/src/retrieval/authority.ts`.
 - `packages/benchmark/data/v1/dataset.meta.json` - version metadata and the
   parallel-item map.
 - `packages/benchmark/runs/retrieval-baseline.json` - the CI gate baseline.

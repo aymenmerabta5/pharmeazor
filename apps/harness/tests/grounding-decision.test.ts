@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { evaluateGrounding } from "../agent/hooks/grounding-decision.ts";
+import { evaluateGrounding } from "../agent/lib/grounding-decision.ts";
 
 const CHUNK = "MED001__SRC_ANPP_RCP__DOC001__smpc#dosage-0#0";
 const INVENTED = "MED001__SRC_ANPP_RCP__DOC099__smpc#dosage-0#0";

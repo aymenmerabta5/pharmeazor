@@ -11,7 +11,7 @@ import checkInteraction from "../tools/check_interaction.ts";
 import lookupAlgerianRegistry from "../tools/lookup_algerian_registry.ts";
 import reasonWithVerifiedEvidence from "../tools/reason_with_verified_evidence.ts";
 import searchMedicalCorpus from "../tools/search_medical_corpus.ts";
-import { evaluateGrounding } from "./grounding-decision.ts";
+import { evaluateGrounding } from "../lib/grounding-decision.ts";
 
 /**
  * Enforce grounding on the conversational retrieval path.
