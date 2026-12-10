@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "../button";
 import { cn } from "@/lib/utils";
 import { useSurfaceTranslations } from "@/lib/translations";
+import { isPinnedToBottom } from "./scroller-model";
 
 const MessageScrollerContext = React.createContext<React.RefObject<HTMLDivElement | null> | null>(
   null,
@@ -17,8 +18,26 @@ export function MessageScrollerProvider({
   children: React.ReactNode;
 }): React.JSX.Element {
   const viewportRef = React.useRef<HTMLDivElement>(null);
+  // True while the reader is at (or near) the bottom. It starts true so the
+  // first paint lands on the latest message. A reader who scrolls up clears
+  // it, and streamed content must then leave their position alone.
+  const pinnedRef = React.useRef(true);
+
   React.useEffect(() => {
-    if (autoScroll) viewportRef.current?.scrollTo({ top: viewportRef.current.scrollHeight });
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const onScroll = (): void => {
+      pinnedRef.current = isPinnedToBottom(viewport);
+    };
+    // Passive: this listener only observes, it never blocks the scroll.
+    viewport.addEventListener("scroll", onScroll, { passive: true });
+    return () => viewport.removeEventListener("scroll", onScroll);
+  }, []);
+
+  React.useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!autoScroll || !viewport || !pinnedRef.current) return;
+    viewport.scrollTo({ top: viewport.scrollHeight });
   }, [autoScroll, children]);
   return (
     <MessageScrollerContext.Provider value={viewportRef}>
