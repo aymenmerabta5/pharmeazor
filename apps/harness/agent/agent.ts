@@ -1,31 +1,17 @@
-import { createGroq } from "@ai-sdk/groq";
-import { defineAgent, type EveLanguageModel } from "eve";
+import { defineAgent } from "eve";
 
-import { requireGroqApiKey } from "./lib/groq.ts";
+import {
+  agentModelOptions,
+  createAgentModel,
+  resolveAgentModelConfig,
+} from "./lib/model-provider.ts";
 
-// Groq is a direct provider: the key stays server-side and the model is
-// resolved in code instead of through the Vercel AI Gateway.
-const groq = createGroq({
-  apiKey: process.env.GROQ_API_KEY,
-});
-
-const groqModel = groq.languageModel("openai/gpt-oss-120b");
-
-// The provider is created once, so the wrapper validates the key before the
-// first call and then delegates to the same AI SDK model eve would have used.
-const model: EveLanguageModel = {
-  specificationVersion: groqModel.specificationVersion,
-  provider: groqModel.provider,
-  modelId: groqModel.modelId,
-  doGenerate(options) {
-    requireGroqApiKey();
-    return groqModel.doGenerate(options);
-  },
-  doStream(options) {
-    requireGroqApiKey();
-    return groqModel.doStream(options);
-  },
-};
+// Direct providers keep the key server-side and are resolved in code instead
+// of through the Vercel AI Gateway. `AGENT_MODEL_PROVIDER` selects Groq or
+// OpenRouter; both are ordinary AI SDK models behind the same Eve wrapper.
+const modelConfig = resolveAgentModelConfig();
+const model = createAgentModel(modelConfig);
+const modelOptions = agentModelOptions(modelConfig);
 
 /**
  * Session budgets.
@@ -75,19 +61,13 @@ export default defineAgent({
     if (toolAnnotations?.destructiveHint === true) return READ_ONLY_DENIAL;
     return undefined;
   },
-  // AI Gateway has no metadata for a direct provider model, so eve needs the
-  // window to decide when to compact. Groq reports 131,072 tokens for
-  // openai/gpt-oss-120b.
-  modelContextWindowTokens: 131_072,
-  modelOptions: {
-    providerOptions: {
-      // gpt-oss always reasons, and Groq picks the reasoning format per
-      // request unless it is pinned. `parsed` keeps the reasoning in its own
-      // field so the transcript can show it as a separate part; `raw` would
-      // inline the channel markers in the answer text.
-      groq: { reasoningFormat: "parsed" },
-    },
-  },
+  // Eve has no model metadata for a direct SDK provider, so the configured
+  // window decides when to compact. The default comes from the selected
+  // provider; `AGENT_MODEL_CONTEXT_WINDOW` overrides it.
+  modelContextWindowTokens: modelConfig.contextWindowTokens,
+  // Groq needs its reasoning channel pinned; OpenRouter must not receive a
+  // Groq-namespaced option object.
+  ...(modelOptions ? { modelOptions } : {}),
   limits: {
     sessionTimeoutMs: SESSION_IDLE_TIMEOUT_MS,
     sessionUsage: ({ window }) =>

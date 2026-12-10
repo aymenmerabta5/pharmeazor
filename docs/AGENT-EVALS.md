@@ -81,9 +81,10 @@ bun run eval:pass3         # three attempts per eval; pass^k below
 proxy Basic secret; `agent/channels/eve.ts` compares it in constant time and keeps
 `localDev()` last in the auth chain.
 
-A run needs a live `GROQ_API_KEY`. The current environment's key is rejected
-before the first token, which is why the status at the top of this page is
-"authored, not measured".
+A run needs a live credential for the selected provider: `GROQ_API_KEY` by
+default, or `OPENROUTER_API_KEY` when `AGENT_MODEL_PROVIDER=openrouter`. The
+current environment's Groq keys are rejected before the first token, which is
+why the status at the top of this page is "authored, not measured".
 
 ## 4. pass^k
 

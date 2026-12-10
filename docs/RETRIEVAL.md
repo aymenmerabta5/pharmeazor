@@ -199,14 +199,14 @@ splitting it again.
 Chosen for a multilingual EN/FR/AR clinical corpus. Benchmark rankings move
 monthly; the golden set decides, not the leaderboard.
 
-| Role                        | Default                                             | Why                                                                                                       |
-| --------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Embedding                   | `BAAI/bge-m3` (MIT, 1024 dims, 8,192-token context) | Dense and sparse from one encoder, 100+ languages, fits on one GPU. Matryoshka-trimmable.                 |
-| Embedding (quality ceiling) | `Qwen3-Embedding-4B`/`8B`                           | ~11 points better multilingual MTEB than bge-m3; needs GPU headroom.                                      |
-| Reranking (self-hosted)     | `BAAI/bge-reranker-v2-m3` (MIT, 0.6B)               | The 2026 default: best quality/latency/licence balance, CPU-viable, multilingual.                         |
-| Reranking (quality ceiling) | `Qwen3-Reranker-4B`                                 | Leads on multilingual and professional-domain retrieval.                                                  |
-| Reranking (hosted)          | Cohere Rerank 5 / Voyage `rerank-3`                 | No ops. Voyage `rerank-3-lite` was the cheapest accurate option at ~$0.10 per 1,000 queries.              |
-| Generation                  | Groq `openai/gpt-oss-120b` (current)                | Already the Eve model. Enable reasoning effort; that was the single biggest lever in the 2026 benchmarks. |
+| Role                        | Default                                             | Why                                                                                                                                                                                                             |
+| --------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Embedding                   | `BAAI/bge-m3` (MIT, 1024 dims, 8,192-token context) | Dense and sparse from one encoder, 100+ languages, fits on one GPU. Matryoshka-trimmable.                                                                                                                       |
+| Embedding (quality ceiling) | `Qwen3-Embedding-4B`/`8B`                           | ~11 points better multilingual MTEB than bge-m3; needs GPU headroom.                                                                                                                                            |
+| Reranking (self-hosted)     | `BAAI/bge-reranker-v2-m3` (MIT, 0.6B)               | The 2026 default: best quality/latency/licence balance, CPU-viable, multilingual.                                                                                                                               |
+| Reranking (quality ceiling) | `Qwen3-Reranker-4B`                                 | Leads on multilingual and professional-domain retrieval.                                                                                                                                                        |
+| Reranking (hosted)          | Cohere Rerank 5 / Voyage `rerank-3`                 | No ops. Voyage `rerank-3-lite` was the cheapest accurate option at ~$0.10 per 1,000 queries.                                                                                                                    |
+| Generation                  | Groq `openai/gpt-oss-120b` (default)                | Already the Eve model. Enable reasoning effort; that was the single biggest lever in the 2026 benchmarks. `AGENT_MODEL_PROVIDER=openrouter` switches the app to `openrouter/free`; the benchmark stays on Groq. |
 
 Serving notes: use Text Embeddings Inference or vLLM for self-hosted models.
 Set the embedding `input_type` (query vs document) — omitting it cost 7 to 12

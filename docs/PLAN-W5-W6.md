@@ -25,8 +25,8 @@ after that correlation.
 | Benchmark (50 questions)                    | committed; RAG 41/50, GraphRAG 39/50, raw 25/50, oracle 49/50                                     |
 | Corpus                                      | 40 medicines, 5 contributing sources, 454 verified document rows                                  |
 | Interactions                                | ANSM Thesaurus: 1,697 pairs, 2,086 class memberships                                              |
-| Application index `pharmeazor`              | 528 documents, 7,245 chunks, 7,245 vectors, 1,596,326 BM25 postings, 5 sources                     |
-| Measurement index `pharmeazor_v2`           | 528 documents, 20,332 chunks, 20,332 vectors, 1,851,252 BM25 postings, 5 sources; not served       |
+| Application index `pharmeazor`              | 528 documents, 7,245 chunks, 7,245 vectors, 1,596,326 BM25 postings, 5 sources                    |
+| Measurement index `pharmeazor_v2`           | 528 documents, 20,332 chunks, 20,332 vectors, 1,851,252 BM25 postings, 5 sources; not served      |
 
 New evidence recorded on 2026-12-10: register-name evaluation 51 cases
 (verdict 100%, top-1 100%, precision 99.3%, 0 silent) in

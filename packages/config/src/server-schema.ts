@@ -78,6 +78,31 @@ export const serverSchema = {
   FEATURE_FLAG_TIMEOUT_MS: z.coerce.number().int().min(100).max(30000).default(2500),
   AI_GATEWAY_API_KEY: z.string().min(1).default("REPLACE_WITH_AI_GATEWAY_API_KEY"),
   GROQ_API_KEY: z.string().min(1).default("REPLACE_WITH_GROQ_API_KEY"),
+  AGENT_MODEL_PROVIDER: z.enum(["groq", "openrouter"]).default("groq"),
+  AGENT_MODEL_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  AGENT_MODEL_CONTEXT_WINDOW: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
+  OPENROUTER_API_KEY: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  OPENROUTER_BASE_URL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().url().optional(),
+  ),
+  OPENROUTER_APP_TITLE: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  OPENROUTER_HTTP_REFERER: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().url().optional(),
+  ),
   EVE_INTERNAL_AUTH_SECRET: z.string().min(32),
   EVE_NEXT_PRODUCTION_ORIGIN: z.preprocess(
     (value) => (value === "" ? undefined : value),
