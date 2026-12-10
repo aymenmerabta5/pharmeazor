@@ -304,6 +304,17 @@ function decodeAttachmentData(data: string, declared: string): DecodedData {
   return decodeBase64(data);
 }
 
+/** True when a forwarded attachment name is not a plain bounded leaf. */
+function unsafeAttachmentName(name: string): boolean {
+  if (name.length > 255) return true;
+  for (const character of name) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) return true;
+    if (character === "/" || character === "\\") return true;
+  }
+  return false;
+}
+
 function validateFilePart(
   part: Record<string, unknown>,
 ): { readonly bytes: number } | { readonly rejection: AttachmentRejection } {
@@ -331,6 +342,22 @@ function validateFilePart(
         "attachment_type_mismatch",
         "The file extension does not match the declared attachment media type.",
       ),
+    };
+  }
+  // The name is forwarded to the sandbox staging step, so it must be a plain
+  // bounded leaf: no separators, control characters or reserved device names.
+  if (unsafeAttachmentName(filename)) {
+    return {
+      rejection: reject(
+        400,
+        "invalid_attachment_name",
+        "The attachment file name is not a safe leaf name.",
+      ),
+    };
+  }
+  if (/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(filename.split(".")[0] ?? "")) {
+    return {
+      rejection: reject(400, "invalid_attachment_name", "The attachment file name is reserved."),
     };
   }
   if (typeof part.data !== "string") {

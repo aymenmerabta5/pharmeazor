@@ -222,3 +222,29 @@ the working dates in this repository; entries are append-only.
   root test 11/11 tasks, pinned `ghostinit check` 0 findings and
   `sync --check` in sync. The full build is delegated to CI; the local sandbox
   prewarm is network-blocked.
+
+## 2026-12-10 – source documents, versions and annotation persistence
+
+- The source viewer is end to end: `retrieval_source_files` maps a clean
+  document to its original collected file (imported from the collection
+  metadata), and the authenticated `/api/agent/documents` route resolves
+  chunk → artifact → document → stored object. Bytes come from the mounted
+  corpus or from R2 under `collection-lab/raw/`, with a bounded ranged read,
+  realpath-confined local reads and a PDF magic-byte check. HTML/XML/JSON are
+  served as sandboxed plain text; only genuine PDFs render inline.
+- Document versions: `retrieval_document_versions` archives every superseded
+  row inside the same transaction as the live upsert, keyed by artifact and
+  content hash; `retrieval:document-history` reads it.
+- Annotation persistence: `retrieval_annotation_layers` stores one bounded,
+  base64-envelope JSON layer per user and artifact, and the
+  `/api/agent/documents/annotations` route reads and writes it behind the
+  session and origin checks. The web viewer restores it once and saves only on
+  an explicit action (never optimistically); a failed load disables saving
+  instead of overwriting unseen notes.
+- Hardening from the security reviews: retrieval-time injection re-scan,
+  server-side attachment validation with safe file names, source URL scheme
+  checks on both surfaces, non-ASCII attachment names, and the dead GET routes
+  removed.
+- Tests: handler branches with injected dependencies, annotation envelope
+  round-trip and bounds, grounding decisions, version archiving. Web 121 pass
+  / 14 files, mobile 35 pass / 7 files, api 56 targeted passes.

@@ -3,14 +3,7 @@ import { call, deliveries, delivery, reply, type Cause, type SessionView } from 
 import { defineHook } from "eve/hooks";
 import { toolResultFrom } from "eve/tools";
 
-import {
-  missingImposedSections,
-  numericClaimSet,
-  stripCitationReferences,
-  unsupportedNumericClaims,
-  validateCitations,
-  type ReasoningWireResponse,
-} from "@repo/contracts";
+import { numericClaimSet, type ReasoningWireResponse } from "@repo/contracts";
 import type { DoseResult } from "@repo/modules/clinical";
 
 import calculateDose from "../tools/calculate_dose.ts";
@@ -18,6 +11,7 @@ import checkInteraction from "../tools/check_interaction.ts";
 import lookupAlgerianRegistry from "../tools/lookup_algerian_registry.ts";
 import reasonWithVerifiedEvidence from "../tools/reason_with_verified_evidence.ts";
 import searchMedicalCorpus from "../tools/search_medical_corpus.ts";
+import { evaluateGrounding } from "./grounding-decision.ts";
 
 /**
  * Enforce grounding on the conversational retrieval path.
@@ -248,19 +242,16 @@ export default defineHook({
       // in an answer that never retrieved anything is invented by definition.
       // The numeric rule needs retrieved evidence to compare against, so it
       // stays scoped to turns that actually searched.
-      const citation = validateCitations(answer, current.retrievedChunkIds);
-      const allowed = new Set([
-        ...current.retrievedNumbers,
-        ...questionNumbers(ctx.view, event.data.turnId),
-      ]);
-      const unsupportedNumbers = current.sawCorpusSearch
-        ? unsupportedNumericClaims(stripCitationReferences(answer), allowed)
-        : [];
-      // The imposed (a)-(d) format is a contract, not a style hint. It is
-      // checked on turns that used an evidence tool, so a greeting or a
-      // clarification question is not forced into a medical answer shape.
-      const missingParts = current.sawEvidenceTool ? missingImposedSections(answer) : [];
-      if (citation.valid && unsupportedNumbers.length === 0 && missingParts.length === 0) return;
+      const decision = evaluateGrounding({
+        answer,
+        retrievedChunkIds: current.retrievedChunkIds,
+        retrievedNumbers: current.retrievedNumbers,
+        questionNumbers: questionNumbers(ctx.view, event.data.turnId),
+        sawCorpusSearch: current.sawCorpusSearch,
+        sawEvidenceTool: current.sawEvidenceTool,
+      });
+      const { citation, unsupportedNumbers, missingParts } = decision;
+      if (decision.ok) return;
 
       const findings: string[] = [];
       if (!citation.valid) {

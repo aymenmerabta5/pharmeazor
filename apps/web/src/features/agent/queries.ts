@@ -7,6 +7,7 @@ import {
   sourceDocumentUrl,
   type SourceDocumentView,
 } from "./document-viewer";
+import { isSavedAnnotationBundle, type SavedAnnotationBundle } from "./annotation-persistence";
 
 // The Eve client appends its protocol prefix (`/eve/v1`) to the base URL.
 // Rewrite that suffix before the request leaves the browser so the facade is
@@ -86,4 +87,32 @@ export async function readSourceDocument(
     pdf: null,
     text: null,
   };
+}
+
+/**
+ * Read the saved annotation layer of one document, if this user has one.
+ *
+ * Same-origin with the session cookie; the server resolves the artifact from
+ * the chunk id and scopes the row to the caller. A malformed layer is treated
+ * as absent rather than imported half-way.
+ */
+export async function readAnnotationLayer(
+  chunkId: string,
+  signal: AbortSignal,
+): Promise<SavedAnnotationBundle | null> {
+  const response = await fetch(
+    `/api/agent/documents/annotations?chunk=${encodeURIComponent(chunkId)}`,
+    {
+      signal,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    },
+  );
+  if (!response.ok) throw new SourceDocumentRequestError(response.status);
+  const body: unknown = await response.json();
+  if (typeof body !== "object" || body === null) return null;
+  const layer = (body as Record<string, unknown>).layer;
+  if (typeof layer !== "object" || layer === null) return null;
+  const bundle = (layer as Record<string, unknown>).bundle;
+  return isSavedAnnotationBundle(bundle) ? bundle : null;
 }

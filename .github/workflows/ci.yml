@@ -108,6 +108,7 @@ jobs:
             graph-reasoning \
             injection-as-data \
             interaction-thesaurus \
+            out-of-scope-refusal \
             registry-routing \
             smoke; do
             if ! grep -q "^${eval_id} " <<<"$output"; then
@@ -155,6 +156,11 @@ jobs:
           python3 tooling/cleaning-lab/eval/evaluate_rag_baseline.py \
             --output "$RUNNER_TEMP/rag-baseline.json" \
             --markdown "$RUNNER_TEMP/rag-baseline.md"
+      - name: Test the source-disagreement verifier
+        # The annotations themselves are pending a pharmacist, but the verifier
+        # that will judge them must keep working: its test uses in-memory
+        # fixtures only and never reads the empty annotation file.
+        run: bun test tooling/rules/scripts/verify-source-disagreements.test.ts
 
   # ---------------------------------------------------------------------
   # Stage 2 — generated state. The generator owns the module registry, the

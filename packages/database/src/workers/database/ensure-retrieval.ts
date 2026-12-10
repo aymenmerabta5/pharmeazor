@@ -78,6 +78,20 @@ CREATE TABLE IF NOT EXISTS retrieval_source_files (
 CREATE INDEX IF NOT EXISTS retrieval_source_files_source_idx
   ON retrieval_source_files (source_id);
 
+CREATE TABLE IF NOT EXISTS retrieval_annotation_layers (
+  id           bigserial PRIMARY KEY,
+  user_id      text NOT NULL,
+  artifact_id  text NOT NULL,
+  chunk_id     text NOT NULL,
+  document_id  text,
+  base_sha256  text,
+  bundle       jsonb NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS retrieval_annotation_layers_user_artifact_idx
+  ON retrieval_annotation_layers (user_id, artifact_id);
+
 CREATE TABLE IF NOT EXISTS retrieval_chunks (
   chunk_id               text PRIMARY KEY,
   chunk_uid              text NOT NULL DEFAULT '',

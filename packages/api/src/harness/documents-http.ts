@@ -1,12 +1,22 @@
 import "server-only";
 import {
   isInlineType,
+  isPdfBytes,
   resolveSourceDocument,
   safeFileName,
+  type SourceDocument,
 } from "../adapters/retrieval/source-documents";
-import { resolveAuthenticatedEveActor } from "./actor";
+import { resolveAuthenticatedEveActor, type AuthenticatedEveActor } from "./actor";
 import { configuredBrowserOrigin, hasTrustedBrowserOrigin } from "./policy";
 import { privateResponse } from "./upstream";
+
+/** The boundary's dependencies; production uses the defaults, a test injects them. */
+export interface AgentDocumentDependencies {
+  readonly resolveActor?: (headers: Headers) => Promise<AuthenticatedEveActor | null>;
+  readonly browserOrigin?: () => string | null;
+  readonly trustsOrigin?: (request: Request, origin: string) => boolean;
+  readonly resolveDocument?: (chunkId: string) => Promise<SourceDocument | null>;
+}
 
 /**
  * Serve the original collected document behind a cited passage.
@@ -21,20 +31,28 @@ import { privateResponse } from "./upstream";
  * plain text, only PDF and plain-text formats render inline, and everything
  * else is an attachment.
  */
-export async function handleAgentDocumentRequest(request: Request): Promise<Response> {
+export async function handleAgentDocumentRequest(
+  request: Request,
+  dependencies: AgentDocumentDependencies = {},
+): Promise<Response> {
+  const resolveActor = dependencies.resolveActor ?? resolveAuthenticatedEveActor;
+  const browserOrigin = dependencies.browserOrigin ?? configuredBrowserOrigin;
+  const trustsOrigin = dependencies.trustsOrigin ?? hasTrustedBrowserOrigin;
+  const resolveDocument = dependencies.resolveDocument ?? resolveSourceDocument;
+
   if (request.method !== "GET") {
     return privateResponse(405, "method_not_allowed", "Use GET.");
   }
-  const browserOrigin = configuredBrowserOrigin();
-  if (!browserOrigin) {
+  const origin = browserOrigin();
+  if (!origin) {
     return privateResponse(503, "auth_not_configured", "Authentication is not configured.");
   }
-  if (!hasTrustedBrowserOrigin(request, browserOrigin)) {
+  if (!trustsOrigin(request, origin)) {
     return privateResponse(403, "invalid_origin", "The request origin is not trusted.");
   }
   let actor;
   try {
-    actor = await resolveAuthenticatedEveActor(new Headers(request.headers));
+    actor = await resolveActor(new Headers(request.headers));
   } catch {
     return privateResponse(503, "identity_unavailable", "Identity verification is unavailable.");
   }
@@ -47,7 +65,7 @@ export async function handleAgentDocumentRequest(request: Request): Promise<Resp
   const chunkId = params.get("chunk") ?? "";
   let document;
   try {
-    document = await resolveSourceDocument(chunkId);
+    document = await resolveDocument(chunkId);
   } catch {
     return privateResponse(503, "document_unavailable", "The source document is unavailable.");
   }
@@ -55,20 +73,48 @@ export async function handleAgentDocumentRequest(request: Request): Promise<Resp
     return privateResponse(404, "document_not_found", "No source document for this passage.");
   }
 
-  const download = params.get("download") === "1" || !isInlineType(document.contentType);
-  const fileName = safeFileName(document.fileName);
+  const bytes = document.bytes ?? new TextEncoder().encode(document.contentMarkdown);
+  const requestedDownload = params.get("download") === "1";
+  // A declared PDF renders inline only when the bytes really are one; anything
+  // else is untrusted data and is forced to a download.
+  const inline =
+    !requestedDownload &&
+    isInlineType(document.contentType) &&
+    (document.contentType !== "application/pdf" || isPdfBytes(bytes));
+  const servedType = document.bytes
+    ? document.contentType === "application/pdf" && !isPdfBytes(bytes)
+      ? "text/plain"
+      : document.contentType
+    : "text/markdown; charset=utf-8";
   const headers = new Headers({
-    "Content-Type": document.bytes ? document.contentType : "text/markdown; charset=utf-8",
-    "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${fileName}"`,
+    "Content-Type": servedType,
+    "Content-Disposition": contentDisposition(
+      inline ? "inline" : "attachment",
+      safeFileName(document.fileName),
+    ),
     "Cache-Control": "private, no-store",
     Vary: "Cookie, Origin",
     "X-Content-Type-Options": "nosniff",
   });
   // Text formats are passive bytes; PDFs need the browser's own viewer, which a
   // sandbox policy can break, so the strict policy is applied to text only.
-  if (!download && document.contentType !== "application/pdf") {
+  if (inline && document.contentType !== "application/pdf") {
     headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
   }
-  const bytes = document.bytes ?? new TextEncoder().encode(document.contentMarkdown);
   return new Response(Uint8Array.from(bytes), { headers });
+}
+
+/**
+ * A header-safe disposition: an ASCII fallback plus the RFC 5987 UTF-8 name.
+ *
+ * HTTP header values are byte strings, so a raw Arabic file name would throw
+ * when the Response is constructed.
+ */
+export function contentDisposition(disposition: "inline" | "attachment", fileName: string): string {
+  const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  const encoded = encodeURIComponent(fileName).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${disposition}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }

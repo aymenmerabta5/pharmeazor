@@ -63,6 +63,11 @@ export function AgentDocumentViewerProvider({
         loading={viewer.loading}
         onRetry={viewer.retry}
         onClose={viewer.closeDocument}
+        savedAnnotations={viewer.savedAnnotations}
+        onViewerReady={viewer.registerViewer}
+        onSaveAnnotations={viewer.saveAnnotations}
+        annotationSaveState={viewer.annotationSaveState}
+        annotationSaveDisabled={viewer.annotationLoadState === "error"}
       />
     </AgentDocumentViewerContext.Provider>
   );

@@ -1,7 +1,6 @@
 import "server-only";
-import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
-import { basename, isAbsolute, relative, resolve } from "node:path";
+import { realpath, open } from "node:fs/promises";
+import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { eq, or } from "drizzle-orm";
 
 import { env } from "@repo/config/server";
@@ -120,6 +119,18 @@ export function isInlineType(contentType: string): boolean {
   return INLINE_TYPES.has(contentType);
 }
 
+/** True when the bytes really are a PDF, whatever the declared type says. */
+export function isPdfBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  );
+}
+
 function httpUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   try {
@@ -143,23 +154,49 @@ function localRawRoot(): string {
 }
 
 async function readLocal(relativePath: string): Promise<Uint8Array | null> {
-  const root = resolve(localRawRoot());
+  const root = await realpath(resolve(localRawRoot())).catch(() => null);
+  if (!root) return null;
   const candidate = resolve(root, relativePath);
   const rel = relative(root, candidate);
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) return null;
-  if (!existsSync(candidate)) return null;
-  const info = await stat(candidate);
-  if (!info.isFile() || info.size > MAX_SOURCE_BYTES) return null;
-  return new Uint8Array(await readFile(candidate));
+  // Resolve links before trusting containment: a symlink inside the corpus
+  // root must not point outside it.
+  const canonical = await realpath(candidate).catch(() => null);
+  if (!canonical || (canonical !== root && !canonical.startsWith(root + sep))) return null;
+  const handle = await open(canonical, "r").catch(() => null);
+  if (!handle) return null;
+  try {
+    // Read from the verified handle, never by path after the checks.
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > MAX_SOURCE_BYTES) return null;
+    return new Uint8Array(await handle.readFile());
+  } finally {
+    await handle.close();
+  }
+}
+
+let cachedS3: { fingerprint: string; client: import("@aws-sdk/client-s3").S3Client } | null = null;
+
+async function remoteClient(config: {
+  region: string;
+  endpoint?: string;
+  credentials?: { accessKeyId: string; secretAccessKey: string };
+}): Promise<import("@aws-sdk/client-s3").S3Client> {
+  const fingerprint = JSON.stringify(config);
+  if (cachedS3?.fingerprint === fingerprint) return cachedS3.client;
+  const { S3Client } = await import("@aws-sdk/client-s3");
+  const client = new S3Client(config);
+  cachedS3 = { fingerprint, client };
+  return client;
 }
 
 async function readRemote(relativePath: string): Promise<Uint8Array | null> {
   const bucket = env.STORAGE_BUCKET;
   if (!bucket || bucket.startsWith("REPLACE_WITH")) return null;
   const key = R2_PREFIX + relativePath;
-  const { S3Client, GetObjectCommand } = await import("@aws-sdk/client-s3");
+  const { GetObjectCommand } = await import("@aws-sdk/client-s3");
   const endpoint = env.S3_ENDPOINT?.trim();
-  const client = new S3Client({
+  const client = await remoteClient({
     region: env.S3_REGION || "auto",
     ...(endpoint ? { endpoint, forcePathStyle: true } : {}),
     ...(env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY
@@ -171,9 +208,13 @@ async function readRemote(relativePath: string): Promise<Uint8Array | null> {
         }
       : {}),
   });
-  const output = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  // Ask for at most one byte over the cap: a huge object is refused from its
+  // range response instead of being buffered whole first.
+  const output = await client.send(
+    new GetObjectCommand({ Bucket: bucket, Key: key, Range: `bytes=0-${MAX_SOURCE_BYTES}` }),
+  );
   if (typeof output.ContentLength === "number" && output.ContentLength > MAX_SOURCE_BYTES) {
-    throw new Error("Source document exceeds the size limit");
+    return null;
   }
   if (!output.Body) return null;
   const bytes = await output.Body.transformToByteArray();
@@ -189,10 +230,15 @@ async function readBytes(relativePath: string): Promise<Uint8Array | null> {
 }
 
 /**
- * Resolve one chunk id to its original document, or null when the chunk is not
- * in the index.
+ * Resolve one chunk id to its document identity, without reading any bytes.
+ *
+ * The chain is authoritative and server-side: chunk id -> artifact -> document
+ * row -> source document id -> the collection metadata row. The client never
+ * supplies a path or a URL that is trusted; it only names a chunk id.
  */
-export async function resolveSourceDocument(chunkId: string): Promise<SourceDocument | null> {
+export async function resolveDocumentIdentity(
+  chunkId: string,
+): Promise<SourceDocumentDescriptor | null> {
   if (!chunkId || chunkId.length > 400) return null;
   const [chunk] = await db
     .select({ artifactId: retrievalChunks.artifactId })
@@ -233,7 +279,6 @@ export async function resolveSourceDocument(chunkId: string): Promise<SourceDocu
     ? basename(relativePath)
     : `${sourceDocumentId ?? chunk.artifactId}.txt`;
   const contentType = servableContentType(file?.contentType ?? null, fileName) ?? "text/plain";
-  const bytes = relativePath ? await readBytes(relativePath) : null;
 
   return {
     chunkId,
@@ -248,9 +293,16 @@ export async function resolveSourceDocument(chunkId: string): Promise<SourceDocu
     fileName,
     contentType,
     contentMarkdown: document.contentMarkdown,
-    bytes,
-    servedAs: bytes ? "original" : "extracted",
   };
+}
+
+/** Resolve one chunk id to its original document and, when present, its bytes. */
+export async function resolveSourceDocument(chunkId: string): Promise<SourceDocument | null> {
+  const identity = await resolveDocumentIdentity(chunkId);
+  if (!identity) return null;
+  const relativePath = identity.rawPath ? corpusRelativePath(identity.rawPath) : null;
+  const bytes = relativePath ? await readBytes(relativePath) : null;
+  return { ...identity, bytes, servedAs: bytes ? "original" : "extracted" };
 }
 
 /** A filesystem-safe attachment name for the served document. */

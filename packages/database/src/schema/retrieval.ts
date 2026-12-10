@@ -108,19 +108,48 @@ export const retrievalDocumentVersions = pgTable(
  * source URL and the content hash live. The viewer resolves a chunk to its
  * artifact, the artifact to this row, and this row to a stored object.
  */
-export const retrievalSourceFiles = pgTable("retrieval_source_files", {
-  documentId: text("document_id").primaryKey(),
-  medicineId: text("medicine_id"),
-  sourceId: text("source_id").notNull(),
-  sourceUrl: text("source_url"),
-  finalUrl: text("final_url"),
-  filePath: text("file_path").notNull(),
-  contentType: text("content_type"),
-  fileSize: integer("file_size"),
-  sha256: text("sha256"),
-  collectedAt: timestamp("collected_at", { withTimezone: true }),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const retrievalSourceFiles = pgTable(
+  "retrieval_source_files",
+  {
+    documentId: text("document_id").primaryKey(),
+    medicineId: text("medicine_id"),
+    sourceId: text("source_id").notNull(),
+    sourceUrl: text("source_url"),
+    finalUrl: text("final_url"),
+    filePath: text("file_path").notNull(),
+    contentType: text("content_type"),
+    fileSize: integer("file_size"),
+    sha256: text("sha256"),
+    collectedAt: timestamp("collected_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("retrieval_source_files_source_idx").on(table.sourceId)],
+);
+
+/**
+ * Saved annotation layers for the source-document viewer.
+ *
+ * One row per user and artifact: the viewer's annotation bundle is stored as
+ * our own JSON envelope (binary resources base64-encoded), keyed by the
+ * document version it was made on so a stale layer can be recognized.
+ */
+export const retrievalAnnotationLayers = pgTable(
+  "retrieval_annotation_layers",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    userId: text("user_id").notNull(),
+    artifactId: text("artifact_id").notNull(),
+    chunkId: text("chunk_id").notNull(),
+    documentId: text("document_id"),
+    baseSha256: text("base_sha256"),
+    bundle: jsonb("bundle").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("retrieval_annotation_layers_user_artifact_idx").on(table.userId, table.artifactId),
+  ],
+);
 
 export const retrievalChunks = pgTable(
   "retrieval_chunks",

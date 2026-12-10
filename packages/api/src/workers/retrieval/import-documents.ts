@@ -375,50 +375,68 @@ async function readManifest(
 
 async function writeDocuments(records: readonly DocumentRecord[]): Promise<void> {
   for (const record of records) {
-    const [previous] = await db
-      .select()
-      .from(retrievalDocuments)
-      .where(eq(retrievalDocuments.artifactId, record.artifactId))
-      .limit(1);
-    if (previous) {
-      const version = documentVersionRecord(previous, record);
-      if (version) {
-        // The unique (artifact, hash) index makes a repeated import a no-op,
-        // so two concurrent imports cannot double-archive the same version.
-        await db.insert(retrievalDocumentVersions).values(version).onConflictDoNothing();
+    // The archive and the live-row upsert commit together: a crash can never
+    // leave the previous version archived but the live row unchanged, or the
+    // reverse.
+    await db.transaction(async (tx) => {
+      const [previous] = await tx
+        .select()
+        .from(retrievalDocuments)
+        .where(eq(retrievalDocuments.artifactId, record.artifactId))
+        .limit(1);
+      if (previous) {
+        const version = documentVersionRecord(previous, record);
+        if (version) {
+          // The unique (artifact, hash) index dedupes the archive; a later
+          // re-import updates who superseded it, so a reverted content hash
+          // cannot keep a stale successor.
+          await tx
+            .insert(retrievalDocumentVersions)
+            .values(version)
+            .onConflictDoUpdate({
+              target: [
+                retrievalDocumentVersions.artifactId,
+                retrievalDocumentVersions.contentSha256,
+              ],
+              set: {
+                supersededBySha256: version.supersededBySha256,
+                supersededAt: version.supersededAt,
+              },
+            });
+        }
       }
-    }
-    await db
-      .insert(retrievalDocuments)
-      .values(record)
-      .onConflictDoUpdate({
-        target: retrievalDocuments.artifactId,
-        set: {
-          documentId: record.documentId,
-          partId: record.partId,
-          sourceId: record.sourceId,
-          sourceName: record.sourceName,
-          authorityLevel: record.authorityLevel,
-          authorityTier: record.authorityTier,
-          jurisdiction: record.jurisdiction,
-          documentType: record.documentType,
-          language: record.language,
-          medicineIds: [...record.medicineIds],
-          medicineNames: [...record.medicineNames],
-          inn: record.inn,
-          brandName: record.brandName,
-          strengthForm: record.strengthForm,
-          title: record.title,
-          sourceUrls: [...record.sourceUrls],
-          publicationDate: record.publicationDate,
-          collectedAt: record.collectedAt,
-          revisionDate: record.revisionDate,
-          contentSha256: record.contentSha256,
-          contentMarkdown: record.contentMarkdown,
-          metadata: record.metadata,
-          updatedAt: record.updatedAt,
-        },
-      });
+      await tx
+        .insert(retrievalDocuments)
+        .values(record)
+        .onConflictDoUpdate({
+          target: retrievalDocuments.artifactId,
+          set: {
+            documentId: record.documentId,
+            partId: record.partId,
+            sourceId: record.sourceId,
+            sourceName: record.sourceName,
+            authorityLevel: record.authorityLevel,
+            authorityTier: record.authorityTier,
+            jurisdiction: record.jurisdiction,
+            documentType: record.documentType,
+            language: record.language,
+            medicineIds: [...record.medicineIds],
+            medicineNames: [...record.medicineNames],
+            inn: record.inn,
+            brandName: record.brandName,
+            strengthForm: record.strengthForm,
+            title: record.title,
+            sourceUrls: [...record.sourceUrls],
+            publicationDate: record.publicationDate,
+            collectedAt: record.collectedAt,
+            revisionDate: record.revisionDate,
+            contentSha256: record.contentSha256,
+            contentMarkdown: record.contentMarkdown,
+            metadata: record.metadata,
+            updatedAt: record.updatedAt,
+          },
+        });
+    });
   }
 }
 

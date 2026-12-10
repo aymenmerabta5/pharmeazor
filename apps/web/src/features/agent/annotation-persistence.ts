@@ -1,75 +1,102 @@
 /**
- * The persistence port for annotations made in the source-document viewer.
+ * The annotation layer of the source-document viewer.
  *
- * The installed EmbedPDF viewer supports notes, highlights, text markup and
- * freehand drawing in-session: the annotation plugin keeps them in memory and
- * they are lost when the sheet closes. Nothing is saved today, and this module
- * never pretends otherwise.
- *
- * Saving them needs a new authenticated write route, because the existing
- * source-document route is read-only. The exact request this surface would send
- * once that route exists:
- *
- *   POST /api/agent/documents/annotations
- *   Content-Type: application/json
- *   {
- *     chunkId: string;              // the first chunk of the document, as opened
- *     artifactId: string;           // chunkId.split("#")[0]
- *     documentId: string | null;     // the resolved source document, when known
- *     baseSha256?: string;          // the version the annotations were made on
- *     annotations: AgentAnnotationRecord[];
- *   }
- *
- * The server would resolve the document from the chunk id (never from a client
- * path), check that the session may read it, and store the annotation layer
- * keyed by user and artifact. An alternative shape saves the whole annotated
- * PDF (`documents.download()`) as multipart bytes to the same route, which
- * keeps the original page content authoritative and needs a matching byte
- * limit.
+ * The EmbedPDF viewer keeps notes, highlights, text markup and freehand ink in
+ * memory. Its bundle carries binary resources as `Uint8Array`, which JSON cannot
+ * round-trip, so this module owns the wire envelope: the same bundle with each
+ * resource base64-encoded, bounded and validated on both sides. Nothing here
+ * talks to the network; `queries.ts` reads a layer and `mutations.ts` writes it.
  */
 
-/** One annotation as the viewer exports it, flattened to a serializable record. */
-export interface AgentAnnotationRecord {
-  /** The page the annotation sits on, zero-based. */
-  readonly pageIndex: number;
-  /** The annotation kind, such as `highlight`, `ink` or `freetext`. */
-  readonly kind: string;
-  /** The note text, when the kind carries one. */
-  readonly contents: string | null;
-  /** The viewer's own annotation fields, kept verbatim for a lossless round trip. */
-  readonly fields: Readonly<Record<string, unknown>>;
+export interface SavedAnnotationBundle {
+  readonly format: "embedpdf/annotations";
+  readonly version: 1;
+  readonly pages: readonly unknown[];
+  readonly items: readonly unknown[];
+  /** Binary resources, base64-encoded for JSON transport. */
+  readonly resources: Readonly<Record<string, string>>;
 }
 
-/** The write this surface would make. */
-export interface SaveAgentAnnotationsRequest {
-  readonly chunkId: string;
-  readonly artifactId: string;
-  readonly documentId: string | null;
-  readonly baseSha256?: string;
-  readonly annotations: readonly AgentAnnotationRecord[];
+/** The viewer's bundle shape, as much of it as this surface reads. */
+export interface ViewerAnnotationBundle {
+  readonly format?: unknown;
+  readonly version?: unknown;
+  readonly pages?: unknown;
+  readonly items?: unknown;
+  readonly resources?: unknown;
 }
 
-/** What a save attempt reports. `unavailable` is a real outcome, not a success. */
-export type SaveAgentAnnotationsResult =
-  | { readonly status: "saved"; readonly saved: number }
-  | { readonly status: "unavailable"; readonly reason: string };
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const step = 0x8000;
+  for (let index = 0; index < bytes.length; index += step) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + step));
+  }
+  return btoa(binary);
+}
 
-/** The port a future server adapter implements. */
-export interface AgentAnnotationPersistencePort {
-  save(request: SaveAgentAnnotationsRequest): Promise<SaveAgentAnnotationsResult>;
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+/** True when a value is the annotation envelope this surface can restore. */
+export function isSavedAnnotationBundle(value: unknown): value is SavedAnnotationBundle {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const bundle = value as Record<string, unknown>;
+  if (bundle.format !== "embedpdf/annotations" || bundle.version !== 1) return false;
+  if (!Array.isArray(bundle.pages) || !Array.isArray(bundle.items)) return false;
+  if (typeof bundle.resources !== "object" || bundle.resources === null) return false;
+  return Object.values(bundle.resources as Record<string, unknown>).every(
+    (resource) => typeof resource === "string",
+  );
 }
 
 /**
- * The only implementation that exists: there is no write endpoint yet.
+ * Flatten the viewer's bundle (binary resources included) to JSON.
  *
- * Wire a real adapter here when the route ships; until then the viewer keeps
- * annotations in-session and the UI says so.
+ * Returns null for anything this surface cannot restore rather than saving a
+ * lossy half-bundle: a saved layer that cannot be re-imported is worse than no
+ * layer, because the reader would believe their notes were kept.
  */
-export const agentAnnotationPersistence: AgentAnnotationPersistencePort = {
-  async save(): Promise<SaveAgentAnnotationsResult> {
-    return {
-      status: "unavailable",
-      reason: "No endpoint accepts saved annotations.",
-    };
-  },
-};
+export function encodeAnnotationBundle(
+  bundle: ViewerAnnotationBundle,
+): SavedAnnotationBundle | null {
+  if (bundle.format !== "embedpdf/annotations" || bundle.version !== 1) return null;
+  if (!Array.isArray(bundle.pages) || !Array.isArray(bundle.items)) return null;
+  const resources: Record<string, string> = {};
+  if (typeof bundle.resources === "object" && bundle.resources !== null) {
+    for (const [key, value] of Object.entries(bundle.resources as Record<string, unknown>)) {
+      if (value instanceof Uint8Array) resources[key] = bytesToBase64(value);
+      else return null;
+    }
+  }
+  return {
+    format: "embedpdf/annotations",
+    version: 1,
+    pages: bundle.pages,
+    items: bundle.items,
+    resources,
+  };
+}
+
+/** Rebuild the viewer bundle, resources as bytes again. */
+export function decodeAnnotationBundle(saved: SavedAnnotationBundle): {
+  format: string;
+  version: number;
+  pages: readonly unknown[];
+  items: readonly unknown[];
+  resources: Record<string, Uint8Array>;
+} {
+  return {
+    format: saved.format,
+    version: saved.version,
+    pages: saved.pages,
+    items: saved.items,
+    resources: Object.fromEntries(
+      Object.entries(saved.resources).map(([key, value]) => [key, base64ToBytes(value)]),
+    ),
+  };
+}

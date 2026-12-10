@@ -77,7 +77,7 @@ const config: NextConfig = {
       " " +
       turnstileSources +
       (allowsDevelopmentDiagnostics ? " 'unsafe-eval'" : "") +
-      "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://us.i.posthog.com " +
+      "; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://us.i.posthog.com " +
       turnstileSources +
       convexConnectSources +
       "; frame-src " +

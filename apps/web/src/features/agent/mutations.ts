@@ -1,4 +1,5 @@
 import type { MessageContent } from "eve/client";
+import type { SavedAnnotationBundle } from "./annotation-persistence";
 import type {
   AgentConversationSummary,
   AgentShareSummary,
@@ -159,4 +160,26 @@ export async function revokeAllAgentConversationShares(signal?: AbortSignal): Pr
   if (!response.ok) throw await shareError(response);
   const body: unknown = await response.json();
   return isObject(body) && typeof body.deleted === "number" ? body.deleted : 0;
+}
+
+/**
+ * Persists the annotation layer of one source document for the signed-in user.
+ *
+ * The server derives the artifact from the chunk id, so the request names no
+ * path, URL or owner. A non-OK response is a real failure and the caller must
+ * report it; nothing is optimistically marked as saved.
+ */
+export async function saveAnnotationLayer(input: {
+  readonly chunkId: string;
+  readonly bundle: SavedAnnotationBundle;
+}): Promise<number> {
+  const response = await fetch("/api/agent/documents/annotations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`The annotation save failed with ${response.status}.`);
+  const body: unknown = await response.json();
+  return isObject(body) && typeof body.items === "number" ? body.items : 0;
 }

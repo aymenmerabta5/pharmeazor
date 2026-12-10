@@ -2,10 +2,12 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import { FileWarning, RotateCw } from "lucide-react";
+import type { Viewer } from "@embedpdf/viewer-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSurfaceTranslations } from "@/lib/translations";
+import type { SavedAnnotationBundle } from "../annotation-persistence";
 import type { SourceDocumentState } from "../document-viewer";
 import { DocumentText } from "./agent-document-text";
 
@@ -79,19 +81,30 @@ export function AgentDocumentBody({
   state,
   loading,
   onRetry,
+  savedAnnotations,
+  onViewerReady,
 }: {
   open: boolean;
   chunkId: string | null;
   state: SourceDocumentState | null;
   loading: boolean;
   onRetry: () => void;
+  savedAnnotations: SavedAnnotationBundle | null;
+  onViewerReady: (viewer: Viewer | null) => void;
 }): React.JSX.Element | null {
   if (!open || !chunkId) return null;
   if (loading) return <DocumentLoading />;
   if (state?.status === "error")
     return <DocumentError httpStatus={state.httpStatus} onRetry={onRetry} />;
   if (state?.status !== "ready") return null;
-  if (state.kind === "pdf" && state.pdf) return <AgentPdfViewer source={state.pdf} />;
+  if (state.kind === "pdf" && state.pdf)
+    return (
+      <AgentPdfViewer
+        source={state.pdf}
+        savedAnnotations={savedAnnotations}
+        onViewerReady={onViewerReady}
+      />
+    );
   if (state.kind === "text" && state.text !== null) {
     return <DocumentText text={state.text} extracted={state.extracted} />;
   }
