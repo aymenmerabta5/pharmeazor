@@ -138,6 +138,14 @@ export interface AgentEvidenceInteractionLookup {
 export interface AgentEvidence {
   /** Number of corpus searches this answer is built on. */
   readonly searchCount: number;
+  /**
+   * Build id of the published graph the corpus search read, or null when the
+   * graph arm was off, failed, or matched nothing. It is provenance, not a
+   * quality claim: the answer still rests on the hybrid arms.
+   */
+  readonly graphBuildId: string | null;
+  /** Edition of the ANSM Thesaurus behind the interaction lookups, or null. */
+  readonly thesaurusEdition: string | null;
   readonly documents: readonly AgentEvidenceDocument[];
   readonly conflicts: readonly AgentEvidenceConflict[];
   readonly citedChunkIds: readonly string[];
@@ -532,6 +540,8 @@ export function agentEvidenceFromOutputs(
     if (orphaned.unknown.length === 0) return null;
     return {
       searchCount: 0,
+      graphBuildId: null,
+      thesaurusEdition: null,
       documents: [],
       conflicts: [],
       citedChunkIds: [],
@@ -568,6 +578,16 @@ export function agentEvidenceFromOutputs(
 
   // A cited passage is what the reader is being asked to verify, so cited
   // documents come first; the rest stay visible as retrieved-but-unused.
+  const buildIds = new Set<string>();
+  for (const output of outputs) {
+    const buildId = text(asRecord(output.diagnostics)?.graphBuildId);
+    if (buildId) buildIds.add(buildId);
+  }
+  const graphBuildId = buildIds.size === 1 ? ([...buildIds][0] ?? null) : null;
+  const thesaurusEdition =
+    interactionLookups.flatMap((lookup) => lookup.interactions.map((row) => row.edition))[0] ??
+    null;
+
   const documents: AgentEvidenceDocument[] = chunks
     .map((chunk) => {
       const { excerpt, truncated } = excerptOf(chunk.content);
@@ -595,6 +615,8 @@ export function agentEvidenceFromOutputs(
 
   return {
     searchCount: outputs.length,
+    graphBuildId,
+    thesaurusEdition,
     documents,
     conflicts: conflicts.slice(0, MAX_CONFLICTS),
     citedChunkIds: validation.citedChunkIds,

@@ -204,7 +204,7 @@ evaluation is pending the model run.**
 | Multi-hop chains                                    | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                    | `docs/reasoning-evaluation.md` §12   |
 | Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0      | `docs/name-resolution-evaluation.md` |
 | Name equivalence, 12 groups                         | exact 12/12, P/R/F1 = 1                                          | same                                 |
-| Agent evals                                         | suite and stubs ready; live run blocked by Groq 403              | `docs/AGENT-EVALS.md`                |
+| Agent evals                                         | 2 of 10 no-stub evals passed; 8 stubbed evals blocked by the Groq 403 and Eve's local stub restriction | `docs/AGENT-EVALS.md`                |
 | Extraction recall, 20 notices                       | not measured                                                     | —                                    |
 | Source disagreements                                | not annotated                                                    | —                                    |
 

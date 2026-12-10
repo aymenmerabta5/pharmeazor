@@ -3,6 +3,7 @@ import { retrieval } from "@repo/services";
 
 const { createRetrievalService } = retrieval;
 type EmbeddingPort = retrieval.EmbeddingPort;
+type GraphRetrievalInput = retrieval.GraphRetrievalInput;
 type GraphRetrievalPort = retrieval.GraphRetrievalPort;
 type RankedCandidate = retrieval.RankedCandidate;
 type RetrievalCandidate = retrieval.RetrievalCandidate;
@@ -74,8 +75,11 @@ function index(
   };
 }
 
-function graph(search: GraphRetrievalPort["search"]): GraphRetrievalPort {
-  return { search };
+function graph(
+  search: (input: GraphRetrievalInput) => Promise<RankedCandidate[]>,
+  buildId: string | null = "build-1",
+): GraphRetrievalPort {
+  return { search: async (input) => ({ candidates: await search(input), buildId }) };
 }
 
 describe("optional graph retrieval arm", () => {
@@ -89,6 +93,7 @@ describe("optional graph retrieval arm", () => {
 
     expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["a", "b"]);
     expect(result.diagnostics.graph).toBe("disabled");
+    expect(result.diagnostics.graphBuildId).toBeNull();
     expect(result.diagnostics.graphCandidates).toBe(0);
     expect(result.chunks[0]?.scores.graph).toBeUndefined();
   });
@@ -134,6 +139,7 @@ describe("optional graph retrieval arm", () => {
     expect(graphChunk?.scores.graph).toBe(0.9);
     expect(graphChunk?.scores.graphRank).toBe(1);
     expect(result.diagnostics.graph).toBe("applied");
+    expect(result.diagnostics.graphBuildId).toBe("build-1");
     expect(result.diagnostics.graphCandidates).toBe(1);
   });
 
@@ -169,6 +175,7 @@ describe("optional graph retrieval arm", () => {
 
     expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["a"]);
     expect(result.diagnostics.graph).toBe("failed");
+    expect(result.diagnostics.graphBuildId).toBeNull();
     expect(result.diagnostics.graphCandidates).toBe(0);
     expect(warnings.join(" ")).toContain("neo4j unavailable");
   });

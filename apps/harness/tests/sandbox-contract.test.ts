@@ -89,8 +89,15 @@ describe("Eve sandbox contract", () => {
   });
 
   test("the document reader is valid Python", () => {
+    // A Store alias such as `python3` can block on a first-run prompt instead
+    // of printing a version, so the probe is bounded and a hung candidate is
+    // treated as unavailable exactly like a missing one.
     const interpreter = ["python3", "python"].find((candidate) => {
-      const probe = spawnSync(candidate, ["--version"], { encoding: "utf8", windowsHide: true });
+      const probe = spawnSync(candidate, ["--version"], {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 5_000,
+      });
       return probe.status === 0;
     });
     if (interpreter === undefined) return;
@@ -102,7 +109,7 @@ describe("Eve sandbox contract", () => {
         "import sys;source=open(sys.argv[1],encoding='utf-8').read();compile(source,sys.argv[1],'exec')",
         script,
       ],
-      { encoding: "utf8", windowsHide: true },
+      { encoding: "utf8", windowsHide: true, timeout: 30_000 },
     );
     expect(compiled.stderr).toBe("");
     expect(compiled.status).toBe(0);

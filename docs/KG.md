@@ -233,7 +233,10 @@ validates every Neo4j variable and fails loudly; that is the mode to use in a
 deployment that must not silently lose the arm.
 
 Returned chunks expose `scores.graph` and `scores.graphRank`; diagnostics expose
-`graph` (`applied`, `disabled`, `failed`) and `graphCandidates`.
+`graph` (`applied`, `disabled`, `failed`), `graphCandidates`, and `graphBuildId`.
+The build id is read from the matched `GraphEntity` nodes and is null when no
+published entity matched or two builds are visible; the retrieval wire and agent
+evidence carry it to the source panel.
 
 ### What the graph must not do
 

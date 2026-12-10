@@ -104,6 +104,21 @@ describe("mobile agent evidence", () => {
     expect(evidence?.conflicts[0]?.preferredSourceName).toBe("ANSM");
   });
 
+  test("carries the published graph build id from the retrieval diagnostics", () => {
+    const evidence = evidenceFromTrace(
+      [
+        corpusCall({
+          chunks: [chunk(CHUNK_A, "Paracétamol 500 mg.")],
+          diagnostics: { graph: "applied", graphBuildId: "build-abc" },
+        }),
+      ],
+      `La dose est de 500 mg [${CHUNK_A}].`,
+      "Quelle est la dose ?",
+    );
+
+    expect(evidence?.graphBuildId).toBe("build-abc");
+  });
+
   test("returns no evidence for a turn that never searched the corpus", () => {
     expect(evidenceFromTrace([], "Direct answer", "Question")).toBeNull();
   });

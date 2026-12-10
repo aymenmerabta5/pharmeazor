@@ -14,9 +14,11 @@ diagnose, and never displays a medicine fact without a source.
 - **Languages:** French, English, Arabic.
 
 This is an M1 prototype. Retrieval quality, reasoning behaviour, and name
-resolution are measured. The live agent trajectory suite is authored but its
-first model run is still pending a provider unblock. `docs/SUBMISSION.md` maps
-every course requirement to its artifact and states what is not delivered.
+resolution are measured. The live agent trajectory suite is authored; the two
+evals that need no tool stubs passed against the real model on 2026-12-10, while
+the eight that stub tools remain unmeasured because Eve 1.0.1 only permits local
+stubs for a Vercel OIDC service caller. `docs/SUBMISSION.md` maps every course
+requirement to its artifact and states what is not delivered.
 
 ## Quick start
 

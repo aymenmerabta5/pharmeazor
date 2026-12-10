@@ -229,6 +229,8 @@ export const AGENT_UI_CATALOG = {
             }),
           )
           .max(8),
+        graphBuildId: z.string().max(128).nullable(),
+        thesaurusEdition: z.string().max(64).nullable(),
       }),
       slots: [],
       description: "Retrieved passages and cited links, with their citation state.",
@@ -548,6 +550,8 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
         url: link.url,
         host: link.host,
       })),
+      graphBuildId: evidence?.graphBuildId ?? null,
+      thesaurusEdition: evidence?.thesaurusEdition ?? null,
     });
   } else if (sourcesBody) {
     // Without a structured source list, the model's own (c) lines are still

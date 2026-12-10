@@ -90,6 +90,54 @@ describe("agent trace", () => {
     });
   });
 
+  test("states the retrieval stages and the validated verdict", () => {
+    const entries: EveTraceEntry[] = [
+      {
+        type: "call",
+        id: "c0",
+        kind: "tool",
+        name: "search_medical_corpus",
+        label: null,
+        state: "completed",
+        hidden: false,
+        input: { query: "paracetamol" },
+        inputText: "",
+        output: {
+          chunks: [{}],
+          diagnostics: { graph: "applied", rerank: "applied", elapsedMs: 321.6 },
+        },
+        error: null,
+      },
+      {
+        type: "call",
+        id: "c1",
+        kind: "tool",
+        name: "reason_with_verified_evidence",
+        label: null,
+        state: "completed",
+        hidden: false,
+        input: null,
+        inputText: "",
+        output: { verdict: "supported" },
+        error: null,
+      },
+    ];
+
+    const steps = agentTrace(entries);
+    expect(steps[0]).toMatchObject({
+      details: [
+        { kind: "query", text: "paracetamol" },
+        { kind: "count", noun: "passage", value: 1 },
+        { kind: "status", label: "graph", value: "applied" },
+        { kind: "status", label: "rerank", value: "applied" },
+        { kind: "duration", ms: 322 },
+      ],
+    });
+    expect(steps[1]).toMatchObject({
+      details: [{ kind: "status", label: "verdict", value: "supported" }],
+    });
+  });
+
   test("hides model reasoning on a turn that used the verified reasoning tool", () => {
     const steps = agentTrace([
       { type: "reasoning", id: "r0", text: "Unvalidated reasoning", streaming: false },

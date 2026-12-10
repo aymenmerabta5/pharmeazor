@@ -1017,7 +1017,11 @@ embedding model and `injection_risk = false` inside SQL before ranking.
 **Scores and diagnostics.** Graph candidates are capped at
 `RETRIEVAL_LIMITS.graphCandidates` (30) and fused by rank like the other arms.
 Returned chunks expose `scores.graph` and `scores.graphRank`; diagnostics expose
-`graph` (`applied`, `disabled`, or `failed`) and `graphCandidates`.
+`graph` (`applied`, `disabled`, or `failed`), `graphCandidates`, and
+`graphBuildId`. The build id is read from the published `GraphEntity` nodes the
+arm matched, so it names the graph the evidence came from; it is null when the
+arm was disabled, failed, matched nothing, or saw two builds at once. The
+retrieval wire and agent evidence carry the same id to the source panel.
 
 ### Serving the models
 

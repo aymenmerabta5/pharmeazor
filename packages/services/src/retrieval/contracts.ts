@@ -171,6 +171,12 @@ export interface RetrievalDiagnostics {
   readonly diversityDropped: number;
   readonly rerank: RerankStatus;
   readonly graph: GraphRetrievalStatus;
+  /**
+   * Build id of the published graph the arm read, or null when the arm was
+   * disabled, failed, or matched no published entity. It is the same id the
+   * `retrieval:graph:apply` run recorded on every node it wrote.
+   */
+  readonly graphBuildId: string | null;
   readonly elapsedMs: number;
   /** Number of query variants that ran through both hybrid arms. */
   readonly queryVariants: number;

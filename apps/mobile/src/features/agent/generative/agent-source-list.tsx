@@ -16,8 +16,19 @@ export function AgentSourceList({
   props: {
     documents: readonly AgentEvidenceDocument[];
     links: readonly AgentAnswerLink[];
+    graphBuildId: string | null;
+    thesaurusEdition: string | null;
   };
 }): React.JSX.Element {
   const t = useTranslations("agent");
-  return <AgentSources documents={props.documents} conflicts={[]} sources={props.links} t={t} />;
+  return (
+    <AgentSources
+      documents={props.documents}
+      conflicts={[]}
+      sources={props.links}
+      graphBuildId={props.graphBuildId}
+      thesaurusEdition={props.thesaurusEdition}
+      t={t}
+    />
+  );
 }

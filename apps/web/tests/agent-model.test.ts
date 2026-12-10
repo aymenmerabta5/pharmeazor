@@ -168,6 +168,46 @@ describe("agent turn trace", () => {
     });
   });
 
+  it("states the retrieval stages and the validated verdict", () => {
+    const trace = messageTrace(
+      message([
+        {
+          type: "tool",
+          callId: "c0",
+          kind: "tool",
+          name: "search_medical_corpus",
+          state: "completed",
+          input: { query: "paracetamol" },
+          output: {
+            chunks: [{}],
+            diagnostics: { graph: "applied", rerank: "applied", elapsedMs: 321.6 },
+          },
+        },
+        {
+          type: "tool",
+          callId: "c1",
+          kind: "tool",
+          name: "reason_with_verified_evidence",
+          state: "completed",
+          output: { verdict: "supported" },
+        },
+      ]),
+    );
+
+    expect(trace[0]).toMatchObject({
+      details: [
+        { kind: "query", text: "paracetamol" },
+        { kind: "count", noun: "passage", value: 1 },
+        { kind: "status", label: "graph", value: "applied" },
+        { kind: "status", label: "rerank", value: "applied" },
+        { kind: "duration", ms: 322 },
+      ],
+    });
+    expect(trace[1]).toMatchObject({
+      details: [{ kind: "status", label: "verdict", value: "supported" }],
+    });
+  });
+
   it("hides model reasoning on a turn that used the verified reasoning tool", () => {
     const trace = messageTrace(
       message([

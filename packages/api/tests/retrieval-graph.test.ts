@@ -32,6 +32,8 @@ const PUBLISHED = {
   observationState: "promoted",
 } as const;
 
+const BUILD_ID = "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a";
+
 const FILTER: RetrievalFilter = {
   medicineIds: [],
   sectionCodes: [],
@@ -51,6 +53,7 @@ function entityRow(
     aliases: [],
     isSeed,
     schemaVersion: "kg-v1",
+    buildId: BUILD_ID,
     ...PUBLISHED,
     ...overrides,
   };
@@ -393,14 +396,15 @@ describe("Neo4j graph retrieval composition", () => {
     };
     const adapter = createNeo4jGraphRetrieval({ client, chunks: source, model: "BAAI/bge-m3" });
 
-    const ranked = await adapter.search({
+    const outcome = await adapter.search({
       query: "paracetamol",
       terms: ["paracetamol"],
       limit: 10,
       filter,
     });
 
-    expect(ranked).toEqual([{ chunkId: "chunk-1", score: 1, rank: 1 }]);
+    expect(outcome.candidates).toEqual([{ chunkId: "chunk-1", score: 1, rank: 1 }]);
+    expect(outcome.buildId).toBe(BUILD_ID);
     expect(seen).not.toBeNull();
     expect(seen!.filter).toEqual(filter);
     expect(seen!.model).toBe("BAAI/bge-m3");
@@ -417,14 +421,15 @@ describe("Neo4j graph retrieval composition", () => {
     };
     const adapter = createNeo4jGraphRetrieval({ client, chunks: source, model: "BAAI/bge-m3" });
 
-    const ranked = await adapter.search({
+    const outcome = await adapter.search({
       query: "paracetamol",
       terms: ["paracetamol"],
       limit: 10,
       filter: FILTER,
     });
 
-    expect(ranked).toEqual([]);
+    expect(outcome.candidates).toEqual([]);
+    expect(outcome.buildId).toBeNull();
   });
 });
 
@@ -522,7 +527,7 @@ describe("graph dossier anchors", () => {
     };
     const adapter = createNeo4jGraphRetrieval({ client, chunks: source, model: "BAAI/bge-m3" });
 
-    const ranked = await adapter.search({
+    const outcome = await adapter.search({
       query: "paracetamol",
       terms: ["paracetamol"],
       limit: 10,
@@ -531,6 +536,7 @@ describe("graph dossier anchors", () => {
 
     expect(seenMedicineIds).toEqual(["MED031"]);
     expect(seenTerms).toEqual(["paracetamol"]);
-    expect(ranked).toEqual([{ chunkId: "chunk-31", score: 1, rank: 1 }]);
+    expect(outcome.candidates).toEqual([{ chunkId: "chunk-31", score: 1, rank: 1 }]);
+    expect(outcome.buildId).toBe(BUILD_ID);
   });
 });

@@ -437,7 +437,13 @@ export type AgentCallCountNoun = "passage" | "row" | "result" | "relation";
  */
 export type AgentCallDetail =
   | { readonly kind: "query"; readonly text: string }
-  | { readonly kind: "count"; readonly noun: AgentCallCountNoun; readonly value: number };
+  | { readonly kind: "count"; readonly noun: AgentCallCountNoun; readonly value: number }
+  | {
+      readonly kind: "status";
+      readonly label: "graph" | "rerank" | "verdict";
+      readonly value: string;
+    }
+  | { readonly kind: "duration"; readonly ms: number };
 
 export interface AgentTraceReasoning {
   readonly type: "reasoning";
@@ -539,6 +545,29 @@ function callDetails(part: AgentMessagePartLike): AgentCallDetail[] {
   const overlaps = output.authorityOverlaps;
   if (Array.isArray(overlaps) && overlaps.length > 0) {
     details.push({ kind: "count", noun: "relation", value: overlaps.length });
+  }
+  // The retrieval diagnostics are the trace's evidence that each stage ran:
+  // the optional graph arm, the reranker, and the wall time of the pipeline.
+  const diagnostics = asRecord(output.diagnostics);
+  if (diagnostics) {
+    const graph = diagnostics.graph;
+    if (typeof graph === "string" && graph.trim()) {
+      details.push({ kind: "status", label: "graph", value: graph.trim() });
+    }
+    const rerank = diagnostics.rerank;
+    if (typeof rerank === "string" && rerank.trim()) {
+      details.push({ kind: "status", label: "rerank", value: rerank.trim() });
+    }
+    const elapsedMs = diagnostics.elapsedMs;
+    if (typeof elapsedMs === "number" && Number.isFinite(elapsedMs) && elapsedMs >= 0) {
+      details.push({ kind: "duration", ms: Math.round(elapsedMs) });
+    }
+  }
+  // The reasoning tool returns a validated verdict; the trace states it rather
+  // than leaving the reader to open the answer for the final decision.
+  const verdict = output.verdict;
+  if (typeof verdict === "string" && verdict.trim()) {
+    details.push({ kind: "status", label: "verdict", value: verdict.trim() });
   }
   return details;
 }

@@ -61,6 +61,12 @@ export interface GraphAnchor {
 export interface PublishedGraph {
   readonly evidence: readonly GraphEvidence[];
   readonly anchors: readonly GraphAnchor[];
+  /**
+   * Published build id recorded on the matched entities. Null when nothing
+   * matched or when two builds are visible at once (an interrupted apply),
+   * because naming one of two graphs would be a false provenance claim.
+   */
+  readonly buildId: string | null;
 }
 
 interface ScoredEntity {
@@ -138,6 +144,7 @@ RETURN entity.candidateClusterId AS entityId,
        coalesce(entity.aliases, []) AS aliases,
        coalesce(entity.medicineIds, []) AS medicineIds,
        entity.schemaVersion AS schemaVersion,
+       entity.buildId AS buildId,
        entity IN seeds AS isSeed,
        entity.publicationState AS publicationState,
        entity.reviewState AS reviewState,
@@ -378,7 +385,7 @@ export async function readPublishedGraph(
   const effective: GraphEvidenceLimits = { ...DEFAULT_LIMITS, ...limits };
   const terms = graphMatchTerms(input.terms);
   if (terms.length === 0 || effective.entityLimit < 1 || effective.evidenceLimit < 1) {
-    return { evidence: [], anchors: [] };
+    return { evidence: [], anchors: [], buildId: null };
   }
 
   const entityRows = await client.query(ENTITY_QUERY, {
@@ -392,6 +399,7 @@ export async function readPublishedGraph(
   });
 
   const entities = new Map<string, ScoredEntity>();
+  const buildIds = new Set<string>();
   for (const row of entityRows) {
     if (!isPublishedGraphRecord(row)) continue;
     // The lifecycle triple does not cover the schema version, so check it
@@ -400,6 +408,8 @@ export async function readPublishedGraph(
     if (row.schemaVersion !== GRAPH_SCHEMA_VERSION) continue;
     const entityId = stringValue(row.entityId);
     if (!entityId) continue;
+    const buildId = stringValue(row.buildId);
+    if (buildId) buildIds.add(buildId);
     const score = matchScore(terms, stringValue(row.label) ?? "", stringArray(row.aliases));
     const isSeed = row.isSeed === true;
     const existing = entities.get(entityId);
@@ -409,7 +419,8 @@ export async function readPublishedGraph(
       medicineIds: unionStrings(existing?.medicineIds, stringArray(row.medicineIds)),
     });
   }
-  if (entities.size === 0) return { evidence: [], anchors: [] };
+  if (entities.size === 0) return { evidence: [], anchors: [], buildId: null };
+  const buildId = buildIds.size === 1 ? ([...buildIds][0] ?? null) : null;
 
   const maxSeedScore = Math.max(
     0,
@@ -494,7 +505,7 @@ export async function readPublishedGraph(
       left.quote.localeCompare(right.quote),
   );
 
-  return { evidence, anchors };
+  return { evidence, anchors, buildId };
 }
 
 /** Evidence-only view kept for callers that do not need dossier anchors. */

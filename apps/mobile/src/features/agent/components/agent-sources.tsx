@@ -6,42 +6,9 @@ import type { NamespaceTranslate } from "@/lib/i18n";
 import { useSourceDocumentActions } from "./source-document-context";
 import { AgentSourceConflicts } from "./agent-source-conflicts";
 import { openExternalSource } from "./agent-source-document-actions";
+import { AgentSourceProvenance } from "./agent-source-provenance";
 import { AgentSourceRow } from "./agent-source-row";
-
-/** One source document's action group, keyed by the first passage that carries it. */
-interface SourceDocumentGroup {
-  readonly chunkId: string;
-  readonly sourceUrl: string | null;
-}
-
-/**
- * One action group per source document.
- *
- * Retrieval returns several passages from the same document, so document-level
- * actions are grouped by the artifact prefix of the chunk id: the first passage
- * carries them, and a later passage still supplies the external URL when the
- * first one had none.
- */
-function documentActionGroups(
-  documents: readonly AgentEvidenceDocument[],
-): ReadonlyMap<string, SourceDocumentGroup> {
-  const byArtifact = new Map<string, { chunkId: string; sourceUrl: string | null }>();
-  for (const document of documents) {
-    const artifactId = document.chunkId.split("#")[0] || document.chunkId;
-    // Only a web URL is offered; any other scheme would be an inert control.
-    const sourceUrl =
-      document.sourceUrl && /^https?:\/\//i.test(document.sourceUrl) ? document.sourceUrl : null;
-    const existing = byArtifact.get(artifactId);
-    if (!existing) {
-      byArtifact.set(artifactId, { chunkId: document.chunkId, sourceUrl });
-    } else if (!existing.sourceUrl && sourceUrl) {
-      existing.sourceUrl = sourceUrl;
-    }
-  }
-  const byChunk = new Map<string, SourceDocumentGroup>();
-  for (const group of byArtifact.values()) byChunk.set(group.chunkId, group);
-  return byChunk;
-}
+import { documentActionGroups } from "../source-groups";
 
 /**
  * The passages a mobile answer was built from.
@@ -57,11 +24,15 @@ export function AgentSources({
   documents,
   conflicts,
   sources,
+  graphBuildId,
+  thesaurusEdition,
   t,
 }: {
   documents: readonly AgentEvidenceDocument[];
   conflicts: readonly AgentEvidenceConflict[];
   sources: readonly { label: string; url: string; host: string }[];
+  graphBuildId: string | null;
+  thesaurusEdition: string | null;
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element {
   const sourceDocument = useSourceDocumentActions();
@@ -91,6 +62,11 @@ export function AgentSources({
           {t("evidenceCitedCount", { cited: citedCount, total: documents.length })}
         </Text>
       ) : null}
+      <AgentSourceProvenance
+        graphBuildId={graphBuildId}
+        thesaurusEdition={thesaurusEdition}
+        t={t}
+      />
       <View className="mt-2 gap-2">
         {documents.map((document, index) => {
           const group = actionGroups.get(document.chunkId);
