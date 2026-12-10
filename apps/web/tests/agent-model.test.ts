@@ -146,6 +146,67 @@ describe("agent turn trace", () => {
     });
   });
 
+  it("puts the reasoning that motivated a call before it in the same step", () => {
+    const trace = messageTrace(
+      message([
+        {
+          type: "tool",
+          callId: "c0",
+          kind: "tool",
+          name: "search_medical_corpus",
+          state: "completed",
+          stepIndex: 0,
+        },
+        {
+          type: "reasoning",
+          id: "r0",
+          state: "done",
+          stepIndex: 0,
+          text: "Check the register.",
+        },
+        {
+          type: "reasoning",
+          id: "r1",
+          state: "done",
+          stepIndex: 1,
+          text: "The corpus returns a registered product.",
+        },
+      ]),
+    );
+    expect(trace.map((entry) => entry.id)).toEqual(["r0", "c0", "r1"]);
+  });
+
+  it("sorts steps even when the projection lists a later one first", () => {
+    const trace = messageTrace(
+      message([
+        {
+          type: "tool",
+          callId: "later",
+          kind: "tool",
+          name: "search_medical_corpus",
+          state: "completed",
+          stepIndex: 2,
+        },
+        {
+          type: "reasoning",
+          id: "first",
+          state: "done",
+          stepIndex: 0,
+          text: "Start with the register.",
+        },
+        {
+          type: "tool",
+          callId: "second",
+          kind: "tool",
+          name: "search_medical_corpus",
+          state: "completed",
+          stepIndex: 1,
+        },
+      ]),
+    );
+    expect(trace.map((entry) => entry.id)).toEqual(["first", "second", "later"]);
+  });
+
   it("reports the register total when the returned page is shorter", () => {
     const trace = messageTrace(
       message([
