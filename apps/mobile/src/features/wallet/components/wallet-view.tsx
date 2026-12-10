@@ -1,7 +1,6 @@
 import type * as React from "react";
 import { useRef } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
-import { useResolveClassNames } from "uniwind";
+import { ScrollView, View } from "react-native";
 import { Link } from "expo-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,7 @@ import { WalletAccountSections } from "./wallet-account-sections";
 import { WalletHeader } from "./wallet-header";
 import { WalletHero } from "./wallet-hero";
 import { WalletPlanCard } from "./wallet-plan-card";
+import { WalletRefreshControl } from "./wallet-refresh-control";
 import type { NamespaceTranslate } from "@/lib/i18n";
 
 /**
@@ -62,7 +62,6 @@ export function WalletView({
   const scrollRef = useRef<ScrollView | null>(null);
   const topUpOffset = useRef(0);
   const plansOffset = useRef(0);
-  const refreshColor = useResolveClassNames("text-primary").color;
 
   function scrollTo(offset: number): void {
     scrollRef.current?.scrollTo({ y: offset, animated: true });
@@ -74,14 +73,7 @@ export function WalletView({
       className="flex-1 bg-background"
       contentContainerClassName="gap-5 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={refreshColor}
-          colors={refreshColor ? [refreshColor] : undefined}
-        />
-      }
+      refreshControl={<WalletRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
     >
       <WalletHeader t={t} />
 
