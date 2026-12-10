@@ -9,7 +9,10 @@ owner placeholder, and the evidence that closes it. Read `AGENTS.md` before
 starting: no item is closed by disabling a check or by presenting an unverified
 claim as measured.
 
-## Current baseline (2026-12-09)
+## Baseline (recorded 2026-12-09)
+
+Not re-run on later HEAD. The checklist was last correlated on 2026-12-10
+against commits up to `864ab8cb`.
 
 | Gate                                        | State                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -40,11 +43,11 @@ Owner: `____`
       (corpus changed). The corpus is unchanged since 2026-11-20/21, so the
       light path applies; `docs/VERSIONS.md` records every layer.
 - [ ] Show a version line in the answer: source, authority, publication date,
-      collection date, Thesaurus edition (when used), graph build id. Blocked
-      on two gaps recorded in `docs/VERSIONS.md`: the graph build id is not on
-      the answer wire, and the mobile surface has no sources list.
-- [ ] Record one before/after refresh measurement if the corpus is refreshed.
-      Not applicable on the light path.
+      collection date, Thesaurus edition (when used), graph build id. The
+      mobile sources panel now exists (`a1e4ac3d`), but the graph build id is
+      still not on the answer wire (checked 2026-12-10), so this stays open.
+- [x] Record one before/after refresh measurement if the corpus is refreshed.
+      Not applicable: the corpus is unchanged on the light path.
 - [ ] Repair the stale embedding artifact before the demo: the local artifact
       does not match the current chunker, so the chunk index is empty
       (`No precomputed vector for chunk …`). Regenerate the cleaning context
@@ -85,6 +88,11 @@ Owner: `____`
       citation resolves to a real passage, no unsourced number.
 - [ ] Fix any answer that fails before moving on.
 
+Related work landed since the plan: the imposed answer format is enforced
+(`f4ce8de7`), the source viewer and annotations exist (`06f76aaa`, `ba80fa45`),
+and citations are validated at runtime (`16090e6d`). The audit table itself is
+still empty.
+
 | #   | Question asked | Cited chunk id | Source | Authority | Date | Pass? |
 | --- | -------------- | -------------- | ------ | --------- | ---- | ----- |
 | 1   |                |                |        |           |      |       |
@@ -111,9 +119,10 @@ Acceptance: 10/10 rows pass, or every failure is fixed and re-run.
 
 Owner: `____`
 
-- [ ] Display `authorityOverlaps` in the answer: the preferred source plus the
-      flagged source, never one silently.
-- [ ] Show `numericDivergence` when two sources give different values.
+- [x] Display `authorityOverlaps` in the answer: the preferred source plus the
+      flagged source, never one silently (`c3265ef`; web and mobile
+      `agent-conflicts.tsx`).
+- [x] Show `numericDivergence` when two sources give different values.
 - [ ] Exercise one real disagreement from the corpus (a medicine where two
       sources give different strengths or doses).
 
@@ -133,6 +142,10 @@ Owner: `____`
       timings and the final verdict.
 - [ ] Keep it collapsed by default and readable when opened.
 
+The trace surface exists (`agent-trace*.tsx`, extended by `440cb617`) and folds
+by default (`open = expanded ?? streaming` in the web component), but no visual
+verification is recorded yet.
+
 Files: `apps/web/src/features/agent/components/agent-trace.tsx`,
 `agent-trace-step.tsx`, `agent-trace-call.tsx`, `agent-trace-tag.tsx`.
 
@@ -145,12 +158,15 @@ Owner: `____`
 All five tools are already wired to real data. Pick two and record their real
 output for the checkpoint:
 
-- [ ] `lookup_algerian_registry("DOLIPRANE")` - returns register rows with
-      dispensing schedule and holder.
-- [ ] `check_interaction("warfarine", "paracétamol")` - returns
-      `ANTIVITAMINES K|PARACETAMOL`, précaution d'emploi (rank 3), with risk text.
+- [x] `lookup_algerian_registry("DOLIPRANE")` - returns register rows with
+      dispensing schedule and holder. Measured: 16 rows, `registered` and
+      `withdrawn` (CHK-142, `bun run retrieval:demo-tools`).
+- [x] `check_interaction("warfarine", "paracétamol")` - returns
+      `ANTIVITAMINES K|PARACETAMOL`, précaution d'emploi (rank 3), with risk text
+      (CHK-142).
 - [ ] `search_medical_corpus("AUGMENTIN contre-indications")` - returns cited
-      SmPC chunks.
+      SmPC chunks. Blocked: the chunk index is empty (stale embedding artifact,
+      see `docs/VERSIONS.md`).
 
 Commands:
 
@@ -172,8 +188,10 @@ Owner: `____`
 
 - [ ] Define and test three end-to-end scripts. Each must use at least two tools
       chosen by the agent, not hard-coded by the caller.
-- [ ] Document the stop conditions (retrieval budget, depth policy, ambiguity
-      stops).
+- [x] Document the stop conditions (retrieval budget, depth policy, ambiguity
+      stops): `packages/services/src/retrieval/policy.ts` (request limits),
+      `path-validation.ts` (`REASONING_MAX_DEPTH`), `authority.ts` (ambiguous
+      aliases) and `docs/RETRIEVAL.md`.
 
 Suggested scripts:
 
@@ -194,6 +212,9 @@ Owner: `____`
 - [ ] Run the full application locally and fix loading/error states.
 - [ ] Check web/mobile parity for the agent surface
       (`apps/web/src/features/agent`, `apps/mobile/src/features/agent`).
+      Advanced by `d013469e`, `dd1079b2` (mirrored translations), `a1e4ac3d`
+      (mobile sources panel) and `440cb617` (both apps); no complete parity
+      check is recorded.
 - [ ] Deploy once and verify `/api/health`.
 - [ ] Prepare a demo account with a live subscription or admin role.
 
@@ -212,12 +233,11 @@ Acceptance: the three scripts work on the deployed platform, web and mobile.
 Owner: `____`
 
 - [ ] Repository at a tagged commit, clean working tree.
-- [ ] Data bundle: decide how "data" is handed over (archive, R2 export with
-      credentials removed, or generated artifacts). The raw corpus is not in
-      git. Write the restore instructions.
-- [ ] Journal: `README.md`, `docs/`, `tooling/rules/README.md`,
-      `tooling/rules/TEST-RESULTS.md`, `docs/benchmark.md`, this plan, with the
-      final entries.
+- [x] Data bundle: Cloudflare R2 is the delivery channel, recorded in
+      `docs/DATA.md` with the bucket manifest. The raw corpus is not in git.
+- [x] Journal: `README.md`, `docs/`, `tooling/rules/README.md`,
+      `tooling/rules/TEST-RESULTS.md`, `docs/benchmark.md`, this plan, plus
+      `JOURNAL.md`, `docs/SUBMISSION.md` and `FINAL-VERIFICATION.md`.
 - [ ] Professor's list: `cd tooling/collection-lab && python main.py export-list`.
 - [ ] Final project report (PDF) assembled from the docs.
 - [ ] Reproduce the benchmark from a clean checkout plus the data bundle.
@@ -229,12 +249,13 @@ run `bun run test` and the benchmark from the submission alone.
 
 Owner: `____`
 
-- [ ] 10-15 slides: problem, architecture, sources, conflicts, trace, tools,
-      benchmark numbers, limitations.
+- [x] 10-15 slides: problem, architecture, sources, conflicts, trace, tools,
+      benchmark numbers, limitations. Prepared as a Marp deck in
+      `docs/DEFENSE-SLIDES.md`.
 - [ ] Timed demo of the three scripts.
 - [ ] Backup screenshots plus a screen recording.
-- [ ] Q&A prep: the 12 interface questions, known limits, and why each design
-      choice was made.
+- [x] Q&A prep: the 12 interface questions, known limits, and why each design
+      choice was made. See `docs/DEFENSE.md`.
 - [ ] One timed dry run before 2026-12-18.
 
 Acceptance: a full dry run under 20 minutes with the demo working.
