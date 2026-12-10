@@ -187,7 +187,7 @@ Say: the four parts are imposed by the harness and checked at runtime. A cited c
 
 If asked about injection: the injection eval checks that an instruction embedded in a passage is reported as data and does not change the dose.
 
-If asked about the live agent run: the suite, stubs and assertions are ready, but the live pass^3 run is blocked by Groq HTTP 403 in this network. Do not show a fabricated pass^3.
+If asked about the live agent run: the two stub-free evals passed locally on 2026-12-10 (`out-of-scope-refusal` 3/3 repeats); the eight stub-based evals are blocked by Eve's OIDC-only tool-stub authorization, so no suite-wide pass^3 is claimed. Do not show a fabricated pass^3.
 
 If asked for evidence, open: apps/harness/agent/instructions.md, apps/harness/agent/hooks/citation-guard.ts, and docs/AGENT-EVALS.md.
 -->
@@ -218,7 +218,7 @@ If asked for evidence, open: docs/DEFENSE.md §2 (demo run sheet) and §5 (failu
 - ANPP SmPCs cover 14 of 40 medicines; the Algerian nomenclature covers all 40, so official evidence is uneven.
 - OCR is not proven: scanned PDFs are not trusted as text.
 - The ANSM interaction Thesaurus is frozen at its September 2023 edition.
-- The live agent `pass^3` is blocked: Groq returns HTTP 403 in this network, so no live agent score is claimed.
+- The suite-wide agent `pass^3` is not claimed: 2 of 10 evals ran locally (out-of-scope 3/3), and the 8 stub-based ones need OIDC-authorized tool stubs.
 - The 50-question set references 13 of 40 medicines and is a single-reviewer adjudication, not clinical validation.
 - The reranker is optional off the measured deployment, and the graph arm's marginal gain is measured but modest.
 

@@ -248,3 +248,17 @@ the working dates in this repository; entries are append-only.
 - Tests: handler branches with injected dependencies, annotation envelope
   round-trip and bounds, grounding decisions, version archiving. Web 121 pass
   / 14 files, mobile 35 pass / 7 files, api 56 targeted passes.
+
+## 2026-12-10 – first real agent eval run
+
+- The harness channel now accepts Eve's own loopback-only `localDev()` auth
+  beside the proxy Basic credential, so `eve eval` can reach a local agent;
+  production requests still authenticate only through the proxy.
+- The full suite ran against the real model: `smoke` and
+  `out-of-scope-refusal` passed, and the latter passed 3/3 repeats. The other
+  eight evals stub their tools, and Eve 1.0.1 permits tool stubs only for a
+  Vercel OIDC service caller, so no suite-wide `pass^3` is claimed.
+- The retrieval gate now fails on a missing baseline, refuses a trace whose
+  config or identity changed, and keeps gating a metric that disappeared.
+- Docs that still said "Groq HTTP 403" or "9 evals" now report the measured
+  partial scope instead.

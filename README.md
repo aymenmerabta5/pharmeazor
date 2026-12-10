@@ -40,7 +40,7 @@ Never commit `.env` or `.env.local`.
 | Multi-hop chains, 7 cases                           | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                    | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §12         |
 | Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0      | [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md) |
 | Name equivalence, 12 groups                         | 12/12 exact, P/R/F1 = 1                                          | same                                                                     |
-| Agent trajectory evals                              | suite ready; live run blocked by Groq HTTP 403                   | [docs/AGENT-EVALS.md](docs/AGENT-EVALS.md)                               |
+| Agent trajectory evals                              | 2 of 10 evals ran locally; out-of-scope 3/3 repeats              | [docs/AGENT-EVALS.md](docs/AGENT-EVALS.md)                               |
 
 The exact-fold baseline for name resolution scores 72.5% verdict, 76.6% top-1,
 and 74.4% exact set on the same fixture. The gap is the measured contribution of

@@ -201,9 +201,10 @@ the batch. The course asks for `pass^3`; the suite produces it with
 `bun run eval:pass3`.
 
 **Why is the live agent run missing?**
-The configured Groq key is refused by the provider from this network (HTTP 403),
-so every model call fails with `MODEL_CALL_FAILED`. The suite, stubs, and
-assertions are committed. Reporting a made-up pass rate would be worse than
+The suite runs locally: on 2026-12-10 the two stub-free evals passed and
+`out-of-scope-refusal` repeated 3/3. The other eight stub their tools, which Eve
+permits only for a Vercel OIDC service caller, so no suite-wide `pass^3` is
+claimed. Reporting a made-up pass rate would be worse than
 reporting the block.
 
 **What is the biggest technical weakness?**
@@ -252,8 +253,9 @@ Never say:
 - [ ] `bun run names:verify` exits 0.
 - [ ] `bun run names:measure -- --assert` exits 0 and writes the dated report.
 - [ ] `bun run reasoning:chains:verify` exits 0.
-- [ ] `bun run reasoning:scenarios:verify` exits nonzero on the absent pinned
-      artifact; know that before the demo.
+- [ ] `bun run reasoning:scenarios:verify` exits 0 with the pinned artifact
+      present (it exits nonzero when the artifact is absent; know which state
+      the machine is in before the demo).
 - [ ] `docs/benchmark.md`, `docs/reasoning-evaluation.md` §11–§12,
       `docs/name-resolution-evaluation.md`, and `docs/AGENT-EVALS.md` are open
       in tabs.

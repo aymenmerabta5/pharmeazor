@@ -105,9 +105,10 @@ environment.**
   the harness instructions and checked at runtime by the `citation-guard` hook
   (one corrective continuation), with the shared parser in
   `packages/contracts/src/agent-ui.ts` unit-tested.
-- **Blocked:** the live Groq run in this environment returns HTTP 403. The eval
-  suite, stubs, and assertions are ready; `docs/AGENT-EVALS.md` records the
-  pending `pass^3` run.
+- **Partial:** a local run on 2026-12-10 passed the two stub-free evals
+  (`smoke` and `out-of-scope-refusal`; the latter 3/3 repeats). The eight
+  stub-based evals cannot run locally because Eve 1.0.1 permits tool stubs only
+  for a Vercel OIDC service caller. `docs/AGENT-EVALS.md` records the scope.
 
 ### B5 — Reconcile sources
 
