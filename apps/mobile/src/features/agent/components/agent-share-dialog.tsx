@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,7 @@ export function AgentShareDialog({
       ),
     [locale, share.shares],
   );
+  const indicatorColor = useResolveClassNames("text-muted-foreground").color;
 
   return (
     <Dialog
@@ -59,7 +61,7 @@ export function AgentShareDialog({
         </DialogHeader>
         {share.loading ? (
           <View className="items-center py-6">
-            <ActivityIndicator />
+            <ActivityIndicator color={indicatorColor} />
           </View>
         ) : share.error ? (
           <View className="gap-2 py-4">

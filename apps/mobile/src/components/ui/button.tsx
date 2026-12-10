@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Pressable, type PressableProps, ActivityIndicator, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import { tv, type VariantProps } from "tailwind-variants";
 import { cn } from "@/lib/utils";
 import { Text, TextClassContext } from "./text";
@@ -66,6 +67,7 @@ export function Button({
   ...props
 }: ButtonProps): React.JSX.Element {
   const isDisabled = Boolean(disabled || isLoading);
+  const indicatorColor = useResolveClassNames(buttonTextVariants({ variant, size })).color;
   return (
     <TextClassContext.Provider value={cn(buttonTextVariants({ variant, size }), textClassName)}>
       <Pressable
@@ -85,7 +87,7 @@ export function Button({
         disabled={isDisabled}
       >
         <View className="flex-row items-center justify-center gap-2">
-          {isLoading ? <ActivityIndicator size="small" /> : null}
+          {isLoading ? <ActivityIndicator size="small" color={indicatorColor} /> : null}
           {typeof children === "string" ? (
             <Text className={cn(buttonTextVariants({ variant, size }), textClassName)}>
               {children}

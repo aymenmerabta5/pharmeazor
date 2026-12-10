@@ -20,11 +20,11 @@ import { formatBillingPriceAmount } from "@/lib/billing-money";
 export const OVERVIEW_RANGES: readonly AdminOverviewDays[] = [7, 30, 90];
 
 export const CHART_COLORS: readonly string[] = [
-  "#4f7a3a",
-  "#2f6f8f",
-  "#a0603a",
-  "#6b5b95",
-  "#8a8a78",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
 ];
 
 export interface DashboardCountPoint {

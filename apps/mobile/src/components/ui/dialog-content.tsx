@@ -60,7 +60,7 @@ export function DialogContent({
           accessibilityRole="button"
           accessibilityLabel="Close dialog"
           onPress={close}
-          className="absolute inset-0 bg-foreground/50"
+          className="absolute inset-0 bg-scrim"
         />
         <View
           {...props}
@@ -70,7 +70,7 @@ export function DialogContent({
           accessibilityViewIsModal
           onAccessibilityEscape={close}
           className={cn(
-            "w-full max-w-lg rounded-lg border border-border bg-background p-6 shadow-lg",
+            "w-full max-w-lg rounded-lg border border-border bg-popover p-6 shadow-modal",
             className,
           )}
         >

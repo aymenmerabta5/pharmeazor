@@ -36,7 +36,7 @@ export const AdminUserCard = React.memo(function AdminUserCard({
     await action();
   }
   return (
-    <View className="gap-2 rounded-xl border p-3">
+    <View className="gap-2 rounded-xl border border-border p-3">
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1">
           <Text className="font-semibold">{user.name ?? t("native.unnamedUser")}</Text>

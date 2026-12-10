@@ -35,13 +35,6 @@
     inset 0 1px 0 oklch(1 0 0 / 0.22);
 }
 
-.dark .agent-brand-mark {
-  background-image: linear-gradient(148deg, #2a8f66 0%, var(--brand-dark-mark) 55%, #175f42 100%);
-  box-shadow:
-    0 10px 24px -10px rgb(0 0 0 / 0.65),
-    inset 0 1px 0 rgb(255 255 255 / 0.25);
-}
-
 .agent-composer {
   box-shadow: var(--elevation-surface);
 }
@@ -789,6 +782,16 @@
 .ph-plan-cta-primary:hover {
   background: var(--ph-bg);
 }
+/* The popular card paints the jade surface under the CTA, so the page ink is
+   unreadable there. The secondary CTA uses the card's own on-green ink, and
+   the primary CTA keeps the card-coloured fill with the accent label. */
+.ph-plan-popular .ph-plan-cta:not(.ph-plan-cta-primary) {
+  border-color: color-mix(in srgb, var(--ph-on-green) 45%, transparent);
+  color: var(--ph-on-green);
+}
+.ph-plan-popular .ph-plan-cta:not(.ph-plan-cta-primary):hover {
+  background: color-mix(in srgb, var(--ph-on-green) 12%, transparent);
+}
 
 /* Feature list */
 .ph-plan-features {
@@ -1024,9 +1027,7 @@
   border: 1px solid var(--ph-border-card);
   border-radius: 24px;
   background: var(--ph-bg-card);
-  box-shadow:
-    0 1px 2px rgb(26 26 20 / 0.04),
-    0 34px 70px -46px rgb(26 26 20 / 0.45);
+  box-shadow: var(--ph-shadow-control), var(--ph-shadow-popover);
 }
 .ph-preview-top {
   display: flex;

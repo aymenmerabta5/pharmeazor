@@ -77,7 +77,7 @@ export function AiChart({ points }: { points: readonly DashboardAiPoint[] }): Re
                 yAxisId="calls"
                 dataKey="calls"
                 name={t("overview.ai.calls")}
-                fill="#6b5b95"
+                fill="var(--chart-4)"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={28}
               />
@@ -86,7 +86,7 @@ export function AiChart({ points }: { points: readonly DashboardAiPoint[] }): Re
                 type="monotone"
                 dataKey="tokens"
                 name={t("overview.ai.tokens")}
-                stroke="#a0603a"
+                stroke="var(--chart-3)"
                 strokeWidth={2}
                 dot={false}
               />

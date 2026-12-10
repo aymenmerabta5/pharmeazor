@@ -62,7 +62,7 @@ export function PlansChart({
               <Bar
                 dataKey="count"
                 name={t("overview.subscriptions.active")}
-                fill="#4f7a3a"
+                fill="var(--chart-1)"
                 radius={[0, 4, 4, 0]}
                 maxBarSize={28}
               />

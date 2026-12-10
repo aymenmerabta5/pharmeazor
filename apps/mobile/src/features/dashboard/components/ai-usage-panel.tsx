@@ -23,7 +23,7 @@ export function AiUsagePanel({ overview }: { overview: AdminOverview }): React.J
       <View className="gap-5">
         <OverviewBarChart
           points={points}
-          color="#6b5b95"
+          colorToken="--chart-4"
           emptyLabel={t("overview.ai.empty")}
           ariaLabel={t("overview.ai.calls")}
         />

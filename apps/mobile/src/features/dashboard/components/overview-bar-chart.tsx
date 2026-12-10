@@ -1,7 +1,11 @@
 import * as React from "react";
 import { View } from "react-native";
+import { useCSSVariable } from "uniwind";
 import { Text } from "@/components/ui/text";
 import { relativeHeight, type DatedValue } from "../model";
+
+/** The shared theme chart tokens; React Native cannot resolve `var()` strings. */
+export type ChartColorToken = `--chart-${1 | 2 | 3 | 4 | 5}`;
 
 /**
  * A compact vertical bar chart built from plain Views.
@@ -11,15 +15,17 @@ import { relativeHeight, type DatedValue } from "../model";
  */
 export function OverviewBarChart({
   points,
-  color = "#4f7a3a",
+  colorToken = "--chart-1",
   emptyLabel,
   ariaLabel,
 }: {
   points: readonly DatedValue[];
-  color?: string;
+  colorToken?: ChartColorToken;
   emptyLabel: string;
   ariaLabel: string;
 }): React.JSX.Element {
+  const resolvedColor = useCSSVariable(colorToken);
+  const color = typeof resolvedColor === "string" ? resolvedColor : undefined;
   const max = points.reduce((highest, point) => Math.max(highest, point.value), 0);
   if (points.length === 0 || max === 0) {
     return <Text className="py-6 text-center text-sm text-muted-foreground">{emptyLabel}</Text>;

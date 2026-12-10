@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ActivityIndicator, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import type { AdminOverviewDays } from "@repo/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ export function AdminOverview(): React.JSX.Element {
   const { locale } = usePlatformI18n();
   const { overview, days, statusLabel, pending, failed, onDaysChange, onRetry } =
     useAdminOverview();
+  const indicatorColor = useResolveClassNames("text-muted-foreground").color;
   const rangeLabels: Record<AdminOverviewDays, string> = {
     7: t("overview.range7"),
     30: t("overview.range30"),
@@ -59,7 +61,7 @@ export function AdminOverview(): React.JSX.Element {
 
       {pending ? (
         <View className="items-center gap-2 py-8">
-          <ActivityIndicator />
+          <ActivityIndicator color={indicatorColor} />
           <Text className="text-sm text-muted-foreground">{common("loading")}</Text>
         </View>
       ) : null}

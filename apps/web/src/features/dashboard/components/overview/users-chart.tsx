@@ -46,8 +46,8 @@ export function UsersChart({
             <AreaChart data={[...points]}>
               <defs>
                 <linearGradient id="dashboard-users-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#4f7a3a" stopOpacity={0.32} />
-                  <stop offset="100%" stopColor="#4f7a3a" stopOpacity={0.02} />
+                  <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.32} />
+                  <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0.02} />
                 </linearGradient>
               </defs>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
@@ -78,7 +78,7 @@ export function UsersChart({
                 type="monotone"
                 dataKey="count"
                 name={t("overview.users.series")}
-                stroke="#4f7a3a"
+                stroke="var(--chart-1)"
                 strokeWidth={2}
                 fill="url(#dashboard-users-fill)"
               />

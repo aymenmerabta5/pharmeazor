@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import { useLayoutEffect, useMemo } from "react";
@@ -12,7 +12,8 @@ import { ExpoAnalyticsProvider } from "@/lib/analytics";
 import { PlatformI18nProvider, useTranslations } from "@/lib/i18n";
 import { authClient } from "@/lib/auth-client";
 import { Header } from "@/components/header";
-import { View } from "react-native";
+import { useColorScheme, View } from "react-native";
+import { useCSSVariable } from "uniwind";
 import { useCanonicalQueryAuthScope } from "@/lib/query-auth-scope";
 import { orpcClient } from "@/lib/orpc";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,30 @@ function AppNavigation() {
   const cacheScope =
     canonical.isPending || canonical.error ? null : nativeQueryCacheScope(canonical.scope);
   useOfflineSync(queryClient, cacheScope);
+  const colorScheme = useColorScheme();
+  const [background, card, text, border, primary] = useCSSVariable([
+    "--color-background",
+    "--color-card",
+    "--color-foreground",
+    "--color-border",
+    "--color-primary",
+  ]);
+  // Navigation paints its own surfaces behind every screen, so it has to use
+  // the app palette instead of React Navigation's stock light theme.
+  const navigationTheme = useMemo(() => {
+    const base = colorScheme === "dark" ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: typeof primary === "string" ? primary : base.colors.primary,
+        background: typeof background === "string" ? background : base.colors.background,
+        card: typeof card === "string" ? card : base.colors.card,
+        text: typeof text === "string" ? text : base.colors.text,
+        border: typeof border === "string" ? border : base.colors.border,
+      },
+    };
+  }, [colorScheme, background, card, text, border, primary]);
   // The canonical bootstrap read is the same "me" payload every surface asks
   // for; seeding it under the shared auth-scoped key avoids a second request
   // once the protected stack mounts.
@@ -66,21 +91,23 @@ function AppNavigation() {
       {canonical.isPending ? (
         <RouteSkeleton />
       ) : (
-        <Stack screenOptions={{ header: () => <Header /> }}>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="2fa" options={{ title: t("twoFactor") }} />
-          <Stack.Screen name="auth" options={{ headerShown: false }} />
-          <Stack.Protected guard={isAuthenticated}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="dashboard" options={{ title: t("dashboard") }} />
-            <Stack.Screen name="settings" options={{ title: t("settings") }} />
-            <Stack.Screen name="workspace" options={{ title: t("workspace") }} />
-            <Stack.Screen name="admin" options={{ title: t("admin") }} />
+        <ThemeProvider value={navigationTheme}>
+          <Stack screenOptions={{ header: () => <Header /> }}>
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="2fa" options={{ title: t("twoFactor") }} />
+            <Stack.Screen name="auth" options={{ headerShown: false }} />
+            <Stack.Protected guard={isAuthenticated}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen name="dashboard" options={{ title: t("dashboard") }} />
+              <Stack.Screen name="settings" options={{ title: t("settings") }} />
+              <Stack.Screen name="workspace" options={{ title: t("workspace") }} />
+              <Stack.Screen name="admin" options={{ title: t("admin") }} />
 
-            <Stack.Screen name="billing" options={{ title: t("billing") }} />
-            <Stack.Screen name="agent" options={{ title: t("agent") }} />
-          </Stack.Protected>
-        </Stack>
+              <Stack.Screen name="billing" options={{ title: t("billing") }} />
+              <Stack.Screen name="agent" options={{ title: t("agent") }} />
+            </Stack.Protected>
+          </Stack>
+        </ThemeProvider>
       )}
 
       <StatusBar style="auto" />

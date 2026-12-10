@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ActivityIndicator, FlatList, View, type ListRenderItemInfo } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import { LeafGlyph } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
 import type { ChatMessage } from "../model";
@@ -129,13 +130,14 @@ const UserBubble = React.memo(function UserBubble({
 });
 
 function TypingBubble({ label }: { label: string }): React.JSX.Element {
+  const indicatorColor = useResolveClassNames("text-muted-foreground").color;
   return (
     <View className="max-w-[92%] flex-row items-start gap-2 self-start">
       <View className="mt-0.5 size-7 items-center justify-center rounded-full bg-secondary">
         <LeafGlyph size={13} toneClassName="bg-primary" />
       </View>
       <View className="flex-row items-center gap-2 rounded-3xl border border-border bg-card px-4 py-3">
-        <ActivityIndicator size="small" />
+        <ActivityIndicator size="small" color={indicatorColor} />
         <Text className="text-sm text-muted-foreground">{label}</Text>
       </View>
     </View>

@@ -75,7 +75,7 @@ export function RevenueChart({
                     <Bar
                       dataKey="amountMinor"
                       name={t("overview.revenue.series")}
-                      fill="#2f6f8f"
+                      fill="var(--chart-2)"
                       radius={[4, 4, 0, 0]}
                       maxBarSize={36}
                     />

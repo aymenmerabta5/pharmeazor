@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { useRef } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import { Link } from "expo-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ export function WalletView({
   const scrollRef = useRef<ScrollView | null>(null);
   const topUpOffset = useRef(0);
   const plansOffset = useRef(0);
+  const refreshColor = useResolveClassNames("text-primary").color;
 
   function scrollTo(offset: number): void {
     scrollRef.current?.scrollTo({ y: offset, animated: true });
@@ -72,7 +74,14 @@ export function WalletView({
       className="flex-1 bg-background"
       contentContainerClassName="gap-5 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={refreshColor}
+          colors={refreshColor ? [refreshColor] : undefined}
+        />
+      }
     >
       <WalletHeader t={t} />
 

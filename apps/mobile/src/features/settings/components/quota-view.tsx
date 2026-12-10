@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ActivityIndicator, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import type { AgentQuotaWorkflow } from "../use-agent-quota";
 export function QuotaView({ state }: { state: AgentQuotaWorkflow }): React.JSX.Element {
   const t = useTranslations("settings");
   const common = useTranslations("common");
+  const indicatorColor = useResolveClassNames("text-muted-foreground").color;
   return (
     <Card>
       <CardHeader>
@@ -31,7 +33,7 @@ export function QuotaView({ state }: { state: AgentQuotaWorkflow }): React.JSX.E
       <CardContent>
         {state.pending ? (
           <View className="items-center gap-2 py-4">
-            <ActivityIndicator />
+            <ActivityIndicator color={indicatorColor} />
             <Text className="text-sm text-muted-foreground">{common("loading")}</Text>
           </View>
         ) : null}

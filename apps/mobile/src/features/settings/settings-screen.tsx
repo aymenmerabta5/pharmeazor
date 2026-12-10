@@ -27,7 +27,7 @@ export function SettingsScreen(): React.JSX.Element {
   if (identity.isPending) return <SettingsSkeleton />;
   if (identity.error)
     return (
-      <View className="flex-1 items-center justify-center gap-3 p-6">
+      <View className="flex-1 items-center justify-center gap-3 bg-background p-6">
         <Alert accessibilityRole="alert" variant="destructive">
           <AlertTitle>{errors("genericTitle")}</AlertTitle>
           <AlertDescription>{errors("genericDescription")}</AlertDescription>
@@ -39,7 +39,7 @@ export function SettingsScreen(): React.JSX.Element {
     );
   if (!identity.user)
     return (
-      <View className="flex-1 items-center justify-center gap-3 p-6">
+      <View className="flex-1 items-center justify-center gap-3 bg-background p-6">
         <Text className="text-2xl font-bold">{t("native.signInRequired")}</Text>
         <Link href="/auth/sign-in" asChild>
           <Button>

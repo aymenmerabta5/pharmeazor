@@ -1,5 +1,6 @@
 import * as React from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ export function AgentTrace({
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element | null {
   const [expanded, setExpanded] = React.useState<boolean | null>(null);
+  const indicatorColor = useResolveClassNames("text-primary").color;
   const open = expanded ?? streaming;
 
   if (trace.length === 0) return null;
@@ -58,7 +60,7 @@ export function AgentTrace({
           )}
         >
           {streaming ? (
-            <ActivityIndicator size="small" />
+            <ActivityIndicator size="small" color={indicatorColor} />
           ) : failed ? (
             <Text aria-hidden className="text-[10px] font-bold leading-none text-destructive">
               !

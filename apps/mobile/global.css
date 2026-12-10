@@ -17,32 +17,35 @@
 @layer theme {
   :root {
     @variant light {
-      --color-background: #f5f2eb;
-      --color-foreground: #1a1a14;
-      --color-card: #ffffff;
-      --color-card-foreground: #1a1a14;
-      --color-popover: #ffffff;
-      --color-popover-foreground: #1a1a14;
-      --color-primary: #3d5a27;
-      --color-primary-foreground: #fbfcf7;
-      --color-mark: #3d5a27;
-      --color-mark-foreground: #ffffff;
-      --color-secondary: #e8eddf;
-      --color-secondary-foreground: #2f4620;
-      --color-muted: #efebe2;
-      --color-muted-foreground: #6b6b5a;
-      --color-accent: #e6ecdb;
-      --color-accent-foreground: #2f4620;
-      --color-destructive: #a0452f;
-      --color-destructive-foreground: #fdf7f4;
-      --color-border: #e2ddd2;
-      --color-input: #d3ccbe;
-      --color-ring: #3d5a27;
-      --color-success: #3d5a27;
-      --color-warning: #a0603a;
-      --color-code: #efebe2;
-      --color-code-foreground: #4d4d3f;
-      --color-scrim: rgba(26, 26, 20, 0.55);
+      /* The shared light grade from packages/ui theme.css. Reference the
+         variables instead of restating the palette so web and native cannot
+         drift. */
+      --color-background: var(--background);
+      --color-foreground: var(--foreground);
+      --color-card: var(--card);
+      --color-card-foreground: var(--card-foreground);
+      --color-popover: var(--popover);
+      --color-popover-foreground: var(--popover-foreground);
+      --color-primary: var(--primary);
+      --color-primary-foreground: var(--primary-foreground);
+      --color-mark: var(--mark);
+      --color-mark-foreground: var(--mark-foreground);
+      --color-secondary: var(--secondary);
+      --color-secondary-foreground: var(--secondary-foreground);
+      --color-muted: var(--muted);
+      --color-muted-foreground: var(--muted-foreground);
+      --color-accent: var(--accent);
+      --color-accent-foreground: var(--accent-foreground);
+      --color-destructive: var(--destructive);
+      --color-destructive-foreground: var(--destructive-foreground);
+      --color-border: var(--border);
+      --color-input: var(--input);
+      --color-ring: var(--ring);
+      --color-success: var(--success);
+      --color-warning: var(--warning);
+      --color-code: var(--code);
+      --color-code-foreground: var(--code-foreground);
+      --color-scrim: var(--scrim);
     }
 
     @variant dark {

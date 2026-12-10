@@ -52,7 +52,7 @@ export function OverviewCharts({
       >
         <OverviewBarChart
           points={userPoints}
-          color="#4f7a3a"
+          colorToken="--chart-1"
           emptyLabel={t("overview.users.empty")}
           ariaLabel={t("overview.users.series")}
         />
@@ -82,7 +82,7 @@ export function OverviewCharts({
                   </View>
                   <OverviewBarChart
                     points={bucketSeries(series)}
-                    color="#2f6f8f"
+                    colorToken="--chart-2"
                     emptyLabel={t("overview.revenue.empty")}
                     ariaLabel={t("overview.revenue.series")}
                   />

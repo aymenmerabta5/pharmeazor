@@ -1,4 +1,5 @@
 import { ActivityIndicator, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ export function AgentTraceStepRow({
 }): React.JSX.Element {
   const running = step.type === "call" && isRunningCall(step.state);
   const stopped = step.type === "call" && isStoppedCall(step.state);
+  const indicatorColor = useResolveClassNames("text-primary").color;
 
   return (
     <View className="flex-row gap-3">
@@ -29,7 +31,7 @@ export function AgentTraceStepRow({
           )}
         >
           {running ? (
-            <ActivityIndicator size="small" />
+            <ActivityIndicator size="small" color={indicatorColor} />
           ) : stopped ? (
             <Text aria-hidden className="text-[10px] font-bold leading-none text-destructive">
               !

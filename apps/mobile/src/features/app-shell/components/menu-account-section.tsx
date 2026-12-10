@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
+import { useResolveClassNames } from "uniwind";
 import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,15 @@ function MenuTextRow({
   pending?: boolean;
   onPress(): void;
 }): React.JSX.Element {
+  const toneClassName =
+    tone === "muted"
+      ? "text-muted-foreground"
+      : tone === "primary"
+        ? "text-primary"
+        : tone === "danger"
+          ? "text-destructive"
+          : "text-foreground";
+  const indicatorColor = useResolveClassNames(toneClassName).color;
   return (
     <Pressable
       accessibilityRole="button"
@@ -82,15 +92,13 @@ function MenuTextRow({
       <Text
         className={cn(
           "text-[22px] leading-7 tracking-tight",
-          tone === "muted" && "text-muted-foreground",
-          tone === "primary" && "font-medium text-primary",
-          tone === "danger" && "text-destructive",
-          tone === "default" && "text-foreground",
+          tone === "primary" && "font-medium",
+          toneClassName,
         )}
       >
         {label}
       </Text>
-      {pending ? <ActivityIndicator size="small" /> : null}
+      {pending ? <ActivityIndicator size="small" color={indicatorColor} /> : null}
     </Pressable>
   );
 }
