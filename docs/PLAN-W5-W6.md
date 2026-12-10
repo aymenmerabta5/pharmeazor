@@ -173,8 +173,10 @@ output for the checkpoint:
       `ANTIVITAMINES K|PARACETAMOL`, précaution d'emploi (rank 3), with risk text
       (CHK-142).
 - [ ] `search_medical_corpus("AUGMENTIN contre-indications")` - returns cited
-      SmPC chunks. The index is now populated (7,245 chunks); the remaining
-      need is the query-time embedding service (`retrieval-embeddings`).
+      SmPC chunks. The index is populated (7,245 chunks), but the query-time
+      embedding service (`retrieval-embeddings`) needs an NVIDIA GPU; this
+      environment has no `nvidia-smi`, and `RETRIEVAL_EMBEDDING_URL` is empty.
+      The model weights are present, so this runs on a GPU host.
 
 Commands:
 
