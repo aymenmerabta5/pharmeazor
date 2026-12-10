@@ -306,7 +306,13 @@ function decodeAttachmentData(data: string, declared: string): DecodedData {
 
 /** True when a forwarded attachment name is not a plain bounded leaf. */
 function unsafeAttachmentName(name: string): boolean {
-  if (name.length > 255) return true;
+  if (name.length === 0 || name.length > 255) return true;
+  // Staging receives an exact leaf: trailing dots or spaces and dot segments
+  // are ambiguous on Windows and are refused rather than normalized.
+  if (name.trimEnd() !== name || name.endsWith(".")) return true;
+  if (name.split(".").some((segment) => segment === "" || segment === "." || segment === "..")) {
+    return true;
+  }
   for (const character of name) {
     const code = character.codePointAt(0) ?? 0;
     if (code < 0x20 || code === 0x7f) return true;

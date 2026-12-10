@@ -20,7 +20,7 @@ describe("annotation bundle envelope", () => {
     expect(encoded).not.toBeNull();
     expect(encoded?.resources.stamp).toBe(btoa(String.fromCharCode(0, 1, 2, 250, 255)));
     expect(isSavedAnnotationBundle(encoded)).toBe(true);
-    expect([...decodeAnnotationBundle(encoded!).resources.stamp!]).toEqual([0, 1, 2, 250, 255]);
+    expect([...decodeAnnotationBundle(encoded!)!.resources.stamp!]).toEqual([0, 1, 2, 250, 255]);
   });
 
   it("refuses a bundle it cannot restore losslessly", () => {

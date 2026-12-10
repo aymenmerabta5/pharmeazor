@@ -47,10 +47,15 @@ export function AgentPdfViewer({
   const restore = React.useCallback((viewer: Viewer, saved: SavedAnnotationBundle) => {
     if (restoredRef.current === saved) return;
     restoredRef.current = saved;
+    const decoded = decodeAnnotationBundle(saved);
+    if (!decoded) {
+      restoredRef.current = null;
+      return;
+    }
     // A failed restore leaves the viewer empty; the sheet says nothing was
     // loaded rather than pretending the layer is there.
     void annotationOf(viewer)
-      ?.import?.(decodeAnnotationBundle(saved))
+      ?.import?.(decoded)
       .catch(() => {
         restoredRef.current = null;
       });

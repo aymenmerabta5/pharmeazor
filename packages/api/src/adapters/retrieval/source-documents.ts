@@ -69,6 +69,8 @@ export interface SourceDocumentDescriptor {
   readonly sourceId: string;
   readonly sourceName: string;
   readonly authorityLevel: number;
+  /** The live document's content hash; a saved layer is only valid for this one. */
+  readonly contentSha256: string;
   /** The true regulator link, only when it is an http(s) URL. */
   readonly externalUrl: string | null;
   readonly rawPath: string | null;
@@ -217,8 +219,26 @@ async function readRemote(relativePath: string): Promise<Uint8Array | null> {
     return null;
   }
   if (!output.Body) return null;
-  const bytes = await output.Body.transformToByteArray();
-  return bytes.byteLength > MAX_SOURCE_BYTES ? null : bytes;
+  // Short-read the stream with a running cap: a server that ignores Range and
+  // omits Content-Length must not be buffered whole.
+  const body = output.Body as unknown as AsyncIterable<Uint8Array> & { destroy?: () => void };
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for await (const chunk of body) {
+    total += chunk.byteLength;
+    if (total > MAX_SOURCE_BYTES) {
+      body.destroy?.();
+      return null;
+    }
+    parts.push(chunk);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) {
+    bytes.set(part, offset);
+    offset += part.byteLength;
+  }
+  return bytes;
 }
 
 async function readBytes(relativePath: string): Promise<Uint8Array | null> {
@@ -255,6 +275,7 @@ export async function resolveDocumentIdentity(
       authorityLevel: retrievalDocuments.authorityLevel,
       sourceUrls: retrievalDocuments.sourceUrls,
       contentMarkdown: retrievalDocuments.contentMarkdown,
+      contentSha256: retrievalDocuments.contentSha256,
       metadata: retrievalDocuments.metadata,
     })
     .from(retrievalDocuments)
@@ -288,6 +309,7 @@ export async function resolveDocumentIdentity(
     sourceId: document.sourceId,
     sourceName: document.sourceName,
     authorityLevel: document.authorityLevel,
+    contentSha256: document.contentSha256,
     externalUrl,
     rawPath,
     fileName,

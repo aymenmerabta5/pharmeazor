@@ -1,5 +1,5 @@
 import { eveChannel } from "eve/channels/eve";
-import { verifyHttpBasic, withAuthChallenges, type AuthFn } from "eve/channels/auth";
+import { localDev, verifyHttpBasic, withAuthChallenges, type AuthFn } from "eve/channels/auth";
 
 /**
  * Inbound eve HTTP channel.
@@ -51,7 +51,12 @@ const proxyAuth: AuthFn<Request> = withAuthChallenges(
 );
 
 export default eveChannel({
-  auth: [proxyAuth],
+  // In production the proxy credential is the only accepted auth. `localDev()`
+  // is Eve's own helper: it authenticates only a loopback development server
+  // reached without a cross-site browser origin, which is exactly how
+  // `eve eval` starts its local host. It never authenticates a production
+  // request, so the deployed boundary is unchanged.
+  auth: [localDev(), proxyAuth],
   trustedForwarders: (forwarder) =>
     forwarder.authenticator === "http-basic" &&
     forwarder.principalId === PROXY_USERNAME &&

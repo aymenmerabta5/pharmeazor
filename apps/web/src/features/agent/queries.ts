@@ -113,6 +113,8 @@ export async function readAnnotationLayer(
   if (typeof body !== "object" || body === null) return null;
   const layer = (body as Record<string, unknown>).layer;
   if (typeof layer !== "object" || layer === null) return null;
+  // A layer from another version of the document is not restored.
+  if ((layer as Record<string, unknown>).stale === true) return null;
   const bundle = (layer as Record<string, unknown>).bundle;
   return isSavedAnnotationBundle(bundle) ? bundle : null;
 }

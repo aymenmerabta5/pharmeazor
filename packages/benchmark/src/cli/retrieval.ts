@@ -27,17 +27,19 @@ export async function runRetrievalEvaluate(flags: Record<string, string>): Promi
   await writeFile(join(outputDir, METRICS_NAME), JSON.stringify(metrics, null, 2) + "\n", "utf8");
 
   const baselinePath = join(outputDir, BASELINE_NAME);
-  let baseline: (typeof metrics)["averages"] | null = null;
+  interface Baseline {
+    readonly averages?: (typeof metrics)["averages"];
+    readonly configHash?: string;
+    readonly traceHash?: string;
+  }
+  let baseline: Baseline | null = null;
   try {
-    const parsed = JSON.parse(await readFile(baselinePath, "utf8")) as {
-      averages?: (typeof metrics)["averages"];
-    };
-    baseline = parsed.averages ?? null;
+    baseline = JSON.parse(await readFile(baselinePath, "utf8")) as Baseline;
   } catch {
     baseline = null;
   }
 
-  if (!baseline || flags["write-baseline"] === "true") {
+  if (flags["write-baseline"] === "true") {
     await writeFile(
       baselinePath,
       JSON.stringify({ generated_at: new Date().toISOString(), ...metrics }, null, 2) + "\n",
@@ -49,10 +51,40 @@ export async function runRetrievalEvaluate(flags: Record<string, string>): Promi
     return 0;
   }
 
+  // A missing baseline is a failure, not a silent re-baseline: otherwise the
+  // first CI run after someone deletes the file always passes.
+  if (!baseline?.averages) {
+    logger.error(
+      `retrieval baseline is missing (${BASELINE_NAME}); record one deliberately with --write-baseline true`,
+    );
+    return 1;
+  }
+  // The stored identity is part of the baseline: a different trace with similar
+  // scores must not be accepted as the same measurement.
+  if (baseline.configHash && baseline.configHash !== trace.configHash) {
+    logger.error(
+      `retrieval config changed: baseline ${baseline.configHash.slice(0, 12)}… vs trace ${trace.configHash.slice(0, 12)}…; re-record the baseline deliberately`,
+    );
+    return 1;
+  }
+  if (baseline.traceHash && baseline.traceHash !== trace.traceHash) {
+    logger.error(
+      `retrieval trace changed: baseline ${baseline.traceHash.slice(0, 12)}… vs current ${trace.traceHash.slice(0, 12)}…; re-record the baseline deliberately`,
+    );
+    return 1;
+  }
+
   const regressions: string[] = [];
-  for (const [name, value] of Object.entries(metrics.averages)) {
-    const previous = baseline[name as keyof typeof baseline];
-    if (typeof previous === "number" && value < previous - TOLERANCE) {
+  // Iterate the baseline, not the current metrics: a metric deleted from the
+  // metric module must not silently stop being gated.
+  for (const [name, previous] of Object.entries(baseline.averages)) {
+    if (typeof previous !== "number") continue;
+    const value = metrics.averages[name as keyof typeof metrics.averages];
+    if (typeof value !== "number") {
+      regressions.push(`${name}: no longer computed`);
+      continue;
+    }
+    if (value < previous - TOLERANCE) {
       regressions.push(`${name}: ${previous.toFixed(4)} -> ${value.toFixed(4)}`);
     }
   }

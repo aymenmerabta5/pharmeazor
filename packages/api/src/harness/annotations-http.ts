@@ -148,7 +148,16 @@ export async function handleAgentAnnotationsRequest(request: Request): Promise<R
       )
       .limit(1);
     return Response.json(
-      { layer: layer ?? null },
+      {
+        layer: layer
+          ? {
+              ...layer,
+              // A layer made on another version of the document is not
+              // restored: its geometry may no longer point at the same text.
+              stale: layer.baseSha256 !== null && layer.baseSha256 !== identity.contentSha256,
+            }
+          : null,
+      },
       { headers: { "Cache-Control": "private, no-store", Vary: "Cookie, Origin" } },
     );
   }
@@ -168,7 +177,9 @@ export async function handleAgentAnnotationsRequest(request: Request): Promise<R
       `The annotations are invalid (${validation.reason}).`,
     );
   }
-  const baseSha256 = typeof body.baseSha256 === "string" ? body.baseSha256.slice(0, 128) : null;
+  // The base version is the server's current document hash, never a client
+  // claim: a layer can then be recognized as stale on the next read.
+  const baseSha256 = identity.contentSha256;
   const now = new Date();
   await db
     .insert(retrievalAnnotationLayers)

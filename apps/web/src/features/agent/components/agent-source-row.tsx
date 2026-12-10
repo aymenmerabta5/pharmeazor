@@ -128,16 +128,6 @@ export function AgentSourceRow({
             {t("sourceDownload")}
           </a>
         </div>
-      ) : isHttpUrl(sourceUrl) ? (
-        <a
-          href={sourceUrl}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="mt-1.5 inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          {t("openSource")}
-          <ExternalLink className="size-3" aria-hidden />
-        </a>
       ) : null}
     </li>
   );

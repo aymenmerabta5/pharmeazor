@@ -65,6 +65,9 @@ export function useAgentDocumentViewer(
   const [layerState, setLayerState] = React.useState<LayerState | null>(null);
   const [saveState, setSaveState] = React.useState<SaveState | null>(null);
   const viewerRef = React.useRef<Viewer | null>(null);
+  // Only the newest save may settle the visible state: an older failure must
+  // never overwrite a newer success.
+  const saveRequestRef = React.useRef(0);
 
   React.useEffect(() => {
     if (!openChunkId) return;
@@ -104,6 +107,11 @@ export function useAgentDocumentViewer(
       setSaveState({ chunkId, state: "error" });
       return;
     }
+    const request = saveRequestRef.current + 1;
+    saveRequestRef.current = request;
+    const settle = (state: "saved" | "error"): void => {
+      if (saveRequestRef.current === request) setSaveState({ chunkId, state });
+    };
     setSaveState({ chunkId, state: "saving" });
     void annotation
       .export()
@@ -112,8 +120,8 @@ export function useAgentDocumentViewer(
         if (!encoded) throw new Error("The annotation bundle cannot be restored.");
         return saveAnnotationLayer({ chunkId, bundle: encoded });
       })
-      .then(() => setSaveState({ chunkId, state: "saved" }))
-      .catch(() => setSaveState({ chunkId, state: "error" }));
+      .then(() => settle("saved"))
+      .catch(() => settle("error"));
   }, [openChunkId]);
 
   const layer = layerState?.chunkId === openChunkId ? layerState : null;

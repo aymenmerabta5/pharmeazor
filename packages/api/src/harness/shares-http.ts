@@ -11,7 +11,6 @@ import {
   createAgentConversationShare,
   deleteAgentConversationShare,
   deleteAllAgentConversationShares,
-  getAgentConversationShare,
   listAgentConversationShares,
   resolveAgentConversationShareForFork,
 } from "./shares";
@@ -151,28 +150,6 @@ export async function handleAgentSharesRequest(request: Request): Promise<Respon
   }
 
   return privateResponse(405, "method_not_allowed", "Method not allowed.");
-}
-
-/** The public, read-only snapshot. No account or cookie is required. */
-export async function handleAgentSharePublicRequest(
-  _request: Request,
-  token: string,
-): Promise<Response> {
-  try {
-    const share = await getAgentConversationShare(token);
-    if (!share) return privateResponse(404, "share_not_found", "Shared conversation not found.");
-    return Response.json(
-      { share },
-      {
-        headers: {
-          "Cache-Control": "no-store",
-          "X-Robots-Tag": "noindex, nofollow",
-        },
-      },
-    );
-  } catch {
-    return privateResponse(503, "shares_unavailable", "Shared links are unavailable.");
-  }
 }
 
 function forkHistory(

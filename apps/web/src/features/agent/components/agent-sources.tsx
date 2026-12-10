@@ -4,7 +4,7 @@ import { ExternalLink, ShieldAlert } from "lucide-react";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { AgentEvidenceConflict, AgentEvidenceDocument } from "../evidence";
 import type { AgentSource } from "../model";
-import { sourceDocumentActions } from "../document-viewer";
+import { isHttpUrl, sourceDocumentActions } from "../document-viewer";
 import { useAgentDocumentActions } from "../agent-document-viewer";
 import { AgentSourceConflicts } from "./agent-source-conflicts";
 import { AgentSourceRow } from "./agent-source-row";
@@ -38,7 +38,9 @@ export function AgentSources({
   const documentUrls = new Set(
     documents.flatMap((document) => (document.sourceUrl ? [document.sourceUrl] : [])),
   );
-  const extraLinks = sources.filter((source) => !documentUrls.has(source.url));
+  const extraLinks = sources.filter(
+    (source) => isHttpUrl(source.url) && !documentUrls.has(source.url),
+  );
 
   if (documents.length === 0 && extraLinks.length === 0) {
     return (

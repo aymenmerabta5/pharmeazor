@@ -42,6 +42,8 @@ function base64ToBytes(value: string): Uint8Array {
   return bytes;
 }
 
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
 /** True when a value is the annotation envelope this surface can restore. */
 export function isSavedAnnotationBundle(value: unknown): value is SavedAnnotationBundle {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -50,7 +52,7 @@ export function isSavedAnnotationBundle(value: unknown): value is SavedAnnotatio
   if (!Array.isArray(bundle.pages) || !Array.isArray(bundle.items)) return false;
   if (typeof bundle.resources !== "object" || bundle.resources === null) return false;
   return Object.values(bundle.resources as Record<string, unknown>).every(
-    (resource) => typeof resource === "string",
+    (resource) => typeof resource === "string" && BASE64.test(resource),
   );
 }
 
@@ -82,21 +84,27 @@ export function encodeAnnotationBundle(
   };
 }
 
-/** Rebuild the viewer bundle, resources as bytes again. */
+/** Rebuild the viewer bundle, resources as bytes again; null when it cannot be restored. */
 export function decodeAnnotationBundle(saved: SavedAnnotationBundle): {
   format: string;
   version: number;
   pages: readonly unknown[];
   items: readonly unknown[];
   resources: Record<string, Uint8Array>;
-} {
-  return {
-    format: saved.format,
-    version: saved.version,
-    pages: saved.pages,
-    items: saved.items,
-    resources: Object.fromEntries(
-      Object.entries(saved.resources).map(([key, value]) => [key, base64ToBytes(value)]),
-    ),
-  };
+} | null {
+  try {
+    return {
+      format: saved.format,
+      version: saved.version,
+      pages: saved.pages,
+      items: saved.items,
+      resources: Object.fromEntries(
+        Object.entries(saved.resources).map(([key, value]) => [key, base64ToBytes(value)]),
+      ),
+    };
+  } catch {
+    // atob throws on malformed base64: an unusable layer is ignored, never
+    // imported half-way.
+    return null;
+  }
 }
