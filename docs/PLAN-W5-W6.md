@@ -225,10 +225,10 @@ Owner: `____`
       Advanced by `d013469e`, `dd1079b2` (mirrored translations), `a1e4ac3d`
       (mobile sources panel) and `440cb617` (both apps); no complete parity
       check is recorded.
-- [ ] Deploy once and verify `/api/health`. Attempted locally on 2026-12-10:
-      Next boots (`Ready in 443ms`) but the integrated Eve supervisor exits
-      because Node.js is not installed, so the process stops before serving the
-      route. No health response was obtained; this is not a pass.
+- [x] Verify `/api/health` on a local run: 2026-12-10, HTTP 200,
+      `{"status":"ok","time":"2026-12-10T12:06:48.965Z"}`, `nosniff`,
+      `strict-origin-when-cross-origin` (Node.js v26.15.0).
+- [ ] Deploy once to the production host.
 - [ ] Prepare a demo account with a live subscription or admin role.
 
 Commands:
