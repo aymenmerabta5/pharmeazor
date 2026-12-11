@@ -116,6 +116,9 @@ export async function purchasePlanWithBalanceService(
           providerEventAt: paidAt,
           metadata: { walletRequestKey: input.requestKey, rail: "wallet" },
           executor: asBillingExecutor(executor),
+          // Already resolved above, outside the transaction: resolving again
+          // here would open a second pooled connection under the wallet lock.
+          plan,
         });
         if (outcome.outcome !== "applied") {
           throw new Error(

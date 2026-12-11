@@ -215,6 +215,12 @@ export interface SubscriptionLifecyclePort {
     metadata?: Record<string, unknown> | null;
     providerEventAt?: Date | null;
     executor?: BillingExecutor;
+    /**
+     * A plan the caller already resolved. Pass it when the grant runs inside
+     * a transaction: resolving again would query (and seed) on a second
+     * connection while the first one is held.
+     */
+    plan?: Awaited<ReturnType<BillingPlanCatalogPort["resolvePlan"]>>;
   }): Promise<SubscriptionApplyOutcome>;
 }
 
@@ -367,7 +373,7 @@ export function createSubscriptionLifecycle(deps: {
     },
 
     async grantPaidPeriod(input) {
-      const plan = await deps.planCatalog.resolvePlan(input.planId);
+      const plan = input.plan ?? (await deps.planCatalog.resolvePlan(input.planId));
       const claim = await deps.repository.claim(
         { userId: input.userId, planId: input.planId },
         { executor: input.executor },

@@ -110,6 +110,8 @@ describe("wallet purchase", () => {
     expect(grants).toHaveLength(1);
     expect(grants[0]?.provider).toBe("manual");
     expect(grants[0]?.providerSubscriptionId).toBe(`wallet-${REQUEST_KEY}`);
+    // The plan resolved before the transaction is handed to the grant.
+    expect(grants[0]?.plan).toMatchObject({ id: "pro", interval: "month", intervalCount: 1 });
     expect(result.value.periodEnd).toBe("2026-04-10T12:00:00.000Z");
     expect(result.value.balanceMinor).toBe(90_000);
     expect(result.value.duplicate).toBe(false);
