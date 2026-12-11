@@ -214,8 +214,19 @@ export const retrievalChunks = pgTable(
     index("retrieval_chunks_source_idx").on(table.sourceId),
     index("retrieval_chunks_section_idx").on(table.sectionCode),
     index("retrieval_chunks_language_idx").on(table.language),
-    uniqueIndex("retrieval_chunks_chunk_uid_idx").on(table.chunkUid),
+    // The partial predicate matches the canonical DDL: legacy rows share the
+    // empty default, so a full unique index would allow only one of them.
+    uniqueIndex("retrieval_chunks_chunk_uid_idx")
+      .on(table.chunkUid)
+      .where(sql`${table.chunkUid} <> ''`),
     index("retrieval_chunks_document_uid_idx").on(table.documentUid),
+    // These three exist in the canonical DDL; a schema without them lets
+    // drizzle-kit drop the dense-retrieval HNSW index and the filter GIN indexes.
+    index("retrieval_chunks_embedding_hnsw")
+      .using("hnsw", table.embedding.op("halfvec_cosine_ops"))
+      .with({ m: 16, ef_construction: 64 }),
+    index("retrieval_chunks_medicine_ids_idx").using("gin", table.medicineIds),
+    index("retrieval_chunks_section_codes_idx").using("gin", table.sectionCodes),
   ],
 );
 
