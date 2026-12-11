@@ -57,6 +57,7 @@ SET e.publicationState = 'published',
     e.schemaVersion = $schemaVersion`;
 
 const PUBLISH_RELATIONSHIPS = `MATCH (:GraphEntity {importRunId: $runId})-[r]->(:GraphEntity {importRunId: $runId})
+WHERE r.importRunId = $runId
 SET r.publicationState = 'published',
     r.reviewState = 'approved',
     r.observationState = 'promoted',
@@ -69,6 +70,7 @@ SET ev.publicationState = 'published',
     ev.schemaVersion = $schemaVersion`;
 
 const PUBLISH_ATTACHMENTS = `MATCH (:GraphEntity {importRunId: $runId})-[he:HAS_EVIDENCE]->(:Evidence {importRunId: $runId})
+WHERE he.importRunId = $runId
 SET he.publicationState = 'published',
     he.reviewState = 'approved',
     he.observationState = 'promoted',
@@ -81,7 +83,8 @@ WHERE e.publicationState = 'published'
 RETURN count(e) AS count`;
 
 const PUBLISHED_RELATIONSHIPS = `MATCH (:GraphEntity {importRunId: $runId})-[r]->(:GraphEntity {importRunId: $runId})
-WHERE r.publicationState = 'published'
+WHERE r.importRunId = $runId
+  AND r.publicationState = 'published'
   AND r.reviewState = 'approved'
   AND r.observationState = 'promoted'
 RETURN count(r) AS count`;
@@ -93,7 +96,8 @@ WHERE ev.publicationState = 'published'
 RETURN count(ev) AS count`;
 
 const PUBLISHED_ATTACHMENTS = `MATCH (:GraphEntity {importRunId: $runId})-[he:HAS_EVIDENCE]->(:Evidence {importRunId: $runId})
-WHERE he.publicationState = 'published'
+WHERE he.importRunId = $runId
+  AND he.publicationState = 'published'
   AND he.reviewState = 'approved'
   AND he.observationState = 'promoted'
 RETURN count(he) AS count`;
