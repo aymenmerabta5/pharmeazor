@@ -41,8 +41,12 @@ export function UserTable({
       <TableHeader>
         <TableRow>
           <TableHead scope="col">{translate("table.account")}</TableHead>
-          <TableHead scope="col">{translate("table.role")}</TableHead>
-          <TableHead scope="col">{translate("table.status")}</TableHead>
+          <TableHead scope="col" className="hidden sm:table-cell">
+            {translate("table.role")}
+          </TableHead>
+          <TableHead scope="col" className="hidden sm:table-cell">
+            {translate("table.status")}
+          </TableHead>
           <TableHead scope="col" className="text-end">
             {translate("table.actions")}
           </TableHead>
@@ -76,23 +80,24 @@ export function UserTableSkeleton({
       aria-busy="true"
       aria-label={translate("table.loading")}
     >
-      <div className="grid grid-cols-[minmax(12rem,1fr)_6rem_6rem_10rem] gap-4 border-b px-4 py-3">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <Skeleton key={index} className="h-4 w-full" />
-        ))}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b px-4 py-3 sm:grid-cols-[minmax(12rem,1fr)_6rem_6rem_10rem]">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="hidden h-4 w-full sm:block" />
+        <Skeleton className="hidden h-4 w-full sm:block" />
+        <Skeleton className="h-4 w-9 sm:w-full" />
       </div>
       {Array.from({ length: 5 }).map((_, index) => (
         <div
           key={index}
-          className="grid grid-cols-[minmax(12rem,1fr)_6rem_6rem_10rem] items-center gap-4 px-4 py-4"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-4 sm:grid-cols-[minmax(12rem,1fr)_6rem_6rem_10rem]"
         >
           <div className="flex min-w-0 flex-col gap-2">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-3 w-52" />
+            <Skeleton className="h-4 w-36 max-w-full" />
+            <Skeleton className="h-3 w-52 max-w-full" />
           </div>
-          <Skeleton className="h-5 w-14" />
-          <Skeleton className="h-5 w-16" />
-          <Skeleton className="h-8 w-36 justify-self-end" />
+          <Skeleton className="hidden h-5 w-14 sm:block" />
+          <Skeleton className="hidden h-5 w-16 sm:block" />
+          <Skeleton className="h-8 w-9 justify-self-end sm:w-36" />
         </div>
       ))}
     </div>
