@@ -64,6 +64,7 @@ jobs:
           fi
           echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}:${revision}" >> "$GITHUB_OUTPUT"
       - name: Check deployment configuration
+        id: config
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -73,15 +74,32 @@ jobs:
           GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
         run: |
+          # A repository that has not provisioned a production host yet must not
+          # paint every green main commit red. Skip the deploy when none of the
+          # inputs exist, but still fail when the configuration is partial:
+          # half-configured deployment is a real mistake, not an absent one.
+          present=0
           missing=0
           for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_PATH GHCR_READ_TOKEN PRODUCTION_URL; do
-            if [ -z "${!name}" ]; then
-              echo "::error::$name is required in the production environment."
+            if [ -n "${!name}" ]; then
+              present=$((present + 1))
+            else
+              echo "$name is not set in the production environment."
               missing=1
             fi
           done
-          exit "$missing"
+          if [ "$present" -eq 0 ]; then
+            echo "::notice::Production deployment is not configured; skipping the deploy steps."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Production deployment is partially configured; set every DEPLOY_* secret and PRODUCTION_URL, or none of them."
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
       - name: Install the deploy key
+        if: steps.config.outputs.configured == 'true'
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
@@ -92,6 +110,7 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
       - name: Sync the production Compose contract
+        if: steps.config.outputs.configured == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -103,6 +122,7 @@ jobs:
           ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/compose.production.yml'" < compose.production.yml
           ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/docker/caddy/Caddyfile'" < docker/caddy/Caddyfile
       - name: Log in to GitHub Container Registry on the host
+        if: steps.config.outputs.configured == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -116,6 +136,7 @@ jobs:
           printf '%s' "$GHCR_READ_TOKEN" | ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" \
             "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
       - name: Deploy the image
+        if: steps.config.outputs.configured == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -148,6 +169,7 @@ jobs:
           docker compose --env-file .env.production -f compose.production.yml restart caddy
           REMOTE
       - name: Verify the public edge
+        if: steps.config.outputs.configured == 'true'
         env:
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
         run: |
@@ -164,6 +186,7 @@ jobs:
           done
           curl -fsS "$PRODUCTION_URL/api/health"
       - name: Report the deployed status
+        if: steps.config.outputs.configured == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
