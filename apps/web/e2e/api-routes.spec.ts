@@ -195,7 +195,7 @@ test("POST /api/webhooks/stripe rejects an unsigned payload", async ({ request }
   // A configured deployment names the missing header; an unconfigured one
   // names the missing secret. Both refuse the payload before it is parsed.
   expect(text).toMatch(
-    /^(Missing stripe-signature header|STRIPE_(SECRET|WEBHOOK_SECRET) is not configured)$/,
+    /^(Missing stripe-signature header|STRIPE_(SECRET_KEY|WEBHOOK_SECRET) is not configured)$/,
   );
   expect(text).not.toContain("evt_e2e_unsigned");
 });
@@ -207,7 +207,7 @@ test("POST /api/webhooks/stripe rejects a forged signature", async ({ request })
   });
   expect([400, 403]).toContain(response.status());
   expect(await response.text()).toMatch(
-    /^(Webhook Error|STRIPE_(SECRET|WEBHOOK_SECRET) is not configured)$/,
+    /^(Webhook Error|STRIPE_(SECRET_KEY|WEBHOOK_SECRET) is not configured)$/,
   );
 });
 
