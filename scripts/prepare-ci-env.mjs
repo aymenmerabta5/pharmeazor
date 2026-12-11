@@ -31,6 +31,9 @@ const OVERRIDES = {
   EVE_INTERNAL_AUTH_SECRET: "ci-only-eve-internal-secret-000000000000",
   UPSTASH_REDIS_REST_URL: "https://ci.invalid",
   UPSTASH_REDIS_REST_TOKEN: "ci-only-not-a-real-token",
+  // The Eve dev worker refuses to boot with the REPLACE_WITH placeholder. The
+  // e2e suite never sends an agent turn, so no provider request is made.
+  OPENROUTER_API_KEY: "ci-only-not-a-real-key",
 };
 
 const source = readFileSync(SOURCE, "utf8");

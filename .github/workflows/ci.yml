@@ -453,6 +453,14 @@ jobs:
         run: APP_ENV_FILE=.env.example docker compose --env-file .env.example -f compose.production.yml config --quiet
       - name: Validate the Caddyfile
         run: |
+          # Docker Hub's token endpoint intermittently answers 5xx; retry the pull.
+          for attempt in 1 2 3 4; do
+            if docker pull "$CADDY_IMAGE"; then
+              break
+            fi
+            echo "caddy pull failed (attempt $attempt), retrying..." >&2
+            sleep $((attempt * 10))
+          done
           docker run --rm \
             --env APP_DOMAIN=:80 \
             --env ACME_EMAIL=admin@example.com \
