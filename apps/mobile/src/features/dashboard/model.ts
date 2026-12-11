@@ -1,3 +1,13 @@
+/** Two-letter monogram from a display name, falling back to the email. */
+export function dashboardInitials(name: unknown, email: unknown): string {
+  const source =
+    (typeof name === "string" && name.trim()) || (typeof email === "string" ? email : "U");
+  const parts = source.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0] ?? "U";
+  const last = parts[parts.length - 1] ?? first;
+  return (parts.length > 1 ? first.charAt(0) + last.charAt(0) : first.slice(0, 2)).toUpperCase();
+}
+
 export function authUserRole(value: unknown): string {
   if (typeof value !== "object" || value === null) return "user";
   const role = Reflect.get(value, "role");

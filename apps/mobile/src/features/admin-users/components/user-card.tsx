@@ -8,21 +8,18 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import type { AdminUser } from "../model";
 import type { AdminOperations } from "../use-admin-operations";
+import { UserActionsDialog, type AdminUserConfirmation } from "./user-actions-dialog";
 
 export interface AdminUserCardProps {
   user: AdminUser;
   pending: boolean;
   operations: AdminOperations;
 }
-
-type Confirmation = "role" | "ban";
 
 export const AdminUserCard = React.memo(function AdminUserCard({
   user,
@@ -31,7 +28,7 @@ export const AdminUserCard = React.memo(function AdminUserCard({
 }: AdminUserCardProps): React.JSX.Element {
   const t = useTranslations("adminUsers");
   const [menuOpen, setMenuOpen] = React.useState(false);
-  const [confirmation, setConfirmation] = React.useState<Confirmation | null>(null);
+  const [confirmation, setConfirmation] = React.useState<AdminUserConfirmation | null>(null);
   const isAdmin = user.role === "admin" || user.role === "superAdmin";
   const roleLabel = isAdmin ? t("roles.admin") : t("roles.user");
   const nextRoleLabel = user.role === "admin" ? t("roles.user") : t("roles.admin");
@@ -51,7 +48,7 @@ export const AdminUserCard = React.memo(function AdminUserCard({
     : t(user.banned ? "dialogs.restoreAccount" : "dialogs.suspendAccount");
   const actionPending = changingRole ? operations.rolePending : operations.banPending;
 
-  function choose(next: Confirmation): void {
+  function choose(next: AdminUserConfirmation): void {
     setMenuOpen(false);
     setConfirmation(next);
   }
@@ -84,52 +81,14 @@ export const AdminUserCard = React.memo(function AdminUserCard({
         </View>
       </View>
       <View className="flex-row justify-end">
-        <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
-          <DialogTrigger
-            accessibilityLabel={t("table.actions")}
-            className="size-11 rounded-full border border-border"
-          >
-            <Text className="text-lg font-bold tracking-widest">•••</Text>
-          </DialogTrigger>
-          <DialogContent accessibilityLabel={t("table.actions")} className="gap-4">
-            <DialogHeader>
-              <DialogTitle>{t("table.actions")}</DialogTitle>
-              <DialogDescription>{user.name ?? user.email}</DialogDescription>
-            </DialogHeader>
-            <Separator />
-            <View className="gap-1">
-              <Button
-                variant="ghost"
-                className="justify-start"
-                disabled={pending}
-                onPress={() => choose("role")}
-              >
-                <Text>
-                  {operations.rolePending
-                    ? t("actions.updating")
-                    : t(user.role === "admin" ? "actions.demote" : "actions.promote")}
-                </Text>
-              </Button>
-              <Button
-                variant="ghost"
-                className="justify-start"
-                disabled={pending}
-                onPress={() => choose("ban")}
-              >
-                <Text className={user.banned ? undefined : "text-destructive"}>
-                  {operations.banPending
-                    ? t("actions.updating")
-                    : t(user.banned ? "actions.restore" : "actions.suspend")}
-                </Text>
-              </Button>
-            </View>
-            <View className="flex-row justify-end">
-              <Button variant="outline" size="sm" onPress={() => setMenuOpen(false)}>
-                <Text>{t("dialogs.cancel")}</Text>
-              </Button>
-            </View>
-          </DialogContent>
-        </Dialog>
+        <UserActionsDialog
+          user={user}
+          pending={pending}
+          operations={operations}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          onChoose={choose}
+        />
       </View>
 
       <Dialog

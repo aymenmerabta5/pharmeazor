@@ -1,7 +1,8 @@
 import type * as React from "react";
 import { useTranslations } from "@/lib/i18n";
 import { useSignOut } from "@/features/app-shell/use-sign-out";
-import { ProfileView, type ProfileLink } from "./components/profile-view";
+import type { ProfileLink } from "./model";
+import { ProfileView } from "./components/profile-view";
 import { ProfileSkeleton } from "./components/profile-skeleton";
 import { profileInitials, profileRole } from "./model";
 import { useProfileIdentity } from "./queries";

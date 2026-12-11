@@ -1,3 +1,13 @@
+import type { Href } from "expo-router";
+
+export interface ProfileLink {
+  readonly key: string;
+  readonly label: string;
+  readonly description: string;
+  readonly monogram: string;
+  readonly href: Href;
+}
+
 export type ProfileRole = "member" | "admin" | "superAdmin";
 
 export function profileRole(value: unknown): ProfileRole {

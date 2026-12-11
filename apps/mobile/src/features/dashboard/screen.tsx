@@ -1,57 +1,17 @@
 import * as React from "react";
-import { Pressable, View, ScrollView } from "react-native";
-import { Link, type Href } from "expo-router";
+import { View, ScrollView } from "react-native";
+import { Link } from "expo-router";
 import { useDashboardIdentity } from "./queries";
-import { authUserRole, isAdminUser } from "./model";
+import { authUserRole, dashboardInitials, isAdminUser } from "./model";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { useTranslations } from "@/lib/i18n";
+import { ActionRow } from "./components/action-row";
+import { DashboardProfileCard } from "./components/dashboard-profile-card";
 import { DashboardSkeleton } from "./components/dashboard-skeleton";
 import { AdminOverview } from "./admin-overview";
-
-function dashboardInitials(name: unknown, email: unknown): string {
-  const source =
-    (typeof name === "string" && name.trim()) || (typeof email === "string" ? email : "U");
-  const parts = source.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0] ?? "U";
-  const last = parts[parts.length - 1] ?? first;
-  return (parts.length > 1 ? first.charAt(0) + last.charAt(0) : first.slice(0, 2)).toUpperCase();
-}
-
-/** One destination row: leading tile, label, trailing chevron. */
-function ActionRow({
-  href,
-  monogram,
-  label,
-  divided,
-}: {
-  href: Href;
-  monogram: string;
-  label: string;
-  divided: boolean;
-}): React.JSX.Element {
-  return (
-    <Link href={href} asChild>
-      <Pressable
-        accessibilityRole="link"
-        className={
-          divided
-            ? "min-h-16 flex-row items-center gap-3 border-t border-border py-3 active:opacity-70"
-            : "min-h-16 flex-row items-center gap-3 py-3 active:opacity-70"
-        }
-      >
-        <View className="size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-          <Text className="text-xs font-bold tracking-wide text-muted-foreground">{monogram}</Text>
-        </View>
-        <Text className="min-w-0 flex-1 text-sm font-medium">{label}</Text>
-        <Text className="text-lg text-muted-foreground">›</Text>
-      </Pressable>
-    </Link>
-  );
-}
 
 export function DashboardScreen(): React.JSX.Element {
   const t = useTranslations("dashboard");
@@ -110,46 +70,13 @@ export function DashboardScreen(): React.JSX.Element {
           <SignOutButton />
         </View>
 
-        <Card>
-          <CardHeader>
-            <View className="flex-row items-center justify-between gap-3">
-              <CardTitle>{t("single.profileTitle")}</CardTitle>
-              <Badge variant="secondary">
-                <Text>{roleLabel}</Text>
-              </Badge>
-            </View>
-          </CardHeader>
-          <CardContent className="gap-6">
-            <View className="flex-row items-center gap-4">
-              <View className="size-16 shrink-0 items-center justify-center rounded-2xl bg-primary/10">
-                <Text className="text-xl font-semibold text-primary">{initials}</Text>
-              </View>
-              <View className="min-w-0 flex-1 gap-1">
-                <Text className="text-xl font-semibold tracking-tight">{name}</Text>
-                <Text className="text-sm leading-6 text-muted-foreground">{email}</Text>
-              </View>
-            </View>
-            <View className="flex-row flex-wrap gap-2">
-              <Link href="/settings" asChild>
-                <Button size="sm">
-                  <Text>{t("identity.editProfile")}</Text>
-                </Button>
-              </Link>
-              {admin ? (
-                <Link href="/admin" asChild>
-                  <Button variant="outline" size="sm">
-                    <Text>{t("identity.admin")}</Text>
-                  </Button>
-                </Link>
-              ) : null}
-              <Link href="/billing" asChild>
-                <Button variant="outline" size="sm">
-                  <Text>{t("identity.billing")}</Text>
-                </Button>
-              </Link>
-            </View>
-          </CardContent>
-        </Card>
+        <DashboardProfileCard
+          name={name}
+          email={email}
+          initials={initials}
+          roleLabel={roleLabel}
+          admin={admin}
+        />
 
         <Card>
           <CardHeader>

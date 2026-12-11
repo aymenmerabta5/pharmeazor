@@ -1,10 +1,8 @@
 import type * as React from "react";
 import { useRef } from "react";
-import { Platform, ScrollView, View } from "react-native";
-import { Link } from "expo-router";
+import { Platform, ScrollView } from "react-native";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/text";
 import type { PlanView, SubscriptionView } from "@/features/billing/model";
 import { WalletAccountSections } from "./wallet-account-sections";
@@ -12,6 +10,7 @@ import { WalletHeader } from "./wallet-header";
 import { WalletHero } from "./wallet-hero";
 import { WalletPlanCard } from "./wallet-plan-card";
 import { WalletRefreshControl } from "./wallet-refresh-control";
+import { WalletSignedOutCard } from "./wallet-signed-out-card";
 import type { NamespaceTranslate } from "@/lib/i18n";
 
 /**
@@ -82,19 +81,7 @@ export function WalletView({
       <WalletHeader t={t} />
 
       {!isAuthenticated ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("signInRequired")}</CardTitle>
-            <CardDescription>{t("signInDescription")}</CardDescription>
-          </CardHeader>
-          <View className="px-5">
-            <Link href="/auth/sign-in" asChild>
-              <Button>
-                <Text>{t("signIn")}</Text>
-              </Button>
-            </Link>
-          </View>
-        </Card>
+        <WalletSignedOutCard t={t} />
       ) : (
         <>
           <WalletHero
