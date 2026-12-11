@@ -1,0 +1,17 @@
+{
+  "run_id": "oracle-fixture",
+  "started_at": "2026-12-10T00:00:00Z",
+  "updated_at": "2026-12-10T00:00:01Z",
+  "status": "COMPLETED",
+  "model_id": "openai/gpt-oss-120b",
+  "provider": "groq",
+  "reasoning_effort": "medium",
+  "prompt_version": "oracle-v1",
+  "dataset_version": "v1",
+  "dataset_hash": "fixture",
+  "git_sha": null,
+  "generation": {},
+  "total_questions": 3,
+  "allow_draft": true,
+  "run_mode": "oracle"
+}

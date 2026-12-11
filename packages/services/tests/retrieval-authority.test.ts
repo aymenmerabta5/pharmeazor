@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { retrieval } from "@repo/services";
-import {
+
+const {
   AUTHORITY_OVERLAP_DEFAULT_LIMIT,
   findAuthorityOverlapReport,
   resolveAuthorityOverlapLimit,
-} from "@repo/services/retrieval/authority";
+} = retrieval;
 
 const {
   AUTHORITY_PRECEDENCE,

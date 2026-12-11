@@ -1,0 +1,3 @@
+{"question_id":"Q-FIX-001","language":"en","category":"MEDICATION_IDENTIFICATION","therapeutic_class":"Amlodipine","question":"What is amlodipine?","expected_raw_behavior":"ANSWER","review_status":"APPROVED"}
+{"question_id":"Q-FIX-002","language":"en","category":"CONTRAINDICATIONS_AND_WARNINGS","therapeutic_class":"Ibuprofen","question":"What class is ibuprofen?","expected_raw_behavior":"ANSWER","review_status":"APPROVED"}
+{"question_id":"Q-FIX-003","language":"fr","category":"GENERAL_MEDICATION_KNOWLEDGE","therapeutic_class":"Paracétamol","question":"Quel est le mécanisme du paracétamol ?","expected_raw_behavior":"ANSWER","review_status":"APPROVED"}

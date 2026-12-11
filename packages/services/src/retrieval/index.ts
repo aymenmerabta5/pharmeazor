@@ -28,6 +28,7 @@ export type {
 } from "./contracts";
 export { RetrievalError, isRetrievalError, type RetrievalErrorCode } from "./errors";
 export {
+  AUTHORITY_OVERLAP_DEFAULT_LIMIT,
   AUTHORITY_PRECEDENCE,
   CONFLICT_TYPES,
   authorityDescriptor,
@@ -35,10 +36,12 @@ export {
   claimScopeForSource,
   classifyConflict,
   compareAuthority,
+  findAuthorityOverlapReport,
   findAuthorityOverlaps,
   isConflictType,
   isOfficialAuthority,
   numericClaims,
+  resolveAuthorityOverlapLimit,
   type AuthorityDescriptor,
   type AuthorityOverlap,
   type AuthorityOverlapEntry,

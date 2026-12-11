@@ -159,5 +159,19 @@ judgement.
 bun test tooling/rules/scripts/verify-source-disagreements.test.ts
 ```
 
-The test builds temporary in-memory fixtures (a valid 10-record sample and
-several invalid ones) and re-verifies the committed record against the corpus.
+The unit test is self-contained: it writes a small fixture corpus (source
+documents with front matter plus annotation records) into a temporary directory
+and exercises every verifier rule against it. It never reads
+`tooling/cleaning-lab/output`, which is gitignored and absent in a fresh
+checkout or CI.
+
+Verifying the real record against the real corpus is a separate integration
+entry point:
+
+```bash
+bun tooling/rules/scripts/verify-source-disagreements.ts
+```
+
+It fails closed when the corpus is missing (every quoted file is reported as
+"cannot read"). Regenerate the corpus with `python run.py` in
+`tooling/cleaning-lab` first.
