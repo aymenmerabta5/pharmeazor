@@ -145,7 +145,18 @@ const STATEMENTS: readonly string[] = [
   `DO $$
      BEGIN
        IF to_regclass('public.manual_payments') IS NOT NULL THEN
-         UPDATE manual_payments SET plan_id = 'pro' WHERE plan_id IS NULL OR plan_id = '';
+         IF EXISTS (
+           SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'manual_payments'
+              AND column_name = 'kind'
+         ) THEN
+           -- A wallet top-up deliberately has no plan; only plan purchases are backfilled.
+           UPDATE manual_payments SET plan_id = 'pro'
+            WHERE (plan_id IS NULL OR plan_id = '') AND kind IS DISTINCT FROM 'topup';
+         ELSE
+           UPDATE manual_payments SET plan_id = 'pro' WHERE plan_id IS NULL OR plan_id = '';
+         END IF;
        END IF;
      END $$`,
 
@@ -215,8 +226,13 @@ const STATEMENTS: readonly string[] = [
                     AND a.created_at < b.created_at));
        END IF;
      END $$`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_user_plan_unique
-     ON subscriptions (user_id, plan_id)`,
+  `DO $$
+     BEGIN
+       IF to_regclass('public.subscriptions') IS NOT NULL THEN
+         CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_user_plan_unique
+           ON subscriptions (user_id, plan_id);
+       END IF;
+     END $$`,
 
   // The constraints the new model relies on.
   `DO $$
@@ -261,58 +277,50 @@ const STATEMENTS: readonly string[] = [
   // a rail without an adapter cannot be cast to the new enum, so it is
   // recorded on Stripe, the global rail, before the type is replaced.
   `DO $$
+     DECLARE
+       target record;
      BEGIN
-       IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'billing_provider')
-          AND EXISTS (
-            SELECT 1 FROM pg_enum
-             WHERE enumtypid = 'billing_provider'::regtype
-               AND enumlabel NOT IN ('stripe', 'chargily', 'manual')
-          ) THEN
-         UPDATE subscriptions SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE checkouts SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE customers SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE invoices SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE prices SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE usage_events SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE license_keys SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         ALTER TABLE subscriptions
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE checkouts
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE customers
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE invoices
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE prices
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE usage_events
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE license_keys
-           ALTER COLUMN provider TYPE text USING provider::text;
-         DROP TYPE billing_provider;
-         CREATE TYPE billing_provider AS ENUM ('stripe', 'chargily', 'manual');
-         ALTER TABLE subscriptions
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE checkouts
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE customers
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE invoices
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE prices
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE usage_events
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE license_keys
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
+       IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'billing_provider') THEN
+         RETURN;
        END IF;
+       IF NOT EXISTS (
+         SELECT 1 FROM pg_enum
+          WHERE enumtypid = 'billing_provider'::regtype
+            AND enumlabel NOT IN ('stripe', 'chargily', 'manual')
+       ) THEN
+         RETURN;
+       END IF;
+
+       -- Capture every column that depends on the enum before moving any of them.
+       CREATE TEMP TABLE billing_provider_columns ON COMMIT DROP AS
+         SELECT c.table_name, c.column_name
+           FROM information_schema.columns c
+          WHERE c.table_schema = 'public'
+            AND c.udt_name = 'billing_provider';
+
+       -- A row on a rail without an adapter cannot be cast to the new enum.
+       FOR target IN SELECT * FROM billing_provider_columns LOOP
+         EXECUTE format(
+           'UPDATE %I SET %I = ''stripe'' WHERE %I::text NOT IN (''stripe'', ''chargily'', ''manual'')',
+           target.table_name, target.column_name, target.column_name
+         );
+         EXECUTE format(
+           'ALTER TABLE %I ALTER COLUMN %I TYPE text USING %I::text',
+           target.table_name, target.column_name, target.column_name
+         );
+       END LOOP;
+
+       DROP TYPE billing_provider;
+       CREATE TYPE billing_provider AS ENUM ('stripe', 'chargily', 'manual');
+
+       FOR target IN SELECT * FROM billing_provider_columns LOOP
+         EXECUTE format(
+           'ALTER TABLE %I ALTER COLUMN %I TYPE billing_provider USING %I::billing_provider',
+           target.table_name, target.column_name, target.column_name
+         );
+       END LOOP;
+
+       DROP TABLE billing_provider_columns;
      END $$`,
 ];
 
