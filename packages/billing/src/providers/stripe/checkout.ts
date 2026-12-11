@@ -28,7 +28,15 @@ export async function createStripeCheckout(
     cancel_url: cancelUrl,
     automatic_tax: { enabled: true },
     expand: ["subscription"],
-    ...(input.customerId ? { customer: input.customerId } : {}),
+    ...(input.customerId
+      ? {
+          customer: input.customerId,
+          // With automatic tax, Checkout needs the customer's address; saving
+          // the one entered on the page keeps a fresh customer taxable instead
+          // of failing session creation with customer_tax_location_invalid.
+          customer_update: { address: "auto" as const },
+        }
+      : {}),
     ...(!input.customerId && input.customerEmail ? { customer_email: input.customerEmail } : {}),
     ...(Object.keys(requestMetadata).length > 0
       ? {

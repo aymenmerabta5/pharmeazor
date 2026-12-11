@@ -64,6 +64,11 @@ export {
   createChargilyPrice,
   getChargilyProductPrices,
 } from "./chargily/product";
+export {
+  createChargilyPriceProvisioner,
+  type ChargilyPriceProvisioner,
+  type ChargilyProvisionPlan,
+} from "./chargily/provision";
 export { createChargilyPaymentLink, listChargilyPaymentLinks } from "./chargily/payment-link";
 export { getChargilyPrice } from "./chargily/price";
 export {

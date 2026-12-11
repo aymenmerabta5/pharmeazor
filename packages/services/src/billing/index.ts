@@ -3,6 +3,7 @@ export {
   createCheckoutService,
   assertProviderPriceMatchesCatalog,
 } from "./create-checkout.service";
+export { provisionPricesService } from "./provision-prices.service";
 export { listSubscriptionsService } from "./list-subscriptions.service";
 export { createPortalSessionService } from "./create-portal-session.service";
 export {
@@ -80,6 +81,16 @@ export type {
   CreatePortalSessionOutput,
 } from "./create-portal-session.service";
 export type { BillingRedirectErrorCode, BillingRedirectValidation } from "./redirect-url-policy";
+export type {
+  ProvisionAction,
+  ProvisionOptions,
+  ProvisionOutcome,
+  ProvisionPlan,
+  ProvisionPrice,
+  ProvisionProviderPort,
+  ProvisionRepositoryPort,
+  ProvisionResult,
+} from "./provision-prices.service";
 export type { BillingSnapshot, BillingSnapshotRepositoryPort } from "./list-subscriptions.service";
 export type {
   WalletPurchaseDeps,

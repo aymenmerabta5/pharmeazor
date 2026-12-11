@@ -70,11 +70,14 @@ if (
 const isHttps = env.BETTER_AUTH_URL.startsWith("https://");
 
 const turnstileSecretKey = env.TURNSTILE_SECRET_KEY;
-const turnstileEnabled = isTurnstileSecretConfigured(turnstileSecretKey);
+// The bot challenge is a production guard. Development runs without it so the
+// local flows are not coupled to Cloudflare availability.
+const turnstileEnabled =
+  env.NODE_ENV === "production" && isTurnstileSecretConfigured(turnstileSecretKey);
 
 if (!turnstileEnabled) {
   console.warn(
-    "[ghostinit] Cloudflare Turnstile is disabled because TURNSTILE_SECRET_KEY is not configured. Email auth flows accept requests without a bot challenge.",
+    "[ghostinit] Cloudflare Turnstile is disabled outside production (or TURNSTILE_SECRET_KEY is not configured). Email auth flows accept requests without a bot challenge.",
   );
 }
 

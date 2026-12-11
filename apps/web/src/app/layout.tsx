@@ -8,11 +8,7 @@ import { getLocale, getMessages } from "next-intl/server";
 import { connection } from "next/server";
 import { getSurfaceTranslations } from "../lib/translations.server";
 import { StandaloneLocaleLoadingFallback } from "../lib/translations.standalone";
-import {
-  LOCALE_BOOTSTRAP_SCRIPT,
-  THEME_BOOTSTRAP_SCRIPT,
-  localeRequestScript,
-} from "../lib/inline-scripts";
+import { LOCALE_BOOTSTRAP_SCRIPT, THEME_BOOTSTRAP_SCRIPT } from "../lib/inline-scripts";
 import { clientMessages } from "../i18n/client-messages";
 import type { Locale } from "../i18n/routing";
 import "./globals.css";
@@ -30,10 +26,8 @@ async function LocalizedApp({
   // Client components only receive the namespaces they actually read; the
   // full catalog stays on the server for server components and metadata.
   const messages = clientMessages(await getMessages());
-  const localeDocumentScript = localeRequestScript(locale);
   return (
     <>
-      <script id="locale-request" dangerouslySetInnerHTML={{ __html: localeDocumentScript }} />
       <NextIntlClientProvider locale={locale} messages={messages}>
         <AppProviders>
           <AppShell>

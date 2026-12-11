@@ -45,6 +45,8 @@ export interface ManualPaymentReviewInput {
 export interface ManualPayment {
   readonly id: string;
   readonly ownerId: string;
+  /** The account holder's email, when the surface is allowed to show it. */
+  readonly ownerEmail: string | null;
   /** The plan a legacy payment bought; null for a wallet top-up. */
   readonly planId: string | null;
   readonly amountMinor: number;

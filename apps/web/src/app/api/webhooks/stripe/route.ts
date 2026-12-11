@@ -213,6 +213,11 @@ async function synchronizeStripeSubscription(
     throw new Error(`Stripe subscription ${providerSubscriptionId} provider ownership changed`);
   }
   const period = stripeSubscriptionPeriod(authoritative);
+  // Stripe's portal schedules a cancellation as `cancel_at` and can leave
+  // `cancel_at_period_end` false, so any of these means the subscription ends.
+  const scheduledCancellation = Boolean(
+    authoritative.cancel_at_period_end || authoritative.cancel_at || authoritative.canceled_at,
+  );
   const status =
     outcome?.status ??
     (outcome?.paymentStatus
@@ -231,8 +236,8 @@ async function synchronizeStripeSubscription(
       periodEnd: outcome?.periodEnd ?? period.end,
       // Stripe charges the customer again by itself, so it renews unless the
       // customer asked to stop at the end of the period.
-      autoRenew: outcome?.autoRenew ?? !authoritative.cancel_at_period_end,
-      cancelAtPeriodEnd: outcome?.cancelAtPeriodEnd ?? authoritative.cancel_at_period_end,
+      autoRenew: outcome?.autoRenew ?? !scheduledCancellation,
+      cancelAtPeriodEnd: outcome?.cancelAtPeriodEnd ?? scheduledCancellation,
       trialEnd:
         outcome?.trialEnd ??
         (authoritative.trial_end ? new Date(authoritative.trial_end * 1000) : null),

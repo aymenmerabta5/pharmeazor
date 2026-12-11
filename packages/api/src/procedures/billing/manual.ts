@@ -22,6 +22,7 @@ const receiptSchema = z
 const paymentSchema = z.object({
   id: z.string(),
   ownerId: z.string(),
+  ownerEmail: z.string().nullable(),
   /** Null for a wallet top-up; legacy per-plan payments keep their plan. */
   planId: z.string().nullable(),
   amountMinor: z.number().int(),

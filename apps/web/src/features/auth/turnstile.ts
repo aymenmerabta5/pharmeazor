@@ -6,7 +6,7 @@
  * without a Cloudflare account; the server disables its half the same way.
  */
 
-import { env } from "@repo/config/next";
+import { env, isDevelopment } from "@repo/config/next";
 
 /** Must match `TURNSTILE_ACTION` in `@repo/auth`'s server configuration. */
 export const TURNSTILE_ACTION = "auth";
@@ -18,4 +18,10 @@ function readTurnstileSiteKey(value: string | undefined): string | null {
   return trimmed;
 }
 
-export const turnstileSiteKey = readTurnstileSiteKey(env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+/**
+ * The widget renders only when the server enforces the challenge, which is a
+ * production-only guard: development keeps the forms free of Cloudflare.
+ */
+export const turnstileSiteKey = isDevelopment
+  ? null
+  : readTurnstileSiteKey(env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);

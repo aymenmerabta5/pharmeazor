@@ -53,6 +53,11 @@ export { verifyStripeWebhook } from "./stripe/webhook";
 export { listStripeSubscriptions } from "./stripe/subscriptions";
 export { cancelStripeSubscription } from "./stripe/cancel";
 export { getStripePrice } from "./stripe/price";
+export {
+  createStripePriceProvisioner,
+  type StripePriceProvisioner,
+  type StripeProvisionPlan,
+} from "./stripe/provision";
 
 export function createStripeProvider(config?: Record<string, unknown>): BillingProvider {
   const resolved = resolveStripeConfig(config);

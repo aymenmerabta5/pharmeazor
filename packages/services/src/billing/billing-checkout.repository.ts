@@ -106,4 +106,18 @@ export const billingCheckoutRepository: BillingCheckoutRepositoryPort = {
     }
     throw new Error("Checkout intent completion lost its lease");
   },
+  async release({ actorId, provider, requestKey, leaseToken }) {
+    await db
+      .update(checkouts)
+      .set({ creationStartedAt: null, creationLeaseToken: null, updatedAt: new Date() })
+      .where(
+        and(
+          eq(checkouts.userId, actorId),
+          eq(checkouts.provider, provider),
+          eq(checkouts.requestKey, requestKey),
+          eq(checkouts.creationState, "creating"),
+          eq(checkouts.creationLeaseToken, leaseToken),
+        ),
+      );
+  },
 };

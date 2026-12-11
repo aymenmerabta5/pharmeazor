@@ -7,6 +7,7 @@ export {
   createBillingPlanCatalog,
   createSubscriptionLifecycle,
   purchasePlanWithBalanceService,
+  provisionPricesService,
   validateBillingRedirectUrl,
 } from "./index";
 export { billingCustomerRepository } from "./billing-customer.repository";
@@ -14,6 +15,16 @@ export { billingCheckoutRepository } from "./billing-checkout.repository";
 export { billingSnapshotRepository } from "./billing-snapshot.repository";
 export { billingPlanRepository, billingPlanCatalog } from "./billing-plan.repository";
 export { billingSubscriptionRepository } from "./billing-subscription.repository";
+export type {
+  ProvisionAction,
+  ProvisionOptions,
+  ProvisionOutcome,
+  ProvisionPlan,
+  ProvisionPrice,
+  ProvisionProviderPort,
+  ProvisionRepositoryPort,
+  ProvisionResult,
+} from "./index";
 
 import { createSubscriptionLifecycle } from "./index";
 import { billingPlanCatalog } from "./billing-plan.repository";

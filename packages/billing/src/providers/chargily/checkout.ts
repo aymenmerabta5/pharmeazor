@@ -1,8 +1,29 @@
 /**
  * Chargily checkout creation — product->price->checkout.
  */
-import { ensureServerOnly, getChargilyClient, type ChargilyProviderConfig } from "./client";
+import {
+  CHARGILY_LIST_PAGE_SIZE,
+  ensureServerOnly,
+  getChargilyClient,
+  type ChargilyProviderConfig,
+} from "./client";
 import type { CreateCheckoutInput, CreateCheckoutOutput } from "../interface";
+
+/**
+ * Chargily serves its checkout page over HTTPS, but test mode returns the
+ * http:// URL that redirects there. Upgrade it so the browser goes straight
+ * to the secure origin; any other insecure URL still fails the shared policy.
+ */
+function secureCheckoutUrl(value: string): string {
+  const url = new URL(value);
+  if (
+    url.protocol === "http:" &&
+    (url.hostname === "chargily.dz" || url.hostname.endsWith(".chargily.dz"))
+  ) {
+    url.protocol = "https:";
+  }
+  return url.toString();
+}
 
 export async function createChargilyCheckout(
   input: CreateCheckoutInput,
@@ -35,7 +56,7 @@ export async function createChargilyCheckout(
   if (input.requestKey) {
     // Chargily does not expose an idempotency-key argument. Reconcile by the
     // stable application key before creating another remote checkout.
-    const existing = (await c.listCheckouts(100)).data.find(
+    const existing = (await c.listCheckouts(CHARGILY_LIST_PAGE_SIZE)).data.find(
       (candidate) =>
         candidate.metadata?.userId === input.userId &&
         candidate.metadata?.requestKey === input.requestKey,
@@ -46,7 +67,7 @@ export async function createChargilyCheckout(
       }
       return {
         id: existing.id,
-        url: existing.checkout_url,
+        url: secureCheckoutUrl(existing.checkout_url),
         providerCheckoutId: existing.id,
       };
     }
@@ -82,5 +103,5 @@ export async function createChargilyCheckout(
       `CHARGILY_MISSING_CHECKOUT_URL: checkout_url missing. Response: ${JSON.stringify(checkout).slice(0, 900)}`,
     );
 
-  return { id: checkout.id, url, providerCheckoutId: checkout.id };
+  return { id: checkout.id, url: secureCheckoutUrl(url), providerCheckoutId: checkout.id };
 }

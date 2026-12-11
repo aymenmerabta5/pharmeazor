@@ -8,7 +8,7 @@
  * server, which disables its half when the secret is missing.
  */
 
-import { env } from "@repo/config/expo";
+import { env, isDevelopment } from "@repo/config/expo";
 
 /** Must match `TURNSTILE_ACTION` in `@repo/auth`'s server configuration. */
 export const TURNSTILE_ACTION = "auth";
@@ -19,7 +19,13 @@ export function readTurnstileSiteKey(value: string | undefined): string | null {
   return trimmed;
 }
 
-export const turnstileSiteKey = readTurnstileSiteKey(env.EXPO_PUBLIC_TURNSTILE_SITE_KEY);
+/**
+ * The widget renders only when the server enforces the challenge, which is a
+ * production-only guard: development keeps the forms free of Cloudflare.
+ */
+export const turnstileSiteKey = isDevelopment
+  ? null
+  : readTurnstileSiteKey(env.EXPO_PUBLIC_TURNSTILE_SITE_KEY);
 
 /**
  * Document origin for the WebView. It must be an origin whose hostname is

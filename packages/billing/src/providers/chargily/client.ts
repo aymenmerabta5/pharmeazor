@@ -102,3 +102,6 @@ export function mapChargilyStatusToDomain(status?: string): SubscriptionStatus {
 }
 
 export { getEnvValue };
+
+/** Chargily caps every list endpoint at 50 items per page; more is a 422. */
+export const CHARGILY_LIST_PAGE_SIZE = 50;

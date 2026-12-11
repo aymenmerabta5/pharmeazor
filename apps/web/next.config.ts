@@ -3,27 +3,20 @@ import { createHash } from "node:crypto";
 import { withEve, type WithEveConfigFunction } from "eve/next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { LEGACY_BILLING_REDIRECTS } from "./src/features/app-shell/navigation-model";
-import {
-  INLINE_SCRIPT_LOCALES,
-  LOCALE_BOOTSTRAP_SCRIPT,
-  THEME_BOOTSTRAP_SCRIPT,
-  localeRequestScript,
-} from "./src/lib/inline-scripts";
+import { LOCALE_BOOTSTRAP_SCRIPT, THEME_BOOTSTRAP_SCRIPT } from "./src/lib/inline-scripts";
 
 function inlineScriptHash(script: string): string {
   return "'sha256-" + createHash("sha256").update(script, "utf8").digest("base64") + "'";
 }
 
 /**
- * CSP hashes for the inline scripts the root layout owns (the locale request
- * script has one variant per locale). They are derived from the same constants
- * the layout renders, so they cannot drift from the page.
+ * CSP hashes for the inline scripts the root layout owns. They are derived
+ * from the same constants the layout renders, so they cannot drift from the
+ * page.
  */
-const INLINE_SCRIPT_HASHES = [
-  THEME_BOOTSTRAP_SCRIPT,
-  LOCALE_BOOTSTRAP_SCRIPT,
-  ...INLINE_SCRIPT_LOCALES.map((locale) => localeRequestScript(locale)),
-].map(inlineScriptHash);
+const INLINE_SCRIPT_HASHES = [THEME_BOOTSTRAP_SCRIPT, LOCALE_BOOTSTRAP_SCRIPT].map(
+  inlineScriptHash,
+);
 
 const config: NextConfig = {
   // Cache Components keeps static shells and Partial Prerendering available.
@@ -105,7 +98,7 @@ const config: NextConfig = {
           },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+            value: "camera=(), microphone=(), geolocation=()",
           },
           {
             key: "Strict-Transport-Security",

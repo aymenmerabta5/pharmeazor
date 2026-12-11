@@ -48,6 +48,7 @@ function paymentDto(row: PaymentRow): ManualPayment {
   return {
     id: row.id,
     ownerId: row.ownerId,
+    ownerEmail: null,
     planId: row.planId,
     amountMinor: row.amountMinor,
     currency: "DZD",
@@ -228,13 +229,16 @@ export const postgresManualPaymentRepository: ManualPaymentRepository = {
   async reviewQueue(id) {
     return await db.transaction(async (transaction) => {
       await requireActor(transaction, id, true);
+      // The reviewer has to be able to match a transfer to a person, so the
+      // account holder's email travels with the queue item.
       const rows = await transaction
-        .select()
+        .select({ payment: manualPayments, ownerEmail: users.email })
         .from(manualPayments)
+        .innerJoin(users, eq(users.id, manualPayments.ownerId))
         .where(eq(manualPayments.status, "pending"))
         .orderBy(asc(manualPayments.createdAt), asc(manualPayments.id))
         .limit(100);
-      return rows.map(paymentDto);
+      return rows.map((row) => ({ ...paymentDto(row.payment), ownerEmail: row.ownerEmail }));
     });
   },
   async submit(id, input) {

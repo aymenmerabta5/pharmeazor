@@ -16,6 +16,7 @@ function createDeps(
   overrides: {
     provider?: Partial<BillingProviderPort>;
     priceCatalog?: Partial<BillingPriceCatalogPort>;
+    checkoutRepository?: Partial<BillingCheckoutRepositoryPort>;
   } = {},
 ) {
   const provider: BillingProviderPort = {
@@ -45,6 +46,10 @@ function createDeps(
     async complete() {
       return await Promise.resolve();
     },
+    async release() {
+      return await Promise.resolve();
+    },
+    ...overrides.checkoutRepository,
   };
   const priceCatalog: BillingPriceCatalogPort = {
     async resolvePrice() {
@@ -125,6 +130,25 @@ describe("checkout service", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.message).toContain("BILLING_PRICE_UNVERIFIABLE");
+  });
+
+  it("releases the checkout lease when the provider fails", async () => {
+    const released: Array<{ requestKey: string; leaseToken: string }> = [];
+    const deps = createDeps({
+      provider: {
+        async createCheckout() {
+          throw new Error("provider exploded");
+        },
+      },
+      checkoutRepository: {
+        async release(input) {
+          released.push({ requestKey: input.requestKey, leaseToken: input.leaseToken });
+        },
+      },
+    });
+    const result = await billing.createCheckoutService(input, deps);
+    expect(result.ok).toBe(false);
+    expect(released).toEqual([{ requestKey: input.requestKey, leaseToken: "lease" }]);
   });
 
   it("refuses a checkout when the price is not provisioned", async () => {

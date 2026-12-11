@@ -1528,6 +1528,12 @@
   .ph-landing-nav {
     display: none;
   }
+  /* The hidden nav carried the auto margin that pinned the controls to the
+     inline end; restore it so the menu trigger sits in the corner, not
+     against the wordmark. */
+  .ph-landing-header-actions {
+    margin-inline-start: auto;
+  }
   .ph-landing-header-inner {
     width: calc(100% - 2rem);
     min-height: 4rem;

@@ -158,6 +158,138 @@ describe("subscription lifecycle", () => {
     expect(rows.get("user-2:pro")?.autoRenew).toBe(true);
   });
 
+  it("does not stack the same provider subscription's period on every event", async () => {
+    const { repository, rows } = createRepository();
+    const lifecycle = billing.createSubscriptionLifecycle({ repository, planCatalog });
+    const state = (providerEventAt: Date) => ({
+      userId: "user-12",
+      planId: "pro",
+      provider: "stripe" as const,
+      providerSubscriptionId: "sub-1",
+      status: "active" as const,
+      periodStart: new Date("2026-03-01T00:00:00.000Z"),
+      periodEnd: new Date("2026-04-01T00:00:00.000Z"),
+      autoRenew: true,
+      cancelAtPeriodEnd: false,
+      trialEnd: null,
+      metadata: null,
+      providerEventAt,
+    });
+    await lifecycle.applyProviderState({
+      claim: null,
+      state: state(new Date("2026-03-01T00:00:00.000Z")),
+    });
+    // The same paid month arrives again under another event type (for example
+    // invoice.paid after checkout.session.completed). It describes the same
+    // subscription, so it must replace the window, not add another month.
+    const claim = await lifecycle.claim({ userId: "user-12", planId: "pro" });
+    const outcome = await lifecycle.applyProviderState({
+      claim,
+      state: state(new Date("2026-03-02T00:00:00.000Z")),
+    });
+    expect(outcome.outcome).toBe("applied");
+    const row = rows.get("user-12:pro");
+    expect(row?.periodStart.toISOString()).toBe("2026-03-01T00:00:00.000Z");
+    expect(row?.periodEnd.toISOString()).toBe("2026-04-01T00:00:00.000Z");
+  });
+
+  it("replaces the coverage when the customer resubscribes on the same rail", async () => {
+    const { repository, rows } = createRepository();
+    const lifecycle = billing.createSubscriptionLifecycle({ repository, planCatalog });
+    // The customer cancelled Stripe after paying through April 11.
+    await lifecycle.applyProviderState({
+      claim: null,
+      state: {
+        userId: "user-13",
+        planId: "pro",
+        provider: "stripe",
+        providerSubscriptionId: "sub-old",
+        status: "canceled",
+        periodStart: new Date("2026-03-12T00:00:00.000Z"),
+        periodEnd: new Date("2026-04-11T00:00:00.000Z"),
+        autoRenew: false,
+        cancelAtPeriodEnd: false,
+        trialEnd: null,
+        metadata: null,
+        providerEventAt: new Date("2026-03-12T00:00:00.000Z"),
+      },
+    });
+    // They resubscribe before that date. Stripe bills the new subscription
+    // from March 20, so the new window is the one that applies.
+    const claim = await lifecycle.claim({ userId: "user-13", planId: "pro" });
+    const outcome = await lifecycle.applyProviderState({
+      claim,
+      allowsRailSwitch: true,
+      state: {
+        userId: "user-13",
+        planId: "pro",
+        provider: "stripe",
+        providerSubscriptionId: "sub-new",
+        status: "active",
+        periodStart: new Date("2026-03-20T00:00:00.000Z"),
+        periodEnd: new Date("2026-04-20T00:00:00.000Z"),
+        autoRenew: true,
+        cancelAtPeriodEnd: false,
+        trialEnd: null,
+        metadata: null,
+        providerEventAt: new Date("2026-03-20T00:00:00.000Z"),
+      },
+    });
+    expect(outcome.outcome).toBe("applied");
+    const row = rows.get("user-13:pro");
+    expect(row?.providerSubscriptionId).toBe("sub-new");
+    expect(row?.periodStart.toISOString()).toBe("2026-03-20T00:00:00.000Z");
+    expect(row?.periodEnd.toISOString()).toBe("2026-04-20T00:00:00.000Z");
+  });
+
+  it("keeps the current window when a stale checkout for the previous subscription arrives", async () => {
+    const { repository, rows } = createRepository();
+    const lifecycle = billing.createSubscriptionLifecycle({ repository, planCatalog });
+    await lifecycle.applyProviderState({
+      claim: null,
+      state: {
+        userId: "user-14",
+        planId: "pro",
+        provider: "stripe",
+        providerSubscriptionId: "sub-new",
+        status: "active",
+        periodStart: new Date("2026-03-20T00:00:00.000Z"),
+        periodEnd: new Date("2026-04-20T00:00:00.000Z"),
+        autoRenew: true,
+        cancelAtPeriodEnd: false,
+        trialEnd: null,
+        metadata: null,
+        providerEventAt: new Date("2026-03-20T00:00:00.000Z"),
+      },
+    });
+    // The old subscription's checkout notification arrives late. It is older
+    // than the subscription of record, so it must not touch the window.
+    const claim = await lifecycle.claim({ userId: "user-14", planId: "pro" });
+    const outcome = await lifecycle.applyProviderState({
+      claim,
+      allowsRailSwitch: true,
+      state: {
+        userId: "user-14",
+        planId: "pro",
+        provider: "stripe",
+        providerSubscriptionId: "sub-old",
+        status: "active",
+        periodStart: new Date("2026-02-01T00:00:00.000Z"),
+        periodEnd: new Date("2026-03-01T00:00:00.000Z"),
+        autoRenew: true,
+        cancelAtPeriodEnd: false,
+        trialEnd: null,
+        metadata: null,
+        providerEventAt: new Date("2026-03-01T00:00:00.000Z"),
+      },
+    });
+    expect(outcome.outcome).toBe("applied");
+    const row = rows.get("user-14:pro");
+    expect(row?.providerSubscriptionId).toBe("sub-new");
+    expect(row?.periodStart.toISOString()).toBe("2026-03-20T00:00:00.000Z");
+    expect(row?.periodEnd.toISOString()).toBe("2026-04-20T00:00:00.000Z");
+  });
+
   it("ignores an event from a rail the customer already left", async () => {
     const { repository, rows } = createRepository();
     const lifecycle = billing.createSubscriptionLifecycle({ repository, planCatalog });

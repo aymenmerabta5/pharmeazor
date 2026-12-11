@@ -1,7 +1,12 @@
 /**
  * Chargily customer helpers.
  */
-import { ensureServerOnly, getChargilyClient, type ChargilyProviderConfig } from "./client";
+import {
+  CHARGILY_LIST_PAGE_SIZE,
+  ensureServerOnly,
+  getChargilyClient,
+  type ChargilyProviderConfig,
+} from "./client";
 import type { CreateCustomerInput, CreateCustomerOutput } from "../interface";
 
 export async function createChargilyCustomer(
@@ -17,7 +22,8 @@ export async function createChargilyCustomer(
     throw new Error("CHARGILY_CUSTOMER_OWNER_INVALID: userId must not be empty");
   }
 
-  const listed = await c.listCustomers(100);
+  // Chargily caps list endpoints at 50 items per page; 100 is a 422.
+  const listed = await c.listCustomers(CHARGILY_LIST_PAGE_SIZE);
   const providerOwner = (customer: (typeof listed.data)[number]): string | null => {
     const value = customer.metadata?.userId;
     return typeof value === "string" && value.trim() ? value.trim() : null;

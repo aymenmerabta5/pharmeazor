@@ -12,8 +12,14 @@ export function CheckoutOrderSummary({ order }: { order: CheckoutOrder }): React
   const t = useSurfaceTranslations("checkout");
   const tp = useSurfaceTranslations("pricing");
   const locale = useSurfaceLocale();
-  const amountMinor = order.balance?.priceMinor ?? order.rails[0]?.amountMinor ?? null;
-  const currency = order.balance ? "DZD" : (order.rails[0]?.currency ?? null);
+  // One total per currency: the wallet and the Algerian rails settle in DZD,
+  // Stripe settles in USD. A single "Total" line in DZD next to a Stripe
+  // option that charges USD is what confused the customer.
+  const totals = new Map<string, number>();
+  if (order.balance) totals.set("DZD", order.balance.priceMinor);
+  for (const rail of order.rails) {
+    if (!totals.has(rail.currency)) totals.set(rail.currency, rail.amountMinor);
+  }
   return (
     <Card>
       <CardHeader>
@@ -29,14 +35,23 @@ export function CheckoutOrderSummary({ order }: { order: CheckoutOrder }): React
             {tp(tierNameKey(order.tier))} · {order.interval === "year" ? t("yearly") : t("monthly")}
           </span>
         </div>
-        <div className="flex items-baseline justify-between gap-4 border-t pt-4">
-          <span className="text-muted-foreground">{t("total")}</span>
-          <span className="text-2xl font-semibold tabular-nums">
-            {amountMinor !== null && currency
-              ? formatBillingPriceAmount(amountMinor, currency, locale)
-              : "—"}
-          </span>
-        </div>
+        {totals.size === 0 ? (
+          <div className="flex items-baseline justify-between gap-4 border-t pt-4">
+            <span className="text-muted-foreground">{t("total")}</span>
+            <span className="text-2xl font-semibold tabular-nums">—</span>
+          </div>
+        ) : (
+          [...totals.entries()].map(([currency, amountMinor]) => (
+            <div key={currency} className="flex items-baseline justify-between gap-4 border-t pt-4">
+              <span className="text-muted-foreground">
+                {t("total")} ({currency})
+              </span>
+              <span className="text-2xl font-semibold tabular-nums">
+                {formatBillingPriceAmount(amountMinor, currency, locale)}
+              </span>
+            </div>
+          ))
+        )}
         <Link
           href="/pricing"
           className="text-sm font-medium text-primary underline-offset-4 hover:underline"

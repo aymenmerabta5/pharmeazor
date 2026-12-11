@@ -18,6 +18,7 @@ export interface ManualSummary {
 export interface ManualPayment {
   id: string;
   ownerId: string;
+  ownerEmail: string | null;
   /** Null for a wallet top-up; a legacy payment keeps the plan it bought. */
   planId: string | null;
   amountMinor: number;

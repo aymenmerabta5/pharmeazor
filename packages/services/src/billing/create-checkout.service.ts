@@ -70,6 +70,18 @@ export interface BillingCheckoutRepositoryPort {
     providerCheckoutId: string;
     url: string;
   }): Promise<void>;
+  /**
+   * Give the claim back when the provider call failed.
+   *
+   * The intent row stays, so a retry with the same request key can claim it
+   * immediately instead of waiting for the lease to run out.
+   */
+  release(input: {
+    actorId: string;
+    provider: BillingProviderName;
+    requestKey: string;
+    leaseToken: string;
+  }): Promise<void>;
 }
 export interface BillingCustomerLookupPort {
   findProviderCustomerId(input: {
@@ -136,6 +148,7 @@ export async function createCheckoutService(
   input: CreateCheckoutInput,
   deps: CreateCheckoutDeps,
 ): Promise<CreateCheckoutOutput> {
+  let claimedLeaseToken: string | null = null;
   try {
     if (!input.requestKey) throw new Error("requestKey is required");
     const price = await deps.priceCatalog.resolvePrice({
@@ -181,6 +194,9 @@ export async function createCheckoutService(
         "CHECKOUT_IN_PROGRESS: retry this requestKey after the current attempt finishes",
       );
     }
+    // From here the intent is ours: every failure below gives the lease back
+    // so a retry does not wait for it to expire.
+    claimedLeaseToken = intent.leaseToken;
     let customerId = await deps.customerRepository.findProviderCustomerId({
       actorId: input.userId,
       provider: input.provider,
@@ -223,6 +239,7 @@ export async function createCheckoutService(
       providerCheckoutId: checkout.id,
       url: checkoutUrl,
     });
+    claimedLeaseToken = null;
     return ok({
       id: checkout.id,
       provider: input.provider,
@@ -231,6 +248,24 @@ export async function createCheckoutService(
       planId: input.planId,
     });
   } catch (e) {
+    if (claimedLeaseToken) {
+      try {
+        await deps.checkoutRepository.release({
+          actorId: input.userId,
+          provider: input.provider,
+          requestKey: input.requestKey,
+          leaseToken: claimedLeaseToken,
+        });
+      } catch (releaseError) {
+        // The provider failure is the error the caller needs; a lease that
+        // could not be released expires on its own.
+        console.error(
+          `[billing] checkout lease release failed: ${
+            releaseError instanceof Error ? releaseError.message : String(releaseError)
+          }`,
+        );
+      }
+    }
     return err(e instanceof Error ? e : new Error(String(e)));
   }
 }

@@ -2,7 +2,12 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logger } from "@repo/observability";
 import { createRequestApplicationForRequest } from "@repo/services/application";
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 const origin = z
   .string()
@@ -70,6 +75,9 @@ export async function createCheckoutAction(
     revalidatePath("/settings/billing");
     return { url: result.url };
   } catch (error) {
+    // The customer only sees a generic failure; the cause must still be visible
+    // to an operator instead of dying with the request.
+    logger.error(`[checkout] ${parsed.data.rail} checkout failed: ${describeError(error)}`);
     return { failure: failureCode(error) };
   }
 }
@@ -89,6 +97,7 @@ export async function createPortalAction(
     revalidatePath("/settings/billing");
     return { url: result.url };
   } catch (error) {
+    logger.error(`[checkout] portal session failed: ${describeError(error)}`);
     return { failure: failureCode(error) };
   }
 }
@@ -137,6 +146,7 @@ export async function payWithBalanceAction(
     revalidatePath("/pricing");
     return { periodEnd: result.periodEnd };
   } catch (error) {
+    logger.error(`[checkout] balance purchase failed: ${describeError(error)}`);
     return { failure: balanceFailureCode(error) };
   }
 }

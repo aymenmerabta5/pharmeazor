@@ -290,9 +290,32 @@ export function createSubscriptionLifecycle(deps: {
         input.state.providerEventAt,
         claim?.providerEventAt ?? null,
       );
-      const period = claim
-        ? stackPeriod(claim, input.state)
-        : { periodStart: input.state.periodStart, periodEnd: input.state.periodEnd };
+      // Two rules, because the rails own coverage differently.
+      //
+      // Stripe owns the subscription it reports, so a Stripe period replaces
+      // the stored window. That includes a new subscription: a customer who
+      // cancels and resubscribes is billed from the new start, so stacking the
+      // old paid-through date would grant free coverage. The same paid month
+      // also arrives under several event types, which must not each add a
+      // month.
+      //
+      // A purchase on another rail (Chargily, manual) is a prepayment: its
+      // length is added to the coverage still running, so switching rails never
+      // loses paid time.
+      //
+      // A stale event for a subscription the row no longer tracks keeps the
+      // current window: an out-of-order checkout notification must not shrink
+      // or extend the subscription that took over.
+      const sameRail = claim?.provider === input.state.provider;
+      const tracksSameSubscription =
+        sameRail && claim?.providerSubscriptionId === input.state.providerSubscriptionId;
+      const period = !claim
+        ? { periodStart: input.state.periodStart, periodEnd: input.state.periodEnd }
+        : sameRail
+          ? tracksSameSubscription || takesTheRail
+            ? { periodStart: input.state.periodStart, periodEnd: input.state.periodEnd }
+            : { periodStart: claim.periodStart, periodEnd: claim.periodEnd }
+          : stackPeriod(claim, input.state);
       const written = await deps.repository.apply(
         takesTheRail
           ? {

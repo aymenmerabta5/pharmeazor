@@ -26,7 +26,7 @@ export function ManualReviewRowView({
         <div className="flex min-w-0 flex-col gap-1">
           <span className="font-medium tabular-nums">{amount}</span>
           <span className="break-all text-sm text-muted-foreground">
-            {t("manualAccount")}: {item.ownerId}
+            {t("manualAccount")}: {item.ownerEmail ?? item.ownerId}
           </span>
           <span className="text-sm text-muted-foreground">
             <bdi>{item.method}</bdi> ·{" "}

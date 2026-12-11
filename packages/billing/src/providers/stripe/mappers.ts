@@ -122,6 +122,12 @@ export function mapStripeSubscriptionToDomain(
   const customerId = expandableId(sub.customer) ?? "";
   const metaUserId = sub.metadata.userId ?? sub.metadata.user_id ?? fallbackUserId ?? "";
 
+  // Stripe's portal schedules a cancellation as `cancel_at` and can leave
+  // `cancel_at_period_end` false, so any of these means the subscription ends.
+  const scheduledCancellation = Boolean(
+    sub.cancel_at_period_end || sub.cancel_at || sub.canceled_at,
+  );
+
   return {
     id: sub.id,
     provider: "stripe",
@@ -131,8 +137,8 @@ export function mapStripeSubscriptionToDomain(
     status: mapStripeStatusToDomain(sub.status),
     currentPeriodStart: stripeSubscriptionPeriod(sub).start,
     currentPeriodEnd: currentPeriodEnd(sub),
-    autoRenew: !sub.cancel_at_period_end,
-    cancelAtPeriodEnd: sub.cancel_at_period_end,
+    autoRenew: !scheduledCancellation,
+    cancelAtPeriodEnd: scheduledCancellation,
     trialEnd: sub.trial_end ? new Date(sub.trial_end * 1000) : null,
     priceId,
     productId,

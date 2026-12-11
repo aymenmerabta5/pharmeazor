@@ -32,6 +32,7 @@
     "db:migrate:billing": "bun --env-file=.env.local packages/database/src/workers/database/migrate-billing-subscriptions.ts --ghostinit-billing-migration",
     "db:verify": "bun --env-file=.env.local packages/database/src/workers/database/verify.ts",
     "db:sync": "bun scripts/db-sync.ts",
+    "billing:provision": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/billing/provision-prices.ts",
     "retrieval:ensure-schema": "bun --conditions=react-server --env-file=.env.local packages/database/src/workers/database/ensure-retrieval.ts --retrieval-schema",
     "retrieval:backfill-provenance": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/backfill-provenance.ts",
     "retrieval:import-aliases": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/import-aliases.ts",
