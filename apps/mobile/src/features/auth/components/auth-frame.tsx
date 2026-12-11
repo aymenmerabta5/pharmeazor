@@ -38,8 +38,8 @@ export function AuthFrame({
   return (
     <View className="flex-1 overflow-hidden bg-background">
       <View accessible={false} pointerEvents="none" className="absolute inset-0 overflow-hidden">
-        <View className="absolute -top-40 -right-40 size-[28rem] rounded-full bg-accent/70 opacity-60" />
-        <View className="absolute -bottom-48 -left-48 size-[32rem] rounded-full bg-secondary/80 opacity-50" />
+        <View className="absolute -top-40 -end-40 size-[28rem] rounded-full bg-accent/70 opacity-60" />
+        <View className="absolute -bottom-48 -start-48 size-[32rem] rounded-full bg-secondary/80 opacity-50" />
       </View>
       <View className="flex-1" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <KeyboardAvoidingView

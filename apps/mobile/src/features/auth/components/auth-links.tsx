@@ -9,7 +9,7 @@ type AuthHref = React.ComponentProps<typeof Link>["href"];
 function BackChevron(): React.JSX.Element {
   return (
     <View accessible={false} className="size-4 items-center justify-center">
-      <View className="h-2 w-2 rotate-45 border-b-2 border-l-2 border-muted-foreground" />
+      <View className="h-2 w-2 rotate-45 border-b-2 border-s-2 border-muted-foreground" />
     </View>
   );
 }
