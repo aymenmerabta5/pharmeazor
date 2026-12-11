@@ -262,6 +262,63 @@ jobs:
         run: bun run test
 
   # ---------------------------------------------------------------------
+  # Stage 4b — end-to-end. Playwright drives the real Next.js app against a
+  # disposable Postgres and Redis, signed in as the seeded demo accounts.
+  # The suite runs on the development server on purpose: the Turnstile
+  # challenge is disabled outside production, and the credential sign-ins
+  # would otherwise need a bot token.
+  # ---------------------------------------------------------------------
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile
+      - name: Prepare the CI environment
+        run: bun scripts/prepare-ci-env.mjs
+      - name: Start the database and cache
+        run: docker compose --env-file .env.local up -d --build postgres redis serverless-redis-http
+      - name: Wait for the database
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker compose --env-file .env.local exec -T postgres \
+              sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose --env-file .env.local logs postgres
+          exit 1
+      - name: Apply the database schema
+        run: |
+          bun run db:ensure-extensions
+          bun run db:push
+      - name: Seed the demo accounts
+        run: bun run seed:rbac-demo
+      - name: Install the Playwright browser
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - name: Run the end-to-end suite
+        run: bun run --cwd apps/web e2e
+      - name: Print the failure report
+        if: failure()
+        run: |
+          if [ -f apps/web/test-results/junit.xml ]; then
+            cat apps/web/test-results/junit.xml
+          fi
+          find apps/web/test-results -name 'error-context.md' -print -exec cat {} \; || true
+      - name: Stop the services
+        if: always()
+        run: docker compose --env-file .env.local down -v
+
+  # ---------------------------------------------------------------------
   # Stage 5 — build. The build must not leave the working tree dirty, which
   # catches generators that rewrite tracked files.
   # ---------------------------------------------------------------------

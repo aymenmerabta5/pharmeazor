@@ -17,8 +17,8 @@ export function Header(): React.JSX.Element {
   const initials = getInitials(user?.name, user?.email);
 
   return (
-    <View className="border-b border-border bg-background">
-      <View className="min-h-14 flex-row items-center justify-between px-4">
+    <View className="border-b border-border bg-card">
+      <View className="h-16 flex-row items-center justify-between px-5">
         <View className="flex-row items-center gap-3">
           <Link href="/" asChild>
             <Button variant="ghost" size="sm" accessibilityLabel={t("home")}>
@@ -43,7 +43,7 @@ export function Header(): React.JSX.Element {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-1 px-4 pb-2"
+          contentContainerClassName="gap-1 px-5 pb-2"
         >
           <Link href="/dashboard" asChild>
             <Button variant="ghost" size="sm">

@@ -32,7 +32,7 @@ export function AgentAccountBar({
       className="flex-row items-center gap-3 border-b border-border bg-background px-4 py-2.5 active:bg-accent"
     >
       <View className="size-9 items-center justify-center rounded-full bg-secondary">
-        <Text className="text-[11px] font-bold text-secondary-foreground">{initials}</Text>
+        <Text className="text-[12px] font-semibold text-primary">{initials}</Text>
       </View>
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-medium" numberOfLines={1}>
@@ -44,8 +44,8 @@ export function AgentAccountBar({
           </Text>
         ) : null}
       </View>
-      <View className="rounded-full bg-secondary px-2.5 py-1">
-        <Text className="text-[10px] font-bold uppercase tracking-wide text-secondary-foreground">
+      <View className="rounded-full bg-secondary px-3 py-1">
+        <Text className="text-[11px] font-semibold text-secondary-foreground">
           {planName ? t("planBadge", { plan: planName }) : t("freePlan")}
         </Text>
       </View>

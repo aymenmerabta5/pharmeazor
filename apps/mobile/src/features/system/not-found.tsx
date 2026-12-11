@@ -8,15 +8,23 @@ import { useTranslations } from "@/lib/i18n";
 export function NotFoundScreen(): React.JSX.Element {
   const t = useTranslations("errors");
   return (
-    <View className="flex-1 bg-background items-center justify-center p-6 gap-3">
-      <Text className="text-2xl font-bold tracking-tight">{t("notFoundTitle")}</Text>
-      <Text className="text-sm text-muted-foreground">{t("notFoundDescription")}</Text>
-      <View className="mt-3">
-        <Link href="/" asChild>
-          <Button>
-            <Text>{t("backHome")}</Text>
-          </Button>
-        </Link>
+    <View className="flex-1 items-center justify-center bg-background px-5 py-10">
+      <View className="w-full max-w-[440px] gap-6">
+        <View className="gap-2">
+          <Text accessibilityRole="header" className="text-3xl font-semibold tracking-tight">
+            {t("notFoundTitle")}
+          </Text>
+          <Text className="max-w-[60ch] text-sm leading-6 text-muted-foreground">
+            {t("notFoundDescription")}
+          </Text>
+        </View>
+        <View className="flex-row flex-wrap gap-3">
+          <Link href="/" asChild>
+            <Button>
+              <Text>{t("backHome")}</Text>
+            </Button>
+          </Link>
+        </View>
       </View>
     </View>
   );

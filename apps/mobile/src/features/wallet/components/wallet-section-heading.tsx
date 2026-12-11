@@ -16,8 +16,8 @@ export function WalletSectionHeading({
   description?: string;
 }): React.JSX.Element {
   return (
-    <View className="gap-0.5 px-1">
-      <Text className="text-base font-semibold text-foreground">{title}</Text>
+    <View className="gap-1 px-1">
+      <Text className="text-lg font-semibold text-foreground">{title}</Text>
       {description ? (
         <Text className="text-xs leading-5 text-muted-foreground">{description}</Text>
       ) : null}

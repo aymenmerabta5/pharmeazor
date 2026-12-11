@@ -104,7 +104,6 @@ export function AgentView({
         onManagePlan={onManagePlan}
         t={t}
       />
-      <AgentShareBar share={share} t={t} />
       {planError ? (
         <AgentPlanError onRetry={onRetryPlan} t={t} />
       ) : !subscribed ? (
@@ -113,6 +112,7 @@ export function AgentView({
         <AgentEmpty suggestions={suggestions} onSuggestion={onAsk} error={error} t={t} />
       ) : (
         <SourceDocumentProvider>
+          <AgentShareBar share={share} t={t} />
           <AgentConversation
             messages={messages}
             pending={pending}
@@ -129,7 +129,7 @@ export function AgentView({
         </SourceDocumentProvider>
       )}
       {subscribed ? (
-        <View className="border-t border-border bg-background px-3 pb-2 pt-2">{composer}</View>
+        <View className="border-t border-border bg-background px-4 pb-3 pt-3">{composer}</View>
       ) : null}
       <AgentShareDialog share={share} t={t} />
     </View>

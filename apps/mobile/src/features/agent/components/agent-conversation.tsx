@@ -1,7 +1,6 @@
 import * as React from "react";
 import { ActivityIndicator, FlatList, View, type ListRenderItemInfo } from "react-native";
 import { useResolveClassNames } from "uniwind";
-import { LeafGlyph } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
 import type { ChatMessage } from "../model";
 import type { ScrollToEndHandler } from "../use-scroll-to-end";
@@ -93,7 +92,7 @@ export function AgentConversation({
       accessibilityLabel={t("conversationLabel")}
       accessibilityLiveRegion="polite"
       className="flex-1"
-      contentContainerClassName="gap-3 px-4 py-4"
+      contentContainerClassName="gap-5 px-4 py-4"
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       data={messages}
@@ -123,8 +122,8 @@ const UserBubble = React.memo(function UserBubble({
   message: ChatMessage;
 }): React.JSX.Element {
   return (
-    <View className="max-w-[85%] self-end rounded-3xl bg-primary px-4 py-3">
-      <Text className="text-[15px] leading-6 text-primary-foreground">{message.text}</Text>
+    <View className="max-w-[85%] self-end rounded-xl bg-muted px-5 py-3.5">
+      <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
     </View>
   );
 });
@@ -132,11 +131,8 @@ const UserBubble = React.memo(function UserBubble({
 function TypingBubble({ label }: { label: string }): React.JSX.Element {
   const indicatorColor = useResolveClassNames("text-muted-foreground").color;
   return (
-    <View className="max-w-[92%] flex-row items-start gap-2 self-start">
-      <View className="mt-0.5 size-7 items-center justify-center rounded-full bg-secondary">
-        <LeafGlyph size={13} toneClassName="bg-primary" />
-      </View>
-      <View className="flex-row items-center gap-2 rounded-3xl border border-border bg-card px-4 py-3">
+    <View className="self-start">
+      <View className="flex-row items-center gap-2 rounded-xl border border-border/80 bg-card px-4 py-3">
         <ActivityIndicator size="small" color={indicatorColor} />
         <Text className="text-sm text-muted-foreground">{label}</Text>
       </View>

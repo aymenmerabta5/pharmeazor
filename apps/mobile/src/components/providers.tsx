@@ -10,9 +10,10 @@ import { meQueryKey } from "@/hooks/use-me";
 import { ExpoAnalyticsProvider } from "@/lib/analytics";
 
 import { PlatformI18nProvider, useTranslations } from "@/lib/i18n";
+import { ThemePreferenceProvider, useThemePreference } from "@/lib/theme-preference";
 import { authClient } from "@/lib/auth-client";
 import { Header } from "@/components/header";
-import { useColorScheme, View } from "react-native";
+import { View } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { useCanonicalQueryAuthScope } from "@/lib/query-auth-scope";
 import { orpcClient } from "@/lib/orpc";
@@ -44,7 +45,8 @@ function AppNavigation() {
   const cacheScope =
     canonical.isPending || canonical.error ? null : nativeQueryCacheScope(canonical.scope);
   useOfflineSync(queryClient, cacheScope);
-  const colorScheme = useColorScheme();
+  const { resolvedScheme } = useThemePreference();
+  const colorScheme = resolvedScheme;
   const [background, card, text, border, primary] = useCSSVariable([
     "--color-background",
     "--color-card",
@@ -110,7 +112,7 @@ function AppNavigation() {
         </ThemeProvider>
       )}
 
-      <StatusBar style="auto" />
+      <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
     </QueryClientProvider>
   );
 }
@@ -120,5 +122,9 @@ export function ExpoRootLayout() {
   const analyticsApp = <ExpoAnalyticsProvider>{app}</ExpoAnalyticsProvider>;
   const instrumentedApp = <PlatformI18nProvider>{analyticsApp}</PlatformI18nProvider>;
 
-  return <SafeAreaProvider>{instrumentedApp}</SafeAreaProvider>;
+  return (
+    <SafeAreaProvider>
+      <ThemePreferenceProvider>{instrumentedApp}</ThemePreferenceProvider>
+    </SafeAreaProvider>
+  );
 }

@@ -35,7 +35,7 @@ export function AgentSourcePassages({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((open) => !open)}
-        className="mt-2 flex-row items-center gap-2 self-start rounded-xl border border-border bg-card px-3 py-2 active:opacity-70"
+        className="mt-2 flex-row items-center gap-1.5 self-start rounded-lg border border-border/70 px-2.5 py-1.5 active:bg-secondary/60"
       >
         <View
           accessible={false}
@@ -55,7 +55,7 @@ export function AgentSourcePassages({
         </Text>
       </Pressable>
       {expanded ? (
-        <View className="mt-2 gap-2">
+        <View className="mt-2 divide-y divide-border/70 border-y border-border/70">
           {documents.map((document, index) => {
             const group = actionGroups.get(document.chunkId);
             return (

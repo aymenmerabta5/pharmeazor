@@ -15,8 +15,9 @@ export function SettingsSkeleton(): React.JSX.Element {
       </View>
 
       <View className="flex-row flex-wrap gap-2">
-        <Skeleton className="h-10 w-32 rounded-lg" />
-        <Skeleton className="h-10 w-24 rounded-lg" />
+        <Skeleton className="h-9 w-20 rounded-lg" />
+        <Skeleton className="h-9 w-16 rounded-lg" />
+        <Skeleton className="h-9 w-40 rounded-lg" />
       </View>
 
       <View className="gap-4 rounded-[14px] border border-border bg-card py-5">

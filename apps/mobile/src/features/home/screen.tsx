@@ -47,7 +47,7 @@ export function HomeScreen(): React.JSX.Element {
   return (
     <ScrollView
       className="flex-1 bg-background"
-      contentContainerClassName="gap-6 px-4 pb-8 pt-4"
+      contentContainerClassName="gap-6 px-5 pb-10 pt-2"
       keyboardShouldPersistTaps="handled"
     >
       <HomeHero

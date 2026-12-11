@@ -40,7 +40,7 @@ export function AgentPromptView({
         const error = firstFormError(field.state.meta.errors);
         return (
           <View className="gap-1.5">
-            <View className="flex-row items-end gap-1.5 rounded-[24px] border border-input bg-card p-1.5 ps-4">
+            <View className="flex-row items-end gap-1 rounded-2xl border border-border/80 bg-card p-2 focus:border-primary/40">
               <Input
                 accessibilityLabel={label}
                 value={field.state.value}
@@ -50,16 +50,16 @@ export function AgentPromptView({
                 editable={!pending}
                 multiline
                 maxLength={65536}
-                className="min-h-10 flex-1 border-0 bg-transparent px-0 py-2.5 text-[15px]"
+                className="min-h-11 flex-1 border-0 bg-transparent px-2 py-2.5 text-[15px] leading-6"
               />
               {pending ? (
                 <Button
                   size="icon"
                   accessibilityLabel={stopLabel}
                   onPress={onStop}
-                  className="size-10"
+                  className="size-11 rounded-xl"
                 >
-                  <View className="size-3 rounded-[2px] bg-primary-foreground" />
+                  <View className="size-3.5 rounded-[2px] bg-primary-foreground" />
                 </Button>
               ) : (
                 <form.Subscribe selector={(state) => Boolean(state.values.message.trim())}>
@@ -69,7 +69,7 @@ export function AgentPromptView({
                       accessibilityLabel={submitLabel}
                       disabled={!hasMessage}
                       onPress={() => void form.handleSubmit()}
-                      className="size-10"
+                      className="size-11 rounded-xl"
                     >
                       <Text
                         className="text-lg font-semibold text-primary-foreground"

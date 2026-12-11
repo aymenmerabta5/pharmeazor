@@ -1,14 +1,15 @@
 import type * as React from "react";
 import { View } from "react-native";
-import { LeafGlyph } from "@/components/brand-mark";
+import { BrandMark } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
 
 /**
  * The first screen a signed-in user sees.
  *
- * One olive panel carries the greeting, the question, and the prompt. Below it
- * the page stays airy: suggestions are cards, and tools are pills. The panel is
- * the only loud surface, so the prompt remains the obvious next action.
+ * It follows the web assistant's empty state: the brand mark, one centred
+ * question, one sentence of scope, then the prompt. There is no loud panel
+ * around it, so the prompt stays the only obvious next action and the olive
+ * is carried by the mark and the send control.
  */
 export function HomeHero({
   greeting,
@@ -22,31 +23,21 @@ export function HomeHero({
   prompt: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <View className="overflow-hidden rounded-[28px] bg-mark p-5">
-      <View
-        pointerEvents="none"
-        className="absolute -end-12 -top-16 size-48 rounded-full bg-mark-foreground/10"
-      />
-      <View
-        pointerEvents="none"
-        className="absolute -bottom-20 -start-14 size-44 rounded-full bg-mark-foreground/5"
-      />
-      <View className="gap-3">
-        <View className="flex-row items-center gap-2">
-          <View className="size-11 items-center justify-center rounded-2xl bg-mark-foreground/15">
-            <LeafGlyph size={20} toneClassName="bg-mark-foreground" />
-          </View>
-          <Text className="text-sm font-medium text-hero-muted">{greeting}</Text>
-        </View>
-        <Text
-          accessibilityRole="header"
-          className="text-[26px] font-semibold leading-8 tracking-tight text-mark-foreground"
-        >
-          {title}
-        </Text>
-        <Text className="text-sm leading-6 text-hero-muted">{description}</Text>
-        {prompt}
-      </View>
+    <View className="items-center gap-3 pt-6">
+      <BrandMark size="large" />
+      <Text className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+        {greeting}
+      </Text>
+      <Text
+        accessibilityRole="header"
+        className="text-center text-[28px] font-bold leading-8 tracking-[-0.035em] text-foreground"
+      >
+        {title}
+      </Text>
+      <Text className="max-w-[320px] text-center text-sm leading-6 text-muted-foreground">
+        {description}
+      </Text>
+      <View className="w-full pt-3">{prompt}</View>
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { View } from "react-native";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
@@ -21,8 +22,15 @@ export function MembersCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("members")}</CardTitle>
-        <CardDescription>{t("membersPolicyDescription")}</CardDescription>
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="min-w-0 flex-1">
+            <CardTitle>{t("members")}</CardTitle>
+            <CardDescription>{t("membersPolicyDescription")}</CardDescription>
+          </View>
+          <Badge variant="secondary">
+            <Text>{model.members.length}</Text>
+          </Badge>
+        </View>
       </CardHeader>
       <CardContent className="gap-3">
         {loading ? (

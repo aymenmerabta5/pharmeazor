@@ -1,6 +1,7 @@
 import { createAuthClient } from "better-auth/react";
 import { expoClient } from "@better-auth/expo/client";
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { adminClient, twoFactorClient, magicLinkClient } from "better-auth/client/plugins";
 import { env } from "@repo/config/expo";
 import { resolveTrustedApiUrl } from "../adapters/api-origin";
@@ -23,16 +24,45 @@ const secureStoreOptions: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
 };
 
+/**
+ * Web fallback for the session storage.
+ *
+ * `expo-secure-store` has no web implementation (it resolves to an empty
+ * shim), and the Expo web target is what the end-to-end suite drives. The
+ * browser keeps the same cookie in localStorage, which is the standard, still
+ * origin-scoped choice for web; native builds keep the OS keychain below.
+ */
+function createWebStorage(): Pick<
+  typeof SecureStore,
+  "getItem" | "getItemAsync" | "setItem" | "setItemAsync"
+> {
+  const read = (key: string): string | null =>
+    typeof localStorage === "undefined" ? null : localStorage.getItem(key);
+  const write = (key: string, value: string): void => {
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, value);
+  };
+  return {
+    getItem: read,
+    getItemAsync: async (key) => read(key),
+    setItem: write,
+    setItemAsync: async (key, value) => write(key, value),
+  };
+}
+
 const secureStorage: Pick<
   typeof SecureStore,
   "getItem" | "getItemAsync" | "setItem" | "setItemAsync"
-> = {
-  getItem: (key: string) => SecureStore.getItem(key, secureStoreOptions),
-  getItemAsync: (key: string) => SecureStore.getItemAsync(key, secureStoreOptions),
-  setItem: (key: string, value: string) => SecureStore.setItem(key, value, secureStoreOptions),
-  setItemAsync: (key: string, value: string) =>
-    SecureStore.setItemAsync(key, value, secureStoreOptions),
-};
+> =
+  Platform.OS === "web"
+    ? createWebStorage()
+    : {
+        getItem: (key: string) => SecureStore.getItem(key, secureStoreOptions),
+        getItemAsync: (key: string) => SecureStore.getItemAsync(key, secureStoreOptions),
+        setItem: (key: string, value: string) =>
+          SecureStore.setItem(key, value, secureStoreOptions),
+        setItemAsync: (key: string, value: string) =>
+          SecureStore.setItemAsync(key, value, secureStoreOptions),
+      };
 
 export const authClient = createAuthClient({
   baseURL: getBaseUrl(),

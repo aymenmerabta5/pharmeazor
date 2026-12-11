@@ -9,11 +9,11 @@ export interface HomeSuggestion {
 }
 
 /**
- * Four likely questions, laid out two per row.
+ * Four likely questions, stacked at phone width like the web suggestion grid.
  *
- * A phone cannot show a long suggestion list above the fold, so the cards are
- * equal height and the question itself is the primary text. Tapping sends the
- * question straight to the assistant.
+ * Each card is a real question, not a feature name, with the label in the
+ * primary colour above it. Tapping sends the question straight to the
+ * assistant, so the card itself is the action.
  */
 export function HomeSuggestions({
   title,
@@ -30,16 +30,9 @@ export function HomeSuggestions({
         {title}
       </Text>
       <View className="gap-3">
-        <View className="flex-row gap-3">
-          {items.slice(0, 2).map((item) => (
-            <SuggestionCard key={item.key} item={item} onSelect={onSelect} />
-          ))}
-        </View>
-        <View className="flex-row gap-3">
-          {items.slice(2, 4).map((item) => (
-            <SuggestionCard key={item.key} item={item} onSelect={onSelect} />
-          ))}
-        </View>
+        {items.map((item) => (
+          <SuggestionCard key={item.key} item={item} onSelect={onSelect} />
+        ))}
       </View>
     </View>
   );
@@ -57,12 +50,12 @@ function SuggestionCard({
       accessibilityRole="button"
       accessibilityLabel={item.question}
       onPress={() => onSelect(item.question)}
-      className="min-h-[118px] flex-1 gap-2 rounded-2xl border border-border bg-card p-4 active:bg-accent"
+      className="min-h-[92px] gap-2 rounded-2xl border border-border/80 bg-card p-4 active:bg-accent"
     >
-      <Text className="self-start rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-secondary-foreground">
+      <Text className="text-[11px] font-semibold uppercase tracking-[0.09em] text-primary">
         {item.label}
       </Text>
-      <Text className="text-[13px] leading-5 text-foreground">{item.question}</Text>
+      <Text className="text-[15px] leading-6 text-card-foreground">{item.question}</Text>
     </Pressable>
   );
 }

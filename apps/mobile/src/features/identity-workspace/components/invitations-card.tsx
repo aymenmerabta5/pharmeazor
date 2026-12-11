@@ -86,6 +86,11 @@ export function InvitationsCard({
             </Button>
           </>
         ) : null}
+        {!model.permissions.isPending &&
+        !model.permissions.hasError &&
+        !model.permissions.canReadInvitations ? (
+          <Text className="text-sm text-muted-foreground">{t("invitationsRestricted")}</Text>
+        ) : null}
         {model.invitations.map((invitation) => (
           <View key={invitation.id} className="gap-2 rounded-xl border border-border p-3">
             <Text className="font-medium">{invitation.email}</Text>

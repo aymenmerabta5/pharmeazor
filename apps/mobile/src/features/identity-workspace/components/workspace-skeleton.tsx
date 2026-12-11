@@ -7,13 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function WorkspaceSkeleton(): React.JSX.Element {
   return (
     <ScreenSkeleton>
-      <View className="gap-1">
-        <Skeleton className="h-3 w-20" />
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-3/4" />
-      </View>
+      <WorkspaceBodySkeleton />
+    </ScreenSkeleton>
+  );
+}
 
+/** The workspace cards without their loading-status frame. */
+export function WorkspaceBodySkeleton(): React.JSX.Element {
+  return (
+    <View className="gap-5">
       <View className="gap-4 rounded-[14px] border border-border bg-card py-5">
         <View className="gap-2 px-5">
           <Skeleton className="h-6 w-40" />
@@ -49,6 +51,6 @@ export function WorkspaceSkeleton(): React.JSX.Element {
           ))}
         </View>
       </View>
-    </ScreenSkeleton>
+    </View>
   );
 }

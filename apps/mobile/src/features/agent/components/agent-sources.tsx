@@ -65,21 +65,23 @@ export function AgentSources({
       />
       <AgentSourcePassages documents={documents} />
       {extraLinks.length > 0 ? (
-        <View className="mt-3 gap-2">
+        <View className="mt-3 divide-y divide-border/70 border-y border-border/70">
           {extraLinks.map((source) => (
             <Pressable
               key={source.url}
               accessibilityRole="link"
               accessibilityLabel={t("openSource") + ": " + source.label}
               onPress={() => openExternalSource(source.url)}
-              className="rounded-2xl border border-border bg-card px-3 py-3 active:opacity-70"
+              className="flex-row items-center gap-3 py-3 active:opacity-70"
             >
-              <Text numberOfLines={1} className="text-sm font-medium text-foreground">
-                {source.label}
-              </Text>
-              <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                {source.host}
-              </Text>
+              <View className="min-w-0 flex-1">
+                <Text numberOfLines={1} className="text-sm font-medium text-foreground">
+                  {source.label}
+                </Text>
+                <Text numberOfLines={1} className="text-xs text-muted-foreground">
+                  {source.host}
+                </Text>
+              </View>
             </Pressable>
           ))}
         </View>

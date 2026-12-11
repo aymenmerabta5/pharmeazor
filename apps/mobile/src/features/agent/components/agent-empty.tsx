@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { LeafGlyph } from "@/components/brand-mark";
+import { BrandMark } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
 import type { AgentSuggestion } from "../model";
 import type { NamespaceTranslate } from "@/lib/i18n";
@@ -10,7 +10,8 @@ import type { NamespaceTranslate } from "@/lib/i18n";
  *
  * A new conversation is an invitation, not an empty log: the leaf introduces
  * the assistant, one sentence explains what it can answer, and the suggestion
- * rows give a thumb a real question to start with.
+ * cards give a thumb a real question to start with. The hierarchy mirrors the
+ * web hero: mark, title, one-line description, then the question grid.
  */
 export function AgentEmpty({
   suggestions,
@@ -25,26 +26,25 @@ export function AgentEmpty({
 }): React.JSX.Element {
   return (
     <ScrollView
+      className="flex-1"
       contentContainerClassName="flex-grow justify-center gap-6 px-5 py-8"
       keyboardShouldPersistTaps="handled"
     >
-      <View className="items-center gap-3">
-        <View className="size-16 items-center justify-center rounded-[22px] bg-primary">
-          <LeafGlyph size={28} />
-        </View>
+      <View className="items-center gap-4">
+        <BrandMark size="large" />
         <Text
           accessibilityRole="header"
-          className="text-center text-2xl font-semibold tracking-tight"
+          className="max-w-[340px] text-center text-[28px] font-bold leading-[32px] tracking-[-0.035em]"
         >
           {t("title")}
         </Text>
-        <Text className="max-w-[36ch] text-center text-sm leading-6 text-muted-foreground">
+        <Text className="max-w-[460px] text-center text-base leading-7 text-muted-foreground">
           {t("empty")}
         </Text>
       </View>
       {suggestions.length > 0 ? (
-        <View className="gap-2">
-          <Text className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <View className="gap-3">
+          <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.09em] text-muted-foreground">
             {t("suggestionsTitle")}
           </Text>
           {suggestions.map((suggestion) => (
@@ -53,10 +53,12 @@ export function AgentEmpty({
               accessibilityRole="button"
               accessibilityLabel={suggestion.question}
               onPress={() => onSuggestion(suggestion.question)}
-              className="min-h-14 gap-0.5 rounded-2xl border border-border bg-card px-4 py-3 active:bg-accent"
+              className="min-h-[108px] gap-2 rounded-xl border border-border/80 bg-card p-5 active:bg-accent/30"
             >
-              <Text className="text-[13px] font-semibold text-primary">{suggestion.label}</Text>
-              <Text className="text-[13px] leading-5 text-muted-foreground">
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.09em] text-primary/90">
+                {suggestion.label}
+              </Text>
+              <Text className="text-[15px] leading-6 text-card-foreground">
                 {suggestion.question}
               </Text>
             </Pressable>

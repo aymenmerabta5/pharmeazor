@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
 
@@ -26,19 +26,14 @@ export function AgentFollowUps({
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element {
   return (
-    <View className="mt-4">
+    <View className="mt-10">
       <Text
         accessibilityRole="header"
         className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
       >
         {t("followUpTitle")}
       </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        className="mt-2"
-        contentContainerClassName="flex-row gap-2"
-      >
+      <View className="mt-3 flex-col gap-2">
         {FOLLOW_UPS.map((key) => {
           const question = t(key);
           return (
@@ -49,13 +44,16 @@ export function AgentFollowUps({
               accessibilityState={{ disabled }}
               disabled={disabled}
               onPress={() => onAsk(question)}
-              className="min-h-11 justify-center rounded-full border border-border bg-background px-4 py-2 active:bg-accent"
+              className="min-h-14 flex-row items-center justify-between gap-4 rounded-xl border border-border/80 bg-card px-4 py-3 active:bg-accent/30"
             >
-              <Text className="text-[13px] leading-5 text-foreground">{question}</Text>
+              <Text className="flex-1 text-[15px] leading-6 text-foreground">{question}</Text>
+              <Text aria-hidden className="text-base text-muted-foreground">
+                ›
+              </Text>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }

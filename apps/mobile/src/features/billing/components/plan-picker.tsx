@@ -7,7 +7,9 @@ import type { CheckoutProviderName, PlanView } from "../model";
  * The plan picker.
  *
  * Each rail prices the same plans differently, so the picker shows the price
- * of the rail the customer is about to pay with.
+ * of the rail the customer is about to pay with. The rows follow the web
+ * checkout options: a selectable card with the plan on the start, its price in
+ * tabular figures, and a radio mark at the end.
  */
 export function PlanPicker({
   plans,
@@ -42,14 +44,25 @@ export function PlanPicker({
               accessibilityState={{ checked: selected, disabled }}
               disabled={disabled}
               onPress={() => onSelect(plan.id)}
-              className={`gap-1 rounded-lg border p-3 ${selected ? "border-primary" : "border-border"}`}
+              className={`min-h-11 flex-row items-center justify-between gap-3 rounded-xl border px-4 py-3 active:bg-accent/40 ${
+                selected ? "border-primary bg-primary/5" : "border-border/70 bg-card"
+              }`}
             >
-              <Text className="text-sm font-medium">{plan.name}</Text>
-              {price ? (
-                <Text className="text-xs text-muted-foreground">
-                  {`${(price.amountMinor / 100).toFixed(2)} ${price.currency}`}
-                </Text>
-              ) : null}
+              <View className="min-w-0 flex-1 gap-0.5">
+                <Text className="text-sm font-medium">{plan.name}</Text>
+                {price ? (
+                  <Text className="text-xs text-muted-foreground tabular-nums">
+                    {`${(price.amountMinor / 100).toFixed(2)} ${price.currency}`}
+                  </Text>
+                ) : null}
+              </View>
+              <View
+                className={`size-5 items-center justify-center rounded-full border ${
+                  selected ? "border-primary" : "border-border"
+                }`}
+              >
+                {selected ? <View className="size-2.5 rounded-full bg-primary" /> : null}
+              </View>
             </Pressable>
           );
         })}

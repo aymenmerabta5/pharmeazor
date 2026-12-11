@@ -63,6 +63,9 @@ __pycache__/
 # Local database sync state (dumps, pre-pull backups, manifests)
 /.db-sync/
 
+# Runtime uploads written by the local storage adapter
+/data/
+
 # Logs and operating-system metadata
 *.log
 .DS_Store

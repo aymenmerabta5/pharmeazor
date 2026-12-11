@@ -12,14 +12,16 @@ import type { NamespaceTranslate } from "@/lib/i18n";
  */
 export function WalletHeader({ t }: { t: NamespaceTranslate<"wallet"> }): React.JSX.Element {
   return (
-    <View className="gap-1">
-      <Text className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+    <View className="gap-1.5">
+      <Text className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
         {t("kicker")}
       </Text>
-      <Text accessibilityRole="header" className="text-[28px] font-semibold tracking-tight">
+      <Text accessibilityRole="header" className="text-2xl font-semibold tracking-tight">
         {t("title")}
       </Text>
-      <Text className="text-sm leading-6 text-muted-foreground">{t("description")}</Text>
+      <Text className="max-w-[65ch] text-sm leading-6 text-muted-foreground">
+        {t("description")}
+      </Text>
     </View>
   );
 }

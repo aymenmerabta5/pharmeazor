@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { useForm as useAppForm } from "@tanstack/react-form";
 import { createRequiredPasswordSchema } from "@/lib/auth-validation";
 import { useRouter } from "expo-router";
@@ -9,8 +10,10 @@ import { useDeleteAccountMutation } from "./mutations";
 export function useAccountDeletion() {
   const t = useSurfaceTranslations("settings");
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const mutation = useDeleteAccountMutation(() => {
     form.reset();
+    setOpen(false);
     router.replace("/");
   });
   const error = !mutation.error
@@ -30,7 +33,17 @@ export function useAccountDeletion() {
       await mutation.run(value.password);
     },
   });
-
-  return { form, error, pending: mutation.pending };
+  const onOpenChange = (value: boolean): void => {
+    if (mutation.pending) return;
+    setOpen(value);
+    if (!value) {
+      form.reset();
+      mutation.reset();
+    }
+  };
+  const cancel = (): void => {
+    if (!mutation.pending) setOpen(false);
+  };
+  return { form, open, onOpenChange, cancel, error, pending: mutation.pending };
 }
 export type AccountDeletion = ReturnType<typeof useAccountDeletion>;

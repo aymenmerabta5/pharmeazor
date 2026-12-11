@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useWorkspaceSelection } from "./use-workspace-selection";
-import { WorkspaceSkeleton } from "./components/workspace-skeleton";
+import { WorkspaceBodySkeleton } from "./components/workspace-skeleton";
 import { WorkspaceOrganizations } from "./workspace-organizations";
 import { WorkspaceMembers } from "./workspace-members";
 import { WorkspaceTeams } from "./workspace-teams";
@@ -14,33 +14,46 @@ export function WorkspaceScreen(): React.JSX.Element {
   const t = useTranslations("workspace");
   const selection = useWorkspaceSelection();
   const { organizationId, teamId, permissions } = selection.queries;
-  if (permissions.isPending) return <WorkspaceSkeleton />;
   return (
     <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic">
-      <View className="w-full max-w-[960px] self-center gap-5 p-5">
+      <View className="w-full max-w-[960px] self-center gap-6 p-5">
         <View className="gap-1">
-          <Text className="text-xs font-semibold uppercase tracking-widest text-primary">
-            {t("kicker")}
+          <Text className="text-sm font-medium text-primary">{t("kicker")}</Text>
+          <Text accessibilityRole="header" className="text-2xl font-semibold tracking-tight">
+            {t("title")}
           </Text>
-          <Text className="text-3xl font-bold tracking-tight">{t("title")}</Text>
-          <Text className="text-sm text-muted-foreground">{t("mobileDescription")}</Text>
+          <Text className="text-sm leading-6 text-muted-foreground">{t("mobileDescription")}</Text>
         </View>
+        {permissions.isPending ? (
+          <Text accessibilityRole="progressbar" className="text-sm text-muted-foreground">
+            {t("checkingPermissions")}
+          </Text>
+        ) : null}
         {permissions.hasError ? (
           <Alert variant="destructive" accessibilityRole="alert">
             <AlertDescription>{t("permissionsUnavailableDescription")}</AlertDescription>
-            <Button variant="outline" onPress={() => void permissions.retry()}>
+            <Button variant="outline" size="sm" onPress={() => void permissions.retry()}>
               <Text>{t("retry")}</Text>
             </Button>
           </Alert>
         ) : null}
-        <WorkspaceOrganizations selection={selection} />
-        {organizationId ? (
+        {permissions.isPending ? (
+          <WorkspaceBodySkeleton />
+        ) : (
           <>
-            <WorkspaceMembers key={"members:" + organizationId} selection={selection} />
-            <WorkspaceTeams key={"teams:" + organizationId + ":" + teamId} selection={selection} />
-            <WorkspaceInvitations key={"invitations:" + organizationId} selection={selection} />
+            <WorkspaceOrganizations selection={selection} />
+            {organizationId ? (
+              <>
+                <WorkspaceMembers key={"members:" + organizationId} selection={selection} />
+                <WorkspaceTeams
+                  key={"teams:" + organizationId + ":" + teamId}
+                  selection={selection}
+                />
+                <WorkspaceInvitations key={"invitations:" + organizationId} selection={selection} />
+              </>
+            ) : null}
           </>
-        ) : null}
+        )}
       </View>
     </ScrollView>
   );

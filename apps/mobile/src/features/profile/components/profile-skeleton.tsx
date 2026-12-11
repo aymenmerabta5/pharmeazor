@@ -14,29 +14,26 @@ export function ProfileSkeleton(): React.JSX.Element {
         <Skeleton className="h-4 w-3/4" />
       </View>
 
-      <View className="gap-3 overflow-hidden rounded-[28px] bg-mark p-5">
-        <View className="items-center gap-3">
-          <Skeleton className="size-20 rounded-full bg-mark-foreground/15" />
-          <Skeleton className="h-6 w-40 bg-mark-foreground/15" />
-          <Skeleton className="h-4 w-52 bg-mark-foreground/10" />
-          <Skeleton className="h-6 w-20 rounded-full bg-mark-foreground/15" />
+      <View className="gap-3 overflow-hidden rounded-3xl border border-primary/25 bg-card p-5">
+        <View className="flex-row items-center gap-4">
+          <Skeleton className="size-16 rounded-full" />
+          <View className="min-w-0 flex-1 gap-2">
+            <Skeleton className="h-7 w-40 max-w-full" />
+            <Skeleton className="h-4 w-52 max-w-full" />
+            <Skeleton className="h-6 w-20 rounded-full" />
+          </View>
         </View>
       </View>
 
-      <View className="gap-2.5">
-        <Skeleton className="h-3 w-28" />
-        <View className="overflow-hidden rounded-2xl border border-border bg-card">
-          {[0, 1, 2, 3, 4].map((index) => (
-            <View
-              key={index}
-              className={
-                index === 0
-                  ? "flex-row items-center gap-3 px-4 py-3"
-                  : "flex-row items-center gap-3 border-t border-border px-4 py-3"
-              }
-            >
-              <Skeleton className="size-10 rounded-xl" />
-              <View className="flex-1 gap-1.5">
+      <View className="gap-4 rounded-[14px] border border-border bg-card py-5">
+        <View className="px-5">
+          <Skeleton className="h-6 w-28" />
+        </View>
+        <View className="gap-1 px-5">
+          {[0, 1, 2, 3].map((index) => (
+            <View key={index} className="min-h-16 flex-row items-center gap-3 py-3">
+              <Skeleton className="size-10 shrink-0 rounded-lg" />
+              <View className="min-w-0 flex-1 gap-1.5">
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-3 w-48" />
               </View>
@@ -45,17 +42,26 @@ export function ProfileSkeleton(): React.JSX.Element {
         </View>
       </View>
 
-      <View className="gap-2.5">
-        <View className="gap-1.5 px-1">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="h-3 w-3/4" />
+      <View className="gap-4 rounded-[14px] border border-border bg-card py-5">
+        <View className="gap-1 px-5">
+          <Skeleton className="h-6 w-28" />
+          <Skeleton className="h-4 w-3/4" />
         </View>
-        <View className="rounded-2xl border border-border bg-card p-4">
+        <View className="gap-3 px-5">
           <Skeleton className="h-10 w-full rounded-lg" />
+          <Skeleton className="h-9 w-32 rounded-lg" />
         </View>
       </View>
 
-      <Skeleton className="h-10 w-full rounded-lg" />
+      <View className="gap-4 rounded-[14px] border border-border bg-card py-5">
+        <View className="gap-2 px-5">
+          <Skeleton className="h-6 w-24" />
+          <Skeleton className="h-3 w-3/4" />
+        </View>
+        <View className="px-5">
+          <Skeleton className="h-10 w-full rounded-lg" />
+        </View>
+      </View>
     </ScreenSkeleton>
   );
 }

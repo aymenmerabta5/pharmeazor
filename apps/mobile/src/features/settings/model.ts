@@ -45,3 +45,34 @@ export function identityErrorCode(error: unknown): string | undefined {
     ? value.code
     : undefined;
 }
+const SESSION_BROWSERS = [
+  ["Edge", ["edg/", "edge/", "edga/", "edgios/"]],
+  ["Opera", ["opr/", "opios/", "opera/"]],
+  ["Samsung Internet", ["samsungbrowser/"]],
+  ["Firefox", ["firefox/", "fxios/"]],
+  ["Chrome", ["chrome/", "chromium/", "crios/"]],
+  ["Safari", ["safari/"]],
+] as const;
+const SESSION_PLATFORMS = [
+  ["Android", ["android"]],
+  ["iOS", ["iphone", "ipad", "ipod"]],
+  ["Windows", ["windows"]],
+  ["ChromeOS", ["cros"]],
+  ["macOS", ["macintosh", "mac os x"]],
+  ["Linux", ["linux"]],
+] as const;
+/** Display hints for a session's user agent; admission never depends on them. */
+export function sessionDevice(userAgent: string | null | undefined): {
+  browser: string | null;
+  platform: string | null;
+} {
+  const value = (userAgent ?? "").toLowerCase();
+  return {
+    browser:
+      SESSION_BROWSERS.find(([, tokens]) => tokens.some((token) => value.includes(token)))?.[0] ??
+      null,
+    platform:
+      SESSION_PLATFORMS.find(([, tokens]) => tokens.some((token) => value.includes(token)))?.[0] ??
+      null,
+  };
+}

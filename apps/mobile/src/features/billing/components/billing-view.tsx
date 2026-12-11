@@ -39,14 +39,18 @@ export function BillingView({
 }: BillingViewProps): React.JSX.Element {
   return (
     <ScrollView className="flex-1 bg-background">
-      <View className="w-full max-w-[960px] self-center gap-5 p-5">
-        <View className="flex-row items-center justify-between">
-          <View className="gap-1">
-            <Text className="text-2xl font-bold tracking-tight">{t("title")}</Text>
-            <Text className="text-sm text-muted-foreground">{t("mobileDescription")}</Text>
+      <View className="w-full max-w-[960px] self-center gap-6 p-5">
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="min-w-0 flex-1 gap-2">
+            <Text accessibilityRole="header" className="text-2xl font-semibold tracking-tight">
+              {t("title")}
+            </Text>
+            <Text className="max-w-[65ch] text-sm leading-6 text-muted-foreground">
+              {t("mobileDescription")}
+            </Text>
           </View>
           <Link href="/dashboard" asChild>
-            <Button variant="outline">
+            <Button variant="outline" size="sm">
               <Text>{t("dashboard")}</Text>
             </Button>
           </Link>

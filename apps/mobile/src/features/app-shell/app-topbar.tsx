@@ -17,8 +17,8 @@ export function AppTopBar(): React.JSX.Element {
   const { user } = useHeaderIdentity();
   const initials = getInitials(user?.name, user?.email);
   return (
-    <View className="border-b border-border bg-background">
-      <View className="min-h-14 flex-row items-center justify-between gap-3 px-4">
+    <View className="border-b border-border bg-card">
+      <View className="h-16 flex-row items-center justify-between gap-3 px-5">
         <Link href="/home" asChild>
           <Pressable accessibilityRole="link" accessibilityLabel="pharmeazor home">
             <BrandWordmark />

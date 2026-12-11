@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { ScreenSkeleton } from "@/components/screen-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppShellSkeleton } from "@/features/app-shell/components/app-shell-skeleton";
+import { AdminSkeleton } from "@/features/admin-users/components/admin-skeleton";
 import { useRequestedPathname } from "./use-requested-pathname";
 
 const TAB_ROUTES = new Set(["/home", "/assistant", "/wallet", "/profile"]);
@@ -46,6 +47,13 @@ export function RouteSkeleton(): React.JSX.Element {
     );
   }
   if (pathname.startsWith("/auth/")) return <GenericPageSkeleton />;
+  if (pathname === "/admin") {
+    return (
+      <AppShellSkeleton>
+        <AdminSkeleton />
+      </AppShellSkeleton>
+    );
+  }
   if (TAB_ROUTES.has(pathname)) {
     return (
       <AppShellSkeleton tabs>

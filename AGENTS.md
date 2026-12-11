@@ -269,7 +269,7 @@ ghostinit check --json
 
 ### Continuous integration
 
-`.github/workflows/ci.yml` runs nine independent stages. Each one catches a failure class the others cannot, so a red pipeline names the broken layer.
+`.github/workflows/ci.yml` runs ten independent stages. Each one catches a failure class the others cannot, so a red pipeline names the broken layer.
 
 | Stage               | Gate                                                                      | Catches                                                           |
 | ------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -277,6 +277,7 @@ ghostinit check --json
 | Generated state     | `ghostinit@0.1.0 sync --check --json`                                     | generator-owned registries drifting from the committed source     |
 | Static analysis     | workspace and root formatting, `lint:all`, `ghostinit@0.1.0 check --json` | formatting, lint, import boundaries, architecture findings        |
 | Tests               | `bun run test`                                                            | behavioural regressions                                           |
+| End-to-end          | Playwright against the dev server, seeded demo accounts                   | a broken page, route guard, billing surface, or API contract      |
 | Retrieval gate      | `benchmark retrieval evaluate` over the committed trace                   | retrieval-metric regressions against the committed baseline       |
 | Offline evaluations | eval inventory, name/scenario/chain checks, disagreement verifier test    | a broken eval or evaluation fixture that still "exists"           |
 | Build               | `bun run build` plus a tracked-change check                               | build breakage, generators that rewrite tracked files             |

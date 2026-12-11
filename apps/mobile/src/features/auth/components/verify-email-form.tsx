@@ -1,11 +1,10 @@
 import type * as React from "react";
 import { View } from "react-native";
-import { Link } from "expo-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { AuthFrame } from "./auth-frame";
+import { AuthTextLink } from "./auth-links";
 import { AuthCaptchaField } from "./auth-captcha-field";
 import { NativeFormField as AuthTextField } from "@/components/form-fields/native-field";
 import type { EmailFlowFormState } from "../types";
@@ -15,15 +14,11 @@ export function EmailFlowForm({ state }: { state: EmailFlowFormState }): React.J
   const { form } = state;
   return (
     <AuthFrame
+      variant="plain"
+      kicker={t("emailFlow.kicker")}
       title={t("emailFlow.verifyEmail.title")}
       description={t("emailFlow.verifyEmail.description")}
-      footer={
-        <Link href="/auth/sign-in" asChild>
-          <Button variant="ghost">
-            <Text>{t("emailFlow.backSignIn")}</Text>
-          </Button>
-        </Link>
-      }
+      footer={<AuthTextLink href="/auth/sign-in" label={t("emailFlow.backSignIn")} />}
     >
       {state.error ? (
         <Alert variant="destructive" accessibilityRole="alert">
@@ -37,7 +32,7 @@ export function EmailFlowForm({ state }: { state: EmailFlowFormState }): React.J
       ) : null}
       <form.Subscribe selector={(value) => value.isSubmitting}>
         {(pending) => (
-          <View className="gap-4">
+          <View className="gap-5">
             <form.Field name="email">
               {(field) => (
                 <AuthTextField
@@ -49,12 +44,17 @@ export function EmailFlowForm({ state }: { state: EmailFlowFormState }): React.J
                   disabled={pending}
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  inputClassName="h-11 rounded-md px-3 text-sm"
                 />
               )}
             </form.Field>
             <AuthCaptchaField captcha={state.captcha} />
-            <Button disabled={pending} onPress={() => void form.handleSubmit()}>
-              <Text>{t("emailFlow.sendLink")}</Text>
+            <Button
+              className="h-11 w-full rounded-xl"
+              disabled={pending}
+              onPress={() => void form.handleSubmit()}
+            >
+              {t("emailFlow.sendLink")}
             </Button>
           </View>
         )}

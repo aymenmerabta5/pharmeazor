@@ -5,10 +5,11 @@ import { Text } from "@/components/ui/text";
 import type { HomePromptForm } from "../use-home-prompt";
 
 /**
- * The home prompt pill.
+ * The home prompt.
  *
- * One line, one action, the full width of the panel. The send control is a
- * 40 px circle inside the pill so the whole row stays a single thumb target.
+ * The same composer grammar as the web assistant: one rounded card, a
+ * borderless field, and a filled send control. The whole row is one thumb
+ * target, and the send button is at least 44 px square.
  */
 export function HomePrompt({
   form,
@@ -26,7 +27,7 @@ export function HomePrompt({
   onSend: () => void;
 }): React.JSX.Element {
   return (
-    <View className="mt-1 flex-row items-center gap-1.5 rounded-full bg-card p-1.5 ps-4">
+    <View className="flex-row items-center gap-1 rounded-2xl border border-border/80 bg-card p-2">
       <form.Field name="message">
         {(field) => (
           <Input
@@ -38,7 +39,7 @@ export function HomePrompt({
             returnKeyType="send"
             onSubmitEditing={onSend}
             maxLength={65536}
-            className="h-11 flex-1 border-0 bg-transparent px-0 text-[15px]"
+            className="h-[52px] flex-1 border-0 bg-transparent px-2 text-[15px]"
           />
         )}
       </form.Field>
@@ -52,8 +53,8 @@ export function HomePrompt({
             onPress={onSend}
             className={
               hasMessage
-                ? "size-10 items-center justify-center rounded-full bg-primary active:bg-primary/90"
-                : "size-10 items-center justify-center rounded-full bg-muted"
+                ? "size-11 items-center justify-center rounded-xl bg-primary active:bg-primary/90"
+                : "size-11 items-center justify-center rounded-xl bg-muted"
             }
           >
             <Text

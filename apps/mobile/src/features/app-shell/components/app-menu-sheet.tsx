@@ -7,6 +7,7 @@ import { usePlatformI18n, useTranslations } from "@/lib/i18n";
 import { MenuAccountSection } from "./menu-account-section";
 import { MenuLanguageSection } from "./menu-language-section";
 import { MenuNavSection } from "./menu-nav-section";
+import { MenuThemeSection } from "./menu-theme-section";
 import type { AppMenuDestination } from "../use-app-menu";
 
 /**
@@ -68,7 +69,7 @@ export function AppMenuSheet({
         className="flex-1 bg-background"
         style={{ direction, paddingTop: insets.top + 6 }}
       >
-        <View className="flex-row items-center justify-between gap-3 px-5 pb-2 pt-1">
+        <View className="flex-row items-center justify-between gap-3 border-b border-border px-5 pb-3 pt-1">
           <BrandWordmark />
           <Pressable
             accessibilityRole="button"
@@ -94,6 +95,7 @@ export function AppMenuSheet({
             className="mt-auto gap-6 pt-10"
             style={{ paddingBottom: Math.max(insets.bottom, 16) }}
           >
+            <MenuThemeSection />
             <MenuLanguageSection />
             <MenuAccountSection
               signedIn={signedIn}

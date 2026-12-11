@@ -23,9 +23,15 @@ export function SessionsView({ state }: { state: IdentitySessions }): React.JSX.
       <CardContent className="flex flex-col gap-4">
         {state.error ? (
           <Alert variant="destructive">
-            <AlertTitle>{t("sessions.errorTitle")}</AlertTitle>
+            <AlertTitle>
+              {state.errorSource === "read" ? t("sessions.errorTitle") : t("errors.sessionRevoke")}
+            </AlertTitle>
             <AlertDescription>
-              {state.error instanceof Error ? state.error.message : t("sessions.genericError")}
+              {state.error instanceof Error
+                ? state.error.message
+                : state.errorSource === "read"
+                  ? t("errors.sessionsLoad")
+                  : t("sessions.genericError")}
             </AlertDescription>
           </Alert>
         ) : null}

@@ -19,10 +19,10 @@ export function PaymentLinkFormView({
   submitLabel,
 }: PaymentLinkFormViewProps): React.JSX.Element {
   return (
-    <View className="gap-2">
+    <View className="gap-4 rounded-xl border border-border/70 bg-muted/20 p-4">
       <form.Field name="name">
         {(field) => (
-          <View>
+          <View className="gap-2">
             <Text className="text-sm font-medium">{nameLabel}</Text>
             <Input
               accessibilityLabel={nameLabel}
@@ -35,7 +35,7 @@ export function PaymentLinkFormView({
       </form.Field>
       <form.Field name="planId">
         {(field) => (
-          <View>
+          <View className="gap-2">
             <Text className="text-sm font-medium">{planLabel}</Text>
             {/* The price comes from the plan, so the plan is read only here. */}
             <Input
@@ -57,7 +57,12 @@ export function PaymentLinkFormView({
           ) : null
         }
       </form.Subscribe>
-      <Button variant="outline" disabled={disabled} onPress={() => void form.handleSubmit()}>
+      <Button
+        variant="outline"
+        disabled={disabled}
+        className="w-full"
+        onPress={() => void form.handleSubmit()}
+      >
         <Text>{submitLabel}</Text>
       </Button>
     </View>

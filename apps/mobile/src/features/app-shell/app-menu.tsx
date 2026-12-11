@@ -22,7 +22,7 @@ export function AppMenu(): React.JSX.Element {
         accessibilityLabel={t("open")}
         accessibilityState={{ expanded: menu.open }}
         onPress={menu.openMenu}
-        className="size-11 items-center justify-center rounded-full border border-border bg-card active:bg-accent"
+        className="size-11 items-center justify-center rounded-full active:bg-accent"
       >
         <MenuBars />
       </Pressable>

@@ -40,7 +40,7 @@ export function AgentSourceRow({
   const { locale } = usePlatformI18n();
   const copy = viewerCopy(locale);
   return (
-    <View className="rounded-2xl border border-border bg-card px-3 py-3">
+    <View className="py-4">
       <View className="flex-row flex-wrap items-center gap-2">
         <View className="size-6 items-center justify-center rounded-full bg-secondary">
           <Text className="text-[11px] font-semibold text-secondary-foreground">{index + 1}</Text>

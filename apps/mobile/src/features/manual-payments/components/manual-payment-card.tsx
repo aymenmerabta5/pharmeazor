@@ -42,98 +42,133 @@ export function ManualPaymentCard({
   const money = (minor: number) =>
     new Intl.NumberFormat(locale, { style: "currency", currency: "DZD" }).format(minor / 100);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{copy.title}</CardTitle>
-        <CardDescription>{copy.description}</CardDescription>
-      </CardHeader>
-      <CardContent className="gap-4">
-        {readError ? (
-          <Alert variant="destructive" accessibilityRole="alert">
-            <AlertDescription>{copy.readFailed}</AlertDescription>
-          </Alert>
-        ) : null}
-        {summaryPending ? <ManualSummaryPending showBalance={showBalance} /> : null}
-        {summary ? (
-          <>
-            {showBalance ? (
-              <View className="gap-1">
-                <Text className="text-sm text-muted-foreground">{copy.balance}</Text>
-                <Text className="text-3xl font-semibold">{money(summary.balanceMinor)}</Text>
-                <Text className="text-sm text-muted-foreground">{copy.balanceHelp}</Text>
-              </View>
-            ) : null}
-            {summary.enabled ? (
-              <>
-                <Text className="text-sm leading-6">{summary.receiverInstructions}</Text>
-                <Text className="text-sm text-muted-foreground">{copy.webHelp}</Text>
-                <Button disabled={opening} onPress={() => void onOpen()}>
-                  <Text>{copy.openWeb}</Text>
-                </Button>
-              </>
-            ) : (
-              <Text className="text-sm text-muted-foreground">{copy.unavailable}</Text>
-            )}
-          </>
-        ) : null}
-        {openError ? (
-          <Alert variant="destructive" accessibilityRole="alert">
-            <AlertDescription>{copy.webUnavailable}</AlertDescription>
-          </Alert>
-        ) : null}
-        <Text className="text-base font-semibold">{copy.history}</Text>
-        {historyPending ? (
-          <ManualHistoryPending />
-        ) : items?.length === 0 && !historyError ? (
-          <Text className="text-sm text-muted-foreground">{copy.empty}</Text>
-        ) : (
-          items?.map((item) => (
-            <View key={item.id} className="gap-2 border-b border-border py-3">
-              <View className="flex-row flex-wrap items-center justify-between gap-2">
-                <Text className="font-medium">{money(item.amountMinor)}</Text>
-                <Badge variant={item.status === "rejected" ? "destructive" : "secondary"}>
-                  <Text>
-                    {item.status === "approved"
-                      ? copy.approved
-                      : item.status === "rejected"
-                        ? copy.rejected
-                        : copy.pending}
+    <View className="gap-5">
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.title}</CardTitle>
+          <CardDescription>{copy.description}</CardDescription>
+        </CardHeader>
+        <CardContent className="gap-4">
+          {readError ? (
+            <Alert variant="destructive" accessibilityRole="alert">
+              <AlertDescription>{copy.readFailed}</AlertDescription>
+            </Alert>
+          ) : null}
+          {summaryPending ? <ManualSummaryPending showBalance={showBalance} /> : null}
+          {summary ? (
+            <>
+              {showBalance ? (
+                <View className="gap-1 rounded-xl border border-border/70 bg-muted/30 px-4 py-3">
+                  <Text className="text-sm text-muted-foreground">{copy.balance}</Text>
+                  <Text className="text-3xl font-semibold tabular-nums">
+                    {money(summary.balanceMinor)}
                   </Text>
-                </Badge>
-              </View>
-              <View
-                accessible
-                accessibilityLabel={
-                  item.method + " · " + new Date(item.createdAt).toLocaleDateString(locale)
-                }
-                style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline" }}
-              >
-                <Text
-                  accessible={false}
-                  className="text-sm text-muted-foreground"
-                  style={{ flexShrink: 1, maxWidth: "100%" }}
-                >
-                  {item.method}
-                </Text>
-                <Text accessible={false} className="text-sm text-muted-foreground">
-                  {" · "}
-                </Text>
-                <Text
-                  accessible={false}
-                  className="text-sm text-muted-foreground"
-                  style={{ flexShrink: 1, maxWidth: "100%" }}
-                >
-                  {new Date(item.createdAt).toLocaleDateString(locale)}
-                </Text>
-              </View>
-              {item.reason ? <Text className="text-sm">{item.reason}</Text> : null}
+                  <Text className="text-sm leading-6 text-muted-foreground">
+                    {copy.balanceHelp}
+                  </Text>
+                </View>
+              ) : null}
+              {summary.enabled ? (
+                <>
+                  <Text className="rounded-lg bg-muted p-4 text-sm leading-6">
+                    {summary.receiverInstructions}
+                  </Text>
+                  <Text className="text-sm leading-6 text-muted-foreground">{copy.webHelp}</Text>
+                  <Button disabled={opening} className="w-full" onPress={() => void onOpen()}>
+                    <Text>{copy.openWeb}</Text>
+                  </Button>
+                </>
+              ) : (
+                <Alert>
+                  <AlertDescription>{copy.unavailable}</AlertDescription>
+                </Alert>
+              )}
+            </>
+          ) : null}
+          {openError ? (
+            <Alert variant="destructive" accessibilityRole="alert">
+              <AlertDescription>{copy.webUnavailable}</AlertDescription>
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.history}</CardTitle>
+        </CardHeader>
+        <CardContent className="gap-3">
+          {historyPending ? (
+            <ManualHistoryPending />
+          ) : items?.length === 0 && !historyError ? (
+            <View className="rounded-xl border border-dashed border-border px-4 py-5">
+              <Text className="text-sm font-medium text-foreground">{copy.empty}</Text>
             </View>
-          ))
-        )}
-        <Button variant="outline" disabled={refreshDisabled} onPress={onRefresh}>
-          <Text>{copy.refresh}</Text>
-        </Button>
-      </CardContent>
-    </Card>
+          ) : (
+            <View className="divide-y divide-border/70">
+              {items?.map((item) => (
+                <View key={item.id} className="gap-2 py-3 first:pt-0 last:pb-0">
+                  <View className="flex-row flex-wrap items-center justify-between gap-2">
+                    <Text className="text-base font-medium tabular-nums">
+                      {money(item.amountMinor)}
+                    </Text>
+                    <Badge
+                      variant={
+                        item.status === "rejected"
+                          ? "destructive"
+                          : item.status === "approved"
+                            ? "secondary"
+                            : "outline"
+                      }
+                    >
+                      <Text>
+                        {item.status === "approved"
+                          ? copy.approved
+                          : item.status === "rejected"
+                            ? copy.rejected
+                            : copy.pending}
+                      </Text>
+                    </Badge>
+                  </View>
+                  <View
+                    accessible
+                    accessibilityLabel={
+                      item.method + " · " + new Date(item.createdAt).toLocaleDateString(locale)
+                    }
+                    style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline" }}
+                  >
+                    <Text
+                      accessible={false}
+                      className="text-sm text-muted-foreground"
+                      style={{ flexShrink: 1, maxWidth: "100%" }}
+                    >
+                      {item.method}
+                    </Text>
+                    <Text accessible={false} className="text-sm text-muted-foreground">
+                      {" · "}
+                    </Text>
+                    <Text
+                      accessible={false}
+                      className="text-sm text-muted-foreground"
+                      style={{ flexShrink: 1, maxWidth: "100%" }}
+                    >
+                      {new Date(item.createdAt).toLocaleDateString(locale)}
+                    </Text>
+                  </View>
+                  {item.reason ? (
+                    <Text className="rounded-lg bg-muted/40 px-3 py-2 text-sm leading-5">
+                      {item.reason}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
+          <Button variant="outline" disabled={refreshDisabled} onPress={onRefresh}>
+            <Text>{copy.refresh}</Text>
+          </Button>
+        </CardContent>
+      </Card>
+    </View>
   );
 }

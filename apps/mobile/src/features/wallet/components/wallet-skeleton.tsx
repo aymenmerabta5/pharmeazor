@@ -12,13 +12,13 @@ export function WalletSkeleton(): React.JSX.Element {
         <Skeleton className="h-4 w-3/4" />
       </View>
 
-      <View className="gap-4 overflow-hidden rounded-[28px] bg-mark p-5">
-        <Skeleton className="h-3 w-24 bg-mark-foreground/15" />
-        <Skeleton className="h-12 w-44 bg-mark-foreground/15" />
-        <Skeleton className="h-4 w-full bg-mark-foreground/10" />
+      <View className="gap-4 overflow-hidden rounded-2xl border border-primary/25 bg-card p-6">
+        <Skeleton className="h-6 w-28 rounded-full" />
+        <Skeleton className="h-11 w-48" />
+        <Skeleton className="h-4 w-full" />
         <View className="flex-row flex-wrap gap-2">
-          <Skeleton className="h-10 w-28 rounded-lg bg-mark-foreground/15" />
-          <Skeleton className="h-10 w-32 rounded-lg bg-mark-foreground/15" />
+          <Skeleton className="h-11 w-28 rounded-xl" />
+          <Skeleton className="h-11 w-32 rounded-xl" />
         </View>
       </View>
 

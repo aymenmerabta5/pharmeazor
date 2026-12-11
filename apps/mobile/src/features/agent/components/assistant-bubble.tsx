@@ -2,7 +2,6 @@ import * as React from "react";
 import { View } from "react-native";
 import { agentEvidenceConflicts, extractAnswerLinks } from "@repo/contracts";
 import { JSONUIProvider, Renderer } from "@json-render/react-native";
-import { LeafGlyph } from "@/components/brand-mark";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
 import { agentAnswerRegistry } from "../generative/registry";
@@ -72,11 +71,8 @@ export const AssistantBubble = React.memo(function AssistantBubble({
   );
 
   return (
-    <View className="max-w-[92%] flex-row items-start gap-2 self-start">
-      <View className="mt-0.5 size-7 items-center justify-center rounded-full bg-secondary">
-        <LeafGlyph size={13} toneClassName="bg-primary" />
-      </View>
-      <View className="flex-1 rounded-3xl border border-border bg-card px-4 py-3">
+    <View className="self-start">
+      <View className="min-w-0">
         <AgentTrace trace={message.trace ?? []} streaming={streaming} t={t} />
         {spec ? (
           <JSONUIProvider registry={agentAnswerRegistry}>

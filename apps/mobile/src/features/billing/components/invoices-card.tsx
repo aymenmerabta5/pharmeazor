@@ -27,37 +27,44 @@ export function InvoicesCard({
         <CardTitle>{t("invoices")}</CardTitle>
         <CardDescription>{t("invoiceDescription")}</CardDescription>
       </CardHeader>
-      <CardContent className="gap-2">
+      <CardContent>
         {isPending ? (
-          <>
+          <View className="divide-y divide-border/70">
             {[0, 1].map((index) => (
               <View
                 key={index}
-                className="flex-row items-center justify-between rounded-lg border border-border px-3 py-2"
+                className="flex-row items-center justify-between gap-3 py-3 first:pt-0"
               >
                 <Skeleton className="h-4 w-40" />
                 <Skeleton className="h-6 w-16 rounded-full" />
               </View>
             ))}
-          </>
+          </View>
         ) : invoices.length === 0 ? (
           readError ? null : (
-            <Text className="text-sm text-muted-foreground">{t("noInvoices")}</Text>
+            <View className="rounded-xl border border-dashed border-border px-4 py-5">
+              <Text className="text-sm font-medium text-foreground">{t("noInvoices")}</Text>
+              <Text className="mt-1 text-sm leading-6 text-muted-foreground">
+                {t("noInvoicesDescription")}
+              </Text>
+            </View>
           )
         ) : (
-          invoices.map((item) => (
-            <View
-              key={item.id}
-              className="flex-row items-center justify-between rounded-lg border border-border px-3 py-2"
-            >
-              <Text className="text-sm">
-                {item.provider} · {formatBillingInvoiceAmount(item, locale)}
-              </Text>
-              <Badge variant={item.paid ? "secondary" : "destructive"}>
-                <Text className="text-xs">{formatBillingInvoiceStatus(item.status, t)}</Text>
-              </Badge>
-            </View>
-          ))
+          <View className="divide-y divide-border/70">
+            {invoices.map((item) => (
+              <View
+                key={item.id}
+                className="flex-row items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <Text className="min-w-0 flex-1 text-sm" numberOfLines={1}>
+                  {item.provider} · {formatBillingInvoiceAmount(item, locale)}
+                </Text>
+                <Badge variant={item.paid ? "secondary" : "destructive"}>
+                  <Text className="text-xs">{formatBillingInvoiceStatus(item.status, t)}</Text>
+                </Badge>
+              </View>
+            ))}
+          </View>
         )}
       </CardContent>
     </Card>

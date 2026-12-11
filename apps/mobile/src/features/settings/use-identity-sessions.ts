@@ -11,6 +11,7 @@ export function useIdentitySessions(initial: IdentitySessionsInitialState) {
     currentSessionId: identity.sessionId,
     sessions: (query.data ?? []).filter((session) => session.revokedAt === null),
     error: query.error ?? mutation.error,
+    errorSource: query.error ? ("read" as const) : mutation.error ? ("action" as const) : null,
     isLoading: query.isPending,
     isRefreshing: query.isFetching,
     readSucceeded: query.isSuccess,

@@ -6,8 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** The product bar while the navigator is still resolving. */
 function HeaderSkeleton(): React.JSX.Element {
   return (
-    <View className="border-b border-border bg-background">
-      <View className="min-h-14 flex-row items-center justify-between px-4">
+    <View className="border-b border-border bg-card">
+      <View className="h-16 flex-row items-center justify-between px-5">
         <Skeleton className="h-6 w-32" />
         <View className="flex-row items-center gap-2">
           <Skeleton className="size-11 rounded-full" />

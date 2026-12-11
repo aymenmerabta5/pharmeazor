@@ -18,6 +18,7 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "@repo/auth/server";
 import { accounts, db, pool, users } from "@repo/database";
 import { addBillingInterval, subscriptions } from "@repo/billing";
+import { billingPlanCatalog } from "@repo/services/billing/server";
 
 type DemoRole = "admin" | "user";
 
@@ -91,6 +92,11 @@ async function seed(): Promise<void> {
   }
   const passwordHash = await authContext.password.hash(password);
   const now = new Date();
+
+  // The demo subscriber owns a Pro subscription, and `subscriptions.plan_id`
+  // references `plans.id`. The catalog is seeded lazily on first use, so a
+  // fresh database needs that read before the subscription insert.
+  await billingPlanCatalog.listPlans();
 
   await db.transaction(async (transaction) => {
     for (const account of DEMO_ACCOUNTS) {

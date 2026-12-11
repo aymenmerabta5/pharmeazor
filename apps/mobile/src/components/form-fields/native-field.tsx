@@ -29,6 +29,7 @@ export interface NativeFormFieldProps {
   placeholder?: string;
   keyboardType?: TextInputProps["keyboardType"];
   autoCapitalize?: TextInputProps["autoCapitalize"];
+  inputClassName?: string;
 }
 export function NativeFormField({
   label,
@@ -43,6 +44,7 @@ export function NativeFormField({
   placeholder,
   keyboardType,
   autoCapitalize,
+  inputClassName,
 }: NativeFormFieldProps): React.JSX.Element {
   const error = firstFormError(errors);
   return (
@@ -59,6 +61,7 @@ export function NativeFormField({
         placeholder={placeholder}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        className={inputClassName}
       />
       {description ? <Text className="text-xs text-muted-foreground">{description}</Text> : null}
       {error ? (

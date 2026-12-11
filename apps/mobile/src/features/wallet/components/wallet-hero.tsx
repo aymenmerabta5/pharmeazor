@@ -6,9 +6,11 @@ import { Text } from "@/components/ui/text";
 /**
  * The balance, first.
  *
- * A wallet customer needs the number they can spend before anything else. The
- * olive panel is the only bold surface on the tab: the amount is the largest
- * text on the screen, and the two useful actions are one thumb away.
+ * A wallet customer needs the number they can spend before anything else, so
+ * the amount is the largest element in the panel and the two useful actions
+ * sit right below it. The panel keeps the web balance hero's language: a
+ * primary-tinted card with one eyebrow badge, a large tabular amount, and one
+ * line of context - no second bold surface on the tab.
  */
 export function WalletHero({
   balanceLabel,
@@ -34,44 +36,31 @@ export function WalletHero({
   onBrowsePlans: () => void;
 }): React.JSX.Element {
   return (
-    <View className="overflow-hidden rounded-[28px] bg-mark p-5">
+    <View className="overflow-hidden rounded-2xl border border-primary/25 bg-card p-6">
       <View
         pointerEvents="none"
-        className="absolute -end-14 -top-20 size-52 rounded-full bg-mark-foreground/10"
+        className="absolute -end-16 -top-20 size-56 rounded-full bg-primary/10"
       />
-      <View
-        pointerEvents="none"
-        className="absolute -bottom-24 -start-16 size-48 rounded-full bg-mark-foreground/5"
-      />
-      <View className="gap-4">
-        <View className="flex-row items-center justify-between gap-3">
-          <Text className="text-xs font-semibold uppercase tracking-[0.14em] text-hero-muted">
-            {balanceLabel}
-          </Text>
-          <View className="h-5 w-7 justify-center rounded-md border-2 border-mark-foreground/80">
-            <View className="absolute end-1 top-[5px] size-1.5 rounded-full bg-mark-foreground" />
-          </View>
+      <View className="gap-3">
+        <View className="self-start rounded-full border border-primary/20 bg-primary/10 px-3 py-1">
+          <Text className="text-xs font-medium text-primary">{balanceLabel}</Text>
         </View>
         {pending ? (
-          <View className="h-10 w-36 rounded-xl bg-mark-foreground/20" />
+          <View className="h-10 w-48 rounded-lg bg-muted" />
         ) : (
-          <Text className="text-[34px] font-semibold leading-10 tracking-tight text-mark-foreground tabular-nums">
+          <Text className="text-4xl font-semibold tracking-tight text-foreground tabular-nums">
             {amount ?? "—"}
           </Text>
         )}
-        <Text className="text-sm leading-6 text-hero-muted">
+        <Text className="text-sm leading-6 text-muted-foreground">
           {error ? unavailable : description}
         </Text>
-        <View className="flex-row flex-wrap gap-2">
-          <Button onPress={onTopUp} className="bg-hero-cta active:bg-hero-cta/90">
-            <Text className="text-hero-cta-foreground">{topUpLabel}</Text>
+        <View className="mt-1 flex-row flex-wrap gap-2">
+          <Button onPress={onTopUp}>
+            <Text>{topUpLabel}</Text>
           </Button>
-          <Button
-            variant="outline"
-            onPress={onBrowsePlans}
-            className="border-mark-foreground/30 bg-hero-outline active:bg-hero-outline-active"
-          >
-            <Text className="text-mark-foreground">{browsePlansLabel}</Text>
+          <Button variant="outline" onPress={onBrowsePlans}>
+            <Text>{browsePlansLabel}</Text>
           </Button>
         </View>
       </View>

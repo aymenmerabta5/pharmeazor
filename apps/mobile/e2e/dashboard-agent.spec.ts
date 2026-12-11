@@ -1,0 +1,132 @@
+import { expect, storageStatePath, test } from "./fixtures";
+
+/**
+ * The dashboard and assistant screens for each demo role, including the route
+ * guard an anonymous visitor meets, the plan boundary the assistant shows to an
+ * unsubscribed account, and the composer states.
+ *
+ * The composer is only inspected, never submitted: a real question would call
+ * the model provider.
+ */
+
+test.describe("access redirects", () => {
+  for (const route of ["/dashboard", "/agent", "/billing", "/settings", "/admin"]) {
+    test(`anonymous ${route} redirects to the landing screen`, async ({ page }) => {
+      await page.goto(route);
+      await expect(page).toHaveURL(/localhost:8081\/$/, { timeout: 45_000 });
+      await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
+    });
+  }
+});
+
+test.describe("dashboard as guest", () => {
+  test.use({ storageState: storageStatePath("guest") });
+
+  test("renders the profile card and quick actions without the admin overview", async ({
+    page,
+  }) => {
+    await page.goto("/dashboard");
+
+    await expect(
+      page.getByText("Your account, your workspace, and the tools to keep moving."),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+    await expect(page.getByText("Unsubscribed Pharmacist")).toBeVisible();
+    await expect(page.getByText("guest@pharmeazor.local")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Quick actions" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Edit profile" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Security & 2FA" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Manage billing" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await expect(page.getByText("Workspace overview")).toHaveCount(0);
+  });
+});
+
+test.describe("dashboard as admin", () => {
+  test.use({ storageState: storageStatePath("admin") });
+
+  test("shows the administrator overview with its reporting ranges", async ({ page }) => {
+    await page.goto("/dashboard");
+
+    await expect(page.getByText("Workspace overview")).toBeVisible();
+    await expect(page.getByText("Administrator", { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByText("Users, subscriptions, revenue, and assistant usage across the platform."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "7 days" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "30 days" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "90 days" })).toBeVisible();
+    await expect(page.getByText("Total users")).toBeVisible();
+    await expect(page.getByText("Subscriptions by status")).toBeVisible();
+  });
+});
+
+test.describe("assistant as guest", () => {
+  test.use({ storageState: storageStatePath("guest") });
+
+  test("shows the plan boundary instead of the composer", async ({ page }) => {
+    await page.goto("/agent");
+
+    await expect(
+      page.getByRole("heading", { name: "The assistant is part of every plan" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Your account has no active subscription. Choose a plan to ask questions and keep the sources beside every answer.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("No active plan")).toBeVisible();
+    await expect(page.getByLabel("Ask Pharmeazor")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Send" })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "See plans" }).click();
+    await expect(page).toHaveURL(/\/billing$/);
+  });
+});
+
+test.describe("assistant as subscriber", () => {
+  test.use({ storageState: storageStatePath("subscriber") });
+
+  test("renders the empty conversation and an enabled composer for a live plan", async ({
+    page,
+  }) => {
+    await page.goto("/agent");
+
+    await expect(page.getByText("Pro plan")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pharmeazor assistant" })).toBeVisible();
+    await expect(
+      page.getByText(
+        "Ask about a drug, an interaction, or a registered equivalent. If the sources do not cover it, the assistant says so instead of guessing.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("Try asking")).toBeVisible();
+    await expect(page.getByText("Interactions", { exact: true })).toBeVisible();
+
+    const composer = page.getByLabel("Ask Pharmeazor");
+    await expect(composer).toBeVisible();
+    await expect(composer).toHaveAttribute(
+      "placeholder",
+      "Ask about a drug, an interaction, an equivalent…",
+    );
+
+    const send = page.getByRole("button", { name: "Send" });
+    await expect(send).toBeDisabled();
+    await composer.fill("What is the maximum dose of paracetamol?");
+    await expect(send).toBeEnabled();
+    await composer.fill("");
+    await expect(send).toBeDisabled();
+  });
+});
+
+test.describe("assistant as admin", () => {
+  test.use({ storageState: storageStatePath("admin") });
+
+  test("an administrator is sponsored and keeps the composer", async ({ page }) => {
+    await page.goto("/agent");
+
+    await expect(page.getByText("Sponsored plan")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pharmeazor assistant" })).toBeVisible();
+    await expect(page.getByLabel("Ask Pharmeazor")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+  });
+});

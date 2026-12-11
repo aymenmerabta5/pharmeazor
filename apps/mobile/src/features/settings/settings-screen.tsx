@@ -56,13 +56,25 @@ function SettingsPanels({ user }: { user: SettingsUser }): React.JSX.Element {
     <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic">
       <View className="w-full max-w-[760px] self-center gap-5 p-5">
         <View className="gap-1">
-          <Text className="text-xs font-semibold text-primary">{t("native.kicker")}</Text>
-          <Text className="text-3xl font-bold">{t("title")}</Text>
-          <Text className="text-sm text-muted-foreground">{t("description")}</Text>
+          <Text className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+            {t("native.kicker")}
+          </Text>
+          <Text accessibilityRole="header" className="text-2xl font-semibold tracking-tight">
+            {t("title")}
+          </Text>
+          <Text className="text-sm leading-6 text-muted-foreground">{t("description")}</Text>
         </View>
-        <View className="flex-row flex-wrap gap-2">
+        <View className="flex-row flex-wrap gap-1 border-b border-border/70 pb-3">
+          <Button size="sm" variant="secondary" accessibilityState={{ selected: true }}>
+            <Text>{t("title")}</Text>
+          </Button>
+          <Link href="/billing" asChild>
+            <Button size="sm" variant="ghost">
+              <Text>{t("billing")}</Text>
+            </Button>
+          </Link>
           <Link href="/workspace" asChild>
-            <Button variant="outline">
+            <Button size="sm" variant="ghost">
               <Text>{t("native.organizations")}</Text>
             </Button>
           </Link>

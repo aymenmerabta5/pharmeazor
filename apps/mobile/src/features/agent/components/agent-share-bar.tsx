@@ -84,20 +84,13 @@ export function AgentShareBar({
               <View
                 key={index}
                 className={cn(
-                  "max-w-[92%] rounded-2xl px-3 py-2",
+                  "max-w-[92%] rounded-xl px-3 py-2",
                   entry.role === "user"
-                    ? "self-end bg-primary"
-                    : "self-start border border-border bg-card",
+                    ? "self-end bg-muted"
+                    : "self-start border border-border/80 bg-card",
                 )}
               >
-                <Text
-                  className={cn(
-                    "text-sm leading-5",
-                    entry.role === "user" ? "text-primary-foreground" : "text-foreground",
-                  )}
-                >
-                  {entry.text}
-                </Text>
+                <Text className="text-sm leading-5 text-foreground">{entry.text}</Text>
               </View>
             ))}
           </ScrollView>

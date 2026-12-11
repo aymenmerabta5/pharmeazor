@@ -1,6 +1,6 @@
 import type * as React from "react";
 import { useRef } from "react";
-import { ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { Link } from "expo-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -73,7 +73,11 @@ export function WalletView({
       className="flex-1 bg-background"
       contentContainerClassName="gap-5 px-4 pb-8 pt-4"
       keyboardShouldPersistTaps="handled"
-      refreshControl={<WalletRefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      refreshControl={
+        Platform.OS === "web" ? undefined : (
+          <WalletRefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        )
+      }
     >
       <WalletHeader t={t} />
 
@@ -112,6 +116,7 @@ export function WalletView({
           ) : null}
           <WalletPlanCard
             title={t("planTitle")}
+            description={t("planDescription")}
             plan={plan}
             subscription={subscription}
             statusLabel={statusLabel}

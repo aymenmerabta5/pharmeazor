@@ -7,22 +7,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function HomeSkeleton(): React.JSX.Element {
   return (
     <ScreenSkeleton className="gap-6">
-      <View className="gap-3 overflow-hidden rounded-[28px] bg-mark p-5">
-        <View className="flex-row items-center gap-2">
-          <Skeleton className="size-11 rounded-2xl bg-mark-foreground/15" />
-          <Skeleton className="h-4 w-32 bg-mark-foreground/15" />
-        </View>
-        <Skeleton className="h-8 w-4/5 bg-mark-foreground/15" />
-        <Skeleton className="h-4 w-full bg-mark-foreground/10" />
-        <Skeleton className="h-4 w-2/3 bg-mark-foreground/10" />
-        <Skeleton className="mt-2 h-12 w-full rounded-2xl bg-mark-foreground/15" />
+      <View className="items-center gap-3 pt-6">
+        <Skeleton className="size-14 rounded-2xl" />
+        <Skeleton className="mt-2 h-3 w-28" />
+        <Skeleton className="h-8 w-4/5" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="mt-3 h-16 w-full rounded-2xl" />
       </View>
 
       <View className="gap-3">
         <Skeleton className="h-5 w-36" />
         <View className="gap-3">
           {[0, 1, 2, 3].map((index) => (
-            <Skeleton key={index} className="h-16 w-full rounded-2xl" />
+            <Skeleton key={index} className="h-[92px] w-full rounded-2xl" />
           ))}
         </View>
       </View>
@@ -30,8 +28,8 @@ export function HomeSkeleton(): React.JSX.Element {
       <View className="gap-3">
         <Skeleton className="h-5 w-28" />
         <View className="flex-row flex-wrap gap-2">
-          {[0, 1, 2, 3].map((index) => (
-            <Skeleton key={index} className="h-10 w-24 rounded-full" />
+          {[0, 1].map((index) => (
+            <Skeleton key={index} className="h-11 w-28 rounded-full" />
           ))}
         </View>
       </View>

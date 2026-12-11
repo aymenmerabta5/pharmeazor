@@ -34,12 +34,12 @@ export function ProviderCard({
       </CardHeader>
       <CardContent className="gap-3">
         {planPicker}
-        <View className="flex-row flex-wrap gap-2">
-          <Button onPress={onCheckout} disabled={disabled}>
+        <View className="gap-2">
+          <Button onPress={onCheckout} disabled={disabled} className="w-full">
             <Text>{checkoutLabel}</Text>
           </Button>
           {provider.portal ? (
-            <Button onPress={onPortal} disabled={disabled} variant="outline">
+            <Button onPress={onPortal} disabled={disabled} variant="outline" className="w-full">
               <Text>{portalLabel}</Text>
             </Button>
           ) : null}

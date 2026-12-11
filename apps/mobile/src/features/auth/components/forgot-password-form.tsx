@@ -1,11 +1,10 @@
 import type * as React from "react";
 import { View } from "react-native";
-import { Link } from "expo-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { AuthFrame } from "./auth-frame";
+import { AuthTextLink } from "./auth-links";
 import { AuthCaptchaField } from "./auth-captcha-field";
 import { NativeFormField as AuthTextField } from "@/components/form-fields/native-field";
 import type { ForgotPasswordFormState } from "../types";
@@ -19,14 +18,15 @@ export function ForgotPasswordForm({
   const { form } = state;
   return (
     <AuthFrame
+      variant="plain"
       title={t("forgotPassword.title")}
       description={t("forgotPassword.description")}
+      backLabel={t("forgotPassword.backHome")}
       footer={
-        <Link href="/auth/sign-in" asChild>
-          <Button variant="ghost">
-            <Text>{t("forgotPassword.backSignIn")}</Text>
-          </Button>
-        </Link>
+        <View className="flex-row flex-wrap items-center justify-between gap-3">
+          <AuthTextLink href="/auth/sign-in" label={t("forgotPassword.backSignIn")} />
+          <AuthTextLink href="/auth/sign-up" label={t("forgotPassword.createAccount")} />
+        </View>
       }
     >
       {state.error ? (
@@ -41,7 +41,7 @@ export function ForgotPasswordForm({
       ) : null}
       <form.Subscribe selector={(value) => value.isSubmitting}>
         {(pending) => (
-          <View className="gap-4">
+          <View className="gap-5">
             <form.Field name="email">
               {(field) => (
                 <AuthTextField
@@ -53,12 +53,17 @@ export function ForgotPasswordForm({
                   disabled={pending}
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  inputClassName="h-11 rounded-md px-3 text-sm"
                 />
               )}
             </form.Field>
             <AuthCaptchaField captcha={state.captcha} />
-            <Button disabled={pending} onPress={() => void form.handleSubmit()}>
-              <Text>{t("forgotPassword.submit")}</Text>
+            <Button
+              className="h-11 w-full rounded-xl"
+              disabled={pending}
+              onPress={() => void form.handleSubmit()}
+            >
+              {t("forgotPassword.submit")}
             </Button>
           </View>
         )}

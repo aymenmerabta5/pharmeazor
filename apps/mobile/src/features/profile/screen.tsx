@@ -18,6 +18,13 @@ export function ProfileScreen(): React.JSX.Element {
   const email = typeof user?.email === "string" ? user.email : null;
   const links: ProfileLink[] = [
     {
+      key: "dashboard",
+      label: t("dashboard"),
+      description: t("dashboardDescription"),
+      monogram: "D",
+      href: "/dashboard",
+    },
+    {
       key: "wallet",
       label: t("wallet"),
       description: t("walletDescription"),
@@ -37,13 +44,6 @@ export function ProfileScreen(): React.JSX.Element {
       description: t("workspaceDescription"),
       monogram: "O",
       href: "/workspace",
-    },
-    {
-      key: "dashboard",
-      label: t("dashboard"),
-      description: t("dashboardDescription"),
-      monogram: "D",
-      href: "/dashboard",
     },
   ];
   if (role === "admin" || role === "superAdmin") {
@@ -67,6 +67,8 @@ export function ProfileScreen(): React.JSX.Element {
       description={t("description")}
       quickLinksTitle={t("quickLinks")}
       links={links}
+      accountTitle={t("account")}
+      emailLabel={t("email")}
       languageTitle={t("language")}
       languageDescription={t("languageDescription")}
       signOutLabel={t("signOut")}

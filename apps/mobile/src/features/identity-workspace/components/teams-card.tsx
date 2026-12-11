@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -26,29 +26,25 @@ export function TeamsCard({
       </CardHeader>
       <CardContent className="gap-3">
         {loading ? (
-          <View className="flex-row gap-2">
+          <View className="flex-row flex-wrap gap-2">
             <Skeleton className="h-9 w-24 rounded-lg" />
             <Skeleton className="h-9 w-28 rounded-lg" />
             <Skeleton className="h-9 w-20 rounded-lg" />
           </View>
         ) : null}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2"
-        >
+        <View className="flex-row flex-wrap gap-2">
           {model.teams.map((team) => (
             <Button
               key={team.id}
               size="sm"
               accessibilityState={{ selected: team.id === model.teamId }}
-              variant={team.id === model.teamId ? "default" : "outline"}
+              variant={team.id === model.teamId ? "secondary" : "outline"}
               onPress={() => model.select(team.id)}
             >
               <Text>{team.name}</Text>
             </Button>
           ))}
-        </ScrollView>
+        </View>
         {model.access.canWriteTeams ? (
           <>
             <form.Field name="name">

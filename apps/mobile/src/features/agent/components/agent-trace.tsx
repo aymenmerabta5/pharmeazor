@@ -47,7 +47,7 @@ export function AgentTrace({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setExpanded(!open)}
-        className="min-h-11 flex-row items-center gap-2 rounded-2xl border border-border bg-secondary/40 px-3 py-2 active:bg-accent"
+        className="min-h-11 flex-row items-center gap-2 rounded-lg border border-border/70 bg-card/60 px-3 py-2 active:bg-accent/25"
       >
         <View
           className={cn(

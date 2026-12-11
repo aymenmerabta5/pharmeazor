@@ -9,6 +9,7 @@ import type { AbstractIntlMessages } from "next-intl";
  * `"use client"` modules; the web test suite checks it against the source.
  */
 export const CLIENT_MESSAGE_NAMESPACES = [
+  "adminUsers",
   "agent",
   "auth",
   "billing",

@@ -9,10 +9,13 @@ import type { PlanView, SubscriptionView } from "@/features/billing/model";
  * The plan strip under the balance.
  *
  * It answers "what am I on?" and "when does it end?" without repeating the
- * provider checkout table. The status badge uses the same labels as billing.
+ * provider checkout table. The card follows the web plan card: a title with
+ * the status badge, the plan name and period, the access-until row, one line
+ * about renewal, and the action that changes the plan.
  */
 export function WalletPlanCard({
   title,
+  description,
   plan,
   subscription,
   statusLabel,
@@ -25,6 +28,7 @@ export function WalletPlanCard({
   onAction,
 }: {
   title: string;
+  description: string;
   plan: PlanView | null;
   subscription: SubscriptionView | null;
   statusLabel: string | null;
@@ -37,9 +41,12 @@ export function WalletPlanCard({
   onAction: () => void;
 }): React.JSX.Element {
   return (
-    <View className="gap-3 rounded-2xl border border-border bg-card p-4">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="text-sm font-semibold text-foreground">{title}</Text>
+    <View className="gap-4 rounded-2xl border border-border/80 bg-card p-5">
+      <View className="flex-row flex-wrap items-start justify-between gap-3">
+        <View className="min-w-0 flex-1 gap-1">
+          <Text className="text-lg font-semibold leading-tight tracking-tight">{title}</Text>
+          <Text className="text-sm text-muted-foreground">{description}</Text>
+        </View>
         {subscription && statusLabel ? (
           <Badge variant={subscription.status === "past_due" ? "destructive" : "secondary"}>
             <Text>{statusLabel}</Text>
@@ -47,20 +54,35 @@ export function WalletPlanCard({
         ) : null}
       </View>
       {plan ? (
-        <View className="gap-1.5">
-          <Text className="text-xl font-semibold tracking-tight text-foreground">{plan.name}</Text>
-          {periodEnd ? <Text className="text-sm text-muted-foreground">{periodEnd}</Text> : null}
-          <Text className="text-sm leading-5 text-muted-foreground">
+        <View className="gap-3">
+          <View className="gap-1">
+            <Text className="text-lg font-semibold tracking-tight text-foreground">
+              {plan.name}
+            </Text>
+          </View>
+          {periodEnd ? (
+            <Text className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-sm text-foreground">
+              {periodEnd}
+            </Text>
+          ) : null}
+          <Text className="text-sm leading-6 text-muted-foreground">
             {subscription?.autoRenew ? renewsLabel : noRenewalLabel}
           </Text>
         </View>
       ) : (
-        <View className="gap-1">
-          <Text className="text-base font-medium text-foreground">{noPlanTitle}</Text>
-          <Text className="text-sm leading-5 text-muted-foreground">{noPlanDescription}</Text>
+        <View className="gap-3 rounded-lg border border-dashed border-border px-4 py-5">
+          <View className="size-9 items-center justify-center rounded-lg bg-muted">
+            <Text aria-hidden className="text-base font-semibold text-muted-foreground">
+              +
+            </Text>
+          </View>
+          <View className="gap-1">
+            <Text className="text-sm font-medium text-foreground">{noPlanTitle}</Text>
+            <Text className="text-sm leading-6 text-muted-foreground">{noPlanDescription}</Text>
+          </View>
         </View>
       )}
-      <Button variant="outline" size="sm" onPress={onAction}>
+      <Button variant="outline" className="self-start" onPress={onAction}>
         <Text>{actionLabel}</Text>
       </Button>
     </View>

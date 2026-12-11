@@ -29,7 +29,7 @@ export function AgentAnswerControls({
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element {
   return (
-    <View className="mt-3 flex-row flex-wrap items-center gap-1">
+    <View className="mt-4 flex-row flex-wrap items-center gap-1">
       <Button
         variant="ghost"
         size="sm"

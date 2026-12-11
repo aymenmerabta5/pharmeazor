@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,31 +19,31 @@ export function OrganizationsCard({ model }: { model: WorkspaceOrganizations }):
       </CardHeader>
       <CardContent className="gap-3">
         {model.loading ? (
-          <View className="flex-row gap-2">
-            <Skeleton className="h-14 w-44 rounded-lg" />
-            <Skeleton className="h-14 w-44 rounded-lg" />
+          <View className="gap-2">
+            <Skeleton className="h-14 w-full rounded-xl" />
+            <Skeleton className="h-14 w-full rounded-xl" />
           </View>
         ) : model.ready && organizations.length === 0 ? (
-          <Text>{t("noOrganizations")}</Text>
+          <View className="gap-1 py-2">
+            <Text className="text-sm font-medium">{t("noOrganizations")}</Text>
+            <Text className="text-sm text-muted-foreground">{t("noOrganizationsDescription")}</Text>
+          </View>
         ) : null}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2"
-        >
+        <View className="gap-2">
           {organizations.map((organization) => (
             <Button
               key={organization.id}
               accessibilityState={{ selected: organization.id === organizationId }}
-              variant={organization.id === organizationId ? "default" : "outline"}
+              variant={organization.id === organizationId ? "secondary" : "outline"}
               onPress={() => model.select(organization.id)}
-              className="min-w-44 h-auto p-3"
+              className="h-auto min-w-0 flex-col items-start gap-1 p-3"
             >
-              <Text className="font-semibold">{organization.name}</Text>
-              <Text className="text-xs text-muted-foreground">{organization.slug}</Text>
+              <Text className="max-w-full font-medium">{organization.name}</Text>
+              <Text className="max-w-full text-xs text-muted-foreground">{organization.slug}</Text>
             </Button>
           ))}
-        </ScrollView>
+        </View>
+        <View className="h-px bg-border" />
         <form.Field name="name">
           {(field) => (
             <View className="gap-1">
