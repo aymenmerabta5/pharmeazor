@@ -13,7 +13,7 @@ test.describe("access redirects", () => {
   for (const route of ["/dashboard", "/agent", "/billing", "/settings", "/admin"]) {
     test(`anonymous ${route} redirects to the landing screen`, async ({ page }) => {
       await page.goto(route);
-      await expect(page).toHaveURL(/localhost:8081\/$/, { timeout: 45_000 });
+      await expect(page).toHaveURL(/localhost:19000\/$/, { timeout: 45_000 });
       await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
     });
   }

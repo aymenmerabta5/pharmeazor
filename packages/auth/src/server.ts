@@ -211,8 +211,8 @@ function enforceTrustedAuthClientIp(
 
 const authNetworkSecurity = resolveAuthNetworkSecurity(env.BETTER_AUTH_URL, env.TRUSTED_PROXY);
 
-// The Expo web target is served by Metro on its own origin (8081 by default,
-// incremented when busy) while the API answers on BETTER_AUTH_URL, so the
+// The Expo web target is served by Metro on its own origin (19000, the port the
+// mobile dev script uses) while the API answers on BETTER_AUTH_URL, so the
 // browser sends that Origin on every auth request. Native builds send no
 // Origin and rely on the `pharmeazor://` scheme. Only loopback origins are
 // admitted, and only outside production.

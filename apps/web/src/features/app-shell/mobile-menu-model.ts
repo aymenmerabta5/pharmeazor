@@ -49,7 +49,6 @@ export function mobileMenuDestinations({
   const workspace = [
     link("/dashboard", header("dashboard"), "subtree"),
     link("/agent", header("agent"), "subtree"),
-    link("/settings/billing", header("billing"), "exact"),
     link("/profile", header("profile"), "subtree"),
     link("/settings", header("settings"), "subtree"),
     ...(identity.user.role === "admin" ? [link("/admin/users", header("admin"), "subtree")] : []),

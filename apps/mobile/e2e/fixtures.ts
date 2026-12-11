@@ -43,7 +43,7 @@ export const API_ORIGIN = "http://localhost:3000";
 /**
  * Relay API calls through Playwright with the API's own origin metadata.
  *
- * The Expo web bundle is served from :8081 while the API answers on :3000.
+ * The Expo web bundle is served from :19000 while the API answers on :3000.
  * The development API trusts only its configured origin (and rejects
  * cross-origin browser mutations), so each API request is replayed with
  * same-origin headers. Playwright fulfills the response itself, which keeps the

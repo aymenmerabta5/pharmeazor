@@ -2,7 +2,7 @@
  * Mobile end-to-end configuration.
  *
  * The Expo app is driven through its web target (react-native-web served by
- * Metro on :8081). The specs live beside the app in `e2e/`, and the session
+ * Metro on :19000). The specs live beside the app in `e2e/`, and the session
  * setup project signs the seeded demo accounts in once so the specs start
  * from a stored state instead of replaying the sign-in form.
  *
@@ -36,7 +36,7 @@ export default {
       ]
     : "list",
   use: {
-    baseURL: "http://localhost:8081",
+    baseURL: "http://localhost:19000",
     browserName: "chromium",
     viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
@@ -59,7 +59,7 @@ export default {
     ? undefined
     : {
         command: "bun --env-file=../../.env.local run web",
-        url: "http://localhost:8081",
+        url: "http://localhost:19000",
         reuseExistingServer: !process.env.CI,
         timeout: 300_000,
         stdout: "ignore",

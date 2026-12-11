@@ -2,7 +2,7 @@
 
 import type * as React from "react";
 import Link from "next/link";
-import { LayoutDashboard, Bot, CreditCard, Settings2, ShieldCheck, UserRound } from "lucide-react";
+import { LayoutDashboard, Bot, Settings2, ShieldCheck, UserRound } from "lucide-react";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { WorkspaceIdentity } from "./workspace-identity";
 import { WorkspaceIdentityStatus } from "./workspace-identity-status";
@@ -12,7 +12,6 @@ import { WORKSPACE_NAVIGATION, isCurrentPath } from "@/features/app-shell/naviga
 const ICONS = {
   dashboard: LayoutDashboard,
   agent: Bot,
-  billing: CreditCard,
   profile: UserRound,
   settings: Settings2,
   admin: ShieldCheck,

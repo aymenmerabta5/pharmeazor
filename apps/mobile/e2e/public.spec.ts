@@ -124,7 +124,7 @@ test.describe("app menu", () => {
     await page.getByRole("button", { name: "Open menu" }).click();
     await page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Billing" }).click();
 
-    await expect(page).toHaveURL(/localhost:8081\/$/);
+    await expect(page).toHaveURL(/localhost:19000\/$/);
     await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
   });
 });
@@ -139,7 +139,7 @@ test.describe("not found", () => {
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Back to home" }).click();
-    await expect(page).toHaveURL(/localhost:8081\/$/);
+    await expect(page).toHaveURL(/localhost:19000\/$/);
     await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
   });
 });

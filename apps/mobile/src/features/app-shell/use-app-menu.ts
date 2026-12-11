@@ -42,7 +42,6 @@ export function useAppMenu() {
   const primary = [
     link(signedIn ? "/home" : "/", tabs("home")),
     link("/assistant", tabs("assistant")),
-    link("/billing", header("billing")),
   ];
 
   const workspace = signedIn
