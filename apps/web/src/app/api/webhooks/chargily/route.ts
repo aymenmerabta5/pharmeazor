@@ -297,15 +297,17 @@ async function processChargilyCheckout(input: {
   if (!stored && existingCheckout?.userId !== userId)
     throw new Error(`Chargily checkout ${checkoutId} belongs to another actor`);
   if (!completed && !failed) return;
-  const planId = nonEmptyString(metadata?.planId);
-  if (!planId) {
-    throw new Error(`Chargily ${eventType} event did not include a plan`);
-  }
   if (!completed) {
-    // A failed or expired checkout grants nothing and cancels nothing.
+    // A failed or expired checkout grants nothing and cancels nothing, and it
+    // has no plan to grant. Return before the plan check so a provider retry is
+    // acknowledged instead of failing forever with a 500.
     // Coverage a previous payment opened simply runs out on its own.
     logger.info(`[chargily webhook] ${eventType} for checkout ${checkoutId} granted no coverage`);
     return;
+  }
+  const planId = nonEmptyString(metadata?.planId);
+  if (!planId) {
+    throw new Error(`Chargily ${eventType} event did not include a plan`);
   }
   if (!(await claimChargilySubscriptionGrant(checkoutId))) {
     // This checkout already bought its period. Chargily reports the same
