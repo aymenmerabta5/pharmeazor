@@ -72,3 +72,30 @@ setup("warm the Expo web bundle", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
 });
+
+/**
+ * Compile the signed-in route bundles once.
+ *
+ * The tab screens and the standalone assistant route are separate Metro
+ * modules. A cold compile can outlast a spec's expect window and show up as a
+ * flake that disappears on retry, so the warm-up pays that cost here instead.
+ * The subscriber session covers every tab and the assistant route.
+ */
+setup.describe("warm the signed-in routes", () => {
+  setup.use({ storageState: storageStatePath("subscriber") });
+
+  setup("warm the signed-in Expo routes", async ({ page }) => {
+    setup.setTimeout(300_000);
+    const routes: readonly { path: string; heading: string }[] = [
+      { path: "/home", heading: "What would you like to verify today?" },
+      { path: "/assistant", heading: "Pharmeazor assistant" },
+      { path: "/wallet", heading: "Wallet" },
+      { path: "/profile", heading: "Profile" },
+      { path: "/agent", heading: "Pharmeazor assistant" },
+    ];
+    for (const route of routes) {
+      await page.goto(route.path);
+      await expect(page.getByRole("heading", { name: route.heading })).toBeVisible();
+    }
+  });
+});

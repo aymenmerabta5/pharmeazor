@@ -13,12 +13,12 @@ export function AgentFollowUps({ onAsk }: { onAsk(question: string): void }): Re
   const t = useSurfaceTranslations("agent");
   return (
     <section className="mt-10" aria-labelledby="agent-follow-ups">
-      <h3
+      <h2
         id="agent-follow-ups"
         className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
       >
         {t("followUpTitle")}
-      </h3>
+      </h2>
       <div className="mt-3 flex flex-col gap-2">
         {FOLLOW_UPS.map((key) => {
           const question = t(key);

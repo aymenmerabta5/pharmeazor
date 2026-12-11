@@ -51,7 +51,7 @@ export function useLocalePreference() {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
 
-  React.useLayoutEffect(() => {
+  React.useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = localeDirection[locale];
   }, [locale]);

@@ -5,11 +5,12 @@ import { Suspense } from "react";
 import { auth } from "@repo/auth";
 
 /**
- * The auth screens are for signed-out visitors only.
+ * The auth screens are for signed-out visitors and unverified sessions.
  *
- * A visitor who already has a session has nothing to do on sign-in or
- * sign-up, so the whole `/auth` segment sends them back into the product
- * instead of showing a second identity form.
+ * A visitor whose email is verified has nothing to do on sign-in or sign-up,
+ * so the segment sends them back into the product. An unverified session is
+ * different: the `/agent` and share guards send it to `/auth/verify-email`, and
+ * bouncing every session holder to `/` would make that screen unreachable.
  */
 async function AnonymousOnlyAuthLayout({
   children,
@@ -17,7 +18,7 @@ async function AnonymousOnlyAuthLayout({
   children: React.ReactNode;
 }): Promise<React.JSX.Element> {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (session?.user) redirect("/");
+  if (session?.user && session.user.emailVerified) redirect("/");
   return <>{children}</>;
 }
 

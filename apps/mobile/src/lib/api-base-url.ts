@@ -1,7 +1,6 @@
 import { Platform } from "react-native";
-import { env } from "@repo/config/expo";
-import { resolveTrustedApiUrl } from "../adapters/api-origin";
 import { authClient } from "./auth-client";
+import { resolveMobileApiOrigin } from "./mobile-api-origin";
 
 /**
  * The configured web origin, validated before it is used.
@@ -11,7 +10,7 @@ import { authClient } from "./auth-client";
  * unexpected host.
  */
 export function resolveMobileApiBaseUrl(): string {
-  return resolveTrustedApiUrl([env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_APP_URL]);
+  return resolveMobileApiOrigin();
 }
 
 /**

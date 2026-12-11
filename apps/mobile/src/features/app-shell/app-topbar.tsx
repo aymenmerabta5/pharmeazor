@@ -20,7 +20,11 @@ export function AppTopBar(): React.JSX.Element {
     <View className="border-b border-border bg-card">
       <View className="h-16 flex-row items-center justify-between gap-3 px-5">
         <Link href="/home" asChild>
-          <Pressable accessibilityRole="link" accessibilityLabel="pharmeazor home">
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="pharmeazor home"
+            className="min-h-11 justify-center"
+          >
             <BrandWordmark />
           </Pressable>
         </Link>
@@ -30,7 +34,7 @@ export function AppTopBar(): React.JSX.Element {
             <Pressable
               accessibilityRole="link"
               accessibilityLabel={user?.name ?? user?.email ?? "Profile"}
-              className="size-10 items-center justify-center rounded-full bg-primary active:bg-primary/90"
+              className="size-11 items-center justify-center rounded-full bg-primary active:bg-primary/90"
             >
               <Text className="text-xs font-bold text-primary-foreground">{initials}</Text>
             </Pressable>

@@ -50,7 +50,7 @@ export function TabsList({
       {...props}
       accessibilityRole="tablist"
       className={cn(
-        "inline-flex min-h-11 flex-row items-center justify-center rounded-lg bg-muted p-1",
+        "inline-flex min-h-11 flex-row items-center justify-center gap-1 rounded-lg border border-border bg-muted p-1",
         className,
       )}
     />

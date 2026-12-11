@@ -1,17 +1,17 @@
 /**
  * Viewer copy that the generated agent catalog does not carry.
  *
- * The i18n catalogs are generator-owned, so the viewer keeps a small EN/FR/AR
- * table of its own. Layout stays direction-safe: the surfaces use logical
- * spacing and the document text keeps `writingDirection: "auto"`.
+ * The i18n catalogs are generator-owned, so strings with no catalog key keep a
+ * small EN/FR/AR table here. Anything the catalog already owns (`common.retry`,
+ * `common.close`) is read through `useTranslations` at the render site instead
+ * of being duplicated in this table. Layout stays direction-safe: the surfaces
+ * use logical spacing and the document text keeps `writingDirection: "auto"`.
  */
 export interface ViewerCopy {
   readonly document: string;
   readonly viewDocument: string;
-  readonly close: string;
   readonly loading: string;
   readonly error: string;
-  readonly retry: string;
   readonly extracted: string;
   readonly originalLabel: string;
   readonly extractedLabel: string;
@@ -25,7 +25,6 @@ export interface ViewerCopy {
   readonly versionsEmpty: string;
   readonly versionsLoading: string;
   readonly versionsError: string;
-  readonly versionsRetry: string;
   readonly versionsCurrent: string;
   readonly versionsSuperseded: string;
   readonly versionsPublished: string;
@@ -41,10 +40,8 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
   en: {
     document: "Source document",
     viewDocument: "View document",
-    close: "Close",
     loading: "Loading document…",
     error: "The document could not be loaded.",
-    retry: "Try again",
     extracted: "The original document is unavailable. Showing the extracted text.",
     originalLabel: "Original file",
     extractedLabel: "Extracted text",
@@ -58,7 +55,6 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsEmpty: "No earlier version is archived for this document.",
     versionsLoading: "Loading the version history…",
     versionsError: "The version history could not be loaded.",
-    versionsRetry: "Try again",
     versionsCurrent: "Current document",
     versionsSuperseded: "Superseded",
     versionsPublished: "Published",
@@ -72,10 +68,8 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
   fr: {
     document: "Document source",
     viewDocument: "Voir le document",
-    close: "Fermer",
     loading: "Chargement du document…",
     error: "Le document n’a pas pu être chargé.",
-    retry: "Réessayer",
     extracted: "Le document original est indisponible. Affichage du texte extrait.",
     originalLabel: "Fichier original",
     extractedLabel: "Texte extrait",
@@ -89,7 +83,6 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsEmpty: "Aucune version antérieure n’est archivée pour ce document.",
     versionsLoading: "Chargement de l’historique…",
     versionsError: "L’historique des versions n’a pas pu être chargé.",
-    versionsRetry: "Réessayer",
     versionsCurrent: "Document actuel",
     versionsSuperseded: "Remplacée",
     versionsPublished: "Publiée",
@@ -104,10 +97,8 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
   ar: {
     document: "المستند المصدر",
     viewDocument: "عرض المستند",
-    close: "إغلاق",
     loading: "جارٍ تحميل المستند…",
     error: "تعذّر تحميل المستند.",
-    retry: "إعادة المحاولة",
     extracted: "المستند الأصلي غير متاح. يتم عرض النص المستخرج.",
     originalLabel: "الملف الأصلي",
     extractedLabel: "النص المستخرج",
@@ -121,7 +112,6 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsEmpty: "لا توجد نسخة سابقة مؤرشفة لهذا المستند.",
     versionsLoading: "جارٍ تحميل سجل النسخ…",
     versionsError: "تعذّر تحميل سجل النسخ.",
-    versionsRetry: "إعادة المحاولة",
     versionsCurrent: "المستند الحالي",
     versionsSuperseded: "استُبدلت",
     versionsPublished: "نُشرت",

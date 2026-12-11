@@ -35,7 +35,7 @@ export function useTwoFactorForm() {
           setError(t("twoFactor.genericError"));
           return;
         }
-        await navigation.dashboard();
+        await navigation.landing();
       } catch {
         if (ticket.isCurrent()) setError(t("twoFactor.genericError"));
       } finally {

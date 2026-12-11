@@ -4,6 +4,7 @@ import { Link } from "expo-router";
 import { useDashboardIdentity } from "./queries";
 import { authUserRole, dashboardInitials, isAdminUser } from "./model";
 import { SignOutButton } from "@/components/sign-out-button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -15,10 +16,30 @@ import { AdminOverview } from "./admin-overview";
 
 export function DashboardScreen(): React.JSX.Element {
   const t = useTranslations("dashboard");
+  const commonT = useTranslations("common");
   const navigationT = useTranslations("navigation");
-  const { user, isPending } = useDashboardIdentity();
+  const { user, isPending, error, retry } = useDashboardIdentity();
 
   if (isPending) return <DashboardSkeleton />;
+
+  // A failed identity read is not a signed-out visitor.
+  if (error) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background p-6">
+        <Alert variant="destructive" accessibilityRole="alert" className="w-full max-w-md">
+          <AlertDescription>{commonT("error")}</AlertDescription>
+          <Button
+            className="mt-3 self-start"
+            size="sm"
+            variant="outline"
+            onPress={() => void retry()}
+          >
+            <Text>{commonT("retry")}</Text>
+          </Button>
+        </Alert>
+      </View>
+    );
+  }
 
   if (!user) {
     return (

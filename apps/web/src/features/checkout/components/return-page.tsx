@@ -2,7 +2,7 @@
 import type * as React from "react";
 import Link from "next/link";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSurfaceTranslations } from "@/lib/translations";
 
@@ -56,16 +56,14 @@ export function CheckoutReturnView({
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button render={<Link href={succeeded ? "/" : "/pricing"} />} nativeButton={false}>
+          <Link href={succeeded ? "/" : "/pricing"} className={buttonVariants()}>
             {succeeded ? t("startChatting") : t("backToPricing")}
-          </Button>
-          <Button
-            variant="outline"
-            render={<Link href={succeeded ? "/settings/billing" : "/pricing"} />}
-            nativeButton={false}
-          >
-            {succeeded ? t("viewBilling") : t("backToPricing")}
-          </Button>
+          </Link>
+          {succeeded ? (
+            <Link href="/settings/billing" className={buttonVariants({ variant: "outline" })}>
+              {t("viewBilling")}
+            </Link>
+          ) : null}
         </CardContent>
       </Card>
     </div>

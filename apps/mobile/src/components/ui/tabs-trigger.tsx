@@ -42,7 +42,7 @@ export function TabsTrigger({
       }}
       className={cn(
         "inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 py-2",
-        isActive && "ui-selected border border-border bg-background",
+        isActive && "ui-selected bg-card shadow-control",
         isDisabled && "ui-disabled opacity-50",
         className,
       )}

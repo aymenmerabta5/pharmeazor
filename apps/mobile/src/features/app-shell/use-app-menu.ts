@@ -1,5 +1,6 @@
 import * as React from "react";
 import { usePathname, useRouter, type Href } from "expo-router";
+import { useMeQuery } from "@/hooks/use-me";
 import { useTranslations } from "@/lib/i18n";
 import { useHeaderIdentity } from "./queries";
 import { useSignOut } from "./use-sign-out";
@@ -20,18 +21,22 @@ function isCurrent(pathname: string, href: string): boolean {
  *
  * The menu owns disclosure, destination routing and the sign-out handoff, so
  * the composition file stays a renderer of typed actions. Public visitors get
- * the three entry points they can use; the workspace rows appear only once an
- * account exists, which keeps the signed-out menu short.
+ * only the entry points that do not require an account; the workspace rows
+ * appear once one exists, and the administrator row only for an administrator,
+ * which keeps the signed-out menu short and every row reachable.
  */
 export function useAppMenu() {
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useHeaderIdentity();
+  const application = useMeQuery(Boolean(user));
   const { pending, signOut } = useSignOut();
   const header = useTranslations("header");
   const tabs = useTranslations("tabs");
   const [open, setOpen] = React.useState(false);
   const signedIn = Boolean(user);
+  const role = application.data?.user?.role;
+  const isAdmin = role === "admin" || role === "superAdmin";
 
   const link = (href: Href, label: string): AppMenuDestination => ({
     href,
@@ -39,17 +44,21 @@ export function useAppMenu() {
     current: isCurrent(pathname, String(href)),
   });
 
-  const primary = [
-    link(signedIn ? "/home" : "/", tabs("home")),
-    link("/assistant", tabs("assistant")),
-    link("/billing", header("billing")),
-  ];
+  const primary = signedIn
+    ? [
+        link("/home", tabs("home")),
+        link("/assistant", tabs("assistant")),
+        link("/billing", header("billing")),
+      ]
+    : [link("/", tabs("home"))];
 
   const workspace = signedIn
     ? [
         link("/dashboard", header("dashboard")),
         link("/agent", header("agent")),
+        link("/workspace", header("workspace")),
         link("/wallet", tabs("wallet")),
+        ...(isAdmin ? [link("/admin", header("admin"))] : []),
       ]
     : [];
 

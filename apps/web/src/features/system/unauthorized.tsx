@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { getSurfaceTranslations } from "@/lib/translations.server";
 
@@ -18,13 +18,13 @@ async function UnauthorizedContent(): Promise<React.JSX.Element> {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button
-            render={<Link href="/auth/sign-in" />}
-            nativeButton={false}
+          <Link
+            className={buttonVariants()}
+            href="/auth/sign-in"
             aria-label={t("unauthorized.signIn")}
           >
             {t("unauthorized.signIn")}
-          </Button>
+          </Link>
         </CardContent>
       </Card>
     </main>

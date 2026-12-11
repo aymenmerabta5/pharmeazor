@@ -61,6 +61,7 @@ export function NativeFormField({
         placeholder={placeholder}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        invalid={Boolean(error)}
         className={inputClassName}
       />
       {description ? <Text className="text-xs text-muted-foreground">{description}</Text> : null}

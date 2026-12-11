@@ -11,6 +11,7 @@ import { SharedConversationSkeleton } from "@/features/share/components/shared-c
 import type { SharedConversation } from "@/features/share/model";
 import { canOpenAgent } from "@/lib/agent-access";
 import { isLiveSubscription, normalizeBillingSubscriptions } from "@/lib/billing-catalog";
+import { getSurfaceTranslations } from "@/lib/translations.server";
 
 /**
  * The metadata and the page body read the same snapshot in one request.
@@ -28,8 +29,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { token } = await params;
   const share = await readShare(token);
+  const t = await getSurfaceTranslations("agent");
   return {
-    title: share ? share.title : "Shared conversation",
+    title: share ? share.title : t("sharedConversation"),
     robots: { index: false, follow: false, nocache: true },
   };
 }

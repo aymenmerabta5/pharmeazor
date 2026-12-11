@@ -1,10 +1,11 @@
 import * as React from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/text";
-import { usePlatformI18n, useTranslations } from "@/lib/i18n";
+import { useTranslations } from "@/lib/i18n";
 import { useThemePreference } from "@/lib/theme-preference";
 import { cn } from "@/lib/utils";
 import type { ThemePreference } from "@/lib/theme-preference-model";
+import { MenuChevron } from "./menu-chevron";
 
 /**
  * Appearance rows for the app menu.
@@ -40,7 +41,7 @@ export function MenuThemeSection(): React.JSX.Element {
         </Text>
         <View className="flex-row items-center gap-2">
           <Text className="text-base text-muted-foreground">{active.label}</Text>
-          <Chevron open={open} />
+          <MenuChevron open={open} />
         </View>
       </Pressable>
 
@@ -74,24 +75,5 @@ export function MenuThemeSection(): React.JSX.Element {
         </View>
       ) : null}
     </View>
-  );
-}
-
-const chevronRotation = {
-  ltr: { closed: "rotate-45", open: "rotate-[225deg]" },
-  rtl: { closed: "-rotate-45", open: "rotate-[135deg]" },
-} as const;
-
-function Chevron({ open }: { open: boolean }): React.JSX.Element {
-  const { direction } = usePlatformI18n();
-  const rotation = chevronRotation[direction === "rtl" ? "rtl" : "ltr"];
-  return (
-    <View
-      accessible={false}
-      className={cn(
-        "size-2 border-b-2 border-e-2 border-muted-foreground",
-        open ? rotation.open : rotation.closed,
-      )}
-    />
   );
 }

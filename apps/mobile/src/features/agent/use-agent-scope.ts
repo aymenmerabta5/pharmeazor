@@ -28,6 +28,7 @@ export function useAgentScope() {
   });
   return {
     key: owner.generation,
+    ownerId: auth.user?.id ?? null,
     phase: owner.isPending
       ? ("pending" as const)
       : owner.isAuthenticated

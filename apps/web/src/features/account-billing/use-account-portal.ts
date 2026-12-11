@@ -14,7 +14,11 @@ export function useAccountPortal() {
   async function open(): Promise<void> {
     setFailed(false);
     const result = await portal.run({ origin: window.location.origin });
-    if (result.status !== "success" || !result.isCurrent()) return;
+    if (result.status === "ignored" || !result.isCurrent()) return;
+    if (result.status === "error") {
+      setFailed(true);
+      return;
+    }
     if ("url" in result.data) {
       window.location.assign(result.data.url);
       return;

@@ -131,7 +131,7 @@ export function WalletView({
         </>
       )}
 
-      <Button variant="outline" disabled={refreshing} onPress={onRefresh}>
+      <Button variant="outline" disabled={refreshing || !isAuthenticated} onPress={onRefresh}>
         <Text>{t("refresh")}</Text>
       </Button>
     </ScrollView>

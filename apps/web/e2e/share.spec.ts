@@ -23,7 +23,7 @@ test.describe("shared conversation", () => {
     await expect(
       page.getByText("The page you are looking for does not exist or was moved."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Back to home" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
   });
 
   test("a well-formed token with no share also renders the not-found page", async ({ page }) => {

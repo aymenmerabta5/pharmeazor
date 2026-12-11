@@ -54,7 +54,7 @@ export function AgentSourceDocumentActionRow({
           <Pressable
             accessibilityRole="link"
             onPress={() => openExternalSource(actions.sourceUrl!)}
-            className="min-h-9 justify-center active:opacity-70"
+            className="min-h-11 justify-center active:opacity-70"
           >
             <Text className="text-[11px] font-medium text-primary">{t("openSource")}</Text>
           </Pressable>
@@ -62,7 +62,7 @@ export function AgentSourceDocumentActionRow({
         <Pressable
           accessibilityRole="button"
           onPress={actions.onOpen}
-          className="min-h-9 justify-center active:opacity-70"
+          className="min-h-11 justify-center active:opacity-70"
         >
           <Text className="text-[11px] font-medium text-primary">{copy.viewDocument}</Text>
         </Pressable>
@@ -75,7 +75,7 @@ export function AgentSourceDocumentActionRow({
             }}
             disabled={actions.downloading}
             onPress={() => actions.onDownload(actions.chunkId)}
-            className="min-h-9 justify-center active:opacity-70"
+            className="min-h-11 justify-center active:opacity-70"
           >
             <Text className="text-[11px] font-medium text-primary">
               {actions.downloading ? t("sourceDownloading") : t("sourceDownload")}

@@ -1,12 +1,23 @@
 "use client";
-import type * as React from "react";
+import * as React from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
+import { formatDateTime } from "../format-date-time";
 import type { PasskeyManagement, PasskeyEditor } from "../use-passkey-management";
 import type { PasskeySummary } from "../model";
 
@@ -82,8 +93,11 @@ export function PasskeyRowView({
   passkey: PasskeySummary;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("settings");
+  const common = useSurfaceTranslations("common");
   const locale = useSurfaceLocale();
   const { form } = model;
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const passkeyName = passkey.name ?? t("passkeys.unnamed");
   const deviceLabel = passkey.backedUp
     ? t("passkeys.backedUp")
     : passkey.deviceType === "singleDevice"
@@ -95,10 +109,10 @@ export function PasskeyRowView({
     <div className="grid gap-4 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-center">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{passkey.name ?? t("passkeys.unnamed")}</p>
+          <p className="truncate text-sm font-medium">{passkeyName}</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             {t("passkeys.createdAt", {
-              date: new Date(passkey.createdAt).toLocaleDateString(locale),
+              date: formatDateTime(passkey.createdAt, locale),
             })}
           </p>
         </div>
@@ -121,10 +135,34 @@ export function PasskeyRowView({
                 size="sm"
                 variant="destructive"
                 disabled={model.pending}
-                onClick={() => void model.remove()}
+                onClick={() => setConfirmDelete(true)}
               >
                 {t("passkeys.delete")}
               </Button>
+              <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t("passkeys.delete")}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      <bdi>{passkeyName}</bdi>
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel type="button">{common("cancel")}</AlertDialogCancel>
+                    <AlertDialogAction
+                      type="button"
+                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      disabled={model.pending}
+                      onClick={() => {
+                        setConfirmDelete(false);
+                        void model.remove();
+                      }}
+                    >
+                      {t("passkeys.delete")}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
           </Form>
         </form.AppForm>

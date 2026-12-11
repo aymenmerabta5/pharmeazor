@@ -43,6 +43,11 @@ test.describe("tab screens", () => {
 
   test("the tab bar switches screens and marks the active tab", async ({ page }) => {
     await page.goto("/home");
+    // The screen content is the hydration barrier: the tab handlers are
+    // attached in the same commit that renders it.
+    await expect(
+      page.getByRole("heading", { name: "What would you like to verify today?" }),
+    ).toBeVisible();
     const homeTab = page.getByRole("tab", { name: "Home" });
     const assistantTab = page.getByRole("tab", { name: "Assistant" });
     const walletTab = page.getByRole("tab", { name: "Wallet" });
@@ -65,11 +70,12 @@ test.describe("tab screens", () => {
     await walletTab.click();
     await expect(page).toHaveURL(/\/wallet$/);
     await expect(walletTab).toHaveClass(ACTIVE_TAB);
-    // The wallet body is currently empty on the Expo web target: its
-    // ScrollView passes a RefreshControl, and react-native-web renders that
-    // wrapper without the scroll content. The route, the shell and the active
-    // tab are still verified here; the balance and plan surfaces are covered
-    // by the billing and settings specs.
+    // WalletView only attaches its RefreshControl on native (it guards
+    // Platform.OS === "web"), so the web target renders the scroll body. The
+    // route, the shell, the page header and the active tab are verified here;
+    // the balance and plan surfaces are covered by the billing and settings
+    // specs.
+    await expect(page.getByRole("heading", { name: "Wallet" })).toBeVisible();
     await expect(page.getByRole("link", { name: "pharmeazor home" })).toBeVisible();
 
     await homeTab.click();
@@ -101,11 +107,11 @@ test.describe("tab screens", () => {
     await expect(page.getByText("Organizations & teams")).toBeVisible();
     await expect(page.getByText("Dashboard", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Language").first()).toBeVisible();
-    // The shared locale switcher renders through Button, which keeps the
-    // button role even though it passes a radio role.
-    await expect(page.getByRole("button", { name: "English" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "French" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Arabic" })).toBeVisible();
+    // The shared locale switcher renders its choices as radios inside a
+    // radiogroup; Button keeps the role the caller passes.
+    await expect(page.getByRole("radio", { name: "English" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "French" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Arabic" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   });
 });

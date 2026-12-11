@@ -235,6 +235,12 @@ function profileUpdateValidation(): BetterAuthPlugin {
   };
 }
 
+// Expo serves the mobile web target from its own port, and only a
+// development build may sign in from there. Native builds use the custom
+// scheme instead, and production never trusts a loopback origin.
+const developmentTrustedOrigins =
+  env.NODE_ENV === "production" ? [] : ["http://localhost:*", "http://127.0.0.1:*"];
+
 const configuredAuth = betterAuth({
   appName: env.APP_NAME,
   secret: env.BETTER_AUTH_SECRET,
@@ -393,7 +399,7 @@ const configuredAuth = betterAuth({
     }),
     nextCookies(),
   ],
-  trustedOrigins: [env.BETTER_AUTH_URL, "pharmeazor://"],
+  trustedOrigins: [env.BETTER_AUTH_URL, "pharmeazor://", ...developmentTrustedOrigins],
 });
 
 export const auth: Auth = configuredAuth;

@@ -84,11 +84,11 @@ test.describe("checkout", () => {
       await expect(
         page.getByText("Your provider is confirming the payment.", { exact: false }),
       ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Open the assistant" })).toHaveAttribute(
+      await expect(page.getByRole("link", { name: "Open the assistant" })).toHaveAttribute(
         "href",
         "/",
       );
-      await expect(page.getByRole("button", { name: "View billing" })).toHaveAttribute(
+      await expect(page.getByRole("link", { name: "View billing" })).toHaveAttribute(
         "href",
         "/settings/billing",
       );
@@ -111,10 +111,9 @@ test.describe("checkout", () => {
       await expect(
         page.getByText("Nothing was charged. Pick a plan again whenever you are ready."),
       ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Back to plans" }).first()).toHaveAttribute(
-        "href",
-        "/pricing",
-      );
+      const backToPlans = page.getByRole("link", { name: "Back to plans" });
+      await expect(backToPlans).toHaveCount(1);
+      await expect(backToPlans).toHaveAttribute("href", "/pricing");
     });
   });
 });

@@ -68,7 +68,7 @@ export function AgentInteractionAlert({
                 <Pressable
                   accessibilityRole="link"
                   onPress={() => openSource(row.sourceUrl)}
-                  className="min-h-9 justify-center self-start active:opacity-70"
+                  className="min-h-11 justify-center self-start active:opacity-70"
                 >
                   <Text className="text-[11px] text-muted-foreground underline">
                     {t("interactionSource", { id: row.sourceId })}

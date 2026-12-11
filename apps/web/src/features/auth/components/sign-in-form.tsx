@@ -19,7 +19,13 @@ import { Form } from "@/components/ui/form";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { SignInFormState } from "../types";
 
-export function SignInForm({ state }: { state: SignInFormState }): React.JSX.Element {
+export function SignInForm({
+  state,
+  passwordReset = false,
+}: {
+  state: SignInFormState;
+  passwordReset?: boolean;
+}): React.JSX.Element {
   const t = useSurfaceTranslations("auth");
   const { form, error, methods, captcha } = state;
   return (
@@ -34,6 +40,11 @@ export function SignInForm({ state }: { state: SignInFormState }): React.JSX.Ele
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-6 p-0 sm:p-0">
+        {passwordReset ? (
+          <Alert>
+            <AlertTitle>{t("signIn.resetSuccess")}</AlertTitle>
+          </Alert>
+        ) : null}
         {error ? (
           <Alert variant="destructive">
             <AlertTitle>{t("signIn.errorTitle")}</AlertTitle>

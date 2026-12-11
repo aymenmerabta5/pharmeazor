@@ -1,5 +1,6 @@
 import * as React from "react";
 import { BillingView } from "./components/billing-view";
+import { BillingSkeleton } from "./components/billing-skeleton";
 import { ProviderSection } from "./provider-section";
 import { useBillingSnapshot } from "./use-billing-snapshot";
 import { useBillingActions } from "./use-billing-actions";
@@ -13,6 +14,8 @@ export function BillingScreen(): React.JSX.Element {
   const snapshot = useBillingSnapshot();
   const actions = useBillingActions(snapshot.refresh);
   const planSelection = useBillingPlanSelection(snapshot.plans);
+  // First load only: a refresh keeps the current snapshot on screen.
+  if (snapshot.isPending) return <BillingSkeleton />;
   return (
     <BillingView
       {...snapshot}

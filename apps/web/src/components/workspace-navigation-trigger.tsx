@@ -47,7 +47,7 @@ function WorkspaceNavigationSheet({
           />
         }
       >
-        <PanelLeft className="size-5" aria-hidden />
+        <PanelLeft className="size-5 rtl:-scale-x-100" aria-hidden />
       </SheetTrigger>
       <SheetContent
         side="start"

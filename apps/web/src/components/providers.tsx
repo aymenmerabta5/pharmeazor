@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useLocale } from "next-intl";
+import { isRtl } from "../i18n/config";
 import { QueryClientProvider, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { getQueryClient } from "@/lib/query-client";
 import { ThemeProvider } from "./theme-provider";
@@ -16,6 +18,10 @@ export interface AppProvidersProps {
 
 export function AppProviders({ children, queryClient }: AppProvidersProps): React.JSX.Element {
   const client = queryClient ?? getQueryClient();
+  const locale = useLocale();
+  // Sonner's corner is physical, so mirror the toast stack for right-to-left
+  // locales to keep it at the reading-trailing edge.
+  const toastPosition = isRtl(locale) ? "bottom-left" : "bottom-right";
   return (
     <QueryClientProvider client={client}>
       <ThemeProvider>
@@ -24,7 +30,7 @@ export function AppProviders({ children, queryClient }: AppProvidersProps): Reac
             <PostHogPageView />
           </React.Suspense>
           {children}
-          <Toaster richColors position="bottom-right" />
+          <Toaster richColors position={toastPosition} />
         </PostHogProvider>
       </ThemeProvider>
     </QueryClientProvider>

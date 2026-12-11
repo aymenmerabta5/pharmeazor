@@ -21,7 +21,15 @@ test.describe("as admin", () => {
     await expect(page.getByRole("heading", { name: "Create a user" })).toBeVisible();
     await expect(page.getByPlaceholder("Full name")).toBeVisible();
     await expect(page.getByPlaceholder("Temporary password")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Role: User" })).toBeVisible();
+    const userRole = page.getByRole("tab", { name: "User" });
+    const adminRole = page.getByRole("tab", { name: "Administrator" });
+    await expect(userRole).toHaveClass(/ui-selected/);
+    await expect(adminRole).toBeVisible();
+    await adminRole.click();
+    await expect(adminRole).toHaveClass(/ui-selected/);
+    await expect(userRole).not.toHaveClass(/ui-selected/);
+    await userRole.click();
+    await expect(userRole).toHaveClass(/ui-selected/);
     await expect(page.getByRole("button", { name: "Create user" })).toBeDisabled();
 
     await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
@@ -35,7 +43,7 @@ test.describe("as admin", () => {
 
     await search.fill("subscriber@pharmeazor.local");
     await expect(page.getByText("subscriber@pharmeazor.local")).toBeVisible();
-    await expect(page.getByText("Subscribed Pharmacist")).toBeVisible();
+    await expect(page.getByText("Subscribed Pharmacist", { exact: true })).toBeVisible();
   });
 });
 

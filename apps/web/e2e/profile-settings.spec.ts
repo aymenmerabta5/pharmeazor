@@ -87,7 +87,7 @@ test.describe("profile and settings as subscriber", () => {
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 
     // The hero's edit action opens the editable settings surface.
-    await page.getByRole("button", { name: "Edit profile" }).click();
+    await page.getByRole("link", { name: "Edit profile" }).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeVisible();
   });

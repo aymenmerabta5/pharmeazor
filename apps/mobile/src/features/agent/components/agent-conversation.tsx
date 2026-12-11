@@ -10,11 +10,10 @@ import { AssistantBubble } from "./assistant-bubble";
 /**
  * The running conversation.
  *
- * User turns are solid olive pills aligned to the end; assistant turns keep the
- * leaf beside a bordered card so the reader can tell who is speaking without
- * reading the text first. The trace sits inside that card, so the reasoning and
- * the answer read as one reply. The list is virtualized and every row is
- * memoized, so a streaming batch only repaints the bubble it changed.
+ * User turns are muted pills aligned to the end; assistant turns stay aligned
+ * to the start and carry their trace above the answer, so the reasoning and the
+ * answer read as one reply. The list is virtualized and every row is memoized,
+ * so a streaming batch only repaints the bubble it changed.
  */
 export function AgentConversation({
   messages,

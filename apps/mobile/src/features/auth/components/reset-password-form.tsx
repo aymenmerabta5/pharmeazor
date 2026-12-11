@@ -45,7 +45,6 @@ export function ResetPasswordForm({ state }: { state: ResetPasswordFormState }):
                       disabled={pending}
                       secureTextEntry
                       maxLength={64}
-                      inputClassName="h-11 rounded-md px-3 text-sm"
                     />
                   )}
                 </form.Field>
@@ -60,7 +59,6 @@ export function ResetPasswordForm({ state }: { state: ResetPasswordFormState }):
                       disabled={pending}
                       secureTextEntry
                       maxLength={64}
-                      inputClassName="h-11 rounded-md px-3 text-sm"
                     />
                   )}
                 </form.Field>

@@ -9,11 +9,20 @@ export type ChartConfig = Record<
 >;
 
 export function ChartContainer({
-  config: _config,
+  config,
   className,
   children,
+  style,
   ...props
 }: React.ComponentProps<"div"> & { config: ChartConfig }) {
+  // Expose each series color as a CSS variable (the shadcn `--color-<key>`
+  // convention) so chart marks can style themselves from the same config the
+  // dashboard declares.
+  const colorVariables = Object.fromEntries(
+    Object.entries(config)
+      .filter(([, item]) => item.color !== undefined)
+      .map(([key, item]) => [`--color-${key.replace(/[^a-zA-Z0-9_-]/g, "-")}`, item.color]),
+  ) as React.CSSProperties;
   return (
     <div
       data-slot="chart"
@@ -21,6 +30,7 @@ export function ChartContainer({
         "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line]:stroke-border/50",
         className,
       )}
+      style={{ ...colorVariables, ...style }}
       {...props}
     >
       {children}

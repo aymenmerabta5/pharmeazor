@@ -53,7 +53,11 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isProtectedPath(pathname) && !getSessionCookie(request)) {
-    const response = NextResponse.redirect(new URL("/auth/sign-in", request.url));
+    // Keep the intended destination so a deep link survives sign-in (and the
+    // 2FA challenge after it) instead of dropping the visitor on the agent.
+    const signInUrl = new URL("/auth/sign-in", request.url);
+    signInUrl.searchParams.set("redirect", `${pathname}${request.nextUrl.search}`);
+    const response = NextResponse.redirect(signInUrl);
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     response.headers.set("CDN-Cache-Control", "no-store");
     return response;

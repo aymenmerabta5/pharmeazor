@@ -15,7 +15,7 @@ export function useSignInForm() {
   const t = useSurfaceTranslations("auth");
   const captcha = useAuthCaptcha();
   const [error, setError] = useState<string | null>(null);
-  const methods = useAuthMethods(intent, navigation.dashboard, "signIn", () => setError(null));
+  const methods = useAuthMethods(intent, navigation.landing, "signIn", () => setError(null));
   const form = useForm({
     defaultValues: { email: "", password: "" },
     validators: {

@@ -28,7 +28,7 @@ export function PricingHeader({
       </div>
       <div className="ph-pricing-header-right">
         <Link href="/" className="ph-pricing-back">
-          <ArrowLeft className="size-4" aria-hidden />
+          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
           {t("backToChat")}
         </Link>
         <SurfaceHeaderControls

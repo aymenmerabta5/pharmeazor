@@ -1,18 +1,8 @@
 import type * as React from "react";
 import { View } from "react-native";
-import { ScreenSkeleton } from "@/components/screen-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** The workspace screen while permissions and membership load. */
-export function WorkspaceSkeleton(): React.JSX.Element {
-  return (
-    <ScreenSkeleton>
-      <WorkspaceBodySkeleton />
-    </ScreenSkeleton>
-  );
-}
-
-/** The workspace cards without their loading-status frame. */
+/** The workspace cards while permissions and membership load. */
 export function WorkspaceBodySkeleton(): React.JSX.Element {
   return (
     <View className="gap-5">

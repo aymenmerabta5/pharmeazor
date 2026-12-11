@@ -27,7 +27,7 @@ export function LandingClose(): React.JSX.Element {
         <p className="ph-landing-lead">{t("closeDescription")}</p>
         <Link href="/pricing" className="ph-landing-button ph-landing-button-primary">
           {t("closePrimary")}
-          <ArrowRight className="size-4" aria-hidden />
+          <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
         </Link>
       </motion.div>
     </section>

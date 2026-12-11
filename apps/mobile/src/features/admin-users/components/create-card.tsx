@@ -4,8 +4,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
-import { canCreateAdminUser } from "../model";
+import { canCreateAdminUser, type AdminRole } from "../model";
 import type { AdminScreenState } from "../screen";
 import { useTranslations } from "@/lib/i18n";
 
@@ -49,6 +50,7 @@ export function AdminCreateCard({
                 onChangeText={field.handleChange}
                 onBlur={field.handleBlur}
                 placeholder={t("create.nameLabel")}
+                accessibilityLabel={t("create.nameLabel")}
                 autoComplete="name"
                 editable={!pending}
               />
@@ -67,6 +69,7 @@ export function AdminCreateCard({
                 autoCapitalize="none"
                 autoComplete="email"
                 placeholder={t("create.emailLabel")}
+                accessibilityLabel={t("create.emailLabel")}
                 editable={!pending}
               />
               <Text className="text-xs text-muted-foreground">{t("create.emailDescription")}</Text>
@@ -83,6 +86,7 @@ export function AdminCreateCard({
                 secureTextEntry
                 autoComplete="new-password"
                 placeholder={t("create.passwordLabel")}
+                accessibilityLabel={t("create.passwordLabel")}
                 editable={!pending}
               />
               <Text className="text-xs text-muted-foreground">
@@ -95,14 +99,19 @@ export function AdminCreateCard({
           {(field) => (
             <View className="gap-2">
               <Text className="text-sm font-medium">{t("create.roleLabel")}</Text>
-              <Button
-                variant="outline"
-                disabled={pending}
-                accessibilityState={{ selected: field.state.value === "admin" }}
-                onPress={() => field.handleChange(field.state.value === "admin" ? "user" : "admin")}
+              <Tabs
+                value={field.state.value}
+                onValueChange={(value) => field.handleChange(value as AdminRole)}
               >
-                <Text>{t("native.role", { role: roleLabel(field.state.value) })}</Text>
-              </Button>
+                <TabsList className="self-start">
+                  <TabsTrigger value="user" disabled={pending}>
+                    {roleLabel("user")}
+                  </TabsTrigger>
+                  <TabsTrigger value="admin" disabled={pending}>
+                    {roleLabel("admin")}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
               <Text className="text-xs text-muted-foreground">{t("create.roleDescription")}</Text>
             </View>
           )}

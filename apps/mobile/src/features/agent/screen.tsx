@@ -25,7 +25,8 @@ export function AgentScreen({
   const router = useRouter();
   return (
     <AgentSession
-      key={scope.key}
+      key={`${scope.key}:${scope.ownerId ?? "anonymous"}`}
+      ownerId={scope.ownerId}
       phase={scope.phase}
       subscribed={scope.subscribed}
       entitlementPending={scope.entitlementPending}
@@ -45,6 +46,7 @@ export function AgentScreen({
 }
 
 function AgentSession({
+  ownerId,
   phase,
   subscribed,
   entitlementPending,
@@ -55,6 +57,7 @@ function AgentSession({
   initialPrompt,
   onInitialPromptConsumed,
 }: {
+  ownerId: string | null;
   phase: "pending" | "authenticated" | "anonymous";
   subscribed: boolean;
   entitlementPending: boolean;
@@ -72,7 +75,11 @@ function AgentSession({
 }): React.JSX.Element {
   const t = useTranslations("agent");
   const welcomeT = useTranslations("welcome");
-  const conversation = useAgentConversation(t("waiting"), t("requestError"));
+  const conversation = useAgentConversation(
+    ownerId ?? "anonymous",
+    t("waiting"),
+    t("requestError"),
+  );
   const answerActions = useAgentAnswerActions({
     messages: conversation.messages,
     pending: conversation.pending,

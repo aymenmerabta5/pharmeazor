@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/text";
+import { Markdown } from "@/components/ui/markdown";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,7 +56,7 @@ export function AgentShareBar({
           accessibilityRole="button"
           accessibilityLabel={share.notice.message}
           onPress={share.dismissNotice}
-          className="mt-1"
+          className="mt-1 min-h-11 justify-center self-start"
         >
           <Text
             className={
@@ -90,7 +91,7 @@ export function AgentShareBar({
                     : "self-start border border-border/80 bg-card",
                 )}
               >
-                <Text className="text-sm leading-5 text-foreground">{entry.text}</Text>
+                <Markdown text={entry.text} className="text-sm leading-5" />
               </View>
             ))}
           </ScrollView>

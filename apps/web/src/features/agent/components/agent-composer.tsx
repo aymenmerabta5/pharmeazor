@@ -2,7 +2,7 @@
 import * as React from "react";
 import { ArrowUp, Loader2, Paperclip, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { InputGroupTextarea } from "@/components/ui/input-group";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { AgentAttachment } from "../use-agent-attachments";
 import { AgentAttachmentList } from "./agent-attachment-list";
@@ -34,6 +34,15 @@ export function AgentComposer({
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  // Grow with the prompt up to a cap, then scroll. Reset to auto first so the
+  // height can also shrink when the reader deletes lines.
+  React.useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 160)}px`;
+  }, [input]);
   return (
     <form
       className="agent-composer flex w-full flex-col gap-2 rounded-2xl border border-border/80 bg-card p-2 transition-[border-color,box-shadow] focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15"
@@ -43,7 +52,7 @@ export function AgentComposer({
       }}
     >
       <AgentAttachmentList files={files} onRemove={onRemoveFile} />
-      <div className="flex items-center gap-1">
+      <div className="flex items-end gap-1">
         <Button
           type="button"
           variant="ghost"
@@ -58,16 +67,25 @@ export function AgentComposer({
         <label htmlFor="agent-prompt" className="sr-only">
           {t("messageLabel")}
         </label>
-        <Input
+        <InputGroupTextarea
+          ref={textareaRef}
           id="agent-prompt"
           dir="auto"
+          rows={1}
           value={input}
           onChange={(event) => onInputChange(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter sends; Shift+Enter keeps the newline the reader typed. An
+            // input method composing text owns Enter until it commits.
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (!busy && canSend) onSend();
+          }}
           placeholder={busy ? t("workingPlaceholder") : t("homePlaceholder")}
           autoComplete="off"
           enterKeyHint="send"
           aria-busy={busy}
-          className="h-[60px] min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 pe-2 text-[0.9375rem] leading-6 shadow-none placeholder:text-muted-foreground/85 focus-visible:border-0 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-[0.9375rem]"
+          className="max-h-40 min-h-0 flex-1 resize-none overflow-y-auto rounded-none border-0 bg-transparent px-0 py-3 pe-2 text-[0.9375rem] leading-6 shadow-none placeholder:text-muted-foreground/85 focus-visible:border-0 focus-visible:ring-0 focus-visible:ring-offset-0 md:text-[0.9375rem]"
         />
         {busy ? (
           <Button

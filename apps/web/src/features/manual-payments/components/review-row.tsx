@@ -3,7 +3,7 @@ import type * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
-import { formatManualAmount, type ManualPayment } from "../model";
+import { formatManualAmount, formatManualDateTime, type ManualPayment } from "../model";
 import type { PaymentReviewState } from "../types";
 import { ManualReviewDecision } from "./review-decision";
 
@@ -31,7 +31,7 @@ export function ManualReviewRowView({
           <span className="text-sm text-muted-foreground">
             <bdi>{item.method}</bdi> ·{" "}
             <time dateTime={item.createdAt}>
-              <bdi>{new Date(item.createdAt).toLocaleString(locale)}</bdi>
+              <bdi>{formatManualDateTime(item.createdAt, locale)}</bdi>
             </time>
           </span>
           {item.reference ? (

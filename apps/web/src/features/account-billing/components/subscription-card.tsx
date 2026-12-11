@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CalendarDays, Sparkles } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
 import { formatBillingDate, type AccountPlanView } from "../model";
@@ -65,9 +65,9 @@ export function SubscriptionCard({
               </Alert>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" render={<Link href="/pricing" />} nativeButton={false}>
+              <Link href="/pricing" className={buttonVariants({ variant: "outline" })}>
                 {t("managePlan")}
-              </Button>
+              </Link>
               {view.canPortal ? (
                 <Button variant="ghost" onClick={onPortal} disabled={portalPending}>
                   {t("openPortal")}
@@ -84,9 +84,9 @@ export function SubscriptionCard({
               <p className="text-sm font-medium">{t("planNoneTitle")}</p>
               <p className="text-sm leading-6 text-muted-foreground">{t("planNoneDescription")}</p>
             </div>
-            <Button className="w-fit" render={<Link href="/pricing" />} nativeButton={false}>
+            <Link href="/pricing" className={buttonVariants({ className: "w-fit" })}>
               {t("browsePlans")}
-            </Button>
+            </Link>
           </div>
         )}
       </CardContent>

@@ -1,7 +1,8 @@
 import type * as React from "react";
 import { Pressable, View } from "react-native";
+import { ArrowUp } from "lucide-react-native";
+import { useResolveClassNames } from "uniwind";
 import { Input } from "@/components/ui/input";
-import { Text } from "@/components/ui/text";
 import type { HomePromptForm } from "../use-home-prompt";
 
 /**
@@ -16,7 +17,6 @@ export function HomePrompt({
   label,
   placeholder,
   sendLabel,
-  rtl,
   onSend,
 }: {
   form: HomePromptForm;
@@ -26,6 +26,8 @@ export function HomePrompt({
   rtl: boolean;
   onSend: () => void;
 }): React.JSX.Element {
+  const activeColor = useResolveClassNames("text-primary-foreground").color;
+  const mutedColor = useResolveClassNames("text-muted-foreground").color;
   return (
     <View className="flex-row items-center gap-1 rounded-2xl border border-border/80 bg-card p-2">
       <form.Field name="message">
@@ -57,16 +59,7 @@ export function HomePrompt({
                 : "size-11 items-center justify-center rounded-xl bg-muted"
             }
           >
-            <Text
-              className={
-                hasMessage
-                  ? "text-lg font-semibold text-primary-foreground"
-                  : "text-lg font-semibold text-muted-foreground"
-              }
-              style={{ transform: [{ rotate: rtl ? "-45deg" : "45deg" }] }}
-            >
-              ↑
-            </Text>
+            <ArrowUp size={20} strokeWidth={2.2} color={hasMessage ? activeColor : mutedColor} />
           </Pressable>
         )}
       </form.Subscribe>

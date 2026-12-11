@@ -101,8 +101,16 @@ test.describe("billing as admin", () => {
     await page.goto("/billing");
 
     await expect(page.getByLabel("Payment-link name")).toBeVisible();
-    await expect(page.getByLabel("Plan", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Create payment link" })).toBeVisible();
+    const createLink = page.getByRole("button", { name: "Create payment link" });
+    await expect(createLink).toBeVisible();
+    // The form reads the plan from the shared picker: nothing can be created
+    // until the administrator selects one.
+    await expect(createLink).toBeDisabled();
+
+    // The payment-link form lives on the Chargily rail, which is the second
+    // provider card, so its plan radio is the last matching one.
+    await page.getByRole("radio", { name: /Pro/ }).last().click();
+    await expect(createLink).toBeEnabled();
     await expect(page.getByText("Merchant administrators can create payment links.")).toHaveCount(
       0,
     );
@@ -138,9 +146,17 @@ test.describe("settings as guest", () => {
     await expect(page.getByRole("heading", { name: "Active sessions" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Revoke others" })).toBeVisible();
 
+    // Account deletion moved into a confirmation dialog: open it, read the
+    // password field, and close it again without submitting anything.
     await expect(page.getByRole("heading", { name: "Danger zone" })).toBeVisible();
-    await expect(page.getByLabel("Confirm current password")).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete account" })).toBeVisible();
+    await page.getByRole("button", { name: "Delete account" }).click();
+    const deleteDialog = page.getByRole("dialog", { name: "Delete account?" });
+    await expect(deleteDialog).toBeVisible();
+    await expect(deleteDialog.getByLabel("Confirm with password")).toBeVisible();
+    await expect(deleteDialog.getByRole("button", { name: "Confirm delete" })).toBeVisible();
+    await deleteDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(deleteDialog).toBeHidden();
 
     await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
   });

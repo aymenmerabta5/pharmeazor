@@ -38,10 +38,7 @@ export default {
   use: {
     baseURL: "http://localhost:8081",
     browserName: "chromium",
-    viewport: { width: 1280, height: 720 },
     deviceScaleFactor: 1,
-    isMobile: false,
-    hasTouch: false,
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     // Video encoding is expensive next to a Metro server that compiles on
@@ -53,7 +50,27 @@ export default {
     // Serial on purpose: `/sign-in/email` is rate-limited, so the three
     // sign-ins must not race each other.
     { name: "setup", testMatch: /auth\.setup\.ts/, fullyParallel: false },
-    { name: "chromium", dependencies: ["setup"] },
+    // Desktop web target: keeps the wide layout honest.
+    {
+      name: "chromium",
+      dependencies: ["setup"],
+      use: {
+        viewport: { width: 1280, height: 720 },
+        isMobile: false,
+        hasTouch: false,
+      },
+    },
+    // Phone web target: the viewport, touch and mobile meta-viewport behavior
+    // the Expo web build actually ships to.
+    {
+      name: "phone",
+      dependencies: ["setup"],
+      use: {
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
   ],
   webServer: process.env.E2E_SKIP_WEBSERVER
     ? undefined

@@ -79,7 +79,6 @@ export function SignUpForm({ state }: { state: SignUpFormState }): React.JSX.Ele
                     errors={input.state.meta.errors}
                     disabled={pending || methods.pending}
                     maxLength={50}
-                    inputClassName="h-11 rounded-md px-3 text-sm"
                   />
                 )}
               </form.Field>
@@ -94,7 +93,6 @@ export function SignUpForm({ state }: { state: SignUpFormState }): React.JSX.Ele
                     disabled={pending || methods.pending}
                     keyboardType="email-address"
                     autoCapitalize="none"
-                    inputClassName="h-11 rounded-md px-3 text-sm"
                   />
                 )}
               </form.Field>
@@ -109,7 +107,6 @@ export function SignUpForm({ state }: { state: SignUpFormState }): React.JSX.Ele
                     disabled={pending || methods.pending}
                     secureTextEntry
                     maxLength={64}
-                    inputClassName="h-11 rounded-md px-3 text-sm"
                   />
                 )}
               </form.Field>

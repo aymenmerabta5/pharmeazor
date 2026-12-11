@@ -1,6 +1,8 @@
 import type * as React from "react";
 import { Pressable, View } from "react-native";
 import { Link } from "expo-router";
+import { ChevronRight } from "lucide-react-native";
+import { useResolveClassNames } from "uniwind";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/text";
 import type { ProfileLink } from "../model";
@@ -13,6 +15,7 @@ export function ProfileQuickLinksCard({
   title: string;
   links: readonly ProfileLink[];
 }): React.JSX.Element {
+  const chevronColor = useResolveClassNames("text-muted-foreground").color;
   return (
     <Card>
       <CardHeader>
@@ -38,7 +41,9 @@ export function ProfileQuickLinksCard({
                 <Text className="text-sm font-medium">{link.label}</Text>
                 <Text className="text-xs leading-5 text-muted-foreground">{link.description}</Text>
               </View>
-              <Text className="text-lg text-muted-foreground">›</Text>
+              <View className="rtl:rotate-180">
+                <ChevronRight size={16} strokeWidth={2} color={chevronColor} />
+              </View>
             </Pressable>
           </Link>
         ))}

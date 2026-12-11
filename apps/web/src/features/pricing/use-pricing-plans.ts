@@ -34,6 +34,7 @@ export function usePricingPlans({
   currentPlanIds: readonly string[];
 }) {
   const t = useSurfaceTranslations("pricing");
+  const billing = useSurfaceTranslations("billing");
   const locale = useSurfaceLocale();
   const [interval, setInterval] = React.useState<PricingInterval>("monthly");
 
@@ -57,7 +58,7 @@ export function usePricingPlans({
       period: plan ? (interval === "yearly" ? t("perYear") : t("perMonth")) : "",
       features: TIER_FEATURES[offering.tier].map((key) => ({ key, label: t(key) })),
       cta: current
-        ? t("currentPlan")
+        ? billing("managePlan")
         : !plan
           ? t("unavailable")
           : signedIn

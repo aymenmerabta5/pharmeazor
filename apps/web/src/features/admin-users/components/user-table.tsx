@@ -72,11 +72,11 @@ export function UserTableSkeleton({
 }): React.JSX.Element {
   return (
     <div
-      className="overflow-hidden rounded-lg border bg-card"
+      className="overflow-x-auto rounded-lg border bg-card"
       aria-busy="true"
       aria-label={translate("table.loading")}
     >
-      <div className="grid grid-cols-[minmax(12rem,1fr)_6rem_6rem_10rem] gap-4 border-b px-4 py-3">
+      <div className="grid min-w-[37rem] grid-cols-[minmax(12rem,1fr)_6rem_6rem_10rem] gap-4 border-b px-4 py-3">
         {Array.from({ length: 4 }).map((_, index) => (
           <Skeleton key={index} className="h-4 w-full" />
         ))}
@@ -84,7 +84,7 @@ export function UserTableSkeleton({
       {Array.from({ length: 5 }).map((_, index) => (
         <div
           key={index}
-          className="grid grid-cols-[minmax(12rem,1fr)_6rem_6rem_10rem] items-center gap-4 px-4 py-4"
+          className="grid min-w-[37rem] grid-cols-[minmax(12rem,1fr)_6rem_6rem_10rem] items-center gap-4 px-4 py-4"
         >
           <div className="flex min-w-0 flex-col gap-2">
             <Skeleton className="h-4 w-36" />

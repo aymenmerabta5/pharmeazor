@@ -9,15 +9,28 @@ import { AuthCaptchaField } from "./auth-captcha-field";
 import { NativeFormField as AuthTextField } from "@/components/form-fields/native-field";
 import type { EmailFlowFormState } from "../types";
 
-export function EmailFlowForm({ state }: { state: EmailFlowFormState }): React.JSX.Element {
+/**
+ * The shared email delivery form behind the magic-link and verify-email
+ * screens; only the copy differs, so the caller supplies the title and
+ * description from its own catalog entries.
+ */
+export function EmailFlowForm({
+  state,
+  title,
+  description,
+}: {
+  state: EmailFlowFormState;
+  title: string;
+  description: string;
+}): React.JSX.Element {
   const t = useSurfaceTranslations("auth");
   const { form } = state;
   return (
     <AuthFrame
       variant="plain"
       kicker={t("emailFlow.kicker")}
-      title={t("emailFlow.magicLink.title")}
-      description={t("emailFlow.magicLink.description")}
+      title={title}
+      description={description}
       footer={<AuthTextLink href="/auth/sign-in" label={t("emailFlow.backSignIn")} />}
     >
       {state.error ? (
@@ -44,7 +57,6 @@ export function EmailFlowForm({ state }: { state: EmailFlowFormState }): React.J
                   disabled={pending}
                   keyboardType="email-address"
                   autoCapitalize="none"
-                  inputClassName="h-11 rounded-md px-3 text-sm"
                 />
               )}
             </form.Field>

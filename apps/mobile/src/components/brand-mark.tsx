@@ -1,50 +1,30 @@
 import type * as React from "react";
 import { View } from "react-native";
+import { Leaf } from "lucide-react-native";
+import { useResolveClassNames } from "uniwind";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 
 /**
- * The pharmeazor leaf, drawn from two views.
+ * The pharmeazor leaf, drawn with the same Lucide glyph as the web app.
  *
- * The web application draws the leaf with SVG. Native has no SVG renderer in
- * this composition, so the mark is assembled from a rounded view and a stem.
  * `toneClassName` lets the same glyph sit on a light card or on the olive hero
- * without duplicating the geometry.
+ * without duplicating the geometry. Native SVG does not inherit the text
+ * colour from a parent, so the stroke colour is resolved from the class name.
  */
 export function LeafGlyph({
   size = 22,
-  toneClassName = "bg-primary-foreground",
+  toneClassName = "text-mark-foreground",
   className,
 }: {
   size?: number;
   toneClassName?: string;
   className?: string;
 }): React.JSX.Element {
+  const color = useResolveClassNames(toneClassName).color;
   return (
-    <View
-      accessible={false}
-      className={cn("items-center justify-center", className)}
-      style={{ width: size, height: size }}
-    >
-      <View
-        className={cn("absolute", toneClassName)}
-        style={{
-          width: size,
-          height: size,
-          borderTopLeftRadius: size,
-          borderBottomRightRadius: size,
-          transform: [{ rotate: "-12deg" }],
-        }}
-      />
-      <View
-        className={cn("absolute", toneClassName)}
-        style={{
-          top: size * 0.62,
-          width: Math.max(2, size * 0.1),
-          height: size * 0.38,
-          borderRadius: 2,
-        }}
-      />
+    <View accessible={false} className={cn("items-center justify-center", className)}>
+      <Leaf size={size} color={color} strokeWidth={2.1} fill="none" />
     </View>
   );
 }
@@ -62,11 +42,11 @@ export function BrandMark({
       accessible={false}
       className={cn(
         "shrink-0 items-center justify-center bg-mark",
-        large ? "size-14 rounded-2xl" : "size-9 rounded-xl",
+        large ? "size-11 rounded-2xl" : "size-9 rounded-xl",
         className,
       )}
     >
-      <LeafGlyph size={large ? 26 : 15} toneClassName="bg-mark-foreground" />
+      <LeafGlyph size={large ? 26 : 21} toneClassName="text-mark-foreground" />
     </View>
   );
 }

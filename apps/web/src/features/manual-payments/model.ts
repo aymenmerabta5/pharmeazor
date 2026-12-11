@@ -70,3 +70,12 @@ export function formatManualAmount(amountMinor: number, locale: string): string 
     amountMinor / 100,
   );
 }
+/**
+ * A payment timestamp in the same shape the settings screens use, so the
+ * history, the review queue and the session list read dates identically.
+ */
+export function formatManualDateTime(value: string, locale: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}

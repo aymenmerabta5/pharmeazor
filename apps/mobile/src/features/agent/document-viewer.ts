@@ -420,7 +420,13 @@ function lcsDiff(left: readonly string[], right: readonly string[]): DiffLine[] 
   return lines;
 }
 
-/** A short, unambiguous hash label; the full value stays in the accessibility label. */
+/**
+ * A short, unambiguous hash label for display.
+ *
+ * The short value is all a reader can compare by eye; every render site also
+ * sets the full hash as its accessibility label, so assistive technology never
+ * receives the elided value.
+ */
 export function shortHash(value: string): string {
   return value.length > 12 ? value.slice(0, 12) : value;
 }

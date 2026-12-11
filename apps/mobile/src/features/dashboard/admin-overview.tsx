@@ -4,6 +4,7 @@ import { useResolveClassNames } from "uniwind";
 import type { AdminOverviewDays } from "@repo/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import { usePlatformI18n, useTranslations } from "@/lib/i18n";
 import { useAdminOverview } from "./use-admin-overview";
@@ -44,19 +45,18 @@ export function AdminOverview(): React.JSX.Element {
             {t("overview.updated", { time: timeLabel(overview.generatedAt, locale) })}
           </Text>
         ) : null}
-        <View className="mt-1 flex-row flex-wrap gap-2">
-          {RANGES.map((candidate) => (
-            <Button
-              key={candidate}
-              size="sm"
-              variant={candidate === days ? "default" : "outline"}
-              accessibilityState={{ selected: candidate === days }}
-              onPress={() => onDaysChange(candidate)}
-            >
-              <Text>{rangeLabels[candidate]}</Text>
-            </Button>
-          ))}
-        </View>
+        <Tabs
+          value={String(days)}
+          onValueChange={(value) => onDaysChange(Number(value) as AdminOverviewDays)}
+        >
+          <TabsList className="mt-1 self-start">
+            {RANGES.map((candidate) => (
+              <TabsTrigger key={candidate} value={String(candidate)}>
+                {rangeLabels[candidate]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </View>
 
       {pending ? (

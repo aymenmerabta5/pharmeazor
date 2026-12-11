@@ -139,7 +139,9 @@ test.describe("sign-out", () => {
     await expect(page.getByRole("button", { name: "User menu" })).toHaveCount(0);
 
     await page.goto("/dashboard");
-    await expect(page).toHaveURL(/\/auth\/sign-in$/, { timeout: 45_000 });
+    // The guard returns the visitor to sign-in with the requested path so a
+    // successful sign-in can resume at /dashboard.
+    await expect(page).toHaveURL(/\/auth\/sign-in\?redirect=%2Fdashboard$/, { timeout: 45_000 });
     await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   });
 });

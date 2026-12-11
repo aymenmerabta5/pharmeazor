@@ -136,12 +136,12 @@ test("the anonymous header reaches its sections, pricing and sign-in", async ({ 
   await expect(page).toHaveURL(/#plans$/);
   await expect(page.locator("#plans")).toBeInViewport();
 
-  // The account entry points are Base UI buttons rendered as anchors.
-  await expect(banner.getByRole("button", { name: "Sign in", exact: true })).toHaveAttribute(
+  // The account entry points are links styled as buttons.
+  await expect(banner.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
     "href",
     "/auth/sign-in",
   );
-  await expect(banner.getByRole("button", { name: "Sign up", exact: true })).toHaveAttribute(
+  await expect(banner.getByRole("link", { name: "Sign up", exact: true })).toHaveAttribute(
     "href",
     "/auth/sign-up",
   );
@@ -154,7 +154,7 @@ test("the anonymous header reaches its sections, pricing and sign-in", async ({ 
   ).toBeVisible();
 
   // Sign-in, through the header action on the pricing page.
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/auth\/sign-in$/);
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
 });

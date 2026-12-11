@@ -37,6 +37,7 @@ export function AgentSourceDocumentBody({
 }): React.JSX.Element {
   const { locale } = usePlatformI18n();
   const t = useTranslations("agent");
+  const common = useTranslations("common");
   const copy = viewerCopy(locale);
   const document = documentState?.status === "ready" ? documentState.document : null;
   const presentation = document
@@ -61,9 +62,9 @@ export function AgentSourceDocumentBody({
           <Pressable
             accessibilityRole="button"
             onPress={onRetryDocument}
-            className="min-h-9 justify-center self-start active:opacity-70"
+            className="min-h-11 justify-center self-start active:opacity-70"
           >
-            <Text className="text-xs font-medium text-primary">{copy.retry}</Text>
+            <Text className="text-xs font-medium text-primary">{common("retry")}</Text>
           </Pressable>
         </View>
       ) : document && presentation ? (

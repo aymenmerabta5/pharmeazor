@@ -73,7 +73,7 @@ export function LandingPlans(): React.JSX.Element {
         <div className="ph-landing-plans-actions">
           <Link href="/pricing" className="ph-landing-button ph-landing-button-primary">
             {t("plansCta")}
-            <ArrowRight className="size-4" aria-hidden />
+            <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
           </Link>
           <p className="ph-landing-note">{t("plansNote")}</p>
         </div>

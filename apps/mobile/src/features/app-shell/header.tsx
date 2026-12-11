@@ -31,7 +31,7 @@ export function Header(): React.JSX.Element {
           {isPending ? (
             <Skeleton accessibilityLabel={t("userMenu")} className="size-11 rounded-full" />
           ) : isAuthed ? (
-            <Link href="/settings" asChild>
+            <Link href="/profile" asChild>
               <Button size="icon" variant="secondary" accessibilityLabel={t("userMenu")}>
                 <Text className="text-[11px] font-bold">{initials}</Text>
               </Button>

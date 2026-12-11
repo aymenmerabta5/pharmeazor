@@ -52,6 +52,7 @@ export function AgentSourceDocumentViewer({
 }): React.JSX.Element {
   const { locale } = usePlatformI18n();
   const t = useTranslations("agent");
+  const common = useTranslations("common");
   const copy = viewerCopy(locale);
   const document = documentState?.status === "ready" ? documentState.document : null;
 
@@ -127,7 +128,7 @@ export function AgentSourceDocumentViewer({
             onPress={onClose}
             className="min-h-11 items-center justify-center rounded-md border border-border px-4 active:opacity-70"
           >
-            <Text className="text-sm font-medium text-foreground">{copy.close}</Text>
+            <Text className="text-sm font-medium text-foreground">{common("close")}</Text>
           </Pressable>
         </DialogFooter>
       </DialogContent>

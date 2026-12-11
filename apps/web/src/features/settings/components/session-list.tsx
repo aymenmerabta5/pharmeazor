@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
+import { formatDateTime } from "../format-date-time";
 
 export interface IdentitySessionItem {
   id: string;
@@ -59,10 +60,6 @@ export function SessionList({
 }: SessionListProps): React.JSX.Element {
   const t = useSurfaceTranslations("settings");
   const locale = useSurfaceLocale();
-  const dateFormatter = React.useMemo(
-    () => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
-    [locale],
-  );
   if (isLoading)
     return (
       <div
@@ -108,7 +105,7 @@ export function SessionList({
                   </>
                 ) : null}
                 {t("sessions.expiresAt", {
-                  date: dateFormatter.format(new Date(session.expiresAt)),
+                  date: formatDateTime(session.expiresAt, locale),
                 })}
               </span>
             </div>

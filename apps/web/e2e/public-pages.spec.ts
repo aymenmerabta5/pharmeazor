@@ -36,13 +36,12 @@ test.describe("landing page", () => {
       "href",
       "#plans",
     );
-    // The header actions are Base UI buttons rendered as anchors, so their
-    // accessible role is "button" even though they carry an href.
-    await expect(banner.getByRole("button", { name: "Sign in", exact: true })).toHaveAttribute(
+    // The header actions are links styled as buttons.
+    await expect(banner.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
       "href",
       "/auth/sign-in",
     );
-    await expect(banner.getByRole("button", { name: "Sign up", exact: true })).toHaveAttribute(
+    await expect(banner.getByRole("link", { name: "Sign up", exact: true })).toHaveAttribute(
       "href",
       "/auth/sign-up",
     );
@@ -74,9 +73,10 @@ test.describe("landing page", () => {
       "href",
       "/auth/sign-in",
     );
+    // Anonymous visitors are sent to pricing; the billing settings need a session.
     await expect(footer.getByRole("link", { name: "Billing", exact: true })).toHaveAttribute(
       "href",
-      "/settings/billing",
+      "/pricing",
     );
     await expect(
       footer.getByText("© 2026 Pharmeazor. Information, not a prescription."),
@@ -106,10 +106,14 @@ test.describe("pricing page", () => {
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to chat" })).toHaveAttribute("href", "/");
 
-    const toggle = page.getByRole("radiogroup", { name: "Plans" });
-    const monthly = toggle.getByRole("radio", { name: "Monthly" });
-    const yearly = toggle.getByRole("radio", { name: /^Yearly/ });
-    await expect(monthly).toHaveAttribute("aria-checked", "true");
+    // The theme toggle stays disabled until the header hydrates, so it marks
+    // readiness before the interval toggle can receive a click.
+    await expect(page.getByRole("button", { name: "Toggle theme" })).toBeEnabled();
+
+    const toggle = page.getByRole("group", { name: "Billing" });
+    const monthly = toggle.getByRole("button", { name: "Monthly" });
+    const yearly = toggle.getByRole("button", { name: /^Yearly/ });
+    await expect(monthly).toHaveAttribute("aria-pressed", "true");
 
     for (const name of ["Basic", "Standard", "Pro"]) {
       const card = page
@@ -134,8 +138,8 @@ test.describe("pricing page", () => {
 
     // The interval switch re-prices every card and flips the period copy.
     await yearly.click();
-    await expect(yearly).toHaveAttribute("aria-checked", "true");
-    await expect(monthly).toHaveAttribute("aria-checked", "false");
+    await expect(yearly).toHaveAttribute("aria-pressed", "true");
+    await expect(monthly).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByText("Billed once a year. Two months are on us.")).toBeVisible();
     for (const name of ["Basic", "Standard", "Pro"]) {
       const card = page
@@ -188,12 +192,12 @@ test.describe("checkout return pages", () => {
         "Your provider is confirming the payment. Access starts as soon as it clears; your billing page shows the result.",
       ),
     ).toBeVisible();
-    // The actions are Base UI buttons rendered as anchors: role "button".
-    await expect(page.getByRole("button", { name: "Open the assistant" })).toHaveAttribute(
+    // The actions are links styled as buttons.
+    await expect(page.getByRole("link", { name: "Open the assistant" })).toHaveAttribute(
       "href",
       "/",
     );
-    await expect(page.getByRole("button", { name: "View billing" })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "View billing" })).toHaveAttribute(
       "href",
       "/settings/billing",
     );
@@ -209,11 +213,9 @@ test.describe("checkout return pages", () => {
       page.getByText("Nothing was charged. Pick a plan again whenever you are ready."),
     ).toBeVisible();
 
-    const backToPlans = page.getByRole("button", { name: "Back to plans" });
-    await expect(backToPlans).toHaveCount(2);
-    for (const link of await backToPlans.all()) {
-      await expect(link).toHaveAttribute("href", "/pricing");
-    }
+    const backToPlans = page.getByRole("link", { name: "Back to plans" });
+    await expect(backToPlans).toHaveCount(1);
+    await expect(backToPlans).toHaveAttribute("href", "/pricing");
   });
 });
 
@@ -225,7 +227,7 @@ test("an unknown route renders the not-found page", async ({ page }) => {
   await expect(
     page.getByText("The page you are looking for does not exist or was moved."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Back to home" })).toHaveAttribute("href", "/");
+  await expect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
 });
 
 test.describe("mobile landing", () => {
