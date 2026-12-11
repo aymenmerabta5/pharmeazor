@@ -234,9 +234,9 @@ If asked for evidence, open: docs/DEFENSE-ONE-PAGER.md §Measured limits, docs/A
 
 ## What was not done, and why
 
-- The 20-notice extraction number is delivered with AI-assisted labels (micro P 0.9873 / R 0.9750 / F1 0.9811); pharmacist review is the missing step.
-- The source disagreements are machine-annotated; pharmacist review and the retained-source sign-off are the missing step.
-- The document-version panel is built on web and mobile; a side-by-side comparison of two arbitrary versions and an as-of query are not.
+- The 20-notice extraction number is delivered with AI-assisted labels (micro P 0.9873 / R 0.9750 / F1 0.9811); clinical sign-off is explicitly not pursued.
+- The source disagreements are machine-annotated; clinical sign-off is explicitly not pursued.
+- The document-version panel is built on web and mobile, including a side-by-side comparison of any two snapshots; an as-of view is not, because the archive has no validity interval.
 - Judge-based generation metrics are measured over the committed answers with a cached judge (94.2% faithfulness over 199/200 answers, citation precision 87.0%); no human agreement measurement exists.
 - The suite-wide live `pass^3` run: only the two no-stub evals ran on 2026-12-10; the eight stub-based evals are refused because the channel does not grant `allowToolStubs`.
 - Human spot checks of the name fixture and chain dataset: each needs its own measurement.
@@ -256,14 +256,14 @@ If asked for evidence, open: docs/SUBMISSION.md (B2, B5, B6, E) and docs/DEFENSE
 - The system answers from a fixed, sourced corpus and abstains when the evidence is insufficient.
 - The measurements are separated: retrieval, name resolution, graph reasoning, chains and the answer contract each have their own artifact.
 - The limits are documented with the same care as the results: no live pass^3, no OCR claim, no invented labels.
-- Next: human spot checks, the remaining stub-based evals for a suite-wide pass^3, pharmacist review of the extraction and disagreement labels, then the side-by-side/as-of version view.
+- Next: human spot checks, the remaining stub-based evals for a suite-wide pass^3, and, only if the archive gains a validity interval, an as-of version view.
 - Every claim in this deck maps to a file in `docs/SUBMISSION.md`.
 - Thank you; questions.
 
 <!--
 Say: close on the rule, not on a percentage: no source, no answer. Then invite questions and point to the artifact for each claim.
 
-If asked for the single biggest weakness: the candidate graph is not publishable yet, the name fixture is not pharmacist-reviewed, and eight of the ten trajectory evals are unmeasured because they stub tools. Each has a named next step.
+If asked for the single biggest weakness: the candidate graph is not publishable yet, the name fixture is not human spot-checked, and eight of the ten trajectory evals are unmeasured because they stub tools. Each has a named next step.
 
 If asked for evidence, open: docs/SUBMISSION.md, FINAL-VERIFICATION.md, and docs/DEFENSE.md §3 (likely questions).
 -->
@@ -273,8 +273,12 @@ If asked for evidence, open: docs/SUBMISSION.md, FINAL-VERIFICATION.md, and docs
 ## Deck maintenance
 
 - Back matter, not presented: this slide is for whoever maintains the deck.
-- Render with marp-cli if you have it: `marp docs/DEFENSE-SLIDES.md --pdf` (or `--html`).
-- Without it: use the Marp VS Code extension, or `bunx @marp-team/marp-cli` when the network allows; no marp-cli is installed in this repository.
+- Render the deck with the pinned CLI (produces a PowerPoint `.pptx`, not a PDF):
+  `bun x --bun @marp-team/marp-cli@4.5.1 docs/DEFENSE-SLIDES.md --pptx -o docs/Pharmeazor-defence.pptx`.
+- Marp renders each slide into the PPTX as a page image, so the deck presents
+  correctly but its text is not editable in PowerPoint. Editable export
+  (`--pptx-editable`) needs LibreOffice, which is absent here; the Markdown
+  source remains the editable form.
 - Presenter notes are HTML comments: use Marp presenter mode or export with notes.
 - Numbers are copied from the source documents; change the document first, then this deck, never the reverse.
 - The recorded backup video is still to be produced; this deck is the live script.

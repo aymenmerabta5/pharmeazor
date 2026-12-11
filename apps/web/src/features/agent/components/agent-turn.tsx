@@ -40,7 +40,7 @@ export function AgentTurn({
         <AgentBrandMark className="size-9 rounded-full" />
       </span>
       <div className="min-w-0 flex-1">
-        <AgentTrace entries={trace} streaming={streaming} />
+        <AgentTrace entries={trace} relations={evidence?.relations ?? []} streaming={streaming} />
         <AgentAnswer
           text={text}
           evidence={evidence}

@@ -114,6 +114,7 @@ function evidence(overrides: Partial<AgentEvidence> = {}): AgentEvidence {
     unsupportedNumbers: [],
     registryLookups: [],
     interactionLookups: [],
+    relations: [],
     ...overrides,
   };
 }

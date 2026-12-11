@@ -140,4 +140,78 @@ describe("harness reasoning client", () => {
       reasonWithVerifiedGraphEvidence("user_test_0001", { question: QUESTION }),
     ).rejects.toThrow("invalid kind");
   });
+
+  it("accepts a validated path and keeps its relation order", async () => {
+    capture(() =>
+      jsonResponse({
+        ...successPayload(),
+        path: {
+          nodes: [
+            { id: "product:p1", label: "DOLIPRANE", kind: "MedicinalProduct" },
+            { id: "substance:s1", label: "PARACETAMOL", kind: "Substance" },
+          ],
+          relations: [
+            {
+              type: "CONTAINS_SUBSTANCE",
+              from: "product:p1",
+              to: "substance:s1",
+              fromLabel: "DOLIPRANE",
+              toLabel: "PARACETAMOL",
+              direction: "forward",
+            },
+          ],
+          depth: 1,
+          maxDepth: 4,
+          schemaVersion: "kg-v1",
+          depthPolicy: "kg-v1:forward+explicit-reverse:max-4",
+        },
+      }),
+    );
+
+    const result = await reasonWithVerifiedGraphEvidence("user_test_0001", {
+      question: QUESTION,
+    });
+
+    expect(result.path?.depth).toBe(1);
+    expect(result.path?.relations[0]).toEqual({
+      type: "CONTAINS_SUBSTANCE",
+      from: "product:p1",
+      to: "substance:s1",
+      fromLabel: "DOLIPRANE",
+      toLabel: "PARACETAMOL",
+      direction: "forward",
+    });
+  });
+
+  it("rejects a path whose relation does not join its nodes", async () => {
+    capture(() =>
+      jsonResponse({
+        ...successPayload(),
+        path: {
+          nodes: [
+            { id: "product:p1", label: "DOLIPRANE", kind: "MedicinalProduct" },
+            { id: "substance:s1", label: "PARACETAMOL", kind: "Substance" },
+          ],
+          relations: [
+            {
+              type: "CONTAINS_SUBSTANCE",
+              from: "product:p1",
+              to: "substance:invented",
+              fromLabel: "DOLIPRANE",
+              toLabel: "PARACETAMOL",
+              direction: "forward",
+            },
+          ],
+          depth: 1,
+          maxDepth: 4,
+          schemaVersion: "kg-v1",
+          depthPolicy: "kg-v1:forward+explicit-reverse:max-4",
+        },
+      }),
+    );
+
+    await expect(
+      reasonWithVerifiedGraphEvidence("user_test_0001", { question: QUESTION }),
+    ).rejects.toThrow("does not join its nodes");
+  });
 });

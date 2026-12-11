@@ -323,6 +323,7 @@ export interface DocumentDiff {
 const MAX_EXACT_CELLS = 250_000;
 const MAX_INPUT_LINES = 4_000;
 export const MAX_DIFF_LINES = 200;
+export const MAX_COMPARE_LINES = 120;
 
 function splitLines(text: string): string[] {
   return text.replace(/\r\n?/gu, "\n").split("\n");
@@ -380,6 +381,45 @@ export function diffDocumentLines(
   const removed = lines.reduce((total, line) => total + (line.kind === "removed" ? 1 : 0), 0);
   const bounded = lines.slice(0, maxLines);
   return { lines: bounded, added, removed, truncated: lines.length > bounded.length, coarse };
+}
+
+export interface DocumentComparison {
+  /** The first bounded lines of the left snapshot, normalised to `\n`. */
+  readonly leftLines: readonly string[];
+  /** The first bounded lines of the right snapshot, normalised to `\n`. */
+  readonly rightLines: readonly string[];
+  readonly added: number;
+  readonly removed: number;
+  /** True when either side was cut for display, or the line diff was. */
+  readonly truncated: boolean;
+  readonly coarse: boolean;
+}
+
+/**
+ * Prepare two archived snapshots for a side-by-side read.
+ *
+ * The columns are the raw archived Markdown, not a rendered or summarised
+ * version: an as-of reconstruction does not exist for these documents, so the
+ * panel shows exactly what each snapshot stored. The counts still come from the
+ * line diff, which is the measured answer to "what changed".
+ */
+export function compareDocumentSides(
+  left: string,
+  right: string,
+  options: { readonly maxLines?: number } = {},
+): DocumentComparison {
+  const maxLines = options.maxLines ?? MAX_COMPARE_LINES;
+  const diff = diffDocumentLines(left, right);
+  const leftAll = splitLines(left);
+  const rightAll = splitLines(right);
+  return {
+    leftLines: leftAll.slice(0, maxLines),
+    rightLines: rightAll.slice(0, maxLines),
+    added: diff.added,
+    removed: diff.removed,
+    truncated: diff.truncated || leftAll.length > maxLines || rightAll.length > maxLines,
+    coarse: diff.coarse,
+  };
 }
 
 function lcsDiff(left: readonly string[], right: readonly string[]): DiffLine[] {

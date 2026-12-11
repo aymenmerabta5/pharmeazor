@@ -21,6 +21,13 @@ export interface ViewerCopy {
   readonly versionsTruncated: string;
   readonly versionsDiffTruncated: string;
   readonly versionsCoarse: string;
+  readonly versionsCompare: string;
+  readonly versionsCompareFrom: string;
+  readonly versionsCompareTo: string;
+  readonly versionsCompareHint: string;
+  readonly versionsCompareTruncated: string;
+  readonly versionsAdded: string;
+  readonly versionsRemoved: string;
   readonly passageNotFound: string;
   readonly originalLabel: string;
   readonly extractedLabel: string;
@@ -46,6 +53,13 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsTruncated: "Only the most recent versions are shown.",
     versionsDiffTruncated: "The diff is cut for display.",
     versionsCoarse: "The documents are large; unchanged lines in the middle are not aligned.",
+    versionsCompare: "Compare two versions",
+    versionsCompareFrom: "From",
+    versionsCompareTo: "To",
+    versionsCompareHint: "The columns show the archived text; the counts are a line diff.",
+    versionsCompareTruncated: "Only the first lines of each side are shown.",
+    versionsAdded: "{count} added",
+    versionsRemoved: "{count} removed",
     passageNotFound:
       "This passage could not be located in the PDF. The document is open at its start.",
     originalLabel: "Original file",
@@ -71,6 +85,14 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsDiffTruncated: "Le diff est tronqué pour l’affichage.",
     versionsCoarse:
       "Les documents sont volumineux ; les lignes inchangées au milieu ne sont pas alignées.",
+    versionsCompare: "Comparer deux versions",
+    versionsCompareFrom: "De",
+    versionsCompareTo: "À",
+    versionsCompareHint:
+      "Les colonnes affichent le texte archivé ; les comptes proviennent d’un diff ligne à ligne.",
+    versionsCompareTruncated: "Seules les premières lignes de chaque côté sont affichées.",
+    versionsAdded: "{count} ajoutées",
+    versionsRemoved: "{count} supprimées",
     passageNotFound:
       "Ce passage n’a pas pu être localisé dans le PDF. Le document est ouvert au début.",
     originalLabel: "Fichier original",
@@ -95,6 +117,13 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsTruncated: "تُعرض أحدث النسخ فقط.",
     versionsDiffTruncated: "اختُصر الفرق للعرض.",
     versionsCoarse: "المستندان كبيران؛ الأسطر غير المتغيرة في الوسط غير محاذاة.",
+    versionsCompare: "مقارنة نسختين",
+    versionsCompareFrom: "من",
+    versionsCompareTo: "إلى",
+    versionsCompareHint: "يعرض العمودان النص المؤرشف؛ والأعداد ناتجة عن فرق سطري.",
+    versionsCompareTruncated: "تُعرض الأسطر الأولى فقط من كل جانب.",
+    versionsAdded: "أُضيف {count}",
+    versionsRemoved: "حُذف {count}",
     passageNotFound: "تعذّر العثور على هذا المقطع في ملف PDF. المستند مفتوح من بدايته.",
     originalLabel: "الملف الأصلي",
     extractedLabel: "النص المستخرج",

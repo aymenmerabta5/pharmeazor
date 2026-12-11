@@ -175,11 +175,12 @@ uncommitted mobile/web findings, is in [FINAL-VERIFICATION.md](FINAL-VERIFICATIO
   unmeasured because tool stubs require a caller granted `allowToolStubs` (for
   example a Vercel OIDC service caller).
 - The document-version panel is delivered on web and mobile: archived versions
-  with superseded/publication dates and content hashes, plus an on-demand
-  before/after diff against the live document. A side-by-side comparison of two
-  arbitrary versions and an as-of query are not delivered. The source-
-  disagreement record and the 20-notice extraction P/R/F1 are committed as
-  machine-assisted annotations, pending pharmacist review.
+  with superseded/publication dates and content hashes, an on-demand
+  before/after diff against the live document, and a side-by-side comparison of
+  any two snapshots. An as-of query is not delivered, because the archive has
+  no validity interval. The source-disagreement record and the 20-notice
+  extraction P/R/F1 are committed as machine-assisted annotations; clinical
+  sign-off is explicitly not pursued.
 - The web and mobile trees contain larger in-flight refactors that this pass
   did not own; see `FINAL-VERIFICATION.md` for the findings they still carry.
 

@@ -64,6 +64,43 @@ export interface ReasoningConflict {
   readonly claims: readonly ReasoningConflictClaim[];
 }
 
+/** One node on the validated graph path behind a conclusion. */
+export interface ReasoningPathNode {
+  /** Canonical graph id. */
+  readonly id: string;
+  /** Reader-facing label, derived from the published node properties. */
+  readonly label: string;
+  /** Canonical node label, for example `MedicinalProduct`. */
+  readonly kind: string;
+}
+
+/** One traversed edge. `from` and `to` follow the reasoning path, not the schema. */
+export interface ReasoningPathRelation {
+  readonly type: string;
+  readonly from: string;
+  readonly to: string;
+  readonly fromLabel: string;
+  readonly toLabel: string;
+  /** Whether the traversal follows the schema direction or reads it backwards. */
+  readonly direction: "forward" | "reverse";
+}
+
+/**
+ * The validated path the deterministic rule engine used, bounded by the
+ * approved depth policy. It is evidence, not a graph dump: the path was
+ * checked for publication, direction, allowlist and depth before it is
+ * exposed, and an absent path stays `null` instead of being reconstructed at
+ * the edge.
+ */
+export interface ReasoningTracePath {
+  readonly nodes: readonly ReasoningPathNode[];
+  readonly relations: readonly ReasoningPathRelation[];
+  readonly depth: number;
+  readonly maxDepth: number;
+  readonly schemaVersion: string;
+  readonly depthPolicy: string;
+}
+
 export interface ReasoningDiagnostics {
   readonly verifiedFacts: number;
   readonly unverifiedFacts: number;
@@ -92,6 +129,13 @@ export interface ReasoningPayload {
   readonly sourceUrls: readonly string[];
   readonly limitations: readonly string[];
   readonly conflict: ReasoningConflict | null;
+  /**
+   * Validated graph path behind the conclusion, or null when the rule engine
+   * did not validate one. Optional on the payload so older producers and
+   * fixtures that predate the field still satisfy the interface; the wire
+   * parser always returns `null` rather than `undefined`.
+   */
+  readonly path?: ReasoningTracePath | null;
   readonly confidence: "high" | "medium" | "low";
   readonly source: "model" | "fallback";
   readonly fallbackReason: string | null;
@@ -212,6 +256,95 @@ function parseConflict(value: unknown): ReasoningConflict | null {
   };
 }
 
+const MAX_PATH_NODES = 5;
+const MAX_PATH_RELATIONS = 4;
+const MAX_PATH_DEPTH = 4;
+
+function parsePathNode(entry: unknown, index: number): ReasoningPathNode {
+  const node = asRecord(entry);
+  if (!node) throw new Error(`Reasoning response path node ${index} is not an object`);
+  return {
+    id: requireString(node.id, `path.nodes[${index}].id`, 512),
+    label: requireString(node.label, `path.nodes[${index}].label`, 512),
+    kind: requireString(node.kind, `path.nodes[${index}].kind`, 128),
+  };
+}
+
+function parsePathRelation(
+  entry: unknown,
+  index: number,
+  nodes: readonly ReasoningPathNode[],
+): ReasoningPathRelation {
+  const relation = asRecord(entry);
+  if (!relation) throw new Error(`Reasoning response path relation ${index} is not an object`);
+  const from = requireString(relation.from, `path.relations[${index}].from`, 512);
+  const to = requireString(relation.to, `path.relations[${index}].to`, 512);
+  const fromLabel = requireString(relation.fromLabel, `path.relations[${index}].fromLabel`, 512);
+  const toLabel = requireString(relation.toLabel, `path.relations[${index}].toLabel`, 512);
+  if (relation.direction !== "forward" && relation.direction !== "reverse") {
+    throw new Error(`Reasoning response path relation ${index} has an invalid direction`);
+  }
+  // The path is positional: relation i must join node i and node i + 1. A
+  // payload whose endpoints disagree with its node list is malformed, not a
+  // path the trace can safely draw.
+  const expectedFrom = nodes[index];
+  const expectedTo = nodes[index + 1];
+  if (!expectedFrom || !expectedTo || from !== expectedFrom.id || to !== expectedTo.id) {
+    throw new Error(`Reasoning response path relation ${index} does not join its nodes`);
+  }
+  if (fromLabel !== expectedFrom.label || toLabel !== expectedTo.label) {
+    throw new Error(`Reasoning response path relation ${index} does not match its node labels`);
+  }
+  return {
+    type: requireString(relation.type, `path.relations[${index}].type`, 128),
+    from,
+    to,
+    fromLabel,
+    toLabel,
+    direction: relation.direction,
+  };
+}
+
+/**
+ * Validate the optional validated path.
+ *
+ * The trace draws these edges as evidence, so a malformed or over-deep path is
+ * rejected rather than truncated into something that looks complete.
+ */
+function parseTracePath(value: unknown): ReasoningTracePath | null {
+  if (value === null || value === undefined) return null;
+  const path = asRecord(value);
+  if (!path) throw new Error("Reasoning response has an invalid path");
+  if (!Array.isArray(path.nodes) || path.nodes.length === 0 || path.nodes.length > MAX_PATH_NODES) {
+    throw new Error("Reasoning response has an invalid path node list");
+  }
+  if (
+    !Array.isArray(path.relations) ||
+    path.relations.length > MAX_PATH_RELATIONS ||
+    path.relations.length !== path.nodes.length - 1
+  ) {
+    throw new Error("Reasoning response has an invalid path relation list");
+  }
+  const nodes = path.nodes.map(parsePathNode);
+  const relations = path.relations.map((entry, index) => parsePathRelation(entry, index, nodes));
+  const depth = numberValue(path.depth, "path.depth");
+  const maxDepth = numberValue(path.maxDepth, "path.maxDepth");
+  if (!Number.isInteger(depth) || depth !== relations.length) {
+    throw new Error("Reasoning response path depth does not match its relations");
+  }
+  if (!Number.isInteger(maxDepth) || maxDepth < depth || maxDepth > MAX_PATH_DEPTH) {
+    throw new Error("Reasoning response path has an invalid maximum depth");
+  }
+  return {
+    nodes,
+    relations,
+    depth,
+    maxDepth,
+    schemaVersion: requireString(path.schemaVersion, "path.schemaVersion", 128),
+    depthPolicy: requireString(path.depthPolicy, "path.depthPolicy", 256),
+  };
+}
+
 function parseDiagnostics(value: unknown): ReasoningDiagnostics {
   const diagnostics = asRecord(value);
   if (!diagnostics) throw new Error("Reasoning response is missing diagnostics");
@@ -314,6 +447,7 @@ export function parseReasoningResponse(payload: unknown): ReasoningWireResponse 
       requireString(entry, `limitations[${index}]`, 2_000),
     ),
     conflict: parseConflict(envelope.conflict),
+    path: parseTracePath(envelope.path),
     confidence: envelope.confidence,
     source: envelope.source,
     fallbackReason: optionalString(envelope.fallbackReason, "fallbackReason", 256),

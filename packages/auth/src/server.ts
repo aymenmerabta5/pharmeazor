@@ -211,6 +211,14 @@ function enforceTrustedAuthClientIp(
 
 const authNetworkSecurity = resolveAuthNetworkSecurity(env.BETTER_AUTH_URL, env.TRUSTED_PROXY);
 
+// The Expo web target is served by Metro on its own origin (8081 by default,
+// incremented when busy) while the API answers on BETTER_AUTH_URL, so the
+// browser sends that Origin on every auth request. Native builds send no
+// Origin and rely on the `pharmeazor://` scheme. Only loopback origins are
+// admitted, and only outside production.
+const developmentTrustedOrigins =
+  env.NODE_ENV === "production" ? [] : ["http://localhost:*", "http://127.0.0.1:*"];
+
 function profileUpdateValidation(): BetterAuthPlugin {
   return {
     id: "ghostinit-profile-update-validation",
@@ -340,7 +348,10 @@ const configuredAuth = betterAuth({
     sameSite: "lax",
   },
   rateLimit: {
-    enabled: true,
+    // Development restarts and repeated manual sign-ins would otherwise hit the
+    // per-window sign-in limit and answer 429 while iterating on the client.
+    // Production keeps the limit, including the stricter two-factor rule.
+    enabled: env.NODE_ENV === "production",
     storage: "database",
     window: 60,
     max: 100,
