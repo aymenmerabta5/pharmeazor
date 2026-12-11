@@ -238,11 +238,19 @@ function isIntrinsicServer(file) {
     /^apps\/[^/]+\/(?:src\/server|server)\//.test(normalized)
   );
 }
+function isMobileTestTooling(normalized) {
+  // Playwright specs and the Playwright config run in Node, never in the app
+  // bundle (the mobile TypeScript project excludes them), so they are not a
+  // client surface even though they live under apps/mobile.
+  return (
+    normalized.startsWith("apps/mobile/e2e/") || normalized === "apps/mobile/playwright.config.ts"
+  );
+}
 function isClientSurface(file, program) {
   const normalized = relative(file);
   return (
     program.body.some((statement) => statement.directive === "use client") ||
-    normalized.startsWith("apps/mobile/") ||
+    (normalized.startsWith("apps/mobile/") && !isMobileTestTooling(normalized)) ||
     normalized.startsWith("apps/desktop/src/renderer/") ||
     normalized.startsWith("src/renderer/") ||
     isSingleExpoClientFile(normalized, rootDependencies())
