@@ -284,7 +284,17 @@ jobs:
       - name: Prepare the CI environment
         run: bun scripts/prepare-ci-env.mjs
       - name: Start the database and cache
-        run: docker compose --env-file .env.local up -d --build postgres redis serverless-redis-http
+        run: |
+          # Docker Hub's token endpoint intermittently answers 5xx; retry the pull.
+          for attempt in 1 2 3 4; do
+            if docker compose --env-file .env.local up -d --build postgres redis serverless-redis-http; then
+              exit 0
+            fi
+            echo "compose up failed (attempt $attempt), retrying..." >&2
+            docker compose --env-file .env.local down -v || true
+            sleep $((attempt * 10))
+          done
+          exit 1
       - name: Wait for the database
         run: |
           for attempt in $(seq 1 60); do
