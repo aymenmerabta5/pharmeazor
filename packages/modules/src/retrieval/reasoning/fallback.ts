@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { ReasoningPayload, ReasoningVerdict } from "@repo/contracts";
 
 import { allEvidenceBlockers, hasVerifiedEvidence } from "./evidence";
-import { conflictSummary, verifiedCitations } from "./output";
+import { conflictSummary, reasoningTracePath, verifiedCitations } from "./output";
 import type { ReasoningResult, ValidatedEvidenceBundle } from "./types";
 import { canonicalHttpUrls } from "./url";
 import { sha256 } from "../hash";
@@ -314,6 +314,7 @@ export function deterministicReasoningFallback(input: ReasoningFallbackInput): R
     sourceUrls: sourceUrls(bundle, citationIds).slice(0, 40),
     limitations,
     conflict: conflictSummary(bundle),
+    path: reasoningTracePath(conclusion?.pathValidation),
     confidence: "low",
     source: "fallback",
     fallbackReason: reason,

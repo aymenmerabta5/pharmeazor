@@ -1,9 +1,11 @@
 "use client";
 import * as React from "react";
 import { Check, ChevronDown, TriangleAlert } from "lucide-react";
+import type { AgentEvidenceRelation } from "@repo/contracts";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { cn } from "@/lib/utils";
 import { runningTraceCall, trailingReasoning, type AgentTraceEntry } from "../model";
+import { AgentTraceRelations } from "./agent-trace-relations";
 import { AgentTraceStepRow } from "./agent-trace-step";
 
 /**
@@ -18,9 +20,11 @@ import { AgentTraceStepRow } from "./agent-trace-step";
  */
 export function AgentTrace({
   entries,
+  relations,
   streaming,
 }: {
   entries: readonly AgentTraceEntry[];
+  relations?: readonly AgentEvidenceRelation[];
   streaming: boolean;
 }): React.JSX.Element | null {
   const t = useSurfaceTranslations("agent");
@@ -87,6 +91,7 @@ export function AgentTrace({
             <AgentTraceStepRow key={entry.id} entry={entry} last={index === entries.length - 1} />
           ))}
         </ol>
+        <AgentTraceRelations relations={relations ?? []} />
       </div>
     </section>
   );

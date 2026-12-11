@@ -31,6 +31,7 @@ const MAX_REGISTRY_LOOKUPS = 3;
 const MAX_REGISTRY_PRODUCTS = 8;
 const MAX_INTERACTION_LOOKUPS = 3;
 const MAX_INTERACTION_ROWS = 8;
+const MAX_RELATIONS = 24;
 const EXCERPT_LENGTH = 320;
 
 /** One retrieved passage, as the source panel renders it. */
@@ -143,6 +144,29 @@ export interface AgentEvidenceInteractionLookup {
   readonly noListedInteraction: boolean;
 }
 
+/**
+ * The kind of relation the trace draws. Graph edges come from a validated
+ * reasoning path; interactions and source overlaps come from deterministic
+ * lookups and measured overlaps, never from model prose.
+ */
+export type AgentEvidenceRelationKind = "graph_edge" | "interaction" | "source_overlap";
+
+/** One directed relation the trace can show next to the steps. */
+export interface AgentEvidenceRelation {
+  readonly key: string;
+  readonly kind: AgentEvidenceRelationKind;
+  /** Edge type, interaction severity, or conflict type. */
+  readonly type: string;
+  readonly from: string;
+  readonly to: string;
+  readonly fromLabel: string;
+  readonly toLabel: string;
+  readonly direction: "forward" | "reverse" | null;
+  readonly sourceName: string | null;
+  readonly chunkId: string | null;
+  readonly detail: string | null;
+}
+
 export interface AgentEvidence {
   /** Number of corpus searches this answer is built on. */
   readonly searchCount: number;
@@ -165,6 +189,8 @@ export interface AgentEvidence {
   readonly registryLookups: readonly AgentEvidenceRegistryLookup[];
   /** Deterministic ANSM interaction lookups this answer used. */
   readonly interactionLookups: readonly AgentEvidenceInteractionLookup[];
+  /** Directed relations from the validated path, interactions, and overlaps. */
+  readonly relations: readonly AgentEvidenceRelation[];
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -445,6 +471,132 @@ function excerptOf(content: string): { excerpt: string; truncated: boolean } {
 }
 
 /**
+ * Read the validated graph path a reasoning tool returned.
+ *
+ * The harness parser already enforced the path shape; this projection is the
+ * second, tolerant reader for the presentation layer. A malformed entry is
+ * skipped instead of throwing, because losing one edge must not blank the
+ * documents and steps of the same turn.
+ */
+function relationsFromReasoning(output: Record<string, unknown>): AgentEvidenceRelation[] {
+  const path = asRecord(output.path);
+  if (!path) return [];
+  const labels = new Map<string, string>();
+  if (Array.isArray(path.nodes)) {
+    for (const entry of path.nodes) {
+      const node = asRecord(entry);
+      const id = text(node?.id);
+      const label = text(node?.label);
+      if (id && label) labels.set(id, label);
+    }
+  }
+  if (!Array.isArray(path.relations)) return [];
+  const relations: AgentEvidenceRelation[] = [];
+  for (const entry of path.relations) {
+    const relation = asRecord(entry);
+    if (!relation) continue;
+    const type = text(relation.type);
+    const from = text(relation.from);
+    const to = text(relation.to);
+    if (!type || !from || !to) continue;
+    const direction =
+      relation.direction === "forward" || relation.direction === "reverse"
+        ? relation.direction
+        : null;
+    relations.push({
+      key: `graph:${type}:${from}:${to}`,
+      kind: "graph_edge",
+      type,
+      from,
+      to,
+      fromLabel: text(relation.fromLabel) ?? labels.get(from) ?? from,
+      toLabel: text(relation.toLabel) ?? labels.get(to) ?? to,
+      direction,
+      sourceName: null,
+      chunkId: null,
+      detail: null,
+    });
+  }
+  return relations;
+}
+
+/** One relation per deterministic interaction row. */
+function relationsFromInteractions(
+  lookups: readonly AgentEvidenceInteractionLookup[],
+): AgentEvidenceRelation[] {
+  const relations: AgentEvidenceRelation[] = [];
+  for (const lookup of lookups) {
+    for (const row of lookup.interactions) {
+      relations.push({
+        key: `interaction:${row.pairKey}:${row.severity}`,
+        kind: "interaction",
+        type: row.severity,
+        from: row.a,
+        to: row.b,
+        fromLabel: row.a,
+        toLabel: row.b,
+        direction: null,
+        sourceName: row.sourceId,
+        chunkId: null,
+        detail: row.riskText,
+      });
+    }
+  }
+  return relations;
+}
+
+/** One relation from each flagged passage to the source retained for the overlap. */
+function relationsFromConflicts(
+  conflicts: readonly AgentEvidenceConflict[],
+): AgentEvidenceRelation[] {
+  const relations: AgentEvidenceRelation[] = [];
+  for (const conflict of conflicts) {
+    const preferred =
+      conflict.entries.find((entry) => entry.chunkId === conflict.preferredChunkId) ??
+      conflict.entries[0];
+    if (!preferred) continue;
+    for (const entry of conflict.entries) {
+      if (entry.chunkId === preferred.chunkId) continue;
+      const detail =
+        conflict.numericDivergence.length > 0
+          ? conflict.numericDivergence.join("; ")
+          : conflict.sectionCodes.length > 0
+            ? conflict.sectionCodes.join(", ")
+            : null;
+      relations.push({
+        key: `overlap:${conflict.key}:${entry.chunkId}`,
+        kind: "source_overlap",
+        type: conflict.conflictType,
+        from: entry.sourceName,
+        to: preferred.sourceName,
+        fromLabel: entry.sourceName,
+        toLabel: preferred.sourceName,
+        direction: null,
+        sourceName: entry.sourceName,
+        chunkId: entry.chunkId,
+        detail,
+      });
+    }
+  }
+  return relations;
+}
+
+/** Keep the first occurrence of every key and bound the list. */
+function mergeRelations(...groups: readonly AgentEvidenceRelation[][]): AgentEvidenceRelation[] {
+  const seen = new Set<string>();
+  const merged: AgentEvidenceRelation[] = [];
+  for (const group of groups) {
+    for (const relation of group) {
+      if (seen.has(relation.key)) continue;
+      seen.add(relation.key);
+      merged.push(relation);
+      if (merged.length >= MAX_RELATIONS) return merged;
+    }
+  }
+  return merged;
+}
+
+/**
  * The numbers an answer may state: the passages it cites, deterministic
  * lookups, and the question.
  *
@@ -518,6 +670,7 @@ function allowedNumbers(
 export interface AgentEvidenceToolOutputs {
   readonly registries?: readonly Record<string, unknown>[];
   readonly interactions?: readonly Record<string, unknown>[];
+  readonly reasoning?: readonly Record<string, unknown>[];
 }
 
 /**
@@ -560,12 +713,17 @@ export function agentEvidenceFromOutputs(
     if (interactionLookups.length >= MAX_INTERACTION_LOOKUPS) break;
   }
 
+  const reasoningRelations = (tools.reasoning ?? []).flatMap(relationsFromReasoning);
+  const interactionRelations = relationsFromInteractions(interactionLookups);
+
   if (outputs.length === 0 && registries.length === 0 && interactionLookups.length === 0) {
     // No tool ran, but an answer that cites a corpus-shaped id is still making
     // a grounding claim we can check: nothing was retrieved, so the id cannot
-    // have come from a search. Return that finding instead of a bare answer.
+    // have come from a search. A validated graph path is evidence even when no
+    // corpus search ran, so it keeps the trace's relation list alive.
     const orphaned = validateCitations(answerText, []);
-    if (orphaned.unknown.length === 0) return null;
+    const relations = mergeRelations(reasoningRelations);
+    if (orphaned.unknown.length === 0 && relations.length === 0) return null;
     return {
       searchCount: 0,
       graphBuildId: null,
@@ -577,6 +735,7 @@ export function agentEvidenceFromOutputs(
       unsupportedNumbers: [],
       registryLookups: [],
       interactionLookups: [],
+      relations,
     };
   }
 
@@ -670,6 +829,11 @@ export function agentEvidenceFromOutputs(
     ),
     registryLookups: registries,
     interactionLookups,
+    relations: mergeRelations(
+      reasoningRelations,
+      interactionRelations,
+      relationsFromConflicts(conflicts),
+    ),
   };
 }
 

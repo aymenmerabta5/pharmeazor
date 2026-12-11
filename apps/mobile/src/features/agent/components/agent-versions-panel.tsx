@@ -5,6 +5,7 @@ import { usePlatformI18n } from "@/lib/i18n";
 import { shortHash } from "../document-viewer";
 import type { DocumentVersionsState } from "../use-source-document";
 import { viewerCopy } from "../viewer-copy";
+import { VersionCompare } from "./agent-version-compare";
 import { VersionEntry } from "./agent-version-entry";
 
 /**
@@ -63,16 +64,19 @@ export function AgentVersionsPanel({
               {history.versions.length === 0 ? (
                 <Text className="text-xs text-muted-foreground">{copy.versionsEmpty}</Text>
               ) : (
-                <View className="gap-2">
-                  {history.versions.map((version) => (
-                    <VersionEntry
-                      key={version.versionId}
-                      version={version}
-                      current={history.current}
-                      copy={copy}
-                    />
-                  ))}
-                </View>
+                <>
+                  <VersionCompare versions={history} copy={copy} />
+                  <View className="gap-2">
+                    {history.versions.map((version) => (
+                      <VersionEntry
+                        key={version.versionId}
+                        version={version}
+                        current={history.current}
+                        copy={copy}
+                      />
+                    ))}
+                  </View>
+                </>
               )}
               {history.truncated ? (
                 <Text className="mt-2 text-[11px] text-muted-foreground">

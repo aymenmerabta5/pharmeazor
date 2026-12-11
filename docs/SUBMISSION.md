@@ -29,6 +29,9 @@ limits are part of the submission.
 | Gate replay            | `FINAL-VERIFICATION.md`                                                                                                    |
 | Engineering log        | `JOURNAL.md`                                                                                                               |
 | Demo and defence       | `docs/DEFENSE.md`                                                                                                          |
+| Acceptance matrix      | `docs/ACCEPTANCE-W5-W6.md`                                                                                                 |
+| Deposit checklist      | `docs/DEPOSIT.md`                                                                                                          |
+| Defence deck (PPTX)    | `docs/Pharmeazor-defence.pptx`                                                                                             |
 
 ## Requirement map
 
@@ -58,7 +61,7 @@ full register.**
 ### B2 — Extract useful sections
 
 **Status: partial. Extraction is implemented and evaluated on 20 notices with
-AI-assisted annotations; pharmacist review is pending.**
+AI-assisted annotations; pharmacist review is explicitly not pursued.**
 
 - The sandbox extractor in `apps/harness/agent/tools/extract_document.ts` reads
   PDF, Word, and spreadsheet documents outside the request path.
@@ -67,7 +70,8 @@ AI-assisted annotations; pharmacist review is pending.**
   `packages/modules/src/retrieval/`.
 - **Measured on 20 notices** (80 gold sections, four section keys): micro
   precision 0.9873, recall 0.9750, F1 0.9811; exact-boundary matches are
-  reported per section. The labels are AI-assisted, not pharmacist-verified.
+  reported per section. The labels are AI-assisted and no clinical sign-off is
+  claimed; pharmacist review is not pursued in this submission.
   `docs/extraction-evaluation.md` records the method and
   `docs/data/extraction-evaluation.json` is the snapshot.
 
@@ -122,8 +126,8 @@ measured.**
 
 ### B5 — Reconcile sources
 
-**Status: partial — the display is built and the disagreement record is
-machine-annotated; pharmacist review is pending.**
+**Status: delivered as a machine-annotated display; clinical sign-off is
+explicitly out of scope.**
 The retrieval layers measure cross-source overlaps and classify them
 (`numeric`, `complementary`, `opinion`, `freshness`, `authority`); the web and
 mobile surfaces show both passages, the authority levels, and the rule that
@@ -131,7 +135,9 @@ retained one source. `tooling/rules/eval/disagreements/annotations.jsonl` holds
 the annotated records with verbatim quotes, offsets, a retained source with its
 reason and `reviewStatus: machine_annotated_pending_pharmacist_review`;
 `docs/conflict-decisions.md` documents them and reports the verifier's count and
-verdict. What is missing is the pharmacist review of those annotations.
+verdict. The status string is preserved as the annotation's own identity; the
+project does not claim that a pharmacist reviewed it, and no pharmacist review
+is planned in this submission.
 
 ### B6 — Interface and test set
 
@@ -152,6 +158,14 @@ verdict. What is missing is the pharmacist review of those annotations.
   states a number no retrieved passage contains. The projection lives once in
   `packages/contracts/src/agent-evidence.ts`, so web and mobile apply the same
   rule.
+- **Delivered trace evidence, on both surfaces:** the folded trace lists the
+  steps and tool calls, and a relation section groups validated graph edges,
+  deterministic interaction rows and measured source overlaps. Graph edges come
+  from the reasoning path the rule engine validated, never from model prose;
+  interaction and overlap rows come from their deterministic lookups. The
+  projection is shared in `packages/contracts/src/agent-evidence.ts`, and the
+  path parser is pinned by `apps/harness/tests/reasoning-client.test.ts` and
+  `packages/modules/tests/reasoning-trace-path.test.ts`.
 - **Delivered generative answer surface, on both surfaces:** the imposed
   (a)–(d) answer is parsed into a closed catalog of semantic blocks (sections,
   grounding alert, interaction alert or absence with the four ANSM levels,
@@ -163,11 +177,14 @@ verdict. What is missing is the pharmacist review of those annotations.
   or Markdown block in the catalog.
 - **Delivered:** the document-version panel on web and mobile. It lists archived
   versions with superseded and publication dates, content hashes and the
-  superseding hash, and shows an on-demand before/after diff of each archived
-  version against the live document (`apps/web/src/features/agent/components/agent-versions-panel.tsx`,
+  superseding hash, shows an on-demand before/after diff of each archived
+  version against the live document, and offers a side-by-side comparison of any
+  two snapshots, including the live document
+  (`apps/web/src/features/agent/components/agent-versions-panel.tsx`,
   `packages/api/src/retrieval/document-versions-http.ts`, and the mobile panel).
-- **Not delivered:** a side-by-side comparison of two arbitrary versions and an
-  as-of query.
+- **Not delivered:** an as-of query. The archive records supersession time but
+  no validity interval, so the project does not reconstruct "what was served on
+  date X"; it shows the stored snapshots instead.
 
 ### C — Data and sources
 
@@ -219,12 +236,12 @@ delivered; the generation numbers come from a cached judge.**
 
 ## Optional extensions
 
-| Extension                       | Status                                                                                                                                                                     | Where                                                                            |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Revue d'ordonnance              | Delivered: agent tool, no dedicated UI view                                                                                                                                | `docs/extensions-status.md`                                                      |
-| Fiche conseil au comptoir       | Delivered: agent tool, unit-tested                                                                                                                                         | `docs/extensions-status.md`                                                      |
-| Suivi des versions d'une notice | Delivered: archive on re-import, versions route, web+mobile panel with line diff, in-memory demo test; no committed multi-version notice, side-by-side/as-of not delivered | `docs/extensions-status.md`, `packages/api/tests/document-versions-flow.test.ts` |
-| Autres classes thérapeutiques   | Not implemented: requires new collection (corpus fixed at 40 medicines / 3 classes)                                                                                        | `docs/extensions-status.md`                                                      |
+| Extension                       | Status                                                                                                                                                                                 | Where                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Revue d'ordonnance              | Delivered: agent tool, no dedicated UI view                                                                                                                                            | `docs/extensions-status.md`                                                      |
+| Fiche conseil au comptoir       | Delivered: agent tool, unit-tested                                                                                                                                                     | `docs/extensions-status.md`                                                      |
+| Suivi des versions d'une notice | Delivered: archive on re-import, versions route, web+mobile panel with line diff and side-by-side compare, in-memory demo test; no committed multi-version notice, as-of not delivered | `docs/extensions-status.md`, `packages/api/tests/document-versions-flow.test.ts` |
+| Autres classes thérapeutiques   | Not implemented: requires new collection (corpus fixed at 40 medicines / 3 classes)                                                                                                    | `docs/extensions-status.md`                                                      |
 
 ## Measured results in one table
 
@@ -237,8 +254,8 @@ delivered; the generation numbers come from a cached judge.**
 | Name equivalence, 12 groups                         | exact 12/12, P/R/F1 = 1                                                                                            | same                                 |
 | Agent evals                                         | 2 of the 10 base-suite evals are no-stub and passed; the 8 stub-based evals need a caller granted `allowToolStubs` | `docs/AGENT-EVALS.md`                |
 | Generation metrics, 250 answers                     | citation precision 87.0%, fact coverage 54.3%, claim coverage 45.9%; faithfulness 94.2% (cached judge, 199/200)    | `docs/generation-metrics.md`         |
-| Extraction, 20 notices                              | micro P 0.9873 / R 0.9750 / F1 0.9811 (AI-assisted labels, pharmacist review pending)                              | `docs/extraction-evaluation.md`      |
-| Source disagreements                                | machine-assisted annotations, pharmacist review pending                                                            | `docs/conflict-decisions.md`         |
+| Extraction, 20 notices                              | micro P 0.9873 / R 0.9750 / F1 0.9811 (AI-assisted labels; clinical sign-off not pursued)                          | `docs/extraction-evaluation.md`      |
+| Source disagreements                                | machine-assisted annotations; clinical sign-off not pursued                                                        | `docs/conflict-decisions.md`         |
 
 ## What is deliberately not claimed
 
@@ -252,6 +269,11 @@ delivered; the generation numbers come from a cached judge.**
 - Latencies are single-run library measurements on one host, not load tests.
 - The 50-question benchmark is a retrieval and answer-level review; it is not a
   clinical validation.
+- Pharmacist review is not claimed and not planned for this submission: the
+  disagreement records, extraction labels and name/chain fixtures remain
+  machine-assisted or owner-approved, and the product is an M1 prototype.
+- The document-version panel compares stored snapshots; it does not claim an
+  as-of view, because the archive has no validity interval.
 
 ## Repository map
 

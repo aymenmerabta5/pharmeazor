@@ -73,7 +73,12 @@ export const AssistantBubble = React.memo(function AssistantBubble({
   return (
     <View className="self-start">
       <View className="min-w-0">
-        <AgentTrace trace={message.trace ?? []} streaming={streaming} t={t} />
+        <AgentTrace
+          trace={message.trace ?? []}
+          relations={message.evidence?.relations ?? []}
+          streaming={streaming}
+          t={t}
+        />
         {spec ? (
           <JSONUIProvider registry={agentAnswerRegistry}>
             <Renderer spec={spec} registry={agentAnswerRegistry} includeStandard={false} />

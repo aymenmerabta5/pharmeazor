@@ -3,7 +3,8 @@
 One row per layer of the PHARMEAZOR pipeline. A version belongs to the artifact
 it names; never edit a generated version by hand, refresh it with the command in
 the last column. Recorded 2026-12-10 from the live databases and the pinned
-artifacts; the clean-corpus row was refreshed 2026-12-11.
+artifacts; the clean-corpus row was refreshed 2026-12-11, and the document
+version comparison was added 2026-12-11.
 
 | Layer                               | Identity                                                                                                                                                                                                                                                                                                                                                                                                                      | Status   | Refresh                                                                                                       |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
@@ -35,6 +36,28 @@ the section-aware chunker gains 8.67 pp evidence@10 (V2-det 51.33% vs V1-det
 42.67%); replacing V1's model notes with the deterministic note on the same
 chunks costs 20.00 pp. The regression is the contextualization note profile, not
 the chunker.
+
+## Document version surfaces
+
+`retrieval_document_versions` archives the outgoing row whenever a document's
+content changes, keyed by `(artifact_id, content_sha256)`. The authenticated
+versions route returns the live document plus at most 20 archived snapshots,
+newest first, each with its stored `contentMarkdown`, dates and hash chain.
+
+The web and mobile source panels render two reads over that response:
+
+- a before/after line diff of one archived snapshot against the live document;
+- a side-by-side comparison of any two snapshots, including the live document,
+  showing the stored Markdown of each side and the measured added/removed line
+  counts.
+
+As-of reconstruction is not implemented. The archive records supersession time
+but no validity interval, so "what the corpus served on date X" cannot be
+derived without guessing; the panel shows stored snapshots instead. The pure
+comparison model is tested in `apps/web/tests/agent-document-versions.test.ts`
+and `apps/mobile/tests/agent-document-viewer.test.ts`; neither app has a
+committed multi-version notice, so the live panel still shows the empty history
+until a changed document is re-imported.
 
 ## Known gaps
 

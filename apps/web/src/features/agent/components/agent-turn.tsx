@@ -43,7 +43,7 @@ export function AgentTurn({
         <Plus className="size-4" strokeWidth={2.4} />
       </span>
       <div className="min-w-0 flex-1">
-        <AgentTrace entries={trace} streaming={streaming} />
+        <AgentTrace entries={trace} relations={evidence?.relations ?? []} streaming={streaming} />
         <AgentAnswer
           text={text}
           evidence={evidence}

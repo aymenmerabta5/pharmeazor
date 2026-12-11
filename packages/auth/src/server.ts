@@ -334,7 +334,10 @@ const configuredAuth = betterAuth({
     sameSite: "lax",
   },
   rateLimit: {
-    enabled: true,
+    // Development restarts and repeated manual sign-ins would otherwise hit the
+    // per-window sign-in limit and answer 429 while iterating on the client.
+    // Production keeps the limit, including the stricter two-factor rule.
+    enabled: env.NODE_ENV === "production",
     storage: "database",
     window: 60,
     max: 100,

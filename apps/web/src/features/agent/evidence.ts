@@ -31,6 +31,7 @@ const SEARCH_TOOL_NAME = "search_medical_corpus";
 const REGISTRY_TOOL_NAME = "lookup_algerian_registry";
 const INTERACTION_TOOL_NAME = "check_interaction";
 const PRESCRIPTION_TOOL_NAME = "review_prescription";
+const REASONING_TOOL_NAME = "reason_with_verified_evidence";
 
 /** The completed calls of one named tool, in order, from Eve's tool parts. */
 function toolOutputs(
@@ -185,6 +186,7 @@ export function messageEvidence(
         ...toolOutputs(turn, INTERACTION_TOOL_NAME),
         ...prescriptionInteractionOutputs(toolOutputs(turn, PRESCRIPTION_TOOL_NAME)),
       ],
+      reasoning: toolOutputs(turn, REASONING_TOOL_NAME),
     },
   );
 }
