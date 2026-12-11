@@ -187,7 +187,7 @@ Say: the four parts are imposed by the harness and checked at runtime. A cited c
 
 If asked about injection: the injection eval checks that an instruction embedded in a passage is reported as data and does not change the dose.
 
-If asked about the live agent run: the two stub-free evals passed locally on 2026-12-10 (`out-of-scope-refusal` 3/3 repeats); the eight stub-based evals are blocked by Eve's OIDC-only tool-stub authorization, so no suite-wide pass^3 is claimed. Do not show a fabricated pass^3.
+If asked about the live agent run: the two stub-free evals passed locally on 2026-12-10 (`out-of-scope-refusal` 3/3 repeats); the eight stub-based evals need a caller granted `allowToolStubs`, so no suite-wide pass^3 is claimed. The raw output is in docs/agent-eval-runs/2026-12-10/. Do not show a fabricated pass^3.
 
 If asked for evidence, open: apps/harness/agent/instructions.md, apps/harness/agent/hooks/citation-guard.ts, and docs/AGENT-EVALS.md.
 -->
@@ -218,14 +218,14 @@ If asked for evidence, open: docs/DEFENSE.md §2 (demo run sheet) and §5 (failu
 - ANPP SmPCs cover 14 of 40 medicines; the Algerian nomenclature covers all 40, so official evidence is uneven.
 - OCR is not proven: scanned PDFs are not trusted as text.
 - The ANSM interaction Thesaurus is frozen at its September 2023 edition.
-- The suite-wide agent `pass^3` is not claimed: 2 of 10 evals ran locally (out-of-scope 3/3), and the 8 stub-based ones need OIDC-authorized tool stubs.
+- The suite-wide agent `pass^3` is not claimed: 2 of the 10 base-suite evals ran locally (out-of-scope 3/3), and the 8 stub-based ones need a caller granted `allowToolStubs`.
 - The 50-question set references 13 of 40 medicines and is a single-reviewer adjudication, not clinical validation.
 - The reranker is optional off the measured deployment, and the graph arm's marginal gain is measured but modest.
 
 <!--
 Say: name the gaps before the jury does. Each one is a limit of the evidence, not a hidden failure.
 
-If asked whether the agent passes: the suite is ready and the live run is blocked at the provider; reporting a made-up pass rate would be worse than reporting the block.
+If asked whether the agent passes: the suite is ready and only the two no-stub evals have run; reporting a made-up pass rate would be worse than reporting the partial scope.
 
 If asked for evidence, open: docs/DEFENSE-ONE-PAGER.md §Measured limits, docs/AGENT-EVALS.md, docs/SUBMISSION.md §What is deliberately not claimed, and FINAL-VERIFICATION.md §8.
 -->
@@ -234,11 +234,11 @@ If asked for evidence, open: docs/DEFENSE-ONE-PAGER.md §Measured limits, docs/A
 
 ## What was not done, and why
 
-- The 20-notice extraction recall number: needs a pharmacist or trained annotator to mark sections; invented labels would produce a meaningless number.
-- Ten real pharmacist-annotated source disagreements and the retained-source decision log: needs real document pairs and clinical judgement.
-- The document-version / as-of comparison view: dates are recorded, but no side-by-side version UI was built.
-- Judge-based generation metrics on the full 50-question set: needs the model endpoint.
-- The live `pass^3` run: blocked by Groq 403; the suite, stubs and assertions are committed and no score is fabricated.
+- The 20-notice extraction number is delivered with AI-assisted labels (micro P 0.9873 / R 0.9750 / F1 0.9811); pharmacist review is the missing step.
+- The source disagreements are machine-annotated; pharmacist review and the retained-source sign-off are the missing step.
+- The document-version panel is built on web and mobile; a side-by-side comparison of two arbitrary versions and an as-of query are not.
+- Judge-based generation metrics are measured over the committed answers with a cached judge (94.2% faithfulness over 199/200 answers, citation precision 87.0%); no human agreement measurement exists.
+- The suite-wide live `pass^3` run: only the two no-stub evals ran on 2026-12-10; the eight stub-based evals are refused because the channel does not grant `allowToolStubs`.
 - Human spot checks of the name fixture and chain dataset, plus wiring the new resolver into the scored reasoning path: each needs its own measurement.
 
 <!--

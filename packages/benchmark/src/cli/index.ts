@@ -23,6 +23,7 @@ import {
 import { runCompare } from "./compare";
 import { runReproduce } from "./reproduce";
 import { runRetrievalCompare, runRetrievalEvaluate } from "./retrieval";
+import { runGenerationMetrics } from "./generation";
 
 async function main(argv: string[]): Promise<number> {
   const { command, subcommand, flags } = parseArgs(argv);
@@ -60,6 +61,8 @@ async function main(argv: string[]): Promise<number> {
 
   if (command === "retrieval" && subcommand === "evaluate") return runRetrievalEvaluate(flags);
   if (command === "retrieval" && subcommand === "compare") return runRetrievalCompare(flags);
+
+  if (command === "generation" && subcommand === "metrics") return runGenerationMetrics(flags);
 
   if (command === "summary") return runSummary(flags);
   if (command === "report") return runReport(flags);

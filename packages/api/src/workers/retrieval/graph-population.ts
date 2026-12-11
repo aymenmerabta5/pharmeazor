@@ -87,6 +87,7 @@ export interface GraphPopulationReport {
   readonly generatedAt: string;
   readonly mode: GraphPopulationMode;
   readonly status: GraphPopulationStatus;
+  readonly ontologyVersion: string;
   readonly approval: GraphPopulationApprovalState;
   readonly input: {
     readonly linkDir: string;
@@ -588,7 +589,7 @@ function entityPlan(
     memberCount: cluster.memberCount,
     members,
     ontologyVersion: GRAPH_ONTOLOGY_VERSION,
-    reviewState: "approved_candidate",
+    reviewState: "pending",
     observationState: "quarantined",
   };
 }
@@ -616,7 +617,7 @@ function relationshipPlan(
       relationshipEndpointSourceId(relationship.object) ??
       "unknown",
     ontologyVersion: GRAPH_ONTOLOGY_VERSION,
-    reviewState: "approved_candidate",
+    reviewState: "pending",
     observationState: "quarantined",
   };
 }
@@ -686,6 +687,7 @@ function baseReport(input: {
     generatedAt: new Date().toISOString(),
     mode: input.mode,
     status: input.status,
+    ontologyVersion: GRAPH_ONTOLOGY_VERSION,
     approval: input.approval,
     input: {
       linkDir: relative(process.cwd(), input.inputs.link.directory).replaceAll("\\", "/"),

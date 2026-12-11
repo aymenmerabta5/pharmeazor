@@ -107,8 +107,12 @@ and `docs/AGENT-EVALS.md`.
 - The trajectory suite covers routing, grounding, interaction thesaurus, dose
   computation, dose mismatch, abstention, injection, and out-of-scope refusal.
 
-State plainly: the suite is ready; the first live run is pending because the
-provider refuses this network. Do not show a fabricated `pass^3`.
+State plainly: the suite is ready and partially measured. On 2026-12-10 the two
+no-stub evals passed against the real model (`out-of-scope-refusal` 3/3
+repeats), so `pass^3` is claimed only for that eval; the eight stub-based evals
+are unmeasured because tool stubs require a caller granted `allowToolStubs`
+(for example a Vercel OIDC service caller). The raw run output is in
+`docs/agent-eval-runs/2026-12-10/`. Do not show a fabricated suite-wide `pass^3`.
 
 ### 9:30–11:00 — Limits and next step
 
@@ -120,15 +124,20 @@ Name the gaps before the jury does:
   dataset still needs a human spot check.
 - The name fixture is independently verified but `pending_human_spot_check`.
 - The production reasoning adapter has not been migrated to the new resolver.
-- The document-version/as-of view, ten annotated disagreements, and the
-  20-notice extraction recall number are not delivered. The sources panel and
-  its mobile parity are delivered, as is the json-render answer surface.
+- The document-version panel is delivered on web and mobile (archived versions
+  with dates, hashes and a before/after diff against the live document); a
+  side-by-side comparison of two arbitrary versions and an as-of query are not.
+  The source-disagreement record and the 20-notice extraction P/R/F1 are
+  delivered as machine-assisted annotations, pending pharmacist review. The
+  sources panel and its mobile parity are delivered, as is the json-render
+  answer surface.
 - The mobile and web trees carry larger in-flight refactors that this pass did
   not own.
 
-Then the next step, in order: human spot-check the name fixture; run the live
-`pass^3`; annotate ten real disagreements; measure extraction recall on 20
-notices; build the document-version comparison view.
+Then the next step, in order: human spot-check the name fixture; extend the
+live eval scope to the stub-based evals; obtain pharmacist review of the
+disagreement annotations and the 20-notice extraction labels; build the
+side-by-side/as-of version view.
 
 ### 11:00–12:00 — Questions
 
@@ -202,10 +211,11 @@ the batch. The course asks for `pass^3`; the suite produces it with
 
 **Why is the live agent run missing?**
 The suite runs locally: on 2026-12-10 the two stub-free evals passed and
-`out-of-scope-refusal` repeated 3/3. The other eight stub their tools, which Eve
-permits only for a Vercel OIDC service caller, so no suite-wide `pass^3` is
-claimed. Reporting a made-up pass rate would be worse than
-reporting the block.
+`out-of-scope-refusal` repeated 3/3, with the raw output committed in
+`docs/agent-eval-runs/2026-12-10/`. The other eight stub their tools, which
+requires a caller granted `allowToolStubs` (for example a Vercel OIDC service
+caller), so no suite-wide `pass^3` is claimed. Reporting a made-up pass rate
+would be worse than reporting the partial scope.
 
 **What is the biggest technical weakness?**
 Three, in order: the candidate graph is not publishable yet (the 30-relation
@@ -226,7 +236,7 @@ Use these phrasings:
 - "Measured against the pinned `d13453fd...` artifact" — not "validated".
 - "Source-derived fixture" — not "gold standard" or "clinically labelled".
 - "M1 prototype for pharmacy staff" — not "clinical decision support".
-- "The suite is ready; the live run is blocked" — not "the agent passes".
+- "The suite is ready; the no-stub evals ran" — not "the agent passes".
 - "The candidate graph is not publishable" — do not show it as a product.
 
 Never say:
@@ -242,7 +252,7 @@ Never say:
 
 | Failure                              | Fallback                                                                        | What to say                                                                                  |
 | ------------------------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Model provider failure               | Skip the live agent turn; show the eval suite and the committed method          | "The live run is blocked at the provider; the suite and assertions are committed."           |
+| Model provider failure               | Skip the live agent turn; show the eval suite and the committed method          | "The live turn is unavailable right now; the suite and assertions are committed."            |
 | Neo4j down                           | Run `reasoning:chains:verify` (offline) and show the committed result JSON      | "The chain verifier is artifact-only; the live measurement is recorded."                     |
 | Web dev server fails                 | Demo the CLI measurements and the docs                                          | "The web tree has an in-flight refactor; the evaluated surface is the library."              |
 | Registry artifact missing or changed | Do not regenerate silently; show the committed report and the identity mismatch | "The fixture is pinned to a build id and SHA-256; a different artifact invalidates the run." |

@@ -48,10 +48,15 @@ function startsInsideIdentifier(text: string, index: number): boolean {
 
 /**
  * A unit immediately after the number, in the languages the corpus carries.
- * Kept in sync with the reasoning validator's original pattern.
+ *
+ * Mass and volume units are joined by the duration and frequency words a
+ * regimen uses (`4 heures`, `3 jours`, `2 fois par jour`): a single-digit
+ * duration is a clinical claim, unlike a bare `3` in prose. `heures?` and
+ * `jours?` already cover the singular. Kept in sync with the reasoning
+ * validator's original pattern.
  */
 const UNIT_AFTER =
-  /^\s*(?:milligrammes?|grammes?|millilitres?|litres?|comprimes?|comprimés?|mg|mcg|µg|g|kg|ml|cl|l|%|ui|iu|ملليغرام(?:ات)?|ميليغرام(?:ات)?|مليلتر|ملليلتر|لتر|كيلوغرام(?:ات)?|غرام(?:ات)?|غراما|ملغ|مل|غرام|غ|مغ|٪)(?!\p{L})/iu;
+  /^\s*(?:milligrammes?|grammes?|millilitres?|litres?|comprimes?|comprimés?|heures?|jours?|fois|mg|mcg|µg|g|kg|ml|cl|l|%|ui|iu|ملليغرام(?:ات)?|ميليغرام(?:ات)?|مليلتر|ملليلتر|لتر|كيلوغرام(?:ات)?|غرام(?:ات)?|غراما|ملغ|مل|غرام|غ|مغ|٪)(?!\p{L})/iu;
 
 /** One numeric token, as written and as compared. */
 export interface NumericClaim {

@@ -23,7 +23,15 @@ import { db, pool } from "@repo/database";
 import { retrievalDocuments, retrievalDocumentVersions } from "@repo/database/retrieval";
 import { sha256 } from "@repo/modules/retrieval/hash";
 import { cliCursor } from "./cli";
+import {
+  archiveAndUpsertDocument,
+  documentWriteStore,
+  verifiedContentSha256,
+} from "./document-versions";
 import { stringValue, stringArray } from "./json";
+
+export { documentVersionRecord } from "./document-versions";
+export type { DocumentVersionRecord, StoredDocument } from "./document-versions";
 
 export interface ManifestRow extends Record<string, unknown> {
   readonly artifact_id?: unknown;
@@ -86,81 +94,6 @@ export interface DocumentRecord {
   readonly contentMarkdown: string;
   readonly metadata: Record<string, unknown>;
   readonly updatedAt: Date;
-}
-
-export interface DocumentVersionRecord {
-  readonly versionId: string;
-  readonly artifactId: string;
-  readonly documentId: string;
-  readonly contentSha256: string;
-  readonly supersededBySha256: string;
-  readonly publicationDate: Date | null;
-  readonly collectedAt: Date | null;
-  readonly revisionDate: Date | null;
-  readonly snapshot: Record<string, unknown>;
-  readonly supersededAt: Date;
-}
-
-/** The live-row fields a version snapshot needs; a full drizzle row satisfies it. */
-export interface StoredDocument {
-  readonly artifactId: string;
-  readonly documentId: string;
-  readonly sourceId: string;
-  readonly sourceName: string;
-  readonly authorityLevel: number;
-  readonly title: string;
-  readonly sourceUrls: readonly string[];
-  readonly publicationDate: Date | null;
-  readonly collectedAt: Date | null;
-  readonly revisionDate: Date | null;
-  readonly contentSha256: string;
-  readonly contentMarkdown: string;
-  readonly metadata: unknown;
-  readonly createdAt: Date;
-  readonly updatedAt: Date;
-}
-
-/**
- * The archived snapshot of a live document row that a new version replaces.
- *
- * A re-import with the same content hash is not a version: it returns null.
- * The snapshot keeps identity, content and provenance as plain JSON, with the
- * dates stringified so the archive is stable whatever the driver does with
- * Date values.
- */
-export function documentVersionRecord(
-  previous: StoredDocument,
-  next: DocumentRecord,
-): DocumentVersionRecord | null {
-  if (previous.contentSha256 === next.contentSha256) return null;
-  return {
-    versionId: `${previous.artifactId}:${previous.contentSha256}`,
-    artifactId: previous.artifactId,
-    documentId: previous.documentId,
-    contentSha256: previous.contentSha256,
-    supersededBySha256: next.contentSha256,
-    publicationDate: previous.publicationDate,
-    collectedAt: previous.collectedAt,
-    revisionDate: previous.revisionDate,
-    snapshot: {
-      artifactId: previous.artifactId,
-      documentId: previous.documentId,
-      sourceId: previous.sourceId,
-      sourceName: previous.sourceName,
-      authorityLevel: previous.authorityLevel,
-      title: previous.title,
-      sourceUrls: [...previous.sourceUrls],
-      publicationDate: previous.publicationDate?.toISOString() ?? null,
-      collectedAt: previous.collectedAt?.toISOString() ?? null,
-      revisionDate: previous.revisionDate?.toISOString() ?? null,
-      contentSha256: previous.contentSha256,
-      contentMarkdown: previous.contentMarkdown,
-      metadata: previous.metadata,
-      createdAt: previous.createdAt.toISOString(),
-      updatedAt: previous.updatedAt.toISOString(),
-    },
-    supersededAt: next.updatedAt,
-  };
 }
 
 /** Every superseded snapshot of one artifact, newest first. */
@@ -375,67 +308,47 @@ async function readManifest(
 
 async function writeDocuments(records: readonly DocumentRecord[]): Promise<void> {
   for (const record of records) {
+    verifiedContentSha256(record.artifactId, record.contentSha256, record.contentMarkdown);
     // The archive and the live-row upsert commit together: a crash can never
     // leave the previous version archived but the live row unchanged, or the
     // reverse.
     await db.transaction(async (tx) => {
-      const [previous] = await tx
-        .select()
-        .from(retrievalDocuments)
-        .where(eq(retrievalDocuments.artifactId, record.artifactId))
-        .limit(1);
-      if (previous) {
-        const version = documentVersionRecord(previous, record);
-        if (version) {
-          // The unique (artifact, hash) index dedupes the archive; a later
-          // re-import updates who superseded it, so a reverted content hash
-          // cannot keep a stale successor.
+      await archiveAndUpsertDocument(
+        documentWriteStore(tx, async () => {
           await tx
-            .insert(retrievalDocumentVersions)
-            .values(version)
+            .insert(retrievalDocuments)
+            .values(record)
             .onConflictDoUpdate({
-              target: [
-                retrievalDocumentVersions.artifactId,
-                retrievalDocumentVersions.contentSha256,
-              ],
+              target: retrievalDocuments.artifactId,
               set: {
-                supersededBySha256: version.supersededBySha256,
-                supersededAt: version.supersededAt,
+                documentId: record.documentId,
+                partId: record.partId,
+                sourceId: record.sourceId,
+                sourceName: record.sourceName,
+                authorityLevel: record.authorityLevel,
+                authorityTier: record.authorityTier,
+                jurisdiction: record.jurisdiction,
+                documentType: record.documentType,
+                language: record.language,
+                medicineIds: [...record.medicineIds],
+                medicineNames: [...record.medicineNames],
+                inn: record.inn,
+                brandName: record.brandName,
+                strengthForm: record.strengthForm,
+                title: record.title,
+                sourceUrls: [...record.sourceUrls],
+                publicationDate: record.publicationDate,
+                collectedAt: record.collectedAt,
+                revisionDate: record.revisionDate,
+                contentSha256: record.contentSha256,
+                contentMarkdown: record.contentMarkdown,
+                metadata: record.metadata,
+                updatedAt: record.updatedAt,
               },
             });
-        }
-      }
-      await tx
-        .insert(retrievalDocuments)
-        .values(record)
-        .onConflictDoUpdate({
-          target: retrievalDocuments.artifactId,
-          set: {
-            documentId: record.documentId,
-            partId: record.partId,
-            sourceId: record.sourceId,
-            sourceName: record.sourceName,
-            authorityLevel: record.authorityLevel,
-            authorityTier: record.authorityTier,
-            jurisdiction: record.jurisdiction,
-            documentType: record.documentType,
-            language: record.language,
-            medicineIds: [...record.medicineIds],
-            medicineNames: [...record.medicineNames],
-            inn: record.inn,
-            brandName: record.brandName,
-            strengthForm: record.strengthForm,
-            title: record.title,
-            sourceUrls: [...record.sourceUrls],
-            publicationDate: record.publicationDate,
-            collectedAt: record.collectedAt,
-            revisionDate: record.revisionDate,
-            contentSha256: record.contentSha256,
-            contentMarkdown: record.contentMarkdown,
-            metadata: record.metadata,
-            updatedAt: record.updatedAt,
-          },
-        });
+        }),
+        record,
+      );
     });
   }
 }

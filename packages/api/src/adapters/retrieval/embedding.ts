@@ -53,7 +53,10 @@ export function createHttpEmbeddingAdapter(config: EmbeddingRuntimeConfig): Embe
     const endpoint = config.mode === "tei" ? `${config.url}/embed` : `${config.url}/v1/embeddings`;
     const body =
       config.mode === "tei"
-        ? { inputs: texts, truncate: true }
+        ? // TEI truncates over-long input at its window. The chunker caps a
+          // chunk below the model context, so this is a safety valve; a caller
+          // sending raw long text gets a truncated vector, not an error.
+          { inputs: texts, truncate: true }
         : { model: config.model, input: texts, encoding_format: "float" };
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (config.apiKey) headers.authorization = `Bearer ${config.apiKey}`;

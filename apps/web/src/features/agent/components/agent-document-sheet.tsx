@@ -6,9 +6,11 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { SavedAnnotationBundle } from "../annotation-persistence";
 import type { AnnotationSaveState } from "../use-agent-document-viewer";
+import type { DocumentVersionsController } from "../use-document-versions";
 import type { AgentSourceDocument, SourceDocumentState } from "../document-viewer";
 import { AgentDocumentBody } from "./agent-document-body";
 import { AgentDocumentHeader } from "./agent-document-header";
+import { AgentVersionsPanel } from "./agent-versions-panel";
 
 /**
  * The side sheet that shows one source document.
@@ -23,6 +25,7 @@ import { AgentDocumentHeader } from "./agent-document-header";
 export function AgentDocumentSheet({
   open,
   chunkId,
+  passage,
   document,
   state,
   loading,
@@ -33,9 +36,11 @@ export function AgentDocumentSheet({
   onSaveAnnotations,
   annotationSaveState,
   annotationSaveDisabled,
+  versions,
 }: {
   open: boolean;
   chunkId: string | null;
+  passage: string | null;
   document: AgentSourceDocument | null;
   state: SourceDocumentState | null;
   loading: boolean;
@@ -46,6 +51,7 @@ export function AgentDocumentSheet({
   onSaveAnnotations: () => void;
   annotationSaveState: AnnotationSaveState;
   annotationSaveDisabled: boolean;
+  versions: DocumentVersionsController;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
   const isPdf = state?.status === "ready" && state.kind === "pdf";
@@ -57,11 +63,12 @@ export function AgentDocumentSheet({
       }}
     >
       <SheetContent side="end" className="flex w-full flex-col gap-0 p-0 sm:max-w-3xl">
-        <AgentDocumentHeader chunkId={chunkId} document={document} />
+        <AgentDocumentHeader chunkId={chunkId} document={document} state={state} />
         <div className="min-h-0 flex-1">
           <AgentDocumentBody
             open={open}
             chunkId={chunkId}
+            passage={passage}
             state={state}
             loading={loading}
             onRetry={onRetry}
@@ -69,6 +76,7 @@ export function AgentDocumentSheet({
             onViewerReady={onViewerReady}
           />
         </div>
+        <AgentVersionsPanel controller={versions} />
         {isPdf ? (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border/70 px-5 py-2">
             <p className="text-[0.6875rem] leading-4 text-muted-foreground">

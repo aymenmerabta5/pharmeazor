@@ -82,6 +82,7 @@ export function AgentInteractionAlert({
               )}
               {" · "}
               {t("interactionEdition", { edition: row.edition })}
+              {row.sourcePages.length > 0 ? ` · p. ${row.sourcePages.join(", ")}` : null}
             </p>
           </li>
         ))}

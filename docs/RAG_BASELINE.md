@@ -355,7 +355,7 @@ To make the R2 delivery path reproducible:
 # 1. Re-export the embedding input from the current corpus and notes.
 bun run retrieval:contextualize -- export --require-context
 
-# 2. Generate BGE-M3 vectors (GPU; see tooling/embedding-lab/README.md).
+# 2. Generate BGE-M3 vectors (GPU; see tooling/embedding-lab/run.py and settings.py).
 cd tooling/embedding-lab
 python run.py embed
 

@@ -119,6 +119,11 @@ export function printUsage(): void {
   benchmark compare          --run-a <ID> --run-b <ID>
   benchmark arms report      [--raw <ID>] [--oracle <ID>] [--rag <ID>]
                              [--rag-rerank <ID>] [--rag-graph <ID>]
+  benchmark generation metrics [--judge] [--arms <csv>] [--limit <N>] [--out <path>]
+                             [--provider openrouter|groq] [--model <id>]
+                             [--concurrency <N>] [--delay-ms <N>] [--cache-dir <path>]
+                             [--run-raw <ID>] [--run-oracle <ID>] [--run-rag <ID>]
+                             [--run-rag-rerank <ID>] [--run-rag-graph <ID>]
   benchmark reproduce        --run-id <ID>
 `);
 }

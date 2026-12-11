@@ -329,6 +329,7 @@ const INTERACTION_ROW = {
   severityRank: 2,
   severityLabels: ["Association déconseillée", "Majorée"],
   riskText: "Risque hémorragique majoré. Maximum 2 g par jour.",
+  sourcePages: [29, 31],
   sourceId: "ANSM-TH",
   sourceUrl: "https://example.test/ansm/thesaurus",
   edition: "2026",
@@ -347,6 +348,92 @@ function interactionOutput(overrides: Record<string, unknown> = {}): Record<stri
     ...overrides,
   };
 }
+
+const PRESCRIPTION_OUTPUT: Record<string, unknown> = {
+  ok: true,
+  mentions: [
+    {
+      index: 0,
+      line: 1,
+      raw: "DOLIPRANE 500 mg",
+      name: "DOLIPRANE 500 mg",
+      strength: "500MG",
+      dosage: null,
+    },
+    {
+      index: 1,
+      line: 2,
+      raw: "WARFARINE 5 mg",
+      name: "WARFARINE 5 mg",
+      strength: "5MG",
+      dosage: null,
+    },
+    {
+      index: 2,
+      line: 3,
+      raw: "AMOXICILLINE 1 g",
+      name: "AMOXICILLINE 1 g",
+      strength: "1G",
+      dosage: null,
+    },
+  ],
+  resolutions: [],
+  pairs: [
+    {
+      index: 0,
+      a: 0,
+      b: 1,
+      thesaurusA: "PARACETAMOL",
+      thesaurusB: "WARFARINE",
+      status: "checked",
+      skipReason: null,
+      total: 1,
+      truncated: false,
+      noListedInteraction: false,
+      error: null,
+    },
+    {
+      index: 1,
+      a: 0,
+      b: 2,
+      thesaurusA: "PARACETAMOL",
+      thesaurusB: "AMOXICILLINE",
+      status: "checked",
+      skipReason: null,
+      total: 0,
+      truncated: false,
+      noListedInteraction: true,
+      error: null,
+    },
+  ],
+  alerts: [
+    {
+      pairIndex: 0,
+      a: 0,
+      b: 1,
+      pairKey: "PARACETAMOL|WARFARINE",
+      aLabel: "PARACETAMOL",
+      bLabel: "WARFARINE",
+      severity: "precaution_emploi",
+      severityRank: 3,
+      severityLabels: ["Précaution d'emploi"],
+      passage: "Risque hémorragique majoré.",
+      sourcePages: [29, 31],
+      sourceId: "ANSM_THESAURUS",
+      sourceUrl: "https://example.test/thesaurus",
+      edition: "2023-09",
+      medicineIds: ["MED001"],
+    },
+  ],
+  checkedPairs: 2,
+  skippedPairs: 0,
+  failedPairs: 0,
+  pairsWithoutListedInteraction: 1,
+  alertsTruncated: false,
+  truncated: false,
+  disclaimer: "Thesaurus data for information only.",
+  absenceNotice: "A pair not listed is not a proof of absence of interaction.",
+};
 
 describe("agent evidence from register and interaction lookups", () => {
   it("produces evidence from a register lookup without a corpus search", () => {
@@ -392,7 +479,7 @@ describe("agent evidence from register and interaction lookups", () => {
   });
 
   it("accepts numbers the interaction row itself states", () => {
-    const answer = "Ne pas dépasser 2 g par jour.";
+    const answer = "Ne pas dépasser 2 g par jour (pages 29 et 31).";
     const evidence = messageEvidence(
       conversation(
         "Aspirine et warfarine ?",
@@ -408,7 +495,28 @@ describe("agent evidence from register and interaction lookups", () => {
       pairKey: "ASPIRINE|WARFARINE",
       severityRank: 2,
       edition: "2026",
+      sourcePages: [29, 31],
     });
+    expect(evidence?.unsupportedNumbers).toEqual([]);
+  });
+
+  it("maps a prescription review onto the interaction alert surface", () => {
+    const answer = "Voir page 29 : risque hémorragique majoré.";
+    const evidence = messageEvidence(
+      conversation("Ordonnance ?", answer, toolPart("review_prescription", PRESCRIPTION_OUTPUT)),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.interactionLookups).toHaveLength(2);
+    expect(evidence?.interactionLookups[0]?.interactions[0]).toMatchObject({
+      a: "PARACETAMOL",
+      b: "WARFARINE",
+      severityRank: 3,
+      edition: "2023-09",
+      sourcePages: [29, 31],
+    });
+    expect(evidence?.interactionLookups[1]?.noListedInteraction).toBe(true);
     expect(evidence?.unsupportedNumbers).toEqual([]);
   });
 

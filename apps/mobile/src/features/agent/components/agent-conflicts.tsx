@@ -3,6 +3,7 @@ import { View } from "react-native";
 import type { RetrievalWireOverlap } from "@repo/contracts";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
+import { CONFLICT_TYPE_KEYS } from "./agent-source-conflicts";
 
 /**
  * Where two sources disagree, on the mobile surface.
@@ -27,6 +28,9 @@ export function AgentConflicts({
           className="rounded-2xl border border-warning/30 bg-warning/5 px-3 py-2"
         >
           <Text className="text-[13px] font-semibold text-warning">{t("sourceConflictTitle")}</Text>
+          <Text className="mt-1 text-[12px] font-medium text-foreground">
+            {t(CONFLICT_TYPE_KEYS[overlap.conflictType])}
+          </Text>
           {overlap.entries.map((entry) => (
             <Text key={entry.chunkId} className="mt-1 text-[12px] leading-5 text-foreground">
               {entry.sourceName} · {t("sourceConflictAuthority", { level: entry.authorityLevel })} ·{" "}

@@ -68,6 +68,7 @@ export function AgentSourcePassages({
                   group
                     ? {
                         chunkId: group.chunkId,
+                        passageChunkId: document.chunkId,
                         sourceUrl: group.sourceUrl,
                         downloading: sourceDocument?.downloadingChunkId === group.chunkId,
                         notice:
@@ -75,6 +76,17 @@ export function AgentSourcePassages({
                             ? sourceDocument.notice.kind
                             : null,
                         onDownload: (chunkId: string) => sourceDocument?.download(chunkId),
+                        onOpen: () =>
+                          sourceDocument?.open({
+                            chunkId: document.chunkId,
+                            passage: document.content,
+                            title: document.title,
+                            sourceName: document.sourceName,
+                            authorityLevel: document.authorityLevel,
+                            authorityLabel: document.authorityLabel,
+                            publicationDate: document.publicationDate,
+                            collectedAt: document.collectedAt,
+                          }),
                       }
                     : null
                 }

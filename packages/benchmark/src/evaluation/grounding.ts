@@ -18,7 +18,7 @@ import { CITATION_PATTERN } from "../prompts/oracle/v1";
  * the mechanical checker must too; otherwise a formatting difference is
  * reported as a missing citation and the validity rate becomes meaningless.
  */
-function normalizeCitationMarkers(text: string): string {
+export function normalizeCitationMarkers(text: string): string {
   return (
     text
       // Zero-width joiners, RTL/LTR marks and other format characters wrap the

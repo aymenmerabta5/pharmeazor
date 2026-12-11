@@ -295,6 +295,11 @@ export interface InteractionEntry {
   readonly severityRank: number;
   readonly severityLabels: readonly string[];
   readonly riskText: string | null;
+  /**
+   * Source PDF page(s) of the passage, as the offline Thesaurus parser
+   * recorded them. Empty when no page could be attributed.
+   */
+  readonly sourcePages: readonly number[];
   readonly sourceId: string;
   readonly sourceUrl: string;
   readonly edition: string;

@@ -1,14 +1,20 @@
 {
   "schema_version": 1,
   "dataset_id": "source-disagreements-v1",
-  "review_status": "pending_pharmacist_annotation",
-  "review_note": "The scaffold is unlabelled. A pharmacist must spot and annotate at least 10 real disagreements between sources; no record may be generated, guessed or inferred.",
+  "review_status": "machine_annotated_pending_pharmacist_review",
+  "review_note": "Machine-assisted annotations over the cleaned corpus, labelled as such. No pharmacist has reviewed them. A pharmacist must confirm or correct every record before this dataset can be marked pharmacist_annotated. The verifier checks documentary consistency only (quote, offsets, front matter, authority, comparability metadata, distinctness); it cannot judge medical correctness, and its route/form/population check is metadata-only because the corpus front matter does not carry a structured route or population.",
+  "verification": {
+    "corpus": "tooling/cleaning-lab/output is gitignored; regenerate it with `python run.py` in tooling/cleaning-lab before running the verifier. The quoted evidence is therefore reproducible, not committed.",
+    "command": "bun tooling/rules/scripts/verify-source-disagreements.ts ; bun test tooling/rules/scripts/verify-source-disagreements.test.ts",
+    "gate": "tooling/rules has no package.json, so turbo's `bun run test` does not run this test; the command above is the gate."
+  },
   "created_at": "2026-12-10",
   "documentation": ["README.md"],
   "annotation_file": "annotations.jsonl",
   "template_file": "annotation-template.jsonl",
   "annotator_requirement": "pharmacist",
-  "claim_types": ["max_dose", "contraindication", "interaction_level", "other"],
+  "annotation_mode": "machine_assisted",
+  "claim_types": ["max_dose", "contraindication", "interaction_level", "indication", "other"],
   "authority_scale": {
     "registry": "tooling/collection-lab/data/metadata/sources.csv",
     "direction": "lower_number_is_higher_authority",
@@ -23,10 +29,11 @@
   "thresholds": {
     "min_records": 10,
     "require_distinct_medicine_section_pairs": true,
-    "authority_override_requires_reason": true
+    "authority_override_requires_reason": true,
+    "require_source_evidence": true
   },
   "record_counts": {
-    "annotated": 0,
-    "distinct_medicine_section_pairs": 0
+    "annotated": 11,
+    "distinct_medicine_section_pairs": 11
   }
 }

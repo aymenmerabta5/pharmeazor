@@ -13,22 +13,27 @@ import { useAgentDocumentViewer } from "./use-agent-document-viewer";
  * new block type or a model-authored action.
  */
 export interface AgentDocumentActions {
-  openDocument(chunkId: string): void;
+  /**
+   * Open the document behind one passage at that passage.
+   *
+   * The chunk id identifies the document; the passage text is the anchor the
+   * viewer locates and highlights. A caller that has no anchor passes null and
+   * the viewer opens at the start.
+   */
+  openDocument(chunkId: string, passage: string | null): void;
 }
-
-const NO_VIEWER: AgentDocumentActions = { openDocument: () => undefined };
 
 const AgentDocumentViewerContext = React.createContext<AgentDocumentActions | null>(null);
 
 /**
- * The viewer actions for the current answer.
+ * The viewer actions for the current answer, or null outside one.
  *
  * A source list rendered outside the provider (a shared transcript, a test)
- * keeps its links and simply has no viewer to open; the no-op makes that
- * absence inert instead of crashing the answer.
+ * keeps its links and has no viewer to open; null lets it omit the control
+ * instead of rendering a dead button.
  */
-export function useAgentDocumentActions(): AgentDocumentActions {
-  return React.useContext(AgentDocumentViewerContext) ?? NO_VIEWER;
+export function useAgentDocumentActions(): AgentDocumentActions | null {
+  return React.useContext(AgentDocumentViewerContext);
 }
 
 /**
@@ -58,6 +63,7 @@ export function AgentDocumentViewerProvider({
       <AgentDocumentSheet
         open={viewer.open}
         chunkId={viewer.chunkId}
+        passage={viewer.passage}
         document={viewer.document}
         state={viewer.state}
         loading={viewer.loading}
@@ -68,6 +74,7 @@ export function AgentDocumentViewerProvider({
         onSaveAnnotations={viewer.saveAnnotations}
         annotationSaveState={viewer.annotationSaveState}
         annotationSaveDisabled={viewer.annotationLoadState !== "ready"}
+        versions={viewer.versions}
       />
     </AgentDocumentViewerContext.Provider>
   );

@@ -35,10 +35,12 @@ function input(overrides: Partial<GroundingInput> = {}): GroundingInput {
   return {
     answer: COMPLETE,
     retrievedChunkIds: [CHUNK],
-    retrievedNumbers: ["270", "18"],
+    passageNumbers: [{ chunkId: CHUNK, numbers: ["270", "18"] }],
+    evidenceNumbers: [],
     questionNumbers: [],
     sawCorpusSearch: true,
     sawEvidenceTool: true,
+    correctiveTurn: false,
     ...overrides,
   };
 }
@@ -50,6 +52,8 @@ interface DecisionCase {
   readonly unknown?: readonly string[];
   readonly unsupported?: readonly string[];
   readonly missing?: readonly ("a" | "b" | "c" | "d")[];
+  readonly missingCitation?: boolean;
+  readonly blocked?: boolean;
 }
 
 const DECISION_CASES: readonly DecisionCase[] = [
@@ -73,7 +77,7 @@ const DECISION_CASES: readonly DecisionCase[] = [
       answer: `**(a) Short answer.** 270 mg [${INVENTED}].`,
       sawCorpusSearch: false,
       retrievedChunkIds: [],
-      retrievedNumbers: [],
+      passageNumbers: [],
     }),
     ok: false,
     unknown: [INVENTED],
@@ -83,6 +87,7 @@ const DECISION_CASES: readonly DecisionCase[] = [
     input: input({ answer: "**(a) Short answer.** 500 mg." }),
     ok: false,
     unsupported: ["500"],
+    missingCitation: true,
   },
   {
     name: "a number the user's question stated is grounded",
@@ -90,29 +95,36 @@ const DECISION_CASES: readonly DecisionCase[] = [
     ok: false,
     unsupported: [],
     missing: ["b", "c", "d"],
+    missingCitation: true,
   },
   {
     name: "digits inside a cited chunk id are not numeric claims",
     input: input({
       answer: "**(a) Short answer.** Voir [MED001__SRC_ANPP_RCP__DOC001__smpc#dosage-0#0].",
-      retrievedNumbers: [],
+      passageNumbers: [],
     }),
     ok: false,
     unsupported: [],
     missing: ["b", "c", "d"],
   },
   {
-    name: "a citation stamp date is grounded evidence",
+    name: "a citation stamp date is grounded evidence once the passage is cited",
     input: input({
-      answer: "**(a) Short answer.** Collected 2024-05-01.",
-      retrievedNumbers: ["2024", "05", "01"],
+      answer: `**(a) Short answer.** Collected 2024-05-01. [${CHUNK}]`,
+      passageNumbers: [{ chunkId: CHUNK, numbers: ["2024", "05", "01"] }],
     }),
     ok: false,
+    unsupported: [],
     missing: ["b", "c", "d"],
   },
   {
     name: "the numeric rule stays off when no corpus search ran",
-    input: input({ answer: "**(a) Short answer.** 500 mg.", sawCorpusSearch: false }),
+    input: input({
+      answer: "**(a) Short answer.** 500 mg.",
+      sawCorpusSearch: false,
+      retrievedChunkIds: [],
+      passageNumbers: [],
+    }),
     ok: false,
     unsupported: [],
     missing: ["b", "c", "d"],
@@ -122,6 +134,7 @@ const DECISION_CASES: readonly DecisionCase[] = [
     input: input({ answer: PARTIAL }),
     ok: false,
     missing: ["c", "d"],
+    missingCitation: true,
   },
   {
     name: "an evidence tool other than the corpus search still imposes the format",
@@ -129,7 +142,7 @@ const DECISION_CASES: readonly DecisionCase[] = [
       answer: "**(a) Short answer.** 270 mg.",
       sawCorpusSearch: false,
       retrievedChunkIds: [],
-      retrievedNumbers: [],
+      passageNumbers: [],
     }),
     ok: false,
     unsupported: [],
@@ -137,7 +150,13 @@ const DECISION_CASES: readonly DecisionCase[] = [
   },
   {
     name: "without an evidence tool the format is not imposed",
-    input: input({ answer: PARTIAL, sawEvidenceTool: false }),
+    input: input({
+      answer: PARTIAL,
+      sawCorpusSearch: false,
+      sawEvidenceTool: false,
+      retrievedChunkIds: [],
+      passageNumbers: [],
+    }),
     ok: true,
     missing: [],
   },
@@ -151,6 +170,38 @@ const DECISION_CASES: readonly DecisionCase[] = [
     unknown: [INVENTED],
     unsupported: ["999"],
     missing: ["b", "c", "d"],
+  },
+  {
+    name: "a number stated only by an uncited passage is rejected",
+    input: input({
+      answer: `**(a) Short answer.** 500 mg. [${CHUNK}]`,
+      retrievedChunkIds: [CHUNK, OTHER_CHUNK],
+      passageNumbers: [
+        { chunkId: CHUNK, numbers: ["270"] },
+        { chunkId: OTHER_CHUNK, numbers: ["500"] },
+      ],
+    }),
+    ok: false,
+    unsupported: ["500"],
+    missing: ["b", "c", "d"],
+  },
+  {
+    name: "an abstention after a search needs no citation",
+    input: input({ answer: "Le corpus ne contient pas cette information." }),
+    ok: false,
+    missing: ["a", "b", "c", "d"],
+    missingCitation: false,
+  },
+  {
+    name: "a corrective turn that still fails is blocked",
+    input: input({
+      answer: `**(a) Short answer.** 500 mg [${INVENTED}].`,
+      correctiveTurn: true,
+    }),
+    ok: false,
+    unknown: [INVENTED],
+    unsupported: ["500"],
+    blocked: true,
   },
 ];
 
@@ -177,6 +228,10 @@ describe("citation guard grounding decisions", () => {
         expect(decision.unsupportedNumbers).toEqual(testCase.unsupported);
       }
       if (testCase.missing) expect(decision.missingParts).toEqual(testCase.missing);
+      if (testCase.missingCitation !== undefined) {
+        expect(decision.missingCitation).toBe(testCase.missingCitation);
+      }
+      if (testCase.blocked !== undefined) expect(decision.blocked).toBe(testCase.blocked);
     });
   }
 });

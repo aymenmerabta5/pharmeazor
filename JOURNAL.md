@@ -3,6 +3,159 @@
 A running record of what changed, why, and what the measurements said. Dates are
 the working dates in this repository; entries are append-only.
 
+The entries marked **Reconstructed from git history** were written after the
+fact from `git log`; they record commit subjects and dates, not measurements
+that were re-run. The 2026-12-09 entries onward were written as the work
+happened.
+
+## 2026-11-08 — Project genesis
+
+**Reconstructed from git history** (`557c91b`, `502f42d`).
+
+- First commit.
+- The agent was upgraded to Eve 1.0.0-rc.6 and wired to OpenRouter.
+
+## 2026-11-12 — Groq model and Docker sandbox
+
+**Reconstructed from git history** (`79c47c2`).
+
+- Switched the Eve model to Groq GPT-OSS 120B and added the Docker sandbox.
+
+## 2026-11-13 — Database, RAG strategy and CI
+
+**Reconstructed from git history** (`e19da3f`, `065df0a`, `7bf8b67`, `93aa847`,
+`d769f19`, `7ed5187`).
+
+- Enabled pgvector 0.8.7 on PostgreSQL 18.7.
+- Documented the 2026 RAG strategy and updated `AGENTS.md`.
+- Split CI into seven independent stages, made every stage runnable from a fresh
+  checkout, and added a host Docker-socket probe before the image build.
+- Cleared every HIGH and CRITICAL dependency advisory.
+
+## 2026-11-14/15 — Web boundary, billing and the assistant surface
+
+**Reconstructed from git history** (`c2a1ca0`, `e100f17`, `6f05c07`, `e268d3f`,
+`a314a4e`, `db17a0b`, `beabd45`, `890dfb8`, `7d0bae3`).
+
+- Asserted the web runtime boundary against the pruned production graph and kept
+  the Expo client runtime out of the web graph.
+- Billing became one subscription per plan across Stripe, Chargily and manual.
+- Rebranded the web app to pharmeazor.
+- Moved the corpus pipeline into the `tooling` workspace and added a clean corpus
+  pipeline for the PHARMEAZOR sources.
+- Rebuilt the agent workspace as a dedicated assistant surface with cited
+  answers, conversation history and a plans page; kept the agent route behind
+  the session guard in production.
+
+## 2026-11-17 — Wallet billing and the harness rename
+
+**Reconstructed from git history** (`ac55028`, `851eb9b`, `bdbb301`).
+
+- Added wallet billing, unified the assistant, and renamed the agent app to
+  `harness`.
+- Regenerated `bun.lock` so Linux Bun 1.4.4 could install it.
+- Reviewed the unpatched picomatch ReDoS by exact advisory.
+
+## 2026-11-19 — Repository housekeeping
+
+**Reconstructed from git history** (`19c0d3d`, `ce8f756`, `fd651fd`).
+
+- Brought the retrieval-lab tooling source into the main repository.
+- Added `Main_Arch` to `.gitignore` and fixed the naming.
+
+## 2026-11-20 — Collection run, cleaning-lab rename, hybrid retrieval
+
+**Reconstructed from git history** (`598f286`, `1c00569`, `ea67693`, `957e246`,
+`01c7de9`, `7416cba`, `3d4aa15`) and the collection timestamps in
+`docs/data/corpus-funnel.json`.
+
+- The corpus collection recorded in the funnel ran: `SANTE_MSP` at 12:53, `BDPM_FR`/`DAILYMED`
+  from 12:59, `ANPP_RCP` from 13:01, through 15:30. Robots/terms checks were
+  logged the same day; for `SANTE_MSP` the manual download preceded the robots
+  check and the terms review is still pending (see `docs/SOURCE-COMPLIANCE.md`).
+- Replaced the corpus workspace with `cleaning-lab`, finished the retrieval-lab
+  rename, and upgraded to Bun 1.4.5.
+- Added hybrid corpus retrieval and uploaded raw files to Cloudflare R2.
+- Moved auth screens under `/auth` and added Turnstile.
+- Fixed cleaning-lab grouping of documents by medicine and notice type
+  (`01c7de9`).
+- Kept the concentration denominator when extracting strengths (`7416cba`).
+
+## 2026-11-21/22 — Benchmarks, embedding lab and BGE-M3
+
+**Reconstructed from git history** (`2a3a311`, `6a828ed`, `20d9a2d`, `4dbd13e`,
+`35b04ba`, `ab1ae3e`, `6eb9864`, `99c958e`, `38e1934`, `ad0571e`, `2d33cf0`,
+`6124691`, `44c7e90`, `4a2074f`).
+
+- Ingested the Pharm'Net register and added contextual chunking.
+- Scaffolded `packages/benchmark`, added a Groq client and numerical
+  extraction/comparison, and drafted the 50-question trilingual dataset with an
+  oracle arm.
+- Built the BGE-M3 embedding lab, mirrored its output to R2, served BGE-M3
+  through TEI and imported precomputed vectors.
+- Carried publication, collection and extraction dates into citations, expanded
+  Algerian brand names to their substance, and answered register questions from
+  a deterministic lookup.
+- Audited the gold data, added the pharmacist sign-off sheet, and finalized the
+  signed-off v1 baselines; 2026-11-23 resolved the pharmacist REVISE rows and
+  refreshed the baselines.
+
+## 2026-11-25/27/28/29/30 — Retrieval gate, knowledge graph, agent surfaces
+
+**Reconstructed from git history** (selected commits).
+
+- 2026-11-25: added the RAG arm and the deterministic retrieval gate
+  (`376c31c`, `64e70cf`), and imported the precomputed BGE-M3 artifact from R2
+  (`e26a472`).
+- 2026-11-27: characterized the chunker and pinned the chunk-id grammar
+  (`3177175`), drafted the KG schema (`bc23cfe`), added the graph-evidence
+  chunking profile (`fb949cf`), candidate entity extraction (`c382f3b`),
+  relationship extraction (`72f7ba0`), entity linking (`3842871`), and
+  approval-gated Neo4j population (`9174675`) with a Neo4j Compose service
+  (`dee5165`); registered five benchmark arms (`3385616`).
+- 2026-11-28: added the disabled-by-default graph evidence arm (`ea3594c`),
+  offline KG validation and evaluation (`fd8cacf`, `ecf4f5e`), then made the
+  register KG the default third arm (`d90ae10`); added conversation persistence
+  (`5d30a5b`), Markdown answers (`ac3c1c1`), the public landing page with a
+  subscription-gated agent (`55b315a`), admin/RBAC demo accounts (`bb222cd`,
+  `2adfe64`) and the profile page (`a6f67c8`).
+- 2026-11-29: chunk identity, V2 evidence gold and an HNSW depth fix
+  (`dcd84f2`); scored the graph arm against its hybrid twin (`774aa44`);
+  fixed nDCG to score at the retrieved rank (`f502e23`); showed reasoning and
+  harness calls above each answer (`1fdc7ba`); attached files by picker or drop
+  (`35d5f72`).
+- 2026-11-30: chunk-identity-v2 with section isolation and a read-only preview
+  (`b64fd65`), the single-chunker retrieval plan (`6cc0708`), weighted fusion
+  policies with pool metrics and fate diagnostics (`c8783f2`), and the
+  dense/sparse/RAG/RAG-graph comparison on the same 50 questions (`c6d3324`).
+
+## 2026-12-02/03/04/05/06/07 — Reasoning, evidence publication and the v1 benchmark
+
+**Reconstructed from git history** (selected commits).
+
+- 2026-12-02/03: corrected benchmark reporting (`16c2ccc`); added the reasoning
+  scenarios and synthetic fixtures (`591f0a0`) with a verification script
+  (`0e9e169`).
+- 2026-12-04: built the graph reasoning API path (`17823a3`, `1923a2a`,
+  `e5348a8`, `f5174e0`, `1fbf904`, `f66bfb7`), the reasoning validators,
+  evidence audit and conclusion engine (`8ad6710`), one-to-four-hop path
+  support (`48a42a0`), and the verified-evidence pipeline with its agent tool
+  (`d225534`); patched dompurify and repaired the supply-chain audit policy
+  (`8428711`, `0c26034`).
+- 2026-12-05: published the U-09 evidence-attachment lifecycle (`7584b0f`,
+  countersigned in `7764c01`), applied the approved evidence population
+  (`fb5db53`), published mentions and populated the hybrid index (`b06e95e`),
+  bridged the deterministic conclusion engine into verified reasoning
+  (`e7bb534`), consolidated the Compose stacks and added GHCR CD (`7675ad3`),
+  renamed the collection lab (`3ddc181`) and removed the legacy chat surface
+  (`0e13407`).
+- 2026-12-06: published the v1 five-arm benchmark and audits (`b4b4cd9`),
+  bounded graph reads and enabled local dense retrieval (`63bfc8e`), rotated
+  Groq keys and bounded run waits (`94d1433`), added public share links
+  (`a34e671`), recorded why the CPU reranker stays disabled (`6c8d9f2`), and
+  pinned esbuild/minimatch to clear the audit (`f466e1f`).
+- 2026-12-07: enabled scenario scoring without owner approval (`66187f3`).
+
 ## 2026-12-09 — H0/H1: corpus, citations, and the reasoning baseline
 
 **Commits:** `16090e6`, `6fe1864`.

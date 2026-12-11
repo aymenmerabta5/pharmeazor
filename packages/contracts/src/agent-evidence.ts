@@ -6,8 +6,10 @@
  * authority, dates and exact text, and it reports the cross-source overlaps it
  * measured. This module turns those outputs into one bounded presentation
  * model, then checks a finished answer against it: a cited id the search never
- * returned, and a number that no retrieved passage states, are marked so the
- * answer cannot present them as grounded.
+ * returned, and a number that no passage the answer cites states, are marked
+ * so the answer cannot present them as grounded. Numbers from register and
+ * interaction lookups stay valid: those are deterministic rows, not corpus
+ * claims.
  *
  * It is a pure model shared by the web and mobile surfaces: no React, no
  * network, no vendor client. Both apps read the same retrieval wire, so they
@@ -122,6 +124,8 @@ export interface AgentEvidenceInteractionRow {
   readonly severityRank: number;
   readonly severityLabels: readonly string[];
   readonly riskText: string | null;
+  /** Source PDF page(s) of the passage; empty when unattributed. */
+  readonly sourcePages: readonly number[];
   readonly sourceId: string;
   readonly sourceUrl: string;
   readonly edition: string;
@@ -200,6 +204,15 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((entry): entry is string => typeof entry === "string")
     : [];
+}
+
+/** Source PDF pages: positive integers, deduplicated, sorted and bounded. */
+function pageList(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const pages = value.filter(
+    (entry): entry is number => typeof entry === "number" && Number.isInteger(entry) && entry > 0,
+  );
+  return [...new Set(pages)].sort((left, right) => left - right).slice(0, 50);
 }
 
 interface ParsedChunk {
@@ -388,6 +401,7 @@ function parseInteractionRow(value: unknown): AgentEvidenceInteractionRow | null
     severityRank: Math.trunc(severityRank),
     severityLabels: stringList(row.severityLabels).slice(0, 8),
     riskText: text(row.riskText),
+    sourcePages: pageList(row.sourcePages),
     sourceId,
     sourceUrl,
     edition,
@@ -430,15 +444,24 @@ function excerptOf(content: string): { excerpt: string; truncated: boolean } {
   return { excerpt: `${content.slice(0, EXCERPT_LENGTH).trimEnd()}…`, truncated: true };
 }
 
-/** The numbers an answer may state: every retrieved field plus the question. */
+/**
+ * The numbers an answer may state: the passages it cites, deterministic
+ * lookups, and the question.
+ *
+ * A passage the answer did not cite is not evidence for it. Including every
+ * retrieved passage would let a number taken from an unused document pass as
+ * grounded, which is exactly the defect the cited-passage rule exists to stop.
+ */
 function allowedNumbers(
   chunks: readonly ParsedChunk[],
+  cited: ReadonlySet<string>,
   question: string | null,
   registries: readonly AgentEvidenceRegistryLookup[],
   interactions: readonly AgentEvidenceInteractionLookup[],
 ): Set<string> {
   const texts: string[] = [];
   for (const chunk of chunks) {
+    if (!cited.has(chunk.chunkId)) continue;
     texts.push(
       chunk.content,
       chunk.citationStamp,
@@ -483,6 +506,7 @@ function allowedNumbers(
         row.a,
         row.b,
         ...row.severityLabels,
+        ...row.sourcePages.map(String),
       );
     }
   }
@@ -642,7 +666,7 @@ export function agentEvidenceFromOutputs(
     unknownCitations: validation.unknown,
     unsupportedNumbers: unsupportedNumericClaims(
       stripCitationReferences(answerText),
-      allowedNumbers(chunks, question, registries, interactionLookups),
+      allowedNumbers(chunks, cited, question, registries, interactionLookups),
     ),
     registryLookups: registries,
     interactionLookups,

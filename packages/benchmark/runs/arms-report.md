@@ -40,3 +40,32 @@ Retrieval is measured against the gold chunk ids with each arm's ordering: `rag`
 
 - Correctness rates come from human review. An arm with no review shows `N/A (0)`, never `0%`.
 - Grounding signals are deterministic and advisory; they do not replace the human citation verdict.
+
+## Adjudicated answer verdicts (single reviewer)
+
+The table above is the package's human-review workflow, and it stays `N/A`: these five runs
+have 0/50 submitted reviews in their `evaluation.jsonl`. A separate single-reviewer
+adjudication of all 250 answers exists in `docs/data/v1-answer-adjudication.json` (reviewed
+2026-12-06 against the same `annotations_hash`, rubric at the top of that file). It is
+reproduced here because it backs the deltas shown in this section; it is **not** two-reviewer agreement and
+**not** the pharmacist's adjudication of the answers. This section was appended on 2026-12-10; the
+generated table above is unchanged.
+
+| Arm          | Run                                 |   C |   P |   I | Correct rate |
+| ------------ | ----------------------------------- | --: | --: | --: | -----------: |
+| `raw`        | `raw-20261205-235127-d49v58`        |  25 |  18 |   7 |        50.0% |
+| `oracle`     | `oracle-20261206-004850-eur89x`     |  49 |   0 |   1 |        98.0% |
+| `rag`        | `rag-20261206-002450-53v1ny`        |  36 |   7 |   7 |        72.0% |
+| `rag-rerank` | `rag-rerank-20261206-005038-ubtut3` |  41 |   7 |   2 |        82.0% |
+| `rag-graph`  | `rag-graph-20261206-005329-4xiobm`  |  39 |   9 |   2 |        78.0% |
+
+```text
+evidenceGain = oracle - raw           = 49 - 25 = +24 (+48 pp)
+systemGain   = rag-rerank - raw       = 41 - 25 = +16 (+32 pp)
+retrievalGap = oracle - rag-rerank    = 49 - 41 = +8 (+16 pp)
+rerankGain   = rag-rerank - rag       = 41 - 36 = +5 (+10 pp)
+graphGain    = rag-graph - rag-rerank = 39 - 41 = -2 (-4 pp)
+```
+
+`C`/`P`/`I` are the adjudication's correctness buckets (correct, partly correct, incorrect),
+not the `human.correctness` enum. The top section is unchanged.

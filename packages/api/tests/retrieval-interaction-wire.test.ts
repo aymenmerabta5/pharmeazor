@@ -23,6 +23,7 @@ function result(overrides: Partial<InteractionLookupResult> = {}): InteractionLo
         severityRank: 3,
         severityLabels: ["Précaution d'emploi"],
         riskText: "Contrôle plus fréquent de l'INR.",
+        sourcePages: [29, 31],
         sourceId: "ANSM_THESAURUS",
         sourceUrl: "https://ansm.sante.fr/thesaurus.pdf",
         edition: "2023-09",
@@ -50,6 +51,7 @@ describe("interaction wire", () => {
     expect(parsed.interactions[0]?.severity).toBe("precaution_emploi");
     expect(parsed.interactions[0]?.severityRank).toBe(3);
     expect(parsed.interactions[0]?.sourceId).toBe("ANSM_THESAURUS");
+    expect(parsed.interactions[0]?.sourcePages).toEqual([29, 31]);
     expect(parsed.interactions[0]?.edition).toBe("2023-09");
     expect(parsed.disclaimer).toContain("foreign");
     expect(parsed.noListedInteraction).toBe(false);

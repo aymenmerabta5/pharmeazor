@@ -253,8 +253,44 @@ export interface AuthorityOverlap {
   readonly conflictType: ConflictType;
 }
 
-/** Keep the hint short; a 12-chunk result set cannot produce more than this. */
-const MAX_OVERLAPS = 8;
+/**
+ * Default number of overlap hints returned.
+ *
+ * The hint list is prompt context, so it stays short by policy. The limit is a
+ * documented input of {@link findAuthorityOverlaps}, not a hidden slice: a
+ * caller that needs every group passes `limit: null`, and one that needs a
+ * different budget passes its own number.
+ */
+export const AUTHORITY_OVERLAP_DEFAULT_LIMIT = 8;
+
+export interface AuthorityOverlapOptions {
+  /**
+   * Maximum number of ordered overlaps to return. `null` (or `Infinity`)
+   * returns every overlap. A finite budget is floored and never negative;
+   * `NaN` is not a budget and falls back to the default. Defaults to
+   * {@link AUTHORITY_OVERLAP_DEFAULT_LIMIT}.
+   */
+  readonly limit?: number | null;
+}
+
+/** What a limit did: the returned groups, the real total, and whether it cut. */
+export interface AuthorityOverlapReport {
+  readonly overlaps: readonly AuthorityOverlap[];
+  /** Groups that existed before the limit. */
+  readonly total: number;
+  /** True when `overlaps.length < total`. */
+  readonly truncated: boolean;
+  /** The resolved budget; null means unbounded. */
+  readonly limit: number | null;
+}
+
+/** The one place a caller's budget becomes a policy: documented, never silent. */
+export function resolveAuthorityOverlapLimit(limit: number | null | undefined): number | null {
+  if (limit === undefined) return AUTHORITY_OVERLAP_DEFAULT_LIMIT;
+  if (limit === null || limit === Number.POSITIVE_INFINITY) return null;
+  if (!Number.isFinite(limit)) return AUTHORITY_OVERLAP_DEFAULT_LIMIT;
+  return Math.max(0, Math.floor(limit));
+}
 
 const NUMBER_UNIT =
   /(\d+(?:[.,]\d+)?)\s*(mg|g|µg|mcg|ml|cl|l|%|heures?|jours?|semaines?|mois|fois|ans?|années?)/gi;
@@ -336,10 +372,13 @@ function claimSections(sectionCodes: readonly string[]): string[] {
  * prose: a register chunk lists many products, so its numbers are not one
  * claim. This is a deterministic hint, not a ranking change: the model sees
  * both passages and applies the precedence rule.
+ *
+ * The result is ordered (numeric divergences first, then the most authoritative
+ * conflict). Use {@link findAuthorityOverlapReport} to see the total and whether
+ * a limit cut the list; {@link findAuthorityOverlaps} applies the documented
+ * default budget and returns only the array.
  */
-export function findAuthorityOverlaps(
-  chunks: readonly AuthorityOverlapInput[],
-): AuthorityOverlap[] {
+function collectAuthorityOverlaps(chunks: readonly AuthorityOverlapInput[]): AuthorityOverlap[] {
   const groups = new Map<string, AuthorityOverlapInput[]>();
   for (const chunk of chunks) {
     if (chunk.medicineIds.length === 0) continue;
@@ -442,14 +481,48 @@ export function findAuthorityOverlaps(
     }
   }
 
-  return [...merged.values()]
-    .sort(
-      (left, right) =>
-        Number(right.numericDivergence.length > 0) - Number(left.numericDivergence.length > 0) ||
-        left.preferredAuthorityLevel - right.preferredAuthorityLevel ||
-        right.authorityGap - left.authorityGap ||
-        right.entries.length - left.entries.length ||
-        left.preferredChunkId.localeCompare(right.preferredChunkId),
-    )
-    .slice(0, MAX_OVERLAPS);
+  return [...merged.values()].sort(
+    (left, right) =>
+      Number(right.numericDivergence.length > 0) - Number(left.numericDivergence.length > 0) ||
+      left.preferredAuthorityLevel - right.preferredAuthorityLevel ||
+      right.authorityGap - left.authorityGap ||
+      right.entries.length - left.entries.length ||
+      left.preferredChunkId.localeCompare(right.preferredChunkId),
+  );
+}
+
+/**
+ * The ordered overlaps with the limit's effect made observable.
+ *
+ * A caller that applies a budget can report `total` and `truncated` instead of
+ * dropping groups silently. `limit: null` returns everything; the default is
+ * {@link AUTHORITY_OVERLAP_DEFAULT_LIMIT}.
+ */
+export function findAuthorityOverlapReport(
+  chunks: readonly AuthorityOverlapInput[],
+  options: AuthorityOverlapOptions = {},
+): AuthorityOverlapReport {
+  const ordered = collectAuthorityOverlaps(chunks);
+  const limit = resolveAuthorityOverlapLimit(options.limit);
+  const overlaps = limit === null ? ordered : ordered.slice(0, limit);
+  return {
+    overlaps,
+    total: ordered.length,
+    truncated: overlaps.length < ordered.length,
+    limit,
+  };
+}
+
+/**
+ * Report passages that make a comparable claim about the same medicine and
+ * section from sources of different authority, bounded by the default policy.
+ *
+ * This is the array-only view used by the retrieval service; callers that need
+ * to know whether groups were dropped use {@link findAuthorityOverlapReport}.
+ */
+export function findAuthorityOverlaps(
+  chunks: readonly AuthorityOverlapInput[],
+  options: AuthorityOverlapOptions = {},
+): AuthorityOverlap[] {
+  return [...findAuthorityOverlapReport(chunks, options).overlaps];
 }

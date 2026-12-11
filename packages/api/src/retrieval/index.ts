@@ -5,6 +5,7 @@ export {
   createRegistryServiceFromEnv,
   createRetrievalServiceFromEnv,
 } from "../composition/retrieval";
+export { handleDocumentVersionsRequest } from "./document-versions-http";
 export { handleRetrievalSearch } from "./http";
 export { handleInteractionLookup } from "./interaction-http";
 export { handleRegistryLookup } from "./registry-http";

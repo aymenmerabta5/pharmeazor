@@ -11,7 +11,14 @@ import checkInteraction from "../tools/check_interaction.ts";
 import lookupAlgerianRegistry from "../tools/lookup_algerian_registry.ts";
 import reasonWithVerifiedEvidence from "../tools/reason_with_verified_evidence.ts";
 import searchMedicalCorpus from "../tools/search_medical_corpus.ts";
-import { composeReplyText, evaluateGrounding, startsFromUser } from "../lib/grounding-decision.ts";
+import {
+  composeReplyText,
+  decideGuardAction,
+  evaluateGrounding,
+  questionNumbersFrom,
+  startsFromUser,
+  type PassageNumbers,
+} from "../lib/grounding-decision.ts";
 
 /**
  * Enforce grounding on the conversational retrieval path.
@@ -21,8 +28,9 @@ import { composeReplyText, evaluateGrounding, startsFromUser } from "../lib/grou
  * to answer in the imposed four parts (a)-(d), but a prompt is not a boundary.
  * This hook records what the tools actually returned in the current turn, then
  * checks the finished reply against it: a cited id the tool never returned, a
- * clinical number no retrieved passage states, and a missing imposed part are
- * all contract failures.
+ * clinical number the passages the answer cites do not state, a non-abstaining
+ * answer that cites nothing after passages were retrieved, and a missing
+ * imposed part are all contract failures.
  *
  * A failure gets exactly one corrective continuation. The corrective turn is
  * recognized by the delivery's `hook` source, so a second failure is reported
@@ -37,7 +45,6 @@ import { composeReplyText, evaluateGrounding, startsFromUser } from "../lib/grou
  */
 
 const HOOK_NAME = "citation-guard";
-const MAX_REPORTED = 8;
 
 interface CitationGuardState {
   /** True when this turn was started by this hook's corrective continuation. */
@@ -48,8 +55,14 @@ interface CitationGuardState {
   readonly sawEvidenceTool: boolean;
   /** Chunk ids returned by `search_medical_corpus` in this turn. */
   readonly retrievedChunkIds: readonly string[];
-  /** Every number the returned passages and their stamps state. */
-  readonly retrievedNumbers: readonly string[];
+  /**
+   * Numbers each returned passage and its stamp state, keyed by chunk id.
+   * The answer's numbers are checked against the passages it cites, not the
+   * union of all of them.
+   */
+  readonly passageNumbers: readonly PassageNumbers[];
+  /** Numbers deterministic evidence tools produced (dose arithmetic, graph answer). */
+  readonly evidenceNumbers: readonly string[];
   /**
    * Numbers the user's question stated. Kept across a corrective
    * continuation, which answers the same question in a new turn and would
@@ -69,10 +82,33 @@ const guard = defineState<CitationGuardState>("pharmeazor.citation-guard", () =>
   sawCorpusSearch: false,
   sawEvidenceTool: false,
   retrievedChunkIds: [],
-  retrievedNumbers: [],
+  passageNumbers: [],
+  evidenceNumbers: [],
   questionNumbers: [],
   continuationQueued: false,
 }));
+
+/**
+ * Merge the numbers of repeated searches of the same chunk.
+ *
+ * A model often searches twice for one passage with different query wording;
+ * the passage's own numbers are the same, but the stamp can differ if the
+ * source was refreshed. Keeping the union per chunk id is safe because the
+ * chunk id is the citation key.
+ */
+function mergePassageNumbers(
+  current: readonly PassageNumbers[],
+  incoming: readonly PassageNumbers[],
+): PassageNumbers[] {
+  const merged = new Map<string, Set<string>>();
+  for (const passage of current) merged.set(passage.chunkId, new Set(passage.numbers));
+  for (const passage of incoming) {
+    const numbers = merged.get(passage.chunkId) ?? new Set<string>();
+    for (const number of passage.numbers) numbers.add(number);
+    merged.set(passage.chunkId, numbers);
+  }
+  return [...merged].map(([chunkId, numbers]) => ({ chunkId, numbers: [...numbers] }));
+}
 
 /** A turn caused by this hook's continuation carries its name on the delivery. */
 function startedByThisHook(view: SessionView, cause: Cause | undefined): boolean {
@@ -82,17 +118,6 @@ function startedByThisHook(view: SessionView, cause: Cause | undefined): boolean
   if (!("deliveryId" in cause)) return false;
   const source = delivery(view, cause.deliveryId)?.source;
   return source !== undefined && "hook" in source && source.hook === HOOK_NAME;
-}
-
-/** The user's own words for the turn: a number the question stated is grounded. */
-function questionNumbers(view: SessionView, turnId: string): string[] {
-  const texts: string[] = [];
-  for (const entry of deliveries(view, { turnId })) {
-    for (const part of entry.parts ?? []) {
-      if (part.kind === "text") texts.push(part.text);
-    }
-  }
-  return [...numericClaimSet(texts)];
 }
 
 /**
@@ -145,12 +170,6 @@ function reasoningNumbers(result: ReasoningWireResponse): string[] {
   ];
 }
 
-function listed(values: readonly string[], format: (value: string) => string): string {
-  const shown = values.slice(0, MAX_REPORTED).map(format).join(", ");
-  const omitted = values.length - MAX_REPORTED;
-  return omitted > 0 ? `${shown} (+${omitted} more)` : shown;
-}
-
 export default defineHook({
   events: {
     "turn.started"(event, ctx) {
@@ -168,7 +187,8 @@ export default defineHook({
         sawCorpusSearch: requestedByUser ? false : current.sawCorpusSearch,
         sawEvidenceTool: requestedByUser ? false : current.sawEvidenceTool,
         retrievedChunkIds: requestedByUser ? [] : current.retrievedChunkIds,
-        retrievedNumbers: requestedByUser ? [] : current.retrievedNumbers,
+        passageNumbers: requestedByUser ? [] : (current.passageNumbers ?? []),
+        evidenceNumbers: requestedByUser ? [] : (current.evidenceNumbers ?? []),
         questionNumbers: requestedByUser ? [] : current.questionNumbers,
         // The flag covers exactly the next turn; a later turn clears it.
         continuationQueued: false,
@@ -181,19 +201,23 @@ export default defineHook({
       if (result) {
         const chunkIds = result.output.chunks.map((chunk) => chunk.chunkId);
         // The stamp belongs to the passage: the model is required to copy it
-        // verbatim, so its dates must count as grounded evidence too.
-        const numbers = numericClaimSet(
-          result.output.chunks.flatMap((chunk) => [
-            chunk.content,
-            chunk.citationStamp,
-            chunk.title,
-            chunk.sectionHeading,
-            chunk.sourceName,
-            chunk.publicationDate,
-            chunk.collectedAt,
-            chunk.extractedAt,
-          ]),
-        );
+        // verbatim, so its dates must count as grounded evidence too. They are
+        // kept per passage so only a passage the answer cites grounds them.
+        const passages = result.output.chunks.map((chunk) => ({
+          chunkId: chunk.chunkId,
+          numbers: [
+            ...numericClaimSet([
+              chunk.content,
+              chunk.citationStamp,
+              chunk.title,
+              chunk.sectionHeading,
+              chunk.sourceName,
+              chunk.publicationDate,
+              chunk.collectedAt,
+              chunk.extractedAt,
+            ]),
+          ],
+        }));
         guard.update((current) => ({
           ...current,
           // Record the search itself: an empty result means any corpus-shaped
@@ -201,7 +225,7 @@ export default defineHook({
           sawCorpusSearch: true,
           sawEvidenceTool: true,
           retrievedChunkIds: [...new Set([...current.retrievedChunkIds, ...chunkIds])],
-          retrievedNumbers: [...new Set([...current.retrievedNumbers, ...numbers])],
+          passageNumbers: mergePassageNumbers(current.passageNumbers ?? [], passages),
         }));
       }
 
@@ -213,8 +237,8 @@ export default defineHook({
         guard.update((current) => ({
           ...current,
           sawEvidenceTool: true,
-          retrievedNumbers: [
-            ...new Set([...current.retrievedNumbers, ...doseNumbers(dose.output)]),
+          evidenceNumbers: [
+            ...new Set([...(current.evidenceNumbers ?? []), ...doseNumbers(dose.output)]),
           ],
         }));
       }
@@ -223,8 +247,8 @@ export default defineHook({
         guard.update((current) => ({
           ...current,
           sawEvidenceTool: true,
-          retrievedNumbers: [
-            ...new Set([...current.retrievedNumbers, ...reasoningNumbers(reasoning.output)]),
+          evidenceNumbers: [
+            ...new Set([...(current.evidenceNumbers ?? []), ...reasoningNumbers(reasoning.output)]),
           ],
         }));
       }
@@ -251,7 +275,7 @@ export default defineHook({
 
       // The corrective turn is a new turn for the same question: carry the
       // numbers the question stated so a value such as "12 kg" stays grounded.
-      const asked = questionNumbers(ctx.view, event.data.turnId);
+      const asked = questionNumbersFrom(deliveries(ctx.view, { turnId: event.data.turnId }));
       const questionNumberSet = [...new Set([...current.questionNumbers, ...asked])];
       if (asked.length > 0) {
         guard.update((state) => ({ ...state, questionNumbers: questionNumberSet }));
@@ -264,75 +288,45 @@ export default defineHook({
       const decision = evaluateGrounding({
         answer,
         retrievedChunkIds: current.retrievedChunkIds,
-        retrievedNumbers: current.retrievedNumbers,
+        passageNumbers: current.passageNumbers ?? [],
+        evidenceNumbers: current.evidenceNumbers ?? [],
         questionNumbers: questionNumberSet,
         sawCorpusSearch: current.sawCorpusSearch,
         sawEvidenceTool: current.sawEvidenceTool,
+        correctiveTurn: current.correctiveTurn,
       });
-      const { citation, unsupportedNumbers, missingParts } = decision;
-      if (decision.ok) return;
-
-      const findings: string[] = [];
-      if (!citation.valid) {
-        findings.push(
-          current.sawCorpusSearch
-            ? `passage ids that search_medical_corpus did not return: ${listed(
-                citation.unknown,
-                (chunkId) => `[${chunkId}]`,
-              )}`
-            : `passage ids cited without any search_medical_corpus result in this conversation: ${listed(
-                citation.unknown,
-                (chunkId) => `[${chunkId}]`,
-              )}`,
-        );
-      }
-      if (unsupportedNumbers.length > 0) {
-        findings.push(
-          `numbers that no retrieved passage states: ${listed(
-            unsupportedNumbers,
-            (value) => value,
-          )}`,
-        );
-      }
-      if (missingParts.length > 0) {
-        findings.push(
-          `missing imposed answer parts: ${missingParts.map((letter) => `(${letter})`).join(", ")}`,
-        );
-      }
-
+      const action = decideGuardAction({
+        decision,
+        correctiveTurn: current.correctiveTurn,
+        sawCorpusSearch: current.sawCorpusSearch,
+      });
       // A corrective turn that still fails is reported once and never
-      // continued again, so the guard cannot loop.
-      if (current.correctiveTurn) {
+      // continued again, so the guard cannot loop. When the failure is a
+      // citation or a number, the answer is blocked: the hook cannot retract a
+      // settled reply, but it never marks it verified, and the evidence panel
+      // renders the same finding as a destructive block for the reader.
+      if (action.kind === "none") return;
+      if (action.kind === "block") {
+        console.error("citation-guard: answer blocked after the corrective continuation", {
+          ...action.counts,
+        });
+        return;
+      }
+      if (action.kind === "report") {
         console.warn("citation-guard: corrective turn is still ungrounded", {
-          unknownCitations: citation.unknown.length,
-          unsupportedNumbers: unsupportedNumbers.length,
-          missingParts: missingParts.length,
+          ...action.counts,
         });
         return;
       }
 
-      const corrective =
-        `Your answer has ${findings.join("; and ")}. ` +
-        (citation.valid
-          ? ""
-          : current.sawCorpusSearch
-            ? "Cite only chunk ids the tool returned in this conversation, and reproduce each citationStamp exactly. "
-            : "No passage was retrieved in this conversation, so those ids cannot exist. Call search_medical_corpus first and cite only the chunk ids it returns, or remove the citations. Never invent an id. ") +
-        (unsupportedNumbers.length > 0
-          ? "State only numbers that appear in the retrieved passages, in that stamp, or in the user's question, and remove any claim those passages do not support. "
-          : "") +
-        (missingParts.length > 0
-          ? "Use the four imposed parts: (a) short answer, (b) explanation, (c) sources with authority level and collection date, (d) confidence and limits. "
-          : "") +
-        "Rewrite the answer now.";
-      const continued = ctx.continue(corrective);
+      const continued = ctx.continue(action.message);
       if (continued.queued) {
         guard.update((current) => ({ ...current, continuationQueued: true }));
       } else {
         console.warn("citation-guard: corrective turn was not queued", {
           reason: continued.reason,
-          unknownCitations: citation.unknown.length,
-          unsupportedNumbers: unsupportedNumbers.length,
+          unknownCitations: decision.citation.unknown.length,
+          unsupportedNumbers: decision.unsupportedNumbers.length,
         });
       }
     },

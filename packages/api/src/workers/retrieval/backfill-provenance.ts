@@ -23,6 +23,12 @@ import { cliCursor } from "./cli";
  * vectors stay exactly as they were. It is idempotent: running it twice
  * produces the same rows.
  *
+ * It is a non-versioning maintenance write: the metadata is derived from the
+ * extraction report and can be regenerated, so it is deliberately not archived
+ * in `retrieval_document_versions`, and it does not bump `updated_at` (which
+ * keeps naming the last content write). The previous metadata is not
+ * recoverable from the database; regenerate it from the report instead.
+ *
  *   bun run retrieval:backfill-provenance
  *   bun run retrieval:backfill-provenance -- --dry-run
  */
@@ -127,8 +133,7 @@ async function main(): Promise<void> {
           AS x(artifact_id text, metadata jsonb)
       )
       UPDATE retrieval_documents d
-      SET metadata = d.metadata || i.metadata,
-          updated_at = now()
+      SET metadata = d.metadata || i.metadata
       FROM incoming i
       WHERE d.artifact_id = i.artifact_id
     `);

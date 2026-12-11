@@ -4,7 +4,8 @@ import { TriangleAlert } from "lucide-react";
 import type { SurfaceTranslate } from "@/lib/translations";
 import type { AgentConflictType, AgentEvidenceConflict } from "../evidence";
 
-const CONFLICT_KEYS: Readonly<
+/** The localized label of each conflict rule, shared by every conflict view. */
+export const CONFLICT_TYPE_KEYS: Readonly<
   Record<
     AgentConflictType,
     | "conflictAuthority"
@@ -45,7 +46,7 @@ export function AgentSourceConflicts({
         {conflicts.map((conflict) => (
           <li key={conflict.key} className="text-xs leading-5 text-muted-foreground" dir="auto">
             <span className="font-medium text-foreground">
-              {t(CONFLICT_KEYS[conflict.conflictType])}
+              {t(CONFLICT_TYPE_KEYS[conflict.conflictType])}
             </span>
             {" · "}
             {conflict.sectionCodes.join(", ")}

@@ -320,6 +320,7 @@ CREATE TABLE IF NOT EXISTS retrieval_interactions (
   severity_rank    smallint NOT NULL,
   severity_labels  text[] NOT NULL DEFAULT '{}',
   risk_text        text,
+  source_pages     integer[] NOT NULL DEFAULT '{}',
   source_id        text NOT NULL,
   source_url       text NOT NULL,
   edition          text NOT NULL,
@@ -333,6 +334,9 @@ CREATE INDEX IF NOT EXISTS retrieval_interactions_b_norm_idx
   ON retrieval_interactions (b_norm);
 CREATE INDEX IF NOT EXISTS retrieval_interactions_severity_rank_idx
   ON retrieval_interactions (severity_rank);
+
+ALTER TABLE retrieval_interactions
+  ADD COLUMN IF NOT EXISTS source_pages integer[] NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS retrieval_interaction_classes (
   substance_norm   text NOT NULL,

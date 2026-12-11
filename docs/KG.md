@@ -29,8 +29,11 @@ pipeline and it does not generate text.
 
 ## Invariants
 
-1. **Derived, never authored.** No human writes a graph node by hand and no
-   model proposes one. `buildRegistryGraph` is pure: same input, same output.
+1. **Derived, never authored (registry projection).** No human writes a
+   registry node by hand and no model proposes one. `buildRegistryGraph` is pure:
+   same input, same output. The approval-gated candidate path is a separate
+   producer that does import model-extracted entities; see
+   [Candidate mentions](#candidate-mentions-approval-gated-separate-path).
 2. **Published gate.** Every node and edge carries
    `publicationState = "published"`, `reviewState = "approved"`,
    `observationState = "promoted"`. The Cypher predicate enforces it and
@@ -67,8 +70,9 @@ is the corpus dossier (`MED001`..`MED040`) and it is the join key to
 Every node also carries `candidateClusterId` (equal to the id), `label`,
 `aliases`, the three lifecycle fields, `reviewMethod = "source_registry"`,
 `publicationMethod = "registry_build"`, `schemaVersion = "kg-v1"`, and the
-`:GraphEntity` label the reader matches. `id`, `buildId` and `updatedAt` are
-reserved and set by the writer, not the builder.
+`:GraphEntity` label the reader matches. `buildId` and `updatedAt` are
+reserved and set by the writer, not the builder; identity is
+`candidateClusterId`, not an `id` property.
 
 `aliases` is what makes term matching work: a product node lists its brand, its
 folded brand, its registration number and its DCI; a substance node lists its
@@ -104,16 +108,19 @@ Nine types. Each has a fixed endpoint pair, validated at build time.
 | `PUBLISHED_BY`         | `Document`         | `Source`                        | document publisher                     |
 | `MENTIONS`             | `Document`         | `MedicinalProduct`, `Substance` | document mentions the entity           |
 
-Every edge carries the three lifecycle fields plus `reviewMethod`,
-`publicationMethod` and `schemaVersion`, so a traversal can gate on the edge
-itself and not only on its endpoints.
+Every edge of the registry projection carries the three lifecycle fields plus
+`reviewMethod`, `publicationMethod` and `schemaVersion`, so a traversal can gate
+on the edge itself and not only on its endpoints. Candidate-path edges
+(`HAS_EVIDENCE`, structural relationships and published `MENTIONS`) carry the
+lifecycle fields and `schemaVersion` but not the two method properties; gate on
+the lifecycle triple there.
 
 `MENTIONS` is declared for the extracted-mention producer. The registry build
 emits none: a register row says a product exists, not which document mentions
-it. Do not infer a mention from co-membership in a dossier. The approved
-evidence publication stage derives `MENTIONS` only from a published
-`:Evidence` text span and its `FROM_DOCUMENT` link; it creates no mention
-without that evidence.
+it. Do not infer a mention from co-membership in a dossier. A publication stage
+derives `MENTIONS` only from a published `:Evidence` text span and its
+`FROM_DOCUMENT` link, and only for `MedicinalProduct` or `Substance`
+endpoints; it creates no mention without that evidence.
 
 ### Combination products
 
@@ -143,7 +150,9 @@ the canonical JSON, and writes `registry-graph.json` plus `manifest.json` with
 the artifact SHA-256.
 
 `apply` refuses to run if the checksum, `buildId` or `schemaVersion` does not
-match, or if validation fails. It writes with `MERGE` on the canonical id (or on
+match, or if validation fails. It also ensures the
+`GraphEntity.candidateClusterId` uniqueness constraint the reader depends on.
+It writes with `MERGE` on the canonical id (or on
 the natural key for `Source` and `Document`, which another producer also
 creates), sets the label and properties, then removes the previous build's edges
 and any node they leave isolated. A node another producer still points at is
@@ -169,7 +178,7 @@ The current pinned 2026-12-09 artifact produces 40 `MedicineGroup`, 2,101
 2,706 `CONTAINS_SUBSTANCE`, 2,101 `HAS_DOSE_FORM`, 992 `CLASSIFIED_AS`, 2,101
 `AUTHORIZATION_HOLDER`, 4,196 `REGISTERED_IN` and 406 `PUBLISHED_BY` edges.
 `HAS_ROUTE` and `MENTIONS` are zero in the registry projection. The 2026-12-05
-approved evidence publication added 3,344 published `MENTIONS` edges on the
+evidence publication added 3,344 published `MENTIONS` edges on the
 earlier build; it is historical, and the current projection carries none until
 a candidate is approved for import. These numbers are reported by the build and
 worker, not hardcoded in code - read `manifest.json` rather than trusting this
@@ -256,9 +265,10 @@ gate. `bun run retrieval:graph:import` is read-only unless `--plan` or `--apply`
 is given with a recorded `status: "approved"` artifact whose identity, ontology
 version, taxonomy versions and input checksums match the exact artifacts.
 Without it the importer reports `blocked_missing_approval` and publishes
-nothing. The broader ontology and candidate taxonomies remain unapproved; only
-the reviewed subset recorded below is approved. Do not fabricate an approval and
-do not treat an example template as one.
+nothing. The broader ontology and all candidate taxonomies remain unapproved.
+The 2026-12-05 owner-recorded approval of a reviewed subset is historical: it
+is marked `superseded` and does not authorize an import. Do not fabricate an
+approval and do not treat an example template as one.
 
 The importer writes candidate evidence with a complete but unpublished
 lifecycle (`unpublished/pending/quarantined`) and `schemaVersion = kg-v1` on
@@ -275,20 +285,48 @@ writes `published/approved/promoted` on the run's entities, structural
 relationships, evidence nodes and attachment edges. It refuses a missing,
 changed or incomplete approval.
 
-The reviewed subset is recorded in
-`tooling/rules/approvals/graph-population/approval.json`. It approves the
-registry-adjacent groups `product`, `organization`, `dose_form`, `route` and
-`therapeutic_class`, with five product metadata relationship kinds. It does not
-approve clinical, excipient or food/beverage groups.
+The reviewed subset was recorded on 2026-12-05 in
+`tooling/rules/approvals/graph-population/approval.json`
+(`reviewReference: owner-approval-2026-12-05`). It covers the registry-adjacent
+groups `product`, `organization`, `dose_form`, `route` and
+`therapeutic_class`, with five product metadata relationship kinds, and never
+clinical, excipient or food/beverage groups. The file is now marked
+`superseded`: all four recorded input checksums no longer match the current
+link/relationship artifacts, and it carries no owner signature or independent
+review record. A new approval must be recorded after a real review of the exact
+current artifacts.
 
-The 2026-12-05 publication promoted that approved run: 1,746 entity nodes,
+The 2026-12-05 publication promoted that run: 1,746 entity nodes,
 5,294 relationships, 23,444 `Evidence` nodes, 38,032 `HAS_EVIDENCE` edges and
-3,344 `MENTIONS` edges carried the published lifecycle. That publication ran on
-the earlier build. The current pinned registry projection carries no `Evidence`,
-`HAS_EVIDENCE` or `MENTIONS` records because no extracted candidate has been
-approved for import against it; the absence is not a negative fact. The
+3,344 `MENTIONS` edges carried the published lifecycle. These counts are
+historical and unverified in this checkout: Neo4j is not running and no
+import/publish report is committed, so they cannot be replayed. That publication
+ran on the earlier build. The current pinned registry projection carries no
+`Evidence`, `HAS_EVIDENCE` or `MENTIONS` records because no extracted candidate
+has been approved for import against it; the absence is not a negative fact. The
 `MENTIONS` edges above were derived only from published text-span evidence and
 its document link.
+
+### Candidate ontology (`0.1`)
+
+The candidate path stamps `ontologyVersion = "0.1"` on every entity and
+relationship plan, and the approval gate requires that exact value. Version
+`0.1` is not the archived `archive/GRAPH_ONTOLOGY.md` proposal, which is
+non-normative. Its live vocabulary is the one declared in
+`packages/modules/src/retrieval/kg/population/graph-population.ts`:
+
+- node labels: `MedicinalProduct`, `Substance`, `Organization`,
+  `ClinicalConcept`, `PopulationGroup`, `DoseForm`, `RouteOfAdministration`,
+  `TherapeuticClass`;
+- relationship types: `HAS_DOSE_FORM`, `HAS_ROUTE`, `CLASSIFIED_AS`,
+  `AUTHORIZES`, `AUTHORIZATION_HOLDER`, `ISSUED_BY`, `MANUFACTURER_OF`,
+  `PUBLISHED_BY`, `HAS_PACKAGE`, `HAS_TERM`, `DUPLICATE_OF`.
+
+A run may use only a subset. An approval must list its node groups, node labels,
+relationship kinds and mappings explicitly, and validation rejects anything
+outside those lists. The version is a review identifier, not a production
+contract: the three candidate taxonomies are `temporary_review_required`, and
+no candidate label is production truth.
 
 Registry facts are not inferences and do not take that gate. Extracted mentions
 are inferences and do.

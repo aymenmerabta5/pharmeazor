@@ -19,14 +19,14 @@ export function authorityVariant(
 /**
  * Document-level controls, carried by the first passage of one source document.
  *
- * Retrieval returns several passages per document, so the viewer and download
- * actions are grouped by the artifact prefix of the chunk id instead of being
- * repeated on every passage.
+ * Retrieval returns several passages per document, so the external link and
+ * download are grouped by the artifact prefix of the chunk id instead of being
+ * repeated on every passage. Opening the viewer is passage-level and is passed
+ * separately, so every row can deep-link to its own passage.
  */
 export interface AgentSourceDocumentActions {
   readonly chunkId: string;
   readonly sourceUrl: string | null;
-  readonly onOpen: (chunkId: string) => void;
 }
 
 /**
@@ -42,13 +42,18 @@ export function AgentSourceRow({
   index,
   t,
   documentActions,
+  onOpenPassage,
 }: {
   document: AgentEvidenceDocument;
   index: number;
   t: SurfaceTranslate<"agent">;
   documentActions: AgentSourceDocumentActions | null;
+  onOpenPassage: ((chunkId: string, passage: string) => void) | null;
 }): React.JSX.Element {
   const sourceUrl = documentActions ? documentActions.sourceUrl : document.sourceUrl;
+  // The document-level link and download are carried once, by the group's
+  // representative passage; the viewer deep link is available on every row.
+  const representative = documentActions?.chunkId === document.chunkId;
   return (
     <li className="py-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -98,9 +103,9 @@ export function AgentSourceRow({
           </p>
         </details>
       ) : null}
-      {documentActions ? (
+      {documentActions || onOpenPassage ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-          {isHttpUrl(sourceUrl) ? (
+          {representative && isHttpUrl(sourceUrl) ? (
             <a
               href={sourceUrl}
               target="_blank"
@@ -111,22 +116,26 @@ export function AgentSourceRow({
               <ExternalLink className="size-3" aria-hidden />
             </a>
           ) : null}
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => documentActions.onOpen(documentActions.chunkId)}
-            className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-          >
-            <FileText className="size-3" aria-hidden />
-            {t("sourceViewDocument")}
-          </button>
-          <a
-            href={sourceDocumentUrl(documentActions.chunkId, true)}
-            className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-          >
-            <Download className="size-3" aria-hidden />
-            {t("sourceDownload")}
-          </a>
+          {onOpenPassage ? (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => onOpenPassage(document.chunkId, document.content)}
+              className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <FileText className="size-3" aria-hidden />
+              {t("sourceViewDocument")}
+            </button>
+          ) : null}
+          {representative && documentActions ? (
+            <a
+              href={sourceDocumentUrl(documentActions.chunkId, true)}
+              className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <Download className="size-3" aria-hidden />
+              {t("sourceDownload")}
+            </a>
+          ) : null}
         </div>
       ) : null}
     </li>

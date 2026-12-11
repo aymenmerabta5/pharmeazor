@@ -21,15 +21,44 @@ describe("numeric claim extraction", () => {
   });
 
   it("treats a lone digit as insignificant but a digit with a unit as a claim", () => {
-    expect(
-      significantNumericClaims("Prendre 3 fois par jour.").map((claim) => claim.value),
-    ).toEqual([]);
+    expect(significantNumericClaims("Il y a 3 raisons.").map((claim) => claim.value)).toEqual([]);
     expect(significantNumericClaims("Prendre 3 mg par jour.").map((claim) => claim.value)).toEqual([
       "3",
     ]);
     expect(significantNumericClaims("Prendre 10 comprimés.").map((claim) => claim.value)).toEqual([
       "10",
     ]);
+  });
+
+  it("treats a single-digit duration or frequency as a claim", () => {
+    // A regimen `3 fois par jour` is a clinical instruction, unlike a bare 3.
+    expect(
+      significantNumericClaims("Prendre 3 fois par jour.").map((claim) => claim.value),
+    ).toEqual(["3"]);
+    expect(
+      significantNumericClaims("Prendre 2 fois par jour.").map((claim) => claim.value),
+    ).toEqual(["2"]);
+    expect(
+      significantNumericClaims("Espacer les prises de 4 heures.").map((claim) => claim.value),
+    ).toEqual(["4"]);
+    expect(significantNumericClaims("Attendre 1 heure.").map((claim) => claim.value)).toEqual([
+      "1",
+    ]);
+    expect(significantNumericClaims("Pendant 3 jours.").map((claim) => claim.value)).toEqual(["3"]);
+    expect(significantNumericClaims("Pendant 1 jour.").map((claim) => claim.value)).toEqual(["1"]);
+  });
+
+  it("checks single-digit durations against the evidence like any other claim", () => {
+    expect(unsupportedNumericClaims("Prendre 4 heures après le repas.", [])).toEqual(["4"]);
+    expect(
+      unsupportedNumericClaims(
+        "Prendre 4 heures après le repas.",
+        numericClaimSet(["Toutes les 4 heures."]),
+      ),
+    ).toEqual([]);
+    expect(
+      unsupportedNumericClaims("Prendre 2 fois par jour.", numericClaimSet(["1 fois par jour."])),
+    ).toEqual(["2"]);
   });
 
   it("recognises Arabic unit words after a number", () => {

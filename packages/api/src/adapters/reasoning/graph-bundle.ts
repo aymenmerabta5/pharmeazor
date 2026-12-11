@@ -25,7 +25,11 @@ import {
 } from "@repo/modules/retrieval";
 import { queryTerms } from "@repo/services/retrieval";
 
-import { graphMatchTerms, readPublishedGraph } from "../retrieval/graph-evidence";
+import {
+  graphMatchTerms,
+  readPublishedGraph,
+  type GraphNameResolution,
+} from "../retrieval/graph-evidence";
 import type { GraphReasoningBuildContext } from "../retrieval/graph-reasoning";
 import type { Neo4jClient } from "../retrieval/neo4j-http";
 import { deriveReasoningConclusion } from "./conclusion-bridge";
@@ -581,6 +585,39 @@ function claimFacts(
   return uniqueBy(claims, (claim) => claim.bundleId);
 }
 
+/**
+ * Ambiguity and gaps the resolver found while seeding the graph. They reach the
+ * bundle's limitations, so the model reports them instead of treating a
+ * multi-candidate term as one settled entity.
+ */
+function nameResolutionLimitations(resolution: GraphNameResolution): string[] {
+  const limitations: string[] = [];
+  if (resolution.ambiguousTerms.length > 0) {
+    limitations.push(
+      `Ambiguous graph terms: ${resolution.ambiguousTerms.join(", ")}. No candidate was chosen.`,
+    );
+  }
+  if (resolution.truncated) {
+    const truncatedTerms = resolution.terms
+      .filter((term) => term.truncated)
+      .map((term) => term.term);
+    limitations.push(
+      `The graph name resolver hit its candidate cap${
+        truncatedTerms.length > 0 ? ` for: ${truncatedTerms.join(", ")}` : ""
+      }; some candidates may be missing.`,
+    );
+  }
+  if (resolution.unresolvedTerms.length > 0) {
+    limitations.push(
+      `No published graph entity resolved these terms: ${resolution.unresolvedTerms.join(", ")}.`,
+    );
+  }
+  if (resolution.indexTruncated) {
+    limitations.push("The graph name index hit its cap; a match beyond the cap may be missing.");
+  }
+  return limitations;
+}
+
 function emptyBundle(question: string, limitations: readonly string[]): ReasoningEvidenceBundle {
   const bundleId = `bundle:${createHash("sha256").update(question, "utf8").digest("hex").slice(0, 24)}`;
   return {
@@ -624,6 +661,7 @@ export function createNeo4jReasoningEvidenceReader(
       if (seedIds.length === 0) {
         return emptyBundle(input.question, [
           "The published graph did not resolve any entity for this question.",
+          ...nameResolutionLimitations(graph.nameResolution),
         ]);
       }
 
@@ -675,7 +713,8 @@ export function createNeo4jReasoningEvidenceReader(
       const buildId = commonBuildId([...facts, ...evidence, ...claims]);
       const limitations = [
         "Graph evidence is a derived projection of the Postgres register, not a clinical document.",
-        "The graph matcher is a folded substring test; a question that contains only a registration number may not resolve an entity.",
+        "The graph matcher starts from folded substring/equality seeds and falls back to the register-name resolver; a question that contains only a registration number may not resolve an entity.",
+        ...nameResolutionLimitations(graph.nameResolution),
         "The current Evidence contract does not carry the chunking profile name, config hash, or document hash, so text-span snapshot ids cannot be recomputed.",
         "Evidence and HAS_EVIDENCE records do not carry their own build id, so text-span build identity can only be inherited from the entity.",
         "The graph reader does not load the raw text unit, so text-span hash and offset checks remain blocked.",

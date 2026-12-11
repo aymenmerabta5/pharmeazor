@@ -1136,13 +1136,17 @@ bun run retrieval:graph:publish -- --run-id gimp_... --approval approval.json --
 
 The publisher requires the exact approval hash recorded on the import run and
 promotes the run's entities, structural relationships, evidence nodes and
-attachment edges to `published / approved / promoted`. The reviewed subset is
-recorded in `tooling/rules/approvals/graph-population/approval.json` and
-covers the registry-adjacent groups `product`, `organization`, `dose_form`,
-`route` and `therapeutic_class`; clinical, excipient and food groups are not
-approved.
+attachment edges to `published / approved / promoted`. A reviewed subset was
+recorded on 2026-12-05 in
+`tooling/rules/approvals/graph-population/approval.json`, covering the
+registry-adjacent groups `product`, `organization`, `dose_form`, `route` and
+`therapeutic_class`; clinical, excipient and food groups were never approved.
+That record is now `superseded` (its four checksums no longer match the current
+artifacts and it is unsigned), so it authorizes nothing today.
 
-The 2026-12-05 publication promoted the approved run, covering:
+The 2026-12-05 publication promoted that run. The counts below are historical
+and unverified in this checkout (no import/publish report is committed and Neo4j
+is not running):
 
 ```text
 1,746 entity nodes
@@ -1152,7 +1156,8 @@ The 2026-12-05 publication promoted the approved run, covering:
 3,344 MENTIONS edges
 ```
 
-All imported entities, relationships, Evidence nodes and attachment edges carry
+At that publication, all imported entities, relationships, Evidence nodes and
+attachment edges carried
 the `published / approved / promoted` lifecycle and `schemaVersion = kg-v1`.
 The live reasoning reader was exercised after fixing its Cypher parameter
 names: it loaded 309 facts and 30 text-evidence items for a dose-form question
@@ -1253,7 +1258,7 @@ CH-02 and CH-05 are the negative cases: the closure is empty and the run returns
 
 `bun run reasoning:chains:verify` is read-only and independent of the implementation: it rebuilds each closure with its own edge walk over the artifact, checks the artifact identity, the start and target labels, the declared depth, every gold target, the seed exclusion, and then requires the gold set to equal the computed closure. It exits non-zero on any mismatch.
 
-Metrics are defined over target **ids**: `precision = TP / (TP + FP)`, `recall = TP / (TP + FN)`, `f1` is their harmonic mean, and `exact_match` requires set equality. The summary sums TP/FP/FN across scenarios before dividing (micro), never averages per-scenario ratios. Empty-against-empty scores 1; a non-empty gold with an empty prediction scores 0. `hopSuccess` is reported per scenario as `pathDepthCorrect` plus the per-step `expanded`/`kept`/`dropped`/`truncated` diagnostics.
+Metrics are defined over target **ids**: `precision = TP / (TP + FP)`, `recall = TP / (TP + FN)`, `f1` is their harmonic mean, and `exact_match` requires set equality. The summary sums TP/FP/FN across scenarios before dividing (micro), never averages per-scenario ratios. Empty-against-empty scores 1; a non-empty gold with an empty prediction scores 0. `pathDepthCorrect` is reported per scenario together with the per-step `expanded`/`kept`/`dropped`/`truncated` diagnostics, and `traversalCompleted` requires both a completed stop reason and an untruncated run.
 
 ### Limits
 

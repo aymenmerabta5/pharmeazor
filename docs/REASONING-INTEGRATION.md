@@ -10,7 +10,7 @@ User question
   → published Neo4j graph reader
   → deterministic conclusion engine
   → evidence bundle + prompt
-  → Groq structured answer
+  → model structured answer (provider-selectable)
   → server-side validation
   → validated answer or deterministic fallback
 ```

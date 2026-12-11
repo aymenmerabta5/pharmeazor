@@ -346,7 +346,7 @@ Retrieval (no LLM in the loop, fast and deterministic):
 - `MRR` — reciprocal rank of the first correct result.
 - `nDCG@k` — rank-aware, supports graded relevance.
 
-Generation (judge-based, scheduled):
+Generation (judge-based, planned):
 
 - Faithfulness — is the answer supported by the retrieved context?
 - Answer correctness — does it match the reference?
@@ -357,7 +357,8 @@ Generation (judge-based, scheduled):
 
 - **Pull request:** retrieval metrics only, on a 50-question subset, no
   generation. Fails the build on a credible regression.
-- **Nightly:** full golden set with the judge, tracked as trends.
+- **Nightly (planned; no scheduled workflow exists yet):** full golden set with
+  the judge, tracked as trends.
 - **Release:** the full set including the unanswerable and adversarial strata.
 
 Thresholds come from a measured baseline committed next to the golden set, and
@@ -640,12 +641,14 @@ a chunk id. The `retrieval:graph:export`, `retrieval:entities:export`,
 candidate-only artifacts with exact spans and provenance; they never create
 canonical entities or publish a relationship. The approval-gated
 `retrieval:graph:import` worker is read-only by default, and `--plan`/`--apply`
-require a recorded approval artifact matching exact checksums. The first
-reviewed subset is recorded in
-`tooling/rules/approvals/graph-population/approval.json` and has been
-imported and published; the broader ontology and candidate taxonomies remain
-unapproved. The design history and the candidate taxonomies are in
-[`archive/`](./archive/README.md).
+require a recorded approval artifact matching exact checksums. A reviewed
+subset was recorded by the project owner on 2026-12-05 in
+`tooling/rules/approvals/graph-population/approval.json` and was imported and
+published historically; that record is now marked `superseded` because its
+four checksums no longer match the current artifacts and it is unsigned, so the
+importer stays blocked until a new approval is recorded. The broader ontology
+and candidate taxonomies remain unapproved. The design history and the
+candidate taxonomies are in [`archive/`](./archive/README.md).
 
 The graph _retrieval_ path does not depend on those candidates. It reads the
 deterministic register projection described in [KG.md](./KG.md) and in the graph
@@ -839,6 +842,41 @@ The indexer is incremental: a chunk is re-embedded only when its content hash,
 embedding model or embedding revision changed, and its postings are rebuilt
 only when the chunk or the tokenizer version changed. Documents that disappear
 from the manifest are deleted only under `--prune`, on an unfiltered run.
+
+### Embedding-space changes and `--rebuild`
+
+Every writer reads the stored `(embedding_model, embedding_revision)` pairs
+before writing and fails closed when the incoming space differs - including a
+null incoming revision against a pinned index, and a pinned revision against an
+unknown stored one. The refusal lists every stored space with its chunk count.
+`retrieval_index_meta` is written from the run's actual model and revision,
+never from `max(embedding_revision)`, which would report a mixed index as one
+revision.
+
+`retrieval:ingest --rebuild` is the explicit escape hatch, and it is
+**destructive and in place**:
+
+- it requires a full, unfiltered run;
+- it deletes every chunk (and its postings, by cascade) and index-meta row whose
+  model/revision differs from the incoming space, _before_ embedding anything;
+  rows that already match are kept and reused;
+- it has no automatic rollback. If the embedding server fails mid-run, the old
+  vectors are already gone. The write is idempotent per document, so recovery is
+  to fix the cause and re-run the same command (it re-embeds what is missing),
+  or to restore a database backup. Take a backup before rebuilding.
+
+This is a deliberate, documented deviation from the "rebuild into a new table
+and swap" policy stated in `AGENTS.md` and `RETRIEVAL-PLAN.md` section 11. The
+swap has not been implemented or verified against a live PostgreSQL in this
+checkout; the in-place rebuild keeps the fail-closed guard and is the only path
+exercised here. Its risk is the mid-run window above, not a silent mix.
+
+The HTTP embedding path records no revision: the TEI/OpenAI response carries
+none, so `embedding_revision` stays null for those runs. A served-model revision
+change is therefore undetectable there (null against null passes the guard); the
+precomputed-vector path, whose manifest pins the revision, is the only one that
+can detect it. Expose a revision for the served snapshot before trusting an
+HTTP-built index across a model update.
 
 ### Dates and extraction quality
 
@@ -1089,7 +1127,18 @@ The model loads in roughly 3.5 GB and warms up in about three to four minutes
 on this host. The truncation limit is safe for query embedding, where the query
 is much shorter than a chunk; do not use this query-only server to re-embed the
 corpus, whose chunks require the full 1024-token window. Set
-`RETRIEVAL_EMBEDDING_URL=http://127.0.0.1:8081` locally. A warm live query
+`RETRIEVAL_EMBEDDING_URL=http://127.0.0.1:8081` locally.
+
+TEI requests are sent with `truncate: true`
+(`packages/api/src/adapters/retrieval/embedding.ts`): text longer than the
+server's window is embedded truncated while the stored chunk text stays
+complete. The chunker caps a chunk at 1,024 tokens, well under BGE-M3's
+8,192-token context, so corpus chunks are not truncated on the GPU server; the
+truncation matters only for a caller that sends raw long text, or for the
+512-token query-only CPU server above, which must never ingest the corpus. A
+future adapter could fail instead when the server reports truncation.
+
+A warm live query
 returned three cited chunks with 6.7 s embedding, 1.3 s dense, 1.6 s lexical
 and 3.6 s graph time (30 graph candidates); the reranker remains disabled
 because `RETRIEVAL_RERANKER_URL` is unset. The first query after a server

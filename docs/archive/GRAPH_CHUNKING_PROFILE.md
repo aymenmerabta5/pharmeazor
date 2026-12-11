@@ -6,7 +6,7 @@ writer, embedding path, graph extractor, or retrieval endpoint.
 This profile prepares evidence-grade text units for the logical graph described
 in [GRAPH_ONTOLOGY.md](./GRAPH_ONTOLOGY.md) and
 [GRAPH_SCHEMA.md](./GRAPH_SCHEMA.md). It is separate from the production hybrid
-chunker described in [RETRIEVAL.md](./RETRIEVAL.md) and characterized in
+chunker described in [RETRIEVAL.md](../RETRIEVAL.md) and characterized in
 [RAG_CHUNKER_PHASE1.md](./RAG_CHUNKER_PHASE1.md).
 
 ## 1. Compatibility boundary

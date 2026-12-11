@@ -26,12 +26,27 @@ import {
 
 import type { Neo4jClient } from "./neo4j-http";
 
-export function createNeo4jChainStepReader(client: Neo4jClient): ChainStepReader {
+export interface Neo4jChainStepReaderOptions {
+  /**
+   * Pin every read to one published graph build. Without it a node from
+   * another build still carrying the published gate could enter a chain.
+   */
+  readonly buildId: string;
+}
+
+export function createNeo4jChainStepReader(
+  client: Neo4jClient,
+  options: Neo4jChainStepReaderOptions,
+): ChainStepReader {
+  const buildId = options.buildId.trim();
+  if (!buildId) throw new Error("Neo4j chain step reader requires a non-empty buildId pin");
+
   return {
     async readNode(id) {
       const rows = await client.query(
         `MATCH (entity:GraphEntity)
 WHERE coalesce(entity.id, entity.candidateClusterId) = $id
+  AND entity.buildId = $buildId
   AND entity.publicationState = $published
   AND entity.reviewState = $approved
   AND entity.observationState = $promoted
@@ -41,7 +56,7 @@ RETURN {
   properties: properties(entity)
 } AS node
 LIMIT 1`,
-        { id, ...publishedParameters() },
+        { id, buildId, ...publishedParameters() },
       );
       const node = parseChainNode(rows[0]?.node);
       return node;
@@ -54,6 +69,7 @@ LIMIT 1`,
       }
       const rows = await client.query(stepStatement(request.direction), {
         fromIds,
+        buildId,
         edgeType: request.edgeType,
         toLabel: request.toLabel,
         limit: request.limit + 1,
@@ -103,6 +119,9 @@ function stepStatement(direction: ChainStepExpansionRequest["direction"]): strin
 
   return `MATCH ${pattern}
 WHERE coalesce(from.id, from.candidateClusterId) IN $fromIds
+  AND from.buildId = $buildId
+  AND to.buildId = $buildId
+  AND edge.buildId = $buildId
   AND type(edge) = $edgeType
   AND any(label IN labels(to) WHERE label = $toLabel)
   AND from.publicationState = $published

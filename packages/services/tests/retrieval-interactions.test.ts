@@ -22,6 +22,7 @@ function entry(overrides: Partial<InteractionEntry> = {}): InteractionEntry {
     severityRank: 3,
     severityLabels: ["Précaution d'emploi"],
     riskText: "Contrôle plus fréquent de l'INR.",
+    sourcePages: [29],
     sourceId: "ANSM_THESAURUS",
     sourceUrl: "https://ansm.sante.fr/thesaurus.pdf",
     edition: "2023-09",
@@ -67,6 +68,7 @@ describe("interaction lookup policy", () => {
     const result = await service.lookup({ a: "warfarine", b: "paracétamol" });
     expect(result.interactions).toHaveLength(1);
     expect(result.interactions[0]?.severityRank).toBe(3);
+    expect(result.interactions[0]?.sourcePages).toEqual([29]);
     expect(result.disclaimer).toBe(INTERACTION_DISCLAIMER);
     expect(result.noListedInteraction).toBe(false);
   });

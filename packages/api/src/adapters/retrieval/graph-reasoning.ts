@@ -2,7 +2,9 @@
  * Read-only graph reasoning adapters.
  *
  * T1 — entity resolution: exact after normalisation (canonical id, folded
- * label, folded alias), with match basis and ambiguity surfaced.
+ * label, folded alias) first, then the measured register-name resolver
+ * (`resolveMedicineName`) over a bounded published name index. Match basis and
+ * ambiguity are always surfaced; a name never resolves silently.
  * T2 — bounded path reading: directed one- and two-hop patterns under Person 1's
  * adopted allowlist and depth policy, returning complete node/edge paths with
  * stored direction and provenance.
@@ -21,6 +23,7 @@ import {
   isGraphEdgeType,
   isGraphNodeLabel,
   isPublishedGraphRecord,
+  resolveMedicineName,
   type EvidenceClaimInput,
   type EvidenceSourceFields,
   type GraphBatch,
@@ -30,6 +33,10 @@ import {
   type GraphNodeLabel,
   type MissingEvidenceDetectionInput,
   type MissingEvidenceRequest,
+  type NameEntityKind,
+  type NameIndexEntry,
+  type NameResolutionCandidate,
+  type NameVerdict,
   type ReasoningConclusionInput,
   type ReasoningGraphPath,
 } from "@repo/modules/retrieval";
@@ -39,7 +46,16 @@ import type { Neo4jClient, Neo4jQueryResult, Neo4jStatement } from "./neo4j-http
 export const DEFAULT_ENTITY_CANDIDATE_LIMIT = 20;
 export const MAX_ENTITY_CANDIDATE_LIMIT = 50;
 
-export type GraphEntityMatchBasis = "exact_id" | "exact_label" | "exact_alias";
+export type GraphEntityMatchBasis =
+  | "exact_id"
+  | "exact_label"
+  | "exact_alias"
+  | "brand_key"
+  | "ingredient_key"
+  | "organization_key"
+  | "atc_code"
+  | "registration"
+  | "fuzzy";
 
 export interface GraphEntityResolutionRequest {
   /** Canonical application id. Mutually exclusive with `term`. */
@@ -62,6 +78,8 @@ export interface GraphEntityCandidate {
   readonly matchBasis: GraphEntityMatchBasis;
   /** The raw label or alias that matched. Null for an id match. */
   readonly matchedName: string | null;
+  /** Damerau-Levenshtein distance when the name resolver matched fuzzily. */
+  readonly editDistance?: number | null;
   readonly properties: Readonly<Record<string, unknown>>;
 }
 
@@ -69,8 +87,24 @@ export interface GraphEntityResolutionResult {
   readonly candidates: readonly GraphEntityCandidate[];
   /** True when another exact match may exist beyond the requested limit. */
   readonly truncated: boolean;
+  /**
+   * The bounded name resolver's own result for a term request. `verdict` is
+   * never collapsed: an ambiguous name returns every candidate.
+   */
+  readonly nameResolution?: GraphEntityNameResolution;
   /** Complete published product-to-dossier evidence when valid multi-membership is present. */
   readonly multiMembership?: GraphEntityMultiMembership;
+}
+
+export interface GraphEntityNameResolution {
+  readonly verdict: NameVerdict;
+  /** Fuzzy rivals further than the winning distance, kept as a risk signal. */
+  readonly nearMatches: readonly NameResolutionCandidate[];
+  /** True when the candidate limit dropped a match. */
+  readonly truncated: boolean;
+  /** True when the bounded name index itself was capped. */
+  readonly indexTruncated: boolean;
+  readonly version: string;
 }
 
 export interface GraphEntityDossierMembership {
@@ -102,7 +136,12 @@ function foldedExpression(expression: string): string {
   );
 }
 
-const ENTITY_RESOLUTION_QUERY = `MATCH (entity:GraphEntity)
+/**
+ * Shared entity select. `exactNames` is kept in the projection because the
+ * probe and diagnostics read it, but the adapter re-checks the folded match in
+ * TypeScript instead of trusting the Cypher predicate alone.
+ */
+const ENTITY_SELECT = `MATCH (entity:GraphEntity)
 WITH entity,
      coalesce(entity.id, entity.candidateClusterId) AS entityId,
      [name IN coalesce(entity.aliases, []) + [coalesce(entity.label, '')]
@@ -110,7 +149,9 @@ WITH entity,
 WHERE entityId IS NOT NULL
   AND entity.publicationState = $published
   AND entity.reviewState = $approved
-  AND entity.observationState = $promoted
+  AND entity.observationState = $promoted`;
+
+const ENTITY_RESOLUTION_QUERY = `${ENTITY_SELECT}
   AND ($id IS NULL OR entityId = $id)
   AND ($term IS NULL OR size(exactNames) > 0)
   AND (size($labels) = 0 OR any(label IN $labels WHERE label IN labels(entity)))
@@ -122,6 +163,26 @@ RETURN {
 } AS candidate
 ORDER BY entityId ASC
 LIMIT $limit`;
+
+/**
+ * Term read for the name resolver. It returns every published entity the
+ * caller's label filter allows, in deterministic order and bounded by
+ * `MAX_ENTITY_NAME_INDEX`: the resolver indexes the name-bearing ones, and the
+ * exact match is kept for the rest. Exact rows stay in the same result set, so
+ * a resolver strength filter can never drop a match the previous exact stage
+ * accepted.
+ */
+const ENTITY_NAME_RESOLUTION_QUERY = `${ENTITY_SELECT}
+  AND $id IS NULL
+  AND (size($labels) = 0 OR any(label IN $labels WHERE label IN labels(entity)))
+RETURN {
+  id: entityId,
+  labels: labels(entity),
+  properties: properties(entity),
+  exactNames: exactNames
+} AS candidate
+ORDER BY entityId ASC
+LIMIT $indexLimit`;
 
 const ENTITY_DOSSIER_MEMBERSHIPS_QUERY = `MATCH (dossier:GraphEntity:MedicineGroup)-[membership:HAS_PRODUCT]->(product:GraphEntity:MedicinalProduct)
 WITH dossier, membership, product,
@@ -155,6 +216,50 @@ ORDER BY productId ASC, dossierId ASC`;
 
 const KNOWN_LABEL_SET: ReadonlySet<string> = new Set(GRAPH_NODE_LABELS);
 
+export const MAX_ENTITY_NAME_INDEX = 10_000;
+
+const NAME_KIND_BY_LABEL: ReadonlyArray<readonly [GraphNodeLabel, NameEntityKind]> = [
+  ["MedicinalProduct", "product"],
+  ["Substance", "substance"],
+  ["TherapeuticClass", "class"],
+  ["MedicineGroup", "dossier"],
+  ["Organization", "organization"],
+];
+
+export interface NameIndexNode {
+  readonly entry: NameIndexEntry;
+  readonly candidate: Omit<GraphEntityCandidate, "matchBasis" | "matchedName" | "editDistance">;
+}
+
+/**
+ * Read the bounded published name index once for callers that resolve several
+ * terms against the same graph (the live reasoning seed lookup). The read is
+ * the same query and cap as the entity resolver's name stage.
+ */
+export async function readEntityNameIndex(
+  client: Neo4jClient,
+  labels: readonly GraphNodeLabel[] = [],
+): Promise<{ readonly nodes: readonly NameIndexNode[]; readonly truncated: boolean }> {
+  const rows = await client.query(ENTITY_NAME_RESOLUTION_QUERY, {
+    id: null,
+    term: null,
+    labels,
+    limit: MAX_ENTITY_NAME_INDEX + 1,
+    indexLimit: MAX_ENTITY_NAME_INDEX + 1,
+    ...publishedParameters(),
+  });
+  const truncated = rows.length > MAX_ENTITY_NAME_INDEX;
+  const nodes: NameIndexNode[] = [];
+  const seen = new Set<string>();
+  for (const row of rows.slice(0, MAX_ENTITY_NAME_INDEX)) {
+    const node = parseNameIndexRow(row.candidate, labels);
+    if (!node || seen.has(node.entry.id)) continue;
+    seen.add(node.entry.id);
+    nodes.push(node);
+  }
+  return { nodes, truncated };
+}
+
 /** Query parameter names used by the lifecycle predicates. */
 function publishedParameters(): Readonly<Record<string, string>> {
   return {
@@ -170,38 +275,223 @@ export function createNeo4jGraphEntityResolver(client: Neo4jClient): GraphEntity
       const selector = normalizeSelector(input);
       const labels = normalizeLabels(input.labels);
       const limit = normalizeLimit(input.limit);
-      const term = selector.term === undefined ? null : foldKgText(selector.term);
-      const id = selector.id ?? null;
 
-      const rows = await client.query(ENTITY_RESOLUTION_QUERY, {
-        id,
+      if (selector.id !== undefined) {
+        const rows = await client.query(ENTITY_RESOLUTION_QUERY, {
+          id: selector.id,
+          term: null,
+          labels,
+          limit: limit + 1,
+          indexLimit: MAX_ENTITY_NAME_INDEX + 1,
+          ...publishedParameters(),
+        });
+
+        const candidates = new Map<string, GraphEntityCandidate>();
+        for (const row of rows) {
+          const candidate = parseCandidate(row.candidate, selector.id, null, labels);
+          if (candidate && !candidates.has(candidate.id)) candidates.set(candidate.id, candidate);
+        }
+
+        const ordered = [...candidates.values()].sort((left, right) =>
+          compareText(left.id, right.id),
+        );
+        const truncated = rows.length > limit || ordered.length > limit;
+        const resolvedCandidates = ordered.slice(0, limit);
+        const multiMembership = truncated
+          ? undefined
+          : await resolveMultiMembership(client, resolvedCandidates);
+        return {
+          candidates: resolvedCandidates,
+          truncated,
+          ...(multiMembership ? { multiMembership } : {}),
+        };
+      }
+
+      const rawTerm = selector.term;
+      if (rawTerm === undefined) {
+        throw new Error("Entity resolution requires exactly one of id or term");
+      }
+      const term = foldKgText(rawTerm);
+      const rows = await client.query(ENTITY_NAME_RESOLUTION_QUERY, {
+        id: null,
         term,
         labels,
         limit: limit + 1,
+        indexLimit: MAX_ENTITY_NAME_INDEX + 1,
         ...publishedParameters(),
       });
 
-      const candidates = new Map<string, GraphEntityCandidate>();
-      for (const row of rows) {
-        const candidate = parseCandidate(row.candidate, id, term, labels);
-        if (candidate && !candidates.has(candidate.id)) candidates.set(candidate.id, candidate);
+      const indexTruncated = rows.length > MAX_ENTITY_NAME_INDEX;
+      const indexNodes: NameIndexNode[] = [];
+      const exactOnly = new Map<string, GraphEntityCandidate>();
+      const seen = new Set<string>();
+      for (const row of rows.slice(0, MAX_ENTITY_NAME_INDEX)) {
+        const node = parseNameIndexRow(row.candidate, labels);
+        if (node && !seen.has(node.entry.id)) {
+          seen.add(node.entry.id);
+          indexNodes.push(node);
+        }
+        const exact = parseCandidate(row.candidate, null, term, labels);
+        if (exact && !exactOnly.has(exact.id)) exactOnly.set(exact.id, exact);
       }
 
-      const ordered = [...candidates.values()].sort((left, right) =>
-        compareText(left.id, right.id),
+      const kinds = nameKindsForLabels(labels);
+      const resolved = resolveMedicineName(
+        rawTerm,
+        indexNodes.map((node) => node.entry),
+        {
+          limit,
+          ...(kinds.length === 0 ? {} : { kinds }),
+        },
       );
-      const truncated = rows.length > limit || ordered.length > limit;
-      const resolvedCandidates = ordered.slice(0, limit);
+      const nodesById = new Map(indexNodes.map((node) => [node.entry.id, node]));
+      const merged = new Map<string, GraphEntityCandidate>();
+      for (const candidate of resolved.candidates) {
+        const node = nodesById.get(candidate.id);
+        if (node) merged.set(candidate.id, nameResolvedCandidate(candidate, node));
+      }
+      // An exact candidate can be rejected by the resolver's strength filter
+      // (for example an alias that carries a dose the row does not store).
+      // Exact matching is the previous behaviour, so it is kept as a floor.
+      for (const [id, candidate] of exactOnly) {
+        if (!merged.has(id)) merged.set(id, candidate);
+      }
+
+      const nameResolution: GraphEntityNameResolution = {
+        verdict: resolved.verdict,
+        nearMatches: resolved.nearMatches,
+        truncated: resolved.truncated,
+        indexTruncated,
+        version: resolved.version,
+      };
+      const mergedCandidates = [...merged.values()];
+      const truncated = indexTruncated || resolved.truncated || mergedCandidates.length > limit;
+      const candidates = mergedCandidates.slice(0, limit);
       const multiMembership = truncated
         ? undefined
-        : await resolveMultiMembership(client, resolvedCandidates);
+        : await resolveMultiMembership(client, candidates);
       return {
-        candidates: resolvedCandidates,
+        candidates,
         truncated,
+        nameResolution,
         ...(multiMembership ? { multiMembership } : {}),
       };
     },
   };
+}
+
+function parseNameIndexRow(
+  value: unknown,
+  requestedLabels: readonly GraphNodeLabel[],
+): NameIndexNode | null {
+  if (!isRecord(value) || !isRecord(value.properties)) return null;
+
+  const id = nonEmptyString(value.id);
+  if (!id) return null;
+  if (!Array.isArray(value.labels)) return null;
+  if (!value.labels.every((label) => typeof label === "string" && label.length > 0)) return null;
+  const nodeLabels = [...new Set(value.labels as string[])].sort(compareText);
+  if (!nodeLabels.includes("GraphEntity")) return null;
+
+  const types = nodeLabels.filter(isGraphNodeLabel);
+  if (types.length === 0) return null;
+  if (requestedLabels.length > 0 && !requestedLabels.some((label) => types.includes(label))) {
+    return null;
+  }
+
+  const properties = { ...value.properties };
+  if (!isPublishedGraphRecord(properties)) return null;
+  const propertyId = nonEmptyString(properties.id) ?? nonEmptyString(properties.candidateClusterId);
+  if (propertyId !== null && propertyId !== id) return null;
+
+  const label = nonEmptyString(properties.label) ?? id;
+  const entry = nameIndexEntry(id, types, properties, label);
+  if (!entry) return null;
+
+  return {
+    entry,
+    candidate: { id, label, labels: nodeLabels, types, properties },
+  };
+}
+
+function nameIndexEntry(
+  id: string,
+  types: readonly GraphNodeLabel[],
+  properties: Readonly<Record<string, unknown>>,
+  label: string,
+): NameIndexEntry | null {
+  const kind = NAME_KIND_BY_LABEL.find(([nodeLabel]) => types.includes(nodeLabel))?.[1];
+  if (!kind) return null;
+  const aliases = aliasesOf(properties);
+
+  switch (kind) {
+    case "product": {
+      const brand = nonEmptyString(properties.brand) ?? label;
+      const registrationNumber = nonEmptyString(properties.registrationNumber);
+      const dci = nonEmptyString(properties.dci);
+      const dosage = nonEmptyString(properties.dosage);
+      const form = nonEmptyString(properties.form);
+      return {
+        id,
+        kind,
+        label: brand,
+        aliases: uniqueStrings([
+          brand,
+          ...(registrationNumber ? [registrationNumber] : []),
+          ...aliases,
+        ]),
+        ...(dosage ? { dosage } : {}),
+        ...(form ? { form } : {}),
+        substances: dci ? [dci] : [],
+      };
+    }
+    case "substance": {
+      const dci = nonEmptyString(properties.dci) ?? label;
+      return { id, kind, label: dci, aliases: uniqueStrings([dci, label, ...aliases]) };
+    }
+    case "class": {
+      const code = nonEmptyString(properties.code) ?? label;
+      return { id, kind, label: code, aliases: uniqueStrings([code, label, ...aliases]) };
+    }
+    case "dossier": {
+      const medicineId = nonEmptyString(properties.medicineId);
+      return {
+        id,
+        kind,
+        label,
+        aliases: uniqueStrings([label, ...(medicineId ? [medicineId] : []), ...aliases]),
+      };
+    }
+    case "organization": {
+      const name = nonEmptyString(properties.name) ?? label;
+      return { id, kind, label: name, aliases: uniqueStrings([name, label, ...aliases]) };
+    }
+  }
+}
+
+function nameKindsForLabels(labels: readonly GraphNodeLabel[]): readonly NameEntityKind[] {
+  const kinds = new Set<NameEntityKind>();
+  for (const label of labels) {
+    const kind = NAME_KIND_BY_LABEL.find(([nodeLabel]) => nodeLabel === label)?.[1];
+    if (kind) kinds.add(kind);
+  }
+  return [...kinds];
+}
+
+function nameResolvedCandidate(
+  candidate: NameResolutionCandidate,
+  node: NameIndexNode,
+): GraphEntityCandidate {
+  return {
+    ...node.candidate,
+    matchBasis: candidate.matchBasis,
+    matchedName: candidate.matchedName,
+    editDistance: candidate.editDistance,
+  };
+}
+
+function uniqueStrings(values: readonly string[]): string[] {
+  return [...new Set(values.filter((value) => value.length > 0))];
 }
 
 async function resolveMultiMembership(

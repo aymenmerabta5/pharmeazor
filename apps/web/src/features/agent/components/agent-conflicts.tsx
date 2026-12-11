@@ -3,6 +3,7 @@ import type * as React from "react";
 import { TriangleAlert } from "lucide-react";
 import type { RetrievalWireOverlap } from "@repo/contracts";
 import { useSurfaceTranslations } from "@/lib/translations";
+import { CONFLICT_TYPE_KEYS } from "./agent-source-conflicts";
 
 /**
  * Where two sources disagree.
@@ -30,6 +31,9 @@ export function AgentConflicts({
           <p className="flex items-center gap-2 text-xs font-semibold text-warning">
             <TriangleAlert className="size-4 shrink-0" aria-hidden />
             {t("sourceConflictTitle")}
+          </p>
+          <p className="mt-1 text-xs font-medium text-foreground">
+            {t(CONFLICT_TYPE_KEYS[overlap.conflictType])}
           </p>
           <ul className="mt-2 space-y-1">
             {overlap.entries.map((entry) => (

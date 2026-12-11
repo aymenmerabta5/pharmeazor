@@ -13,7 +13,11 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-import { GRAPH_SCHEMA_VERSION, type GraphPopulationApproval } from "@repo/modules/retrieval";
+import {
+  GRAPH_EDGE_ENDPOINTS,
+  GRAPH_SCHEMA_VERSION,
+  type GraphPopulationApproval,
+} from "@repo/modules/retrieval";
 
 import {
   HttpNeo4jClient,
@@ -94,8 +98,17 @@ WHERE he.publicationState = 'published'
   AND he.observationState = 'promoted'
 RETURN count(he) AS count`;
 
+/**
+ * Target labels the ontology allows for `MENTIONS`. The publication query is
+ * built from this list so the code cannot drift from the contract in KG.md.
+ */
+export const MENTIONS_TARGET_LABELS = GRAPH_EDGE_ENDPOINTS.MENTIONS.to;
+
+const MENTIONS_TARGET_PREDICATE = MENTIONS_TARGET_LABELS.map((label) => `e:${label}`).join(" OR ");
+
 const PUBLISH_MENTIONS = `MATCH (e:GraphEntity {importRunId: $runId})-[:HAS_EVIDENCE]->(ev:Evidence {importRunId: $runId})-[:FROM_DOCUMENT]->(d:Document)
 WHERE ev.kind = 'text_span'
+  AND (${MENTIONS_TARGET_PREDICATE})
 MERGE (d)-[m:MENTIONS]->(e)
 SET m.publicationState = 'published',
     m.reviewState = 'approved',

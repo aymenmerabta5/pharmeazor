@@ -227,6 +227,7 @@ export const PARACETAMOL_WARFARIN_INTERACTION: RetrievalWireInteractionResponse 
       riskText:
         "Risque d'augmentation de l'INR et du risque hémorragique chez les patients traités " +
         "par antivitamine K, notamment pour les traitements de plus de 4 jours.",
+      sourcePages: [29],
       sourceId: "ANSM_THESAURUS",
       sourceUrl: "https://ansm.sante.fr/thesaurus",
       edition: "Septembre 2023",

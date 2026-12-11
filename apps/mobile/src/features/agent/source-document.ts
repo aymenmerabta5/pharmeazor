@@ -2,6 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Linking, Platform } from "react-native";
 import { mobileRouteHeaders, resolveMobileApiBaseUrl } from "@/lib/api-base-url";
+import type { SourceServedAs } from "./document-viewer";
 
 /** What a document action did, so the view reports only a real absence. */
 export type SourceDocumentOutcome = "shared" | "opened" | "sharing_unavailable";
@@ -13,10 +14,13 @@ const CACHE_DIRECTORY = "agent-documents";
  *
  * Only the chunk id is sent: the server resolves the artifact, the document
  * row and the stored object from it, so no path or URL crosses the wire.
- * `download=1` asks for the attachment form of the original document.
+ * `download=1` asks for the attachment form, and `variant` names the exact
+ * form so a Markdown download is never labelled as the original file.
  */
-function sourceDocumentUrl(chunkId: string): string {
-  return `${resolveMobileApiBaseUrl()}/api/agent/documents?chunk=${encodeURIComponent(chunkId)}&download=1`;
+function sourceDocumentUrl(chunkId: string, variant?: SourceServedAs): string {
+  const params = new URLSearchParams({ chunk: chunkId, download: "1" });
+  if (variant) params.set("variant", variant);
+  return `${resolveMobileApiBaseUrl()}/api/agent/documents?${params.toString()}`;
 }
 
 /**
@@ -36,9 +40,12 @@ function sourceDocumentUrl(chunkId: string): string {
  * Web: the browser owns the session cookie and the origin, so a plain
  * navigation to the same route lets the browser download the attachment.
  */
-export async function downloadSourceDocument(chunkId: string): Promise<SourceDocumentOutcome> {
+export async function downloadSourceDocument(
+  chunkId: string,
+  variant?: SourceServedAs,
+): Promise<SourceDocumentOutcome> {
   const origin = resolveMobileApiBaseUrl();
-  const url = sourceDocumentUrl(chunkId);
+  const url = sourceDocumentUrl(chunkId, variant);
   if (Platform.OS === "web") {
     await Linking.openURL(url);
     return "opened";

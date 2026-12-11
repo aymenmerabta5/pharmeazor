@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { retrieval } from "@repo/services";
+import {
+  AUTHORITY_OVERLAP_DEFAULT_LIMIT,
+  findAuthorityOverlapReport,
+  resolveAuthorityOverlapLimit,
+} from "@repo/services/retrieval/authority";
 
 const {
   AUTHORITY_PRECEDENCE,
@@ -256,15 +261,84 @@ describe("authority policy", () => {
     expect(overlaps).toEqual([]);
   });
 
-  it("orders the most authoritative conflict first and caps the hint list", () => {
+  it("orders the most authoritative conflict first and applies the documented default limit", () => {
     const inputs = Array.from({ length: 12 }, (_, index) => [
       chunk(`anpp-${index}`, [`MED${index}`], 1),
       chunk(`bdpm-${index}`, [`MED${index}`], 3),
     ]).flat();
     const overlaps = findAuthorityOverlaps(inputs);
 
+    expect(overlaps).toHaveLength(AUTHORITY_OVERLAP_DEFAULT_LIMIT);
     expect(overlaps).toHaveLength(8);
     expect(overlaps.every((overlap) => overlap.preferredAuthorityLevel === 1)).toBe(true);
+  });
+
+  it("lets the caller set the overlap budget explicitly", () => {
+    const inputs = Array.from({ length: 12 }, (_, index) => [
+      chunk(`anpp-${index}`, [`MED${index}`], 1),
+      chunk(`bdpm-${index}`, [`MED${index}`], 3),
+    ]).flat();
+
+    expect(findAuthorityOverlaps(inputs, { limit: 3 })).toHaveLength(3);
+    expect(findAuthorityOverlaps(inputs, { limit: 0 })).toEqual([]);
+  });
+
+  it("returns every overlap when the caller opts out of the limit", () => {
+    const inputs = Array.from({ length: 12 }, (_, index) => [
+      chunk(`anpp-${index}`, [`MED${index}`], 1),
+      chunk(`bdpm-${index}`, [`MED${index}`], 3),
+    ]).flat();
+    const overlaps = findAuthorityOverlaps(inputs, { limit: null });
+
+    expect(overlaps).toHaveLength(12);
+    expect(new Set(overlaps.map((overlap) => overlap.preferredChunkId)).size).toBe(12);
+  });
+});
+
+describe("authority overlap budgets", () => {
+  function twelvePairs() {
+    return Array.from({ length: 12 }, (_, index) => [
+      chunk(`anpp-${index}`, [`MED${index}`], 1),
+      chunk(`bdpm-${index}`, [`MED${index}`], 3),
+    ]).flat();
+  }
+
+  it("makes the default truncation observable", () => {
+    const report = findAuthorityOverlapReport(twelvePairs());
+
+    expect(report.limit).toBe(AUTHORITY_OVERLAP_DEFAULT_LIMIT);
+    expect(report.overlaps).toHaveLength(8);
+    expect(report.total).toBe(12);
+    expect(report.truncated).toBe(true);
+  });
+
+  it("reports no truncation when every group fits", () => {
+    const unbounded = findAuthorityOverlapReport(twelvePairs(), { limit: null });
+    const exact = findAuthorityOverlapReport(twelvePairs(), { limit: 12 });
+
+    expect(unbounded).toMatchObject({ limit: null, total: 12, truncated: false });
+    expect(unbounded.overlaps).toHaveLength(12);
+    expect(exact).toMatchObject({ limit: 12, total: 12, truncated: false });
+  });
+
+  it("normalises fractional, negative, non-finite and absent budgets", () => {
+    expect(resolveAuthorityOverlapLimit(undefined)).toBe(AUTHORITY_OVERLAP_DEFAULT_LIMIT);
+    expect(resolveAuthorityOverlapLimit(null)).toBeNull();
+    expect(resolveAuthorityOverlapLimit(Number.POSITIVE_INFINITY)).toBeNull();
+    expect(resolveAuthorityOverlapLimit(Number.NaN)).toBe(AUTHORITY_OVERLAP_DEFAULT_LIMIT);
+    expect(resolveAuthorityOverlapLimit(-5)).toBe(0);
+    expect(resolveAuthorityOverlapLimit(2.9)).toBe(2);
+  });
+
+  it("applies the edge budgets to the returned groups", () => {
+    expect(findAuthorityOverlapReport(twelvePairs(), { limit: Number.NaN }).overlaps).toHaveLength(
+      8,
+    );
+    expect(
+      findAuthorityOverlapReport(twelvePairs(), { limit: Number.POSITIVE_INFINITY }).overlaps,
+    ).toHaveLength(12);
+    expect(findAuthorityOverlapReport(twelvePairs(), { limit: -1 }).overlaps).toEqual([]);
+    expect(findAuthorityOverlapReport(twelvePairs(), { limit: 2.9 }).overlaps).toHaveLength(2);
   });
 });
 

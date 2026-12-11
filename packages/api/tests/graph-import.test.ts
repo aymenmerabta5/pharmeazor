@@ -283,6 +283,12 @@ describe("Neo4j graph population", () => {
     await expect(readFile(plan.entitiesPath, "utf8")).resolves.toContain("candidateClusterId");
     await expect(readFile(plan.relationshipsPath, "utf8")).resolves.toContain("neo4jType");
     await expect(readFile(plan.rejectedPath, "utf8")).resolves.toContain("recordKind");
+    const plannedEntities = await readFile(plan.entitiesPath, "utf8");
+    const plannedRelationships = await readFile(plan.relationshipsPath, "utf8");
+    expect(plannedEntities).toContain('"reviewState":"pending"');
+    expect(plannedRelationships).toContain('"reviewState":"pending"');
+    expect(plannedEntities).not.toContain("approved_candidate");
+    expect(plannedRelationships).not.toContain("approved_candidate");
   });
 
   it("imports only through an injected client and validates counts", async () => {

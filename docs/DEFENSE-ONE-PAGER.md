@@ -58,5 +58,6 @@ not carry.
 ANPP SmPCs cover 14 of 40 medicines; OCR is not proven; the ANSM Thesaurus is
 frozen at its September 2023 edition; the reranker is optional off the measured
 deployment; the graph arm's marginal gain is measured but modest; the 50-question
-set references 13 of 40 medicines; agent trajectory evals are authored but the
-live `pass^3` run is blocked on model access.
+set references 13 of 40 medicines; agent trajectory evals are authored, and on
+2026-12-10 the two no-stub evals ran (out-of-scope 3/3 repeats) while the eight
+stub-based evals remain unmeasured.

@@ -4,9 +4,9 @@
  *
  * The verdict vocabulary is the twelve labels adopted by Person 1 on
  * 2026-12-04 (V-01…V-12, `docs/reasoning-evaluation.md:94-107`), quoted
- * as-is in `REASONING_VERDICTS`. No thirteenth label, confidence score or
- * threshold exists anywhere in the repository, and none is introduced
- * here: the REASONING-RULES.md UNDEFINED register records that no
+ * as-is in `REASONING_VERDICTS`. No thirteenth label exists, no confidence
+ * score gates a verdict, and no threshold is defined; none is introduced
+ * here either: the REASONING-RULES.md UNDEFINED register records that no
  * confidence threshold is defined (§5).
  *
  * This module is pure, deterministic code. It performs no text analysis,

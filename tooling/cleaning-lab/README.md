@@ -57,7 +57,7 @@ By source and language:
 | ------------------------------------------------ | ---------: | ---: |
 | `BDPM_FR` (ANSM/BDPM RCP + patient notice)       |        296 |    3 |
 | `DAILYMED` (US labels)                           |        122 |    3 |
-| `PHARMNET_CATALOG` (derived register docs)       |         40 |    2 |
+| `PHARMNET_CATALOG` (derived register docs)       |         40 |    4 |
 | `SANTE_MSP` (derived official nomenclature docs) |         40 |    1 |
 | `ANPP_RCP` (Algerian SmPC PDFs)                  |         30 |    1 |
 
@@ -354,6 +354,14 @@ For database insertion, use `content_sha256` to decide re-embedding, and
 `artifact_id` as the stable document key. `medicine_ids` is an array because a
 combination-product document can legitimately map to several medicines.
 
+One derived nomenclature document (`MED028__SRC_SANTE_MSP__NOMENCLATURE`) has an
+empty `source_document_ids`: the shared ministry workbook is written once for
+all medicines, and the structured-reference writer does not copy a collection
+document id into it. The collection metadata already holds those ids
+(`MED001__SRC_SANTE_MSP__DOC001` and siblings), so no re-collection is needed:
+the fix is a one-line cleaning-pipeline change tracked as an owner action in
+`docs/VERSIONS.md`.
+
 ---
 
 ## 7. Running it
@@ -394,7 +402,9 @@ The validator is run automatically after every clean. It checks:
 - no forbidden price/SMR boilerplate remains;
 - every medicine has at least one clean document.
 
-A successful run ends with `"ok": true` and `0` uncovered raw documents.
+A successful run ends with `"ok": true` and `0` uncovered raw documents. The
+report is written to `output/reports/validation.json`, inside the local
+(gitignored) output tree: it exists after a run, not in a fresh checkout.
 
 ### Upload the result to Cloudflare R2
 

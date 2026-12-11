@@ -133,7 +133,7 @@ export interface GraphEntityPlan {
   readonly memberCount: number;
   readonly members: readonly GraphEntityMemberPlan[];
   readonly ontologyVersion: string;
-  readonly reviewState: "approved_candidate";
+  readonly reviewState: "pending";
   readonly observationState: "quarantined";
 }
 
@@ -147,7 +147,7 @@ export interface GraphRelationshipPlan {
   readonly support: RelationshipSupport;
   readonly supportSourceId: string;
   readonly ontologyVersion: string;
-  readonly reviewState: "approved_candidate";
+  readonly reviewState: "pending";
   readonly observationState: "quarantined";
 }
 

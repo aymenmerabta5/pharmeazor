@@ -1,8 +1,9 @@
 import { useEveAgent, type UseEveAgentOptions } from "eve/react";
 import { installEveFacadeFetch } from "@/lib/eve-facade-fetch";
+import { parseDocumentVersions, type DocumentVersionsView } from "./document-versions";
 import {
   contentDispositionFileName,
-  looksLikeExtractedText,
+  servedAsFromResponse,
   sourceDocumentKind,
   sourceDocumentUrl,
   type SourceDocumentView,
@@ -49,6 +50,11 @@ export async function readSourceDocument(
   if (!response.ok) throw new SourceDocumentRequestError(response.status);
   const contentType = response.headers.get("content-type") ?? "";
   const fileName = contentDispositionFileName(response.headers.get("content-disposition"));
+  const servedAs = servedAsFromResponse(
+    response.headers.get("x-source-served-as"),
+    contentType,
+    fileName,
+  );
   const kind = sourceDocumentKind(contentType);
   if (kind === "pdf") {
     const bytes = await response.arrayBuffer();
@@ -58,7 +64,7 @@ export async function readSourceDocument(
       kind,
       contentType,
       fileName,
-      extracted: false,
+      servedAs,
       pdf: new Blob([bytes], { type: "application/pdf" }),
       text: null,
     };
@@ -71,7 +77,7 @@ export async function readSourceDocument(
       kind,
       contentType,
       fileName,
-      extracted: looksLikeExtractedText(contentType, fileName),
+      servedAs,
       pdf: null,
       text,
     };
@@ -83,10 +89,34 @@ export async function readSourceDocument(
     kind,
     contentType,
     fileName,
-    extracted: false,
+    servedAs,
     pdf: null,
     text: null,
   };
+}
+
+/**
+ * Read the superseded versions of the document behind one passage.
+ *
+ * Same-origin with the session cookie; the server resolves the artifact from
+ * the chunk id, so the client never names a document, a path or an owner. A
+ * non-OK response is an HTTP error the panel reports, never an empty history
+ * that would read as "this document never changed".
+ */
+export async function readDocumentVersions(
+  chunkId: string,
+  signal: AbortSignal,
+): Promise<DocumentVersionsView> {
+  const response = await fetch(
+    `/api/agent/documents/versions?chunk=${encodeURIComponent(chunkId)}`,
+    {
+      signal,
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    },
+  );
+  if (!response.ok) throw new SourceDocumentRequestError(response.status);
+  return parseDocumentVersions(await response.json());
 }
 
 /**

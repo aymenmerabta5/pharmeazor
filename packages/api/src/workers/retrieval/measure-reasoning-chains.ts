@@ -179,6 +179,45 @@ function artifactIdentity(rawText: string): ArtifactIdentity {
   };
 }
 
+export interface LiveGraphIdentity {
+  readonly buildId: string;
+  readonly nodes: number;
+}
+
+/**
+ * Resolves the live graph identity and refuses anything ambiguous. An empty
+ * graph or a second build's published nodes would make every chain number
+ * meaningless, so every GraphEntity must declare the pinned artifact buildId.
+ */
+export function resolveLiveGraphIdentity(
+  rows: readonly Readonly<Record<string, unknown>>[],
+  artifactBuildId: string,
+): LiveGraphIdentity {
+  if (rows.length === 0) {
+    throw new Error(
+      `live Neo4j has no GraphEntity nodes; refusing to measure against an empty graph (artifact ${artifactBuildId})`,
+    );
+  }
+  const groups = rows.map((row) => ({
+    buildId: typeof row.buildId === "string" && row.buildId.length > 0 ? row.buildId : "(missing)",
+    nodes: typeof row.nodes === "number" ? row.nodes : 0,
+  }));
+  const unexpected = groups.filter((group) => group.buildId !== artifactBuildId);
+  if (unexpected.length > 0) {
+    throw new Error(
+      `live Neo4j declares buildId ${unexpected
+        .map((group) => `${group.buildId} (${group.nodes} nodes)`)
+        .join(
+          ", ",
+        )} which does not match the artifact ${artifactBuildId}; refusing to measure a different graph`,
+    );
+  }
+  return {
+    buildId: artifactBuildId,
+    nodes: groups.reduce((sum, group) => sum + group.nodes, 0),
+  };
+}
+
 function loadScenarios(text: string): readonly ScenarioRow[] {
   return text
     .split(/\r?\n/u)
@@ -339,21 +378,14 @@ async function main(): Promise<void> {
 
   const scenarios = loadScenarios(datasetText);
   const client = new HttpNeo4jClient({ ...config, timeoutMs: 10_000, maxRetries: 1 });
-  const reader = createNeo4jChainStepReader(client);
 
   const liveRows = await client.query(
     `MATCH (n:GraphEntity)
 RETURN n.buildId AS buildId, count(*) AS nodes
-ORDER BY nodes DESC
-LIMIT 1`,
+ORDER BY nodes DESC`,
   );
-  const liveBuildId = typeof liveRows[0]?.buildId === "string" ? liveRows[0].buildId : null;
-  const liveNodes = typeof liveRows[0]?.nodes === "number" ? liveRows[0].nodes : 0;
-  if (liveBuildId !== null && liveBuildId !== artifact.buildId) {
-    throw new Error(
-      `live Neo4j buildId ${liveBuildId} does not match the artifact ${artifact.buildId}; refusing to measure a different graph`,
-    );
-  }
+  const liveGraph = resolveLiveGraphIdentity(liveRows, artifact.buildId);
+  const reader = createNeo4jChainStepReader(client, { buildId: artifact.buildId });
 
   const measurements: ScenarioMeasurement[] = [];
   for (const scenario of scenarios) {
@@ -387,7 +419,7 @@ LIMIT 1`,
       scenarios: scenarios.length,
     },
     artifact,
-    liveGraph: { buildId: liveBuildId ?? "unknown", nodes: liveNodes },
+    liveGraph,
     budget: {
       beamWidth: budgetInput.beamWidth,
       expansionLimit: budgetInput.expansionLimit,

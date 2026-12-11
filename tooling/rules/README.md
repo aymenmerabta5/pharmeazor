@@ -272,7 +272,8 @@ in advance.
 - **2026-12-04 — independent final audit (VERIFIED).** Re-verified all
   seventeen audit items against the actual repository without trusting the
   tracking documents: re-executed the four reasoning suites (102 pass,
-  452 assertions), the full `@repo/modules` suite (235 pass, 1247
+  452 assertions on 2026-12-04; the same four suites pass 106 with 478
+  assertions on 2026-12-11), the full `@repo/modules` suite (235 pass, 1247
   assertions), the contracts and services gates, the root gates, and the
   runnable CI stages (retrieval gate, `db:verify`, `audit:lock`). Full
   per-item evidence in [`VALIDATION-REPORT.md`](./VALIDATION-REPORT.md).

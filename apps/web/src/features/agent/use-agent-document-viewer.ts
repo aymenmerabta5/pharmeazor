@@ -10,6 +10,7 @@ import {
 } from "./annotation-persistence";
 import { saveAnnotationLayer } from "./mutations";
 import { readAnnotationLayer } from "./queries";
+import { useDocumentVersions, type DocumentVersionsController } from "./use-document-versions";
 import { useSourceDocument, type SourceDocumentController } from "./use-source-document";
 
 /** The save lifecycle of the annotation layer, never optimistic. */
@@ -21,9 +22,11 @@ export type AnnotationLoadState = "idle" | "loading" | "ready" | "error";
 export interface AgentDocumentViewerState extends SourceDocumentController {
   readonly open: boolean;
   readonly chunkId: string | null;
+  /** The passage the reader clicked, located and highlighted by the viewer. */
+  readonly passage: string | null;
   /** The unique document behind the open chunk, from the answer's evidence. */
   readonly document: AgentSourceDocument | null;
-  readonly openDocument: (chunkId: string) => void;
+  readonly openDocument: (chunkId: string, passage: string | null) => void;
   readonly closeDocument: () => void;
   /** The layer the viewer restores when it opens, if one was saved. */
   readonly savedAnnotations: SavedAnnotationBundle | null;
@@ -32,6 +35,8 @@ export interface AgentDocumentViewerState extends SourceDocumentController {
   /** The live viewer instance, registered by the PDF surface once it is ready. */
   readonly registerViewer: (viewer: Viewer | null) => void;
   readonly saveAnnotations: () => void;
+  /** The archived versions of the open document, read-only. */
+  readonly versions: DocumentVersionsController;
 }
 
 interface LayerState {
@@ -60,8 +65,13 @@ interface SaveState {
 export function useAgentDocumentViewer(
   documents: readonly AgentEvidenceDocument[],
 ): AgentDocumentViewerState {
-  const [openChunkId, setOpenChunkId] = React.useState<string | null>(null);
+  const [openRequest, setOpenRequest] = React.useState<{
+    readonly chunkId: string;
+    readonly passage: string | null;
+  } | null>(null);
+  const openChunkId = openRequest?.chunkId ?? null;
   const sourceDocument = useSourceDocument(openChunkId);
+  const versions = useDocumentVersions(openChunkId);
   const [layerState, setLayerState] = React.useState<LayerState | null>(null);
   const [saveState, setSaveState] = React.useState<SaveState | null>(null);
   const viewerRef = React.useRef<Viewer | null>(null);
@@ -87,11 +97,11 @@ export function useAgentDocumentViewer(
     return () => controller.abort();
   }, [openChunkId]);
 
-  const openDocument = React.useCallback((chunkId: string) => {
-    setOpenChunkId(chunkId);
+  const openDocument = React.useCallback((chunkId: string, passage: string | null) => {
+    setOpenRequest({ chunkId, passage });
   }, []);
   const closeDocument = React.useCallback(() => {
-    setOpenChunkId(null);
+    setOpenRequest(null);
   }, []);
   const registerViewer = React.useCallback((viewer: Viewer | null) => {
     viewerRef.current = viewer;
@@ -136,6 +146,7 @@ export function useAgentDocumentViewer(
   return {
     open: openChunkId !== null,
     chunkId: openChunkId,
+    passage: openRequest?.passage ?? null,
     document,
     openDocument,
     closeDocument,
@@ -144,6 +155,7 @@ export function useAgentDocumentViewer(
     annotationSaveState,
     registerViewer,
     saveAnnotations,
+    versions,
     ...sourceDocument,
   };
 }

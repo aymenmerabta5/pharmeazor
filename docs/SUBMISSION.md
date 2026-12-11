@@ -43,27 +43,32 @@ full register.**
   source id, source URI, language, authority level, collection date, and content
   hash.
 - `docs/sources.md` records the per-source collection table and the corpus
-  funnel. `docs/ACL-TRUST.md` records access and trust decisions. Robots and
-  terms-of-use decisions are recorded before collection.
+  funnel. `docs/ACL-TRUST.md` records access and trust decisions.
+  `docs/SOURCE-COMPLIANCE.md` records the robots/terms check per source; the
+  approved sources were checked before collection, while the Ministry
+  nomenclature was downloaded manually before its robots check and its terms
+  review is still pending.
 - The cleaning stage stops at clean Markdown plus an import manifest; it never
   parses a document in the request path.
 - **Limit:** coverage is the corpus committed in this checkout, not every
-  registered product. The official nomenclature forbids automated access and is
-  handled manually.
+  registered product. The official nomenclature is collected manually only
+  (`allowed_mode = MANUAL`), and its terms conclusion is still pending.
 
 ### B2 — Extract useful sections
 
-**Status: partial. Extraction is implemented; the 20-notice recall number is not
-measured.**
+**Status: partial. Extraction is implemented and evaluated on 20 notices with
+AI-assisted annotations; pharmacist review is pending.**
 
 - The sandbox extractor in `apps/harness/agent/tools/extract_document.ts` reads
   PDF, Word, and spreadsheet documents outside the request path.
 - The cleaning pipeline preserves original sentences and section structure;
   section taxonomy and chunk identity live in
   `packages/modules/src/retrieval/`.
-- **Not delivered:** the manually verified 20-notice section-recall number. It
-  needs a pharmacist or a trained annotator to mark sections in real notices.
-  Inventing the labels would produce a number that means nothing.
+- **Measured on 20 notices** (80 gold sections, four section keys): micro
+  precision 0.9873, recall 0.9750, F1 0.9811; exact-boundary matches are
+  reported per section. The labels are AI-assisted, not pharmacist-verified.
+  `docs/extraction-evaluation.md` records the method and
+  `docs/data/extraction-evaluation.json` is the snapshot.
 
 ### B3 — Normalize medicine names
 
@@ -86,8 +91,8 @@ measured.**
 
 ### B4 — Answer pharmacist questions with evidence
 
-**Status: delivered for retrieval and citation; the model run is blocked in this
-environment.**
+**Status: delivered for retrieval and citation; the full model run is not
+measured.**
 
 - Hybrid retrieval is implemented as specified: dense `pgvector` + BM25 + RRF +
   cross-encoder reranking, with an optional published-graph arm. The pipeline
@@ -107,18 +112,23 @@ environment.**
   `packages/contracts/src/agent-ui.ts` unit-tested.
 - **Partial:** a local run on 2026-12-10 passed the two stub-free evals
   (`smoke` and `out-of-scope-refusal`; the latter 3/3 repeats). The eight
-  stub-based evals cannot run locally because Eve 1.0.1 permits tool stubs only
-  for a Vercel OIDC service caller. `docs/AGENT-EVALS.md` records the scope.
+  stub-based evals cannot run locally because tool stubs require a caller
+  granted `allowToolStubs` (for example a Vercel OIDC service caller).
+  `docs/AGENT-EVALS.md` records the scope, and
+  `docs/agent-eval-runs/2026-12-10/` holds the raw run output.
 
 ### B5 — Reconcile sources
 
-**Status: partial — the display is built, the annotation record is not.**
+**Status: partial — the display is built and the disagreement record is
+machine-annotated; pharmacist review is pending.**
 The retrieval layers measure cross-source overlaps and classify them
 (`numeric`, `complementary`, `opinion`, `freshness`, `authority`); the web and
 mobile surfaces show both passages, the authority levels, and the rule that
-retained one source. What is missing is the required record of **10 real,
-pharmacist-annotated disagreements** and the retained-source decision log. This
-needs real document pairs and a pharmacist's judgement, not generated examples.
+retained one source. `tooling/rules/eval/disagreements/annotations.jsonl` holds
+the annotated records with verbatim quotes, offsets, a retained source with its
+reason and `reviewStatus: machine_annotated_pending_pharmacist_review`;
+`docs/conflict-decisions.md` documents them and reports the verifier's count and
+verdict. What is missing is the pharmacist review of those annotations.
 
 ### B6 — Interface and test set
 
@@ -148,9 +158,13 @@ needs real document pairs and a pharmacist's judgement, not generated examples.
   then checked by a semantic validator and by the catalog validator; a spec that
   fails either gate falls back to the validated prose. There is no generic HTML
   or Markdown block in the catalog.
-- **Not delivered:** the document-version comparison view (source history over
-  time). The corpus records `publicationDate`, `collectedAt` and `extractedAt`,
-  but there is no side-by-side version UI.
+- **Delivered:** the document-version panel on web and mobile. It lists archived
+  versions with superseded and publication dates, content hashes and the
+  superseding hash, and shows an on-demand before/after diff of each archived
+  version against the live document (`apps/web/src/features/agent/components/agent-versions-panel.tsx`,
+  `packages/api/src/retrieval/document-versions-http.ts`, and the mobile panel).
+- **Not delivered:** a side-by-side comparison of two arbitrary versions and an
+  as-of query.
 
 ### C — Data and sources
 
@@ -184,8 +198,8 @@ needs real document pairs and a pharmacist's judgement, not generated examples.
 
 ### E — Answer format and evaluation
 
-**Status: answer contract and retrieval evaluation delivered; generation
-evaluation is pending the model run.**
+**Status: answer contract, retrieval evaluation and generation metrics
+delivered; the generation numbers come from a cached judge.**
 
 - Every answer carries the four imposed parts. The trajectory evals assert the
   shape, citation presence, numeric check, confidence stamp, abstention, and
@@ -194,21 +208,34 @@ evaluation is pending the model run.**
   (`XAREG`, `DICLOFAZ`, `CAMOXYL`, `PARACETXL`, `NEXOPAN`); abstention is
   exercised by the eval suite (`corpus-empty-abstention`). The committed
   reasoning-scenario suite has no out-of-scope case.
-- **Not delivered:** judge-based generation metrics on the full 50-question set.
-  That run needs the model endpoint.
+- **Generation metrics over the committed answers:** citation precision 87.0%
+  (396/455 claim-marker pairs across the evidence-bearing arms), fact coverage
+  54.3% and claim coverage 45.9%; cached-judge faithfulness 94.2% over 199 of
+  200 answers. The judge is one model with no human agreement measurement, and
+  the citation proxy is lexical; `docs/generation-metrics.md` states both.
+
+## Optional extensions
+
+| Extension                       | Status                                                                                                                                                                     | Where                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Revue d'ordonnance              | In progress this round                                                                                                                                                     | `docs/extensions-status.md`                                                      |
+| Fiche conseil au comptoir       | In progress this round                                                                                                                                                     | `docs/extensions-status.md`                                                      |
+| Suivi des versions d'une notice | Delivered: archive on re-import, versions route, web+mobile panel with line diff, in-memory demo test; no committed multi-version notice, side-by-side/as-of not delivered | `docs/extensions-status.md`, `packages/api/tests/document-versions-flow.test.ts` |
+| Autres classes thérapeutiques   | Not implemented: requires new collection (corpus fixed at 40 medicines / 3 classes)                                                                                        | `docs/extensions-status.md`                                                      |
 
 ## Measured results in one table
 
-| Area                                                | Result                                                                                                 | Evidence                             |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| Retrieval, 50 questions, `rag-rerank` benchmark arm | 41/50 answer-correct, 82% (benchmark harness, not the Eve agent)                                       | `docs/benchmark.md`                  |
-| Reasoning scenarios                                 | 12/12 scenarios, 13/13 labels (pinned artifact)                                                        | `docs/reasoning-evaluation.md` §2    |
-| Multi-hop chains                                    | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                                                          | `docs/reasoning-evaluation.md` §12   |
-| Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0                                            | `docs/name-resolution-evaluation.md` |
-| Name equivalence, 12 groups                         | exact 12/12, P/R/F1 = 1                                                                                | same                                 |
-| Agent evals                                         | 2 of 10 no-stub evals passed; 8 stubbed evals blocked by the Groq 403 and Eve's local stub restriction | `docs/AGENT-EVALS.md`                |
-| Extraction recall, 20 notices                       | not measured                                                                                           | —                                    |
-| Source disagreements                                | not annotated                                                                                          | —                                    |
+| Area                                                | Result                                                                                                             | Evidence                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| Retrieval, 50 questions, `rag-rerank` benchmark arm | 41/50 answer-correct, 82% (benchmark harness, not the Eve agent)                                                   | `docs/benchmark.md`                  |
+| Reasoning scenarios                                 | 12/12 scenarios, 13/13 labels (pinned artifact)                                                                    | `docs/reasoning-evaluation.md` §2    |
+| Multi-hop chains                                    | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                                                                      | `docs/reasoning-evaluation.md` §12   |
+| Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0                                                        | `docs/name-resolution-evaluation.md` |
+| Name equivalence, 12 groups                         | exact 12/12, P/R/F1 = 1                                                                                            | same                                 |
+| Agent evals                                         | 2 of the 10 base-suite evals are no-stub and passed; the 8 stub-based evals need a caller granted `allowToolStubs` | `docs/AGENT-EVALS.md`                |
+| Generation metrics, 250 answers                     | citation precision 87.0%, fact coverage 54.3%, claim coverage 45.9%; faithfulness 94.2% (cached judge, 199/200)    | `docs/generation-metrics.md`         |
+| Extraction, 20 notices                              | micro P 0.9873 / R 0.9750 / F1 0.9811 (AI-assisted labels, pharmacist review pending)                              | `docs/extraction-evaluation.md`      |
+| Source disagreements                                | machine-assisted annotations, pharmacist review pending                                                            | `docs/conflict-decisions.md`         |
 
 ## What is deliberately not claimed
 

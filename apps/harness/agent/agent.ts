@@ -14,10 +14,35 @@ const model = createAgentModel(modelConfig);
 const modelOptions = agentModelOptions(modelConfig);
 
 /**
+ * Authored tool inventory.
+ *
+ * eve registers tools from the filesystem, not from a list in this file: every
+ * module under `agent/tools/` becomes a model tool named after its file. The
+ * inventory is kept here so the agent's surface is reviewable in one place.
+ *
+ *   search_medical_corpus         hybrid clinical-corpus retrieval
+ *   lookup_algerian_registry      deterministic register rows
+ *   find_equivalent_products      register equivalence groups (substance + dosage + form)
+ *   check_interaction             ANSM Thesaurus interaction levels
+ *   review_prescription           bounded fictional-prescription intake + pairwise Thesaurus review
+ *   calculate_dose                exact weight-based dose arithmetic
+ *   patient_precautions           bounded profile-relevant passages with citations
+ *   counseling_sheet              extractive patient sheet with a nothing-added check
+ *   reason_with_verified_evidence validated graph reasoning
+ *   extract_document              sandbox document extraction
+ *
+ * Ten authored tools stay well below the point where the tool list needs
+ * deferring, and every one is read-only, so the approval policy below only has
+ * to deny the sandbox mutators.
+ */
+
+/**
  * Session budgets.
  *
- * The model window is 131,072 tokens, so 1,000,000 new input tokens is roughly
- * eight fully compacted windows: generous for a clinical conversation, small
+ * The model window is provider-dependent (200,000 on the OpenRouter default,
+ * 131,072 on Groq, overridable through AGENT_MODEL_CONTEXT_WINDOW), so
+ * 1,000,000 new input tokens is roughly five to eight fully compacted windows:
+ * generous for a clinical conversation, small
  * enough that one session cannot run forever. 128,000 output tokens is about
  * one full window of generated text, and the cost cap is a backstop for
  * providers that report a price. eve has no per-turn step or tool-call cap in

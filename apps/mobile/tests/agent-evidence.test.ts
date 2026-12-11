@@ -217,6 +217,68 @@ describe("mobile register and interaction evidence", () => {
     expect(kept?.interactionLookups[0]?.noListedInteraction).toBe(true);
     expect(dropped).toBeNull();
   });
+
+  test("maps a prescription review onto the interaction alert surface", () => {
+    const evidence = evidenceFromTrace(
+      [
+        traceCall("review_prescription", {
+          ok: true,
+          pairs: [
+            {
+              index: 0,
+              a: 0,
+              b: 1,
+              thesaurusA: "PARACETAMOL",
+              thesaurusB: "WARFARINE",
+              status: "checked",
+              skipReason: null,
+              total: 1,
+              truncated: false,
+              noListedInteraction: false,
+              error: null,
+            },
+            {
+              index: 1,
+              a: 0,
+              b: 2,
+              thesaurusA: "PARACETAMOL",
+              thesaurusB: "AMOXICILLINE",
+              status: "checked",
+              skipReason: null,
+              total: 0,
+              truncated: false,
+              noListedInteraction: true,
+              error: null,
+            },
+          ],
+          alerts: [
+            {
+              pairIndex: 0,
+              aLabel: "PARACETAMOL",
+              bLabel: "WARFARINE",
+              pairKey: "PARACETAMOL|WARFARINE",
+              severity: "precaution_emploi",
+              severityRank: 3,
+              severityLabels: ["Précaution d'emploi"],
+              passage: "Risque hémorragique majoré.",
+              sourcePages: [29],
+              sourceId: "ANSM_THESAURUS",
+              sourceUrl: "https://example.test/thesaurus",
+              edition: "2023-09",
+            },
+          ],
+          disclaimer: "Thesaurus data for information only.",
+          absenceNotice: "A pair not listed is not a proof of absence of interaction.",
+        }),
+      ],
+      "Voir page 29.",
+      "Ordonnance ?",
+    );
+
+    expect(evidence?.interactionLookups).toHaveLength(2);
+    expect(evidence?.interactionLookups[0]?.interactions[0]?.sourcePages).toEqual([29]);
+    expect(evidence?.interactionLookups[1]?.noListedInteraction).toBe(true);
+  });
 });
 
 describe("agent trace relation count", () => {

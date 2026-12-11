@@ -79,7 +79,8 @@ def strength_variants(value: str) -> list:
     norm = normalize(value)
     if not norm:
         return []
-    dosage = normalize(str(value).split(",")[0])
+    # split the galenic form off, but keep a decimal comma ("6,25 mg")
+    dosage = normalize(re.split(r",\s*(?=[A-Za-zÀ-ÿ])", str(value))[0])
     out = {norm, norm.replace(" ", "")}
     if dosage:
         out.update({dosage, dosage.replace(" ", "")})

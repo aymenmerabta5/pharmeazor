@@ -48,6 +48,7 @@ function interactionRow(overrides: Record<string, unknown> = {}) {
     severityRank: 2,
     severityLabels: ["Association déconseillée", "Majorée"],
     riskText: "Risque hémorragique majoré.",
+    sourcePages: [29],
     sourceId: "ANSM-TH",
     sourceUrl: "https://example.test/ansm/thesaurus",
     edition: "2026",
@@ -328,6 +329,9 @@ describe("buildAgentAnswerSpec", () => {
     });
 
     expect(childTypes(withRows!)).toContain("InteractionAlert");
+    expect(findType(withRows!, "InteractionAlert")).toMatchObject({
+      interactions: [{ sourcePages: [29] }],
+    });
     expect(childTypes(absence!)).toContain("InteractionAbsence");
     expect(childTypes(silent!)).not.toContain("InteractionAbsence");
   });
@@ -366,6 +370,30 @@ describe("buildAgentAnswerSpec", () => {
     expect(childTypes(spec!)).toEqual(["InteractionAlert", "MedicineIdentity"]);
     expect(buildAgentSafetySpec(null)).toBeNull();
     expect(buildAgentSafetySpec(evidence({ documents: [] }))).toBeNull();
+  });
+
+  it("keeps the grounding alert in the full spec and the safety fallback", () => {
+    const blocked = evidence({
+      documents: [],
+      unknownCitations: [INVENTED_ID],
+      unsupportedNumbers: ["500"],
+    });
+
+    const full = buildAgentAnswerSpec({
+      text: "**(a) Short answer.** 500 mg.",
+      evidence: blocked,
+    });
+    expect(findType(full!, "GroundingAlert")).toMatchObject({
+      unknownCitations: [INVENTED_ID],
+      unsupportedNumbers: ["500"],
+    });
+
+    const safety = buildAgentSafetySpec(blocked);
+    expect(childTypes(safety!)).toEqual(["GroundingAlert"]);
+    expect(findType(safety!, "GroundingAlert")).toMatchObject({
+      unknownCitations: [INVENTED_ID],
+      unsupportedNumbers: ["500"],
+    });
   });
 
   it("keeps an injected string as a section body, never as a block type", () => {

@@ -3,7 +3,7 @@
 **Version:** 0.1<br>
 **Status:** Draft — design only; not approved for implementation<br>
 **Date:** 2026-11-27<br>
-**Companion documents:** [GRAPH_SCHEMA.md](./GRAPH_SCHEMA.md), [RETRIEVAL.md](./RETRIEVAL.md), [RAG_CHUNKER_PHASE1.md](./RAG_CHUNKER_PHASE1.md)
+**Companion documents:** [GRAPH_SCHEMA.md](./GRAPH_SCHEMA.md), [RETRIEVAL.md](../RETRIEVAL.md), [RAG_CHUNKER_PHASE1.md](./RAG_CHUNKER_PHASE1.md)
 
 This document defines **what** the canonical pharmaceutical knowledge graph is
 intended to represent. It does not define a database, an extractor, a GraphRAG

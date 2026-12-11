@@ -81,6 +81,7 @@ export function AgentInteractionAlert({
               )}
               <Text className="text-[11px] text-muted-foreground">
                 {t("interactionEdition", { edition: row.edition })}
+                {row.sourcePages.length > 0 ? ` · p. ${row.sourcePages.join(", ")}` : ""}
               </Text>
             </View>
           </View>

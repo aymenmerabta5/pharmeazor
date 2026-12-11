@@ -19,9 +19,34 @@ diagnose, and never displays a medicine fact without a source.
 This is an M1 prototype. Retrieval quality, reasoning behaviour, and name
 resolution are measured. The live agent trajectory suite is authored; the two
 evals that need no tool stubs passed against the real model on 2026-12-10, while
-the eight that stub tools remain unmeasured because Eve 1.0.1 only permits local
-stubs for a Vercel OIDC service caller. `docs/SUBMISSION.md` maps every course
-requirement to its artifact and states what is not delivered.
+the eight that stub tools remain unmeasured because tool stubs require a caller
+granted `allowToolStubs` (for example a Vercel OIDC service caller). The raw run
+output is in `docs/agent-eval-runs/2026-12-10/`. `docs/SUBMISSION.md` maps every
+course requirement to its artifact and states what is not delivered.
+
+## Mission
+
+The product covers the four layers of the RCR brief, and each layer has an
+artifact:
+
+- **Document base with provenance** - source id, URI, language, authority
+  level, collection date and content hash are carried from collection to
+  retrieval: [docs/sources.md](docs/sources.md),
+  [docs/SOURCE-COMPLIANCE.md](docs/SOURCE-COMPLIANCE.md).
+- **Name normalization** - brand, DCI, ATC code, registration number, spelling
+  variant or typo resolves to a bounded candidate list, with close names
+  flagged instead of guessed:
+  [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md).
+- **Source reconciliation** - cross-source overlaps are classified, both
+  passages are shown, and the retained source is justified:
+  [docs/conflict-decisions.md](docs/conflict-decisions.md).
+- **Evidence-citing assistant** - every claim is cited and checked in code
+  against the retrieved set: [docs/RETRIEVAL.md](docs/RETRIEVAL.md).
+
+The canonical long test question is [`MQ-001`](docs/MISSION-QUESTION.md), a
+pharmacist scenario that crosses identification, dose, interaction and
+contraindication. [docs/SUBMISSION.md](docs/SUBMISSION.md) maps the layers to
+the course requirements.
 
 ## Quick start
 
@@ -38,14 +63,14 @@ Never commit `.env` or `.env.local`.
 
 ## What is measured
 
-| Area                                                | Result                                                           | Record                                                                   |
-| --------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Retrieval, 50 questions, `rag-rerank` benchmark arm | 41/50 answer-correct, 82% (benchmark harness, not the Eve agent) | [docs/benchmark.md](docs/benchmark.md)                                   |
-| Reasoning scenarios, 12 cases                       | 12/12 scenarios, 13/13 labels (pinned artifact)                  | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §2          |
-| Multi-hop chains, 7 cases                           | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                    | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §12         |
-| Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0      | [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md) |
-| Name equivalence, 12 groups                         | 12/12 exact, P/R/F1 = 1                                          | same                                                                     |
-| Agent trajectory evals                              | 2 of 10 evals ran locally; out-of-scope 3/3 repeats              | [docs/AGENT-EVALS.md](docs/AGENT-EVALS.md)                               |
+| Area                                                | Result                                                                             | Record                                                                   |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Retrieval, 50 questions, `rag-rerank` benchmark arm | 41/50 answer-correct, 82% (benchmark harness, not the Eve agent)                   | [docs/benchmark.md](docs/benchmark.md)                                   |
+| Reasoning scenarios, 12 cases                       | 12/12 scenarios, 13/13 labels (pinned artifact)                                    | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §2          |
+| Multi-hop chains, 7 cases                           | 7/7 exact sets, micro P/R/F1 = 1, 0 truncated                                      | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md) §12         |
+| Name resolution, 51 queries                         | verdict 100%, top-1 100%, exact set 100%, silent 0, false 0                        | [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md) |
+| Name equivalence, 12 groups                         | 12/12 exact, P/R/F1 = 1                                                            | same                                                                     |
+| Agent trajectory evals                              | 2 of the 10 base-suite evals are no-stub and ran locally; out-of-scope 3/3 repeats | [docs/AGENT-EVALS.md](docs/AGENT-EVALS.md)                               |
 
 The exact-fold baseline for name resolution scores 72.5% verdict, 76.6% top-1,
 and 74.4% exact set on the same fixture. The gap is the measured contribution of
@@ -124,6 +149,7 @@ uncommitted mobile/web findings, is in [FINAL-VERIFICATION.md](FINAL-VERIFICATIO
 | [FINAL-VERIFICATION.md](FINAL-VERIFICATION.md)                           | Gate replay and unrun checks                               |
 | [docs/benchmark.md](docs/benchmark.md)                                   | 50-question, five-arm retrieval and generation benchmark   |
 | [docs/sources.md](docs/sources.md)                                       | Per-source collection table and corpus funnel              |
+| [docs/SOURCE-COMPLIANCE.md](docs/SOURCE-COMPLIANCE.md)                   | Per-source robots/terms record and collection counts       |
 | [docs/retrieval-failures.md](docs/retrieval-failures.md)                 | Missed questions and their causes                          |
 | [docs/reasoning-evaluation.md](docs/reasoning-evaluation.md)             | Scenario matrix and multi-hop chain acceptance             |
 | [docs/name-resolution-evaluation.md](docs/name-resolution-evaluation.md) | 51-name resolution and equivalence evaluation              |
@@ -142,10 +168,18 @@ uncommitted mobile/web findings, is in [FINAL-VERIFICATION.md](FINAL-VERIFICATIO
 - The name fixture is source-derived and independently verified, but it is
   `pending_human_spot_check`, not pharmacist-reviewed. The production reasoning
   adapter still uses its own exact-fold resolver.
-- The live agent run and `pass^3` are pending. The suite and stubs are committed;
-  no model result is claimed.
-- The full sources panel, document-version/as-of view, ten annotated source
-  disagreements, and the 20-notice extraction recall number are not delivered.
+- The live agent suite is only partially measured: on 2026-12-10 the two no-stub
+  evals passed against the real model (`out-of-scope-refusal` 3/3 repeats), so
+  `pass^3` is claimed only for that eval. The raw output is committed in
+  `docs/agent-eval-runs/2026-12-10/`. The eight stub-based evals remain
+  unmeasured because tool stubs require a caller granted `allowToolStubs` (for
+  example a Vercel OIDC service caller).
+- The document-version panel is delivered on web and mobile: archived versions
+  with superseded/publication dates and content hashes, plus an on-demand
+  before/after diff against the live document. A side-by-side comparison of two
+  arbitrary versions and an as-of query are not delivered. The source-
+  disagreement record and the 20-notice extraction P/R/F1 are committed as
+  machine-assisted annotations, pending pharmacist review.
 - The web and mobile trees contain larger in-flight refactors that this pass
   did not own; see `FINAL-VERIFICATION.md` for the findings they still carry.
 

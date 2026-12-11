@@ -1,48 +1,35 @@
 "use client";
 import * as React from "react";
-import { PDFViewer, type Viewer } from "@embedpdf/viewer-react";
-import { useTheme } from "next-themes";
-import { useSurfaceLocale } from "@/lib/translations";
+import type { Viewer } from "@embedpdf/viewer-react";
 import { decodeAnnotationBundle, type SavedAnnotationBundle } from "../annotation-persistence";
-
-function viewerTheme(resolvedTheme: string | undefined): "light" | "dark" | "system" {
-  if (resolvedTheme === "light" || resolvedTheme === "dark") return resolvedTheme;
-  return "system";
-}
-
-function annotationOf(
-  viewer: Viewer,
-): { import?: (bundle: unknown) => Promise<unknown> } | undefined {
-  return (viewer as unknown as { get?: (name: string) => unknown }).get?.("annotation") as
-    | { import?: (bundle: unknown) => Promise<unknown> }
-    | undefined;
-}
+import { passageRevealQuotes } from "../passage-reveal";
+import { AgentPdfSurface } from "./agent-pdf-surface";
+import { annotationOf, revealPassage } from "./pdf-viewer-bindings";
 
 /**
  * The PDF surface of the document sheet.
  *
- * `PDFViewer` is the real `@embedpdf/viewer-react@3.5.0` component: it takes the
- * viewer config (`src` as bytes here, so the authenticated request is made once
- * by the sheet) plus the framework extras. Notes, highlights, markup, ink and
- * comments are explicitly on; they are persisted only through the sheet's save
- * action, never automatically. A saved layer for this user and document is
- * re-imported once the viewer is ready (and again if it arrives later), exactly
- * once per saved bundle. This module is loaded with `ssr: false` so the PDF
+ * Owns the viewer lifecycle: the ready viewer, re-importing a saved annotation
+ * layer exactly once per saved bundle, and the deep-link passage reveal. The
+ * canvas itself is `AgentPdfSurface`; the vendor adapters are in
+ * `pdf-viewer-bindings.ts`. This module is loaded with `ssr: false` so the PDF
  * engine and its worker never enter the server render.
  */
 export function AgentPdfViewer({
   source,
+  passage,
   savedAnnotations,
   onViewerReady,
 }: {
   source: Blob;
+  passage: string | null;
   savedAnnotations: SavedAnnotationBundle | null;
   onViewerReady: (viewer: Viewer | null) => void;
 }): React.JSX.Element {
-  const locale = useSurfaceLocale();
-  const { resolvedTheme } = useTheme();
   const viewerRef = React.useRef<Viewer | null>(null);
   const restoredRef = React.useRef<SavedAnnotationBundle | null>(null);
+  const [readyViewer, setReadyViewer] = React.useState<Viewer | null>(null);
+  const [passageMissed, setPassageMissed] = React.useState(false);
 
   const restore = React.useCallback((viewer: Viewer, saved: SavedAnnotationBundle) => {
     if (restoredRef.current === saved) return;
@@ -64,6 +51,7 @@ export function AgentPdfViewer({
   const handleReady = React.useCallback(
     (viewer: Viewer) => {
       viewerRef.current = viewer;
+      setReadyViewer(viewer);
       onViewerReady(viewer);
       if (savedAnnotations) restore(viewer, savedAnnotations);
     },
@@ -74,27 +62,39 @@ export function AgentPdfViewer({
     if (viewerRef.current && savedAnnotations) restore(viewerRef.current, savedAnnotations);
   }, [restore, savedAnnotations]);
 
+  // Deep link: once the viewer is ready, find the clicked passage and reveal
+  // it. Keyed by the passage so reopening another one moves again, and a
+  // re-render never repeats a scan. A miss is shown, never silent.
+  const revealedRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!readyViewer || !passage) {
+      setPassageMissed(false);
+      return;
+    }
+    const quote = passageRevealQuotes(passage)[0];
+    if (!quote || revealedRef.current === quote) return;
+    revealedRef.current = quote;
+    let cancelled = false;
+    void revealPassage(readyViewer, passage)
+      .then((revealed) => {
+        if (!cancelled) setPassageMissed(!revealed);
+      })
+      .catch(() => {
+        if (!cancelled) setPassageMissed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [passage, readyViewer]);
+
   React.useEffect(
     () => () => {
       viewerRef.current = null;
+      setReadyViewer(null);
       onViewerReady(null);
     },
     [onViewerReady],
   );
 
-  return (
-    <PDFViewer
-      src={source}
-      className="h-full"
-      style={{ height: "100%" }}
-      locale={locale}
-      theme={viewerTheme(resolvedTheme)}
-      features={{
-        annotations: true,
-        shapes: true,
-        comments: true,
-      }}
-      onReady={handleReady}
-    />
-  );
+  return <AgentPdfSurface source={source} passageMissed={passageMissed} onReady={handleReady} />;
 }

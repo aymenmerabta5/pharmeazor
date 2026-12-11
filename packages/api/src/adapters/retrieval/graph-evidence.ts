@@ -4,7 +4,12 @@ import {
   GRAPH_SCHEMA_VERSION,
   foldKgText,
   isPublishedGraphRecord,
+  resolveMedicineName,
+  type NameEntityKind,
+  type NameIndexEntry,
+  type NameVerdict,
 } from "@repo/modules/retrieval";
+import { readEntityNameIndex } from "./graph-reasoning";
 import type { Neo4jClient } from "./neo4j-http";
 
 /**
@@ -67,6 +72,33 @@ export interface PublishedGraph {
    * because naming one of two graphs would be a false provenance claim.
    */
   readonly buildId: string | null;
+  /**
+   * What the measured register-name resolver made of each query term. An
+   * ambiguous term keeps every candidate; the caller reports it instead of
+   * choosing one.
+   */
+  readonly nameResolution: GraphNameResolution;
+}
+
+export interface GraphTermNameResolution {
+  readonly term: string;
+  readonly verdict: NameVerdict;
+  readonly candidateIds: readonly string[];
+  /** Further fuzzy rivals inside the edit budget, as a risk signal. */
+  readonly nearMatchIds: readonly string[];
+  /** True when the resolver's candidate cap dropped a match for this term. */
+  readonly truncated: boolean;
+}
+
+export interface GraphNameResolution {
+  readonly terms: readonly GraphTermNameResolution[];
+  /** Terms with more than one legitimate candidate. None is chosen. */
+  readonly ambiguousTerms: readonly string[];
+  readonly unresolvedTerms: readonly string[];
+  /** True when any term hit the resolver's candidate cap. */
+  readonly truncated: boolean;
+  /** True when the bounded published name index hit its cap. */
+  readonly indexTruncated: boolean;
 }
 
 interface ScoredEntity {
@@ -109,7 +141,7 @@ WITH seed,
 WITH seed, foldedAliases,
      size([term IN $terms WHERE any(alias IN foldedAliases WHERE alias CONTAINS term)]) AS matchedTerms,
      size([term IN $terms WHERE any(alias IN foldedAliases WHERE alias = term)]) AS exactTerms
-WHERE matchedTerms > 0
+WHERE matchedTerms > 0 OR seed.candidateClusterId IN $resolvedIds
 WITH seed, matchedTerms, exactTerms,
      CASE
        WHEN seed:MedicinalProduct THEN 0
@@ -141,6 +173,7 @@ WITH seeds, [candidate IN neighbors WHERE NOT (candidate IN seeds)] AS neighbors
 UNWIND (seeds + neighbors) AS entity
 RETURN entity.candidateClusterId AS entityId,
        entity.label AS label,
+       labels(entity) AS labels,
        coalesce(entity.aliases, []) AS aliases,
        coalesce(entity.medicineIds, []) AS medicineIds,
        entity.schemaVersion AS schemaVersion,
@@ -385,41 +418,67 @@ export async function readPublishedGraph(
   const effective: GraphEvidenceLimits = { ...DEFAULT_LIMITS, ...limits };
   const terms = graphMatchTerms(input.terms);
   if (terms.length === 0 || effective.entityLimit < 1 || effective.evidenceLimit < 1) {
-    return { evidence: [], anchors: [], buildId: null };
+    return {
+      evidence: [],
+      anchors: [],
+      buildId: null,
+      nameResolution: resolveGraphTerms([], [], 0, false),
+    };
   }
-
-  const entityRows = await client.query(ENTITY_QUERY, {
-    terms,
-    published: GRAPH_PUBLISHED_RECORD.publicationState,
-    approved: GRAPH_PUBLISHED_RECORD.reviewState,
-    promoted: GRAPH_PUBLISHED_RECORD.observationState,
-    schemaVersion: GRAPH_SCHEMA_VERSION,
-    entityLimit: effective.entityLimit,
-    rowLimit: effective.entityLimit + effective.neighborLimit,
-  });
 
   const entities = new Map<string, ScoredEntity>();
+  const names = new Map<string, GraphEntityName>();
   const buildIds = new Set<string>();
-  for (const row of entityRows) {
-    if (!isPublishedGraphRecord(row)) continue;
-    // The lifecycle triple does not cover the schema version, so check it
-    // explicitly: an entity written under another schema may carry ids or
-    // property names this reader does not understand.
-    if (row.schemaVersion !== GRAPH_SCHEMA_VERSION) continue;
-    const entityId = stringValue(row.entityId);
-    if (!entityId) continue;
-    const buildId = stringValue(row.buildId);
-    if (buildId) buildIds.add(buildId);
-    const score = matchScore(terms, stringValue(row.label) ?? "", stringArray(row.aliases));
-    const isSeed = row.isSeed === true;
-    const existing = entities.get(entityId);
-    entities.set(entityId, {
-      score: existing ? Math.max(existing.score, score) : score,
-      isSeed: existing ? existing.isSeed || isSeed : isSeed,
-      medicineIds: unionStrings(existing?.medicineIds, stringArray(row.medicineIds)),
+  const readSeeds = async (resolvedIds: readonly string[]): Promise<number> => {
+    const rows = await client.query(ENTITY_QUERY, {
+      terms,
+      resolvedIds,
+      published: GRAPH_PUBLISHED_RECORD.publicationState,
+      approved: GRAPH_PUBLISHED_RECORD.reviewState,
+      promoted: GRAPH_PUBLISHED_RECORD.observationState,
+      schemaVersion: GRAPH_SCHEMA_VERSION,
+      entityLimit: effective.entityLimit,
+      rowLimit: effective.entityLimit + effective.neighborLimit,
     });
+    mergeEntityRows(rows, terms, entities, names, buildIds, new Set(resolvedIds));
+    return rows.length;
+  };
+
+  // Exact folded CONTAINS/equality is the floor and keeps its previous
+  // semantics: `resolvedIds` is empty on this read.
+  const exactRows = await readSeeds([]);
+
+  let indexTruncated = false;
+  if (entities.size === 0 && exactRows === 0) {
+    // No exact seed: consult the measured register-name resolver over one
+    // bounded published index read, then read the graph again for its
+    // candidates. Ambiguous candidates are all kept - the verdict is returned
+    // to the caller, never collapsed to one winner here.
+    const index = await readEntityNameIndex(client);
+    indexTruncated = index.truncated;
+    const entries = index.nodes.map((node) => ({
+      ...node.entry,
+      id: stringValue(node.candidate.properties.candidateClusterId) ?? node.entry.id,
+    }));
+    const resolved = resolveGraphTerms(terms, entries, effective.entityLimit, index.truncated);
+    const resolvedIds = [...new Set(resolved.terms.flatMap((entry) => entry.candidateIds))];
+    if (resolvedIds.length > 0) await readSeeds(resolvedIds);
   }
-  if (entities.size === 0) return { evidence: [], anchors: [], buildId: null };
+
+  const nameResolution = resolveGraphTerms(
+    terms,
+    [...names.values()].map((entry) => ({
+      id: entry.entityId,
+      kind: entry.kind,
+      label: entry.label,
+      aliases: entry.aliases,
+    })),
+    effective.entityLimit,
+    indexTruncated,
+  );
+  if (entities.size === 0) {
+    return { evidence: [], anchors: [], buildId: null, nameResolution };
+  }
   const buildId = buildIds.size === 1 ? ([...buildIds][0] ?? null) : null;
 
   const maxSeedScore = Math.max(
@@ -505,7 +564,7 @@ export async function readPublishedGraph(
       left.quote.localeCompare(right.quote),
   );
 
-  return { evidence, anchors, buildId };
+  return { evidence, anchors, buildId, nameResolution };
 }
 
 /** Evidence-only view kept for callers that do not need dossier anchors. */
@@ -515,6 +574,101 @@ export async function readPublishedGraphEvidence(
   limits: Partial<GraphEvidenceLimits> = {},
 ): Promise<GraphEvidence[]> {
   return [...(await readPublishedGraph(client, input, limits)).evidence];
+}
+
+interface GraphEntityName {
+  readonly entityId: string;
+  readonly kind: NameEntityKind;
+  readonly label: string;
+  readonly aliases: readonly string[];
+}
+
+function mergeEntityRows(
+  rows: readonly Readonly<Record<string, unknown>>[],
+  terms: readonly string[],
+  entities: Map<string, ScoredEntity>,
+  names: Map<string, GraphEntityName>,
+  buildIds: Set<string>,
+  resolvedIds: ReadonlySet<string>,
+): void {
+  for (const row of rows) {
+    if (!isPublishedGraphRecord(row)) continue;
+    // The lifecycle triple does not cover the schema version, so check it
+    // explicitly: an entity written under another schema may carry ids or
+    // property names this reader does not understand.
+    if (row.schemaVersion !== GRAPH_SCHEMA_VERSION) continue;
+    const entityId = stringValue(row.entityId);
+    if (!entityId) continue;
+    const buildId = stringValue(row.buildId);
+    if (buildId) buildIds.add(buildId);
+
+    const label = stringValue(row.label) ?? "";
+    const aliases = stringArray(row.aliases);
+    const matched = matchScore(terms, label, aliases);
+    const isSeed = row.isSeed === true;
+    // A resolved seed may match no literal substring (a typo or a salt form),
+    // so give it the score of one matched term instead of ranking it below its
+    // neighbours.
+    const score =
+      isSeed && resolvedIds.has(entityId) ? Math.max(matched, 1 / terms.length) : matched;
+    const existing = entities.get(entityId);
+    entities.set(entityId, {
+      score: existing ? Math.max(existing.score, score) : score,
+      isSeed: existing ? existing.isSeed || isSeed : isSeed,
+      medicineIds: unionStrings(existing?.medicineIds, stringArray(row.medicineIds)),
+    });
+
+    const previous = names.get(entityId);
+    names.set(entityId, {
+      entityId,
+      kind: nameKindFromLabels(stringArray(row.labels)),
+      label: label.length > 0 ? label : (previous?.label ?? entityId),
+      aliases: unionStrings(previous?.aliases, [label, ...aliases]),
+    });
+  }
+}
+
+/**
+ * Entity kind for the name resolver. The graph carries one known label per
+ * entity; a row without labels (an older fake or fixture) is treated as a
+ * product, which is the only kind whose stages are permissive.
+ */
+function nameKindFromLabels(labels: readonly string[]): NameEntityKind {
+  if (labels.includes("MedicinalProduct")) return "product";
+  if (labels.includes("Substance")) return "substance";
+  if (labels.includes("TherapeuticClass")) return "class";
+  if (labels.includes("MedicineGroup")) return "dossier";
+  if (labels.includes("Organization")) return "organization";
+  return "product";
+}
+
+function resolveGraphTerms(
+  terms: readonly string[],
+  entries: readonly NameIndexEntry[],
+  limit: number,
+  indexTruncated: boolean,
+): GraphNameResolution {
+  const results = terms.map((term) => {
+    const resolution = resolveMedicineName(term, entries, { limit });
+    return {
+      term,
+      verdict: resolution.verdict,
+      candidateIds: resolution.candidates.map((candidate) => candidate.id),
+      nearMatchIds: resolution.nearMatches.map((candidate) => candidate.id),
+      truncated: resolution.truncated,
+    };
+  });
+  return {
+    terms: results,
+    ambiguousTerms: results
+      .filter((result) => result.verdict === "ambiguous")
+      .map((result) => result.term),
+    unresolvedTerms: results
+      .filter((result) => result.verdict === "not_found")
+      .map((result) => result.term),
+    truncated: results.some((result) => result.truncated),
+    indexTruncated,
+  };
 }
 
 function matchScore(terms: readonly string[], label: string, aliases: readonly string[]): number {

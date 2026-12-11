@@ -30,6 +30,8 @@ class FakeNeo4jClient implements Neo4jClient {
   }
 }
 
+const BUILD_ID = "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a";
+
 function nodeRow(id: string, label: string, properties: Record<string, unknown> = {}) {
   return {
     id,
@@ -62,16 +64,18 @@ describe("Neo4j chain step reader", () => {
         ],
       },
     ]);
-    const reader = createNeo4jChainStepReader(client);
+    const reader = createNeo4jChainStepReader(client, { buildId: BUILD_ID });
     const node = await reader.readNode("med:MED001");
 
     expect(node?.id).toBe("med:MED001");
     expect(node?.label).toBe("MedicineGroup");
     expect(node?.properties.medicineId).toBe("MED001");
     expect(node?.properties.id).toBeUndefined();
+    expect(client.calls[0]?.statement).toContain("entity.buildId = $buildId");
     expect(client.calls[0]?.statement).toContain("entity.publicationState = $published");
     expect(client.calls[0]?.parameters).toMatchObject({
       id: "med:MED001",
+      buildId: BUILD_ID,
       published: "published",
       approved: "approved",
       promoted: "promoted",
@@ -95,7 +99,7 @@ describe("Neo4j chain step reader", () => {
         ],
       },
     ]);
-    const reader = createNeo4jChainStepReader(client);
+    const reader = createNeo4jChainStepReader(client, { buildId: BUILD_ID });
     expect(await reader.readNode("med:MED001")).toBeNull();
   });
 
@@ -127,7 +131,7 @@ describe("Neo4j chain step reader", () => {
         ],
       },
     ]);
-    const reader = createNeo4jChainStepReader(client);
+    const reader = createNeo4jChainStepReader(client, { buildId: BUILD_ID });
     const expansion = await reader.expand({
       fromIds: ["med:MED001"],
       edgeType: "HAS_PRODUCT",
@@ -139,15 +143,27 @@ describe("Neo4j chain step reader", () => {
     expect(expansion.edges.map((entry) => entry.node.id)).toEqual(["product:P1", "product:P2"]);
     expect(expansion.truncated).toBe(false);
     expect(client.calls[0]?.statement).toContain("-[edge]->");
+    expect(client.calls[0]?.statement).toContain("from.buildId = $buildId");
+    expect(client.calls[0]?.statement).toContain("to.buildId = $buildId");
+    expect(client.calls[0]?.statement).toContain("edge.buildId = $buildId");
     expect(client.calls[0]?.statement).toContain("type(edge) = $edgeType");
     expect(client.calls[0]?.statement).toContain("labels(to) WHERE label = $toLabel");
     expect(client.calls[0]?.parameters).toMatchObject({
       fromIds: ["med:MED001"],
+      buildId: BUILD_ID,
       edgeType: "HAS_PRODUCT",
       toLabel: "MedicinalProduct",
       limit: 6,
       published: "published",
     });
+  });
+
+  it("refuses to read without a pinned buildId", () => {
+    const client = new FakeNeo4jClient([]);
+    expect(() => createNeo4jChainStepReader(client, { buildId: "   " })).toThrow(
+      /non-empty buildId pin/u,
+    );
+    expect(client.calls).toHaveLength(0);
   });
 
   it("uses a reverse pattern and reports truncation without a total", async () => {
@@ -174,7 +190,7 @@ describe("Neo4j chain step reader", () => {
         ],
       },
     ]);
-    const reader = createNeo4jChainStepReader(client);
+    const reader = createNeo4jChainStepReader(client, { buildId: BUILD_ID });
     const expansion = await reader.expand({
       fromIds: ["product:P1"],
       edgeType: "HAS_PRODUCT",
@@ -206,7 +222,7 @@ describe("Neo4j chain step reader", () => {
         ],
       },
     ]);
-    const reader = createNeo4jChainStepReader(client);
+    const reader = createNeo4jChainStepReader(client, { buildId: BUILD_ID });
     const expansion = await reader.expand({
       fromIds: ["med:MED001"],
       edgeType: "HAS_PRODUCT",
@@ -220,7 +236,7 @@ describe("Neo4j chain step reader", () => {
 
   it("returns no statement for an empty frontier", async () => {
     const client = new FakeNeo4jClient([]);
-    const reader = createNeo4jChainStepReader(client);
+    const reader = createNeo4jChainStepReader(client, { buildId: BUILD_ID });
     const expansion = await reader.expand({
       fromIds: [],
       edgeType: "HAS_PRODUCT",

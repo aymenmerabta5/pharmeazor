@@ -48,6 +48,7 @@ interface Options {
   readonly dryRun: boolean;
   readonly force: boolean;
   readonly prune: boolean;
+  readonly rebuild: boolean;
   readonly workers: number | null;
   readonly python: string | null;
   readonly json: boolean;
@@ -84,7 +85,7 @@ interface ChunkSummary {
   readonly injectionChunks: number;
   readonly vectorSource: {
     readonly model: string;
-    readonly revision: string;
+    readonly revision: string | null;
     readonly rows: number;
   };
   readonly vectors?: {
@@ -94,14 +95,18 @@ interface ChunkSummary {
   } | null;
 }
 
-interface DatabaseSummary {
+export interface DatabaseSummary {
   readonly documents: number;
   readonly chunks: number;
   readonly terms: number;
   readonly missingVectors: number;
   readonly orphanChunks: number;
-  readonly models: number;
-  readonly revisions: number;
+  /** Every stored embedding space, so a mixed index is never summarized as one. */
+  readonly spaces: readonly {
+    embedding_model: string;
+    embedding_revision: string | null;
+    chunks: number;
+  }[];
   readonly index: readonly {
     embedding_model: string;
     embedding_revision: string | null;
@@ -119,6 +124,7 @@ function usage(): string {
     "  --dry-run          validate and chunk, but skip DDL and the database write",
     "  --force            re-embed and retokenize every selected chunk",
     "  --prune            delete documents absent from the cleaning manifest",
+    "  --rebuild          discard vectors from another model/revision and rebuild",
     "  --workers <n>      parallel R2 downloads (default: 4)",
     "  --python <exe>     Python interpreter that runs the artifact validator",
     "  --json             print one JSON summary on stdout",
@@ -131,6 +137,7 @@ function parseOptions(argv: readonly string[]): Options {
   let dryRun = false;
   let force = false;
   let prune = false;
+  let rebuild = false;
   let workers: number | null = null;
   let python: string | null = null;
   let json = false;
@@ -153,6 +160,9 @@ function parseOptions(argv: readonly string[]): Options {
         break;
       case "--prune":
         prune = true;
+        break;
+      case "--rebuild":
+        rebuild = true;
         break;
       case "--workers": {
         const value = Number.parseInt(cursor.value(), 10);
@@ -184,7 +194,7 @@ function parseOptions(argv: readonly string[]): Options {
   if (prune && dryRun) {
     throw new Error("--prune cannot be combined with --dry-run");
   }
-  return { artifact, noPull, dryRun, force, prune, workers, python, json };
+  return { artifact, noPull, dryRun, force, prune, rebuild, workers, python, json };
 }
 
 /**
@@ -251,8 +261,6 @@ async function readDatabaseSummary(): Promise<DatabaseSummary> {
     terms: number;
     missing_vectors: number;
     orphan_chunks: number;
-    models: number;
-    revisions: number;
   }>(sql`
     SELECT
       (SELECT count(*)::int FROM retrieval_documents) AS documents,
@@ -262,11 +270,21 @@ async function readDatabaseSummary(): Promise<DatabaseSummary> {
       (SELECT count(*)::int
          FROM retrieval_chunks c
          LEFT JOIN retrieval_documents d ON d.artifact_id = c.artifact_id
-        WHERE d.artifact_id IS NULL) AS orphan_chunks,
-      (SELECT count(DISTINCT embedding_model)::int FROM retrieval_chunks) AS models,
-      (SELECT count(DISTINCT embedding_revision)::int FROM retrieval_chunks) AS revisions
+        WHERE d.artifact_id IS NULL) AS orphan_chunks
   `);
   const row = counts.rows[0]!;
+  // Grouped on the pair: count(DISTINCT embedding_revision) ignores NULL, so a
+  // null revision and a pinned one would otherwise count as a single space.
+  const spaces = await db.execute<{
+    embedding_model: string;
+    embedding_revision: string | null;
+    chunks: number;
+  }>(sql`
+    SELECT embedding_model, embedding_revision, count(*)::int AS chunks
+      FROM retrieval_chunks
+     GROUP BY embedding_model, embedding_revision
+     ORDER BY embedding_model, embedding_revision
+  `);
   const index = await db.execute<{
     embedding_model: string;
     embedding_revision: string | null;
@@ -283,8 +301,11 @@ async function readDatabaseSummary(): Promise<DatabaseSummary> {
     terms: Number(row.terms),
     missingVectors: Number(row.missing_vectors),
     orphanChunks: Number(row.orphan_chunks),
-    models: Number(row.models),
-    revisions: Number(row.revisions),
+    spaces: spaces.rows.map((entry) => ({
+      embedding_model: entry.embedding_model,
+      embedding_revision: entry.embedding_revision,
+      chunks: Number(entry.chunks),
+    })),
     index: index.rows.map((entry) => ({
       embedding_model: entry.embedding_model,
       embedding_revision: entry.embedding_revision,
@@ -301,9 +322,9 @@ function assertImportComplete(summary: ChunkSummary, database: DatabaseSummary):
   if (database.orphanChunks > 0) {
     throw new Error(`${database.orphanChunks} chunk(s) reference a missing document`);
   }
-  if (database.models !== 1 || database.revisions !== 1) {
+  if (database.spaces.length !== 1) {
     throw new Error(
-      `the index mixes ${database.models} model(s) and ${database.revisions} revision(s); ` +
+      `the index mixes ${database.spaces.length} embedding space(s) (${describeSpaces(database.spaces)}); ` +
         "an unfiltered import must leave one embedding space",
     );
   }
@@ -311,6 +332,48 @@ function assertImportComplete(summary: ChunkSummary, database: DatabaseSummary):
     throw new Error(
       `database holds ${database.chunks} chunk(s) but the run selected ${summary.chunks}; ` +
         "pass --prune to delete documents that left the manifest",
+    );
+  }
+}
+
+function describeSpaces(spaces: DatabaseSummary["spaces"]): string {
+  return spaces
+    .map(
+      (space) =>
+        `${space.embedding_model}@${space.embedding_revision ?? "(no revision)"} (${space.chunks} chunk(s))`,
+    )
+    .join(", ");
+}
+
+/**
+ * Fail before writing when the import cannot leave a single embedding space.
+ *
+ * The ingest worker enforces the same rule, but checking here keeps the
+ * documented promise that `retrieval:import:r2` fails *before* the write: a
+ * post-write backstop would already have left the index mixed.
+ */
+export function assertImportPreconditions(
+  database: DatabaseSummary,
+  artifact: { readonly model: string; readonly revision: string | null },
+  options: Pick<Options, "rebuild">,
+): void {
+  if (database.chunks === 0 || options.rebuild) return;
+  if (database.spaces.length !== 1) {
+    throw new Error(
+      `the index already holds ${database.spaces.length} embedding space(s) ` +
+        `(${describeSpaces(database.spaces)}), so the import would mix models or revisions; ` +
+        "rerun with --rebuild to discard them, or restore a single-space index first",
+    );
+  }
+  const [space] = database.spaces;
+  if (
+    space!.embedding_model !== artifact.model ||
+    space!.embedding_revision !== artifact.revision
+  ) {
+    throw new Error(
+      `the index holds ${space!.embedding_model}@${space!.embedding_revision ?? "(no revision)"} ` +
+        `but the artifact embeds ${artifact.model}@${artifact.revision ?? "(no revision)"}; ` +
+        "rerun with --rebuild to discard the stored vectors, or import the matching artifact",
     );
   }
 }
@@ -378,6 +441,14 @@ async function main(): Promise<void> {
     "retrieval schema",
   );
 
+  step("checking the stored embedding space before writing");
+  const before = await readDatabaseSummary();
+  assertImportPreconditions(
+    before,
+    { model: dryRun.vectorSource.model, revision: dryRun.vectorSource.revision },
+    options,
+  );
+
   const importArgs = [
     "--conditions=react-server",
     "--env-file=" + ENV_FILE,
@@ -387,6 +458,7 @@ async function main(): Promise<void> {
   ];
   if (options.force) importArgs.push("--force");
   if (options.prune) importArgs.push("--prune");
+  if (options.rebuild) importArgs.push("--rebuild");
   step("writing vectors and postings");
   const imported = run("bun", importArgs, "retrieval import");
   const importSummary = parseImporterSummary(imported.stdout);
@@ -451,6 +523,12 @@ function report(input: {
       `database  documents=${payload.database.documents} chunks=${payload.database.chunks} ` +
         `terms=${payload.database.terms}`,
     );
+    for (const space of payload.database.spaces) {
+      console.log(
+        `space     ${space.embedding_model}@${space.embedding_revision ?? "unknown"} ` +
+          `chunks=${space.chunks}`,
+      );
+    }
     for (const entry of payload.database.index) {
       console.log(
         `index     ${entry.embedding_model}@${entry.embedding_revision ?? "unknown"} ` +
@@ -461,12 +539,14 @@ function report(input: {
   if (payload.dryRun) console.log("dry run   no database write performed");
 }
 
-main()
-  .then(async () => {
-    await pool.end();
-  })
-  .catch(async (error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    await pool.end().catch(() => undefined);
-    process.exitCode = 1;
-  });
+if (import.meta.main) {
+  main()
+    .then(async () => {
+      await pool.end();
+    })
+    .catch(async (error: unknown) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      await pool.end().catch(() => undefined);
+      process.exitCode = 1;
+    });
+}

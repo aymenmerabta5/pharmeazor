@@ -7,6 +7,13 @@ runs/*
 !runs/arms-report.md
 !runs/PROVISIONAL_BASELINES.json
 !runs/PROVISIONAL_BASELINES.md
+# Generation metrics (F6): the raw per-answer judge results are committed
+# evidence, so every published score can be checked against them. The cached
+# model responses are a regenerable cache (rerun with --judge) kept on disk
+# only, so the repository does not carry hundreds of cache JSON files.
+!runs/generation-metrics/
+runs/generation-metrics/*
+!runs/generation-metrics/generation-metrics.json
 .cache/
 *.local.jsonl
 *.local.json

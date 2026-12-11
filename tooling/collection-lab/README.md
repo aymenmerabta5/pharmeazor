@@ -426,7 +426,7 @@ Per-medicine numbers, the source matrix and the review queues are written to
 .venv\Scripts\python -m pytest tests -q
 ```
 
-The suite (128 tests) covers the compliance gate (domain matching, excluded
+The suite (151 tests) covers the compliance gate (domain matching, excluded
 domains, manual-only targets, scope), text normalisation and identity
 validation, the human-use classifier (including the veterinary boilerplate
 trap) and the idempotent quarantine, file integrity, the store (idempotency,

@@ -8,7 +8,7 @@
   "owner": "Person 4 (fayssal)",
   "description": "Closed-template multi-hop acceptance chains over the published kg-v1 registry projection. Gold targets are the exhaustive set closure of each intent, derived from the same source-derived artifact that is applied to the live Neo4j instance; they are not relevance judgements and they are not manually labelled.",
   "scenarios_file": "chains.jsonl",
-  "documentation": ["docs/reasoning-evaluation.md", "docs/AGENT-EVALS.md"],
+  "documentation": ["docs/reasoning-evaluation.md §12"],
   "artifact": {
     "build_id": "d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a",
     "artifact_sha256": "42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd",

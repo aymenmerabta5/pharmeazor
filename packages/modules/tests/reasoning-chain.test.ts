@@ -354,6 +354,34 @@ describe("bounded beam executor", () => {
     expect(result.targets.map((target) => target.node.id)).toEqual([O1]);
     expect(result.diagnostics.rejectedExpansions).toBe(1);
     expect(result.diagnostics.reasonCodes).toContain("invalid_expansion");
+    // A rejected candidate means the closure is not provably complete.
+    expect(result.truncated).toBe(true);
+    expect(result.total).toBeNull();
+  });
+
+  it("marks an all-rejected expansion as truncated instead of an exact zero", async () => {
+    const chain = plan("authorization_holders_of_dossier", MED001);
+    const base = fixtureReader();
+    const bogus: ChainStepReader = {
+      readNode: (id) => base.readNode(id),
+      async expand(request) {
+        const expansion = await base.expand(request);
+        return {
+          edges: expansion.edges.map((entry) => ({
+            ...entry,
+            edge: { ...entry.edge, to: P5 },
+          })),
+          truncated: false,
+        };
+      },
+    };
+    const result = await executeReasoningChain(chain, bogus);
+
+    expect(result.targets).toEqual([]);
+    expect(result.diagnostics.rejectedExpansions).toBeGreaterThan(0);
+    expect(result.diagnostics.stopReason).toBe("expansion_empty");
+    expect(result.truncated).toBe(true);
+    expect(result.total).toBeNull();
   });
 
   it("reports a reader failure instead of inventing a closure", async () => {
@@ -388,7 +416,24 @@ describe("chain metrics", () => {
     expect(evaluation.recall).toBe(1);
     expect(evaluation.f1).toBe(1);
     expect(evaluation.pathDepthCorrect).toBe(true);
+    expect(evaluation.traversalCompleted).toBe(true);
     expect(evaluation.truncated).toBe(false);
+  });
+
+  it("does not report a truncated run as traversal completed", async () => {
+    const chain = plan("products_sharing_therapeutic_class", MED001);
+    const result = await executeReasoningChain(chain, fixtureReader(), { beamWidth: 1 });
+    const evaluation = evaluateChainExecution(result, {
+      chainId: "CH-TEST-TRUNCATED",
+      intent: "products_sharing_therapeutic_class",
+      startId: MED001,
+      expectedDepth: 3,
+      expectedTargets: [P4],
+    });
+
+    expect(result.truncated).toBe(true);
+    expect(evaluation.truncated).toBe(true);
+    expect(evaluation.traversalCompleted).toBe(false);
   });
 
   it("scores a wrong target as a false positive and a miss as a false negative", async () => {

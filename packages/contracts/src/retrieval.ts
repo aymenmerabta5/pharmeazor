@@ -216,6 +216,15 @@ function stringArray(value: unknown): string[] {
     : [];
 }
 
+/** Source PDF pages: positive integers only, deduplicated and sorted. */
+function pageArray(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const pages = value.filter(
+    (entry): entry is number => typeof entry === "number" && Number.isInteger(entry) && entry > 0,
+  );
+  return [...new Set(pages)].sort((left, right) => left - right);
+}
+
 function dateValue(value: unknown): RetrievalDate {
   if (typeof value !== "string") return null;
   const prefix = value.slice(0, 10);
@@ -532,6 +541,8 @@ export interface RetrievalWireInteraction {
   readonly severityRank: number;
   readonly severityLabels: readonly string[];
   readonly riskText: string | null;
+  /** Source PDF page(s) of the passage; empty when unattributed. */
+  readonly sourcePages: readonly number[];
   readonly sourceId: string;
   readonly sourceUrl: string;
   readonly edition: string;
@@ -571,6 +582,7 @@ function parseInteraction(entry: unknown, index: number): RetrievalWireInteracti
     severityRank: requireNumber(interaction.severityRank, `interactions[${index}].severityRank`),
     severityLabels: stringArray(interaction.severityLabels),
     riskText: optionalString(interaction.riskText),
+    sourcePages: pageArray(interaction.sourcePages),
     sourceId: requireString(interaction.sourceId, `interactions[${index}].sourceId`),
     sourceUrl: requireString(interaction.sourceUrl, `interactions[${index}].sourceUrl`),
     edition: requireString(interaction.edition, `interactions[${index}].edition`),

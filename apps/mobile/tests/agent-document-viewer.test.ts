@@ -1,0 +1,210 @@
+import { describe, expect, it } from "bun:test";
+import {
+  diffDocumentLines,
+  findPassageAnchor,
+  parseDocumentVersions,
+  parseServedAs,
+  passageAnchorQuote,
+  servedAsFromResponse,
+  shortHash,
+  sourceDocumentPresentation,
+} from "../src/features/agent/document-viewer";
+import { documentActionGroups } from "../src/features/agent/source-groups";
+
+function evidenceDocument(chunkId: string, sourceUrl: string | null = null) {
+  return { chunkId, sourceUrl } as never;
+}
+
+describe("documentActionGroups", () => {
+  it("maps every passage to its document group, mirroring the web index", () => {
+    const groups = documentActionGroups([
+      evidenceDocument("ART#0#0", "https://a.test"),
+      evidenceDocument("ART#0#1"),
+      evidenceDocument("OTHER#0#0"),
+    ]);
+
+    expect(groups.size).toBe(3);
+    expect(groups.get("ART#0#0")?.chunkId).toBe("ART#0#0");
+    expect(groups.get("ART#0#1")?.chunkId).toBe("ART#0#0");
+    expect(groups.get("OTHER#0#0")?.chunkId).toBe("OTHER#0#0");
+  });
+
+  it("fills the external URL from a later passage and rejects non-http schemes", () => {
+    const groups = documentActionGroups([
+      evidenceDocument("ART#0#0"),
+      evidenceDocument("ART#0#1", "https://later.test/doc"),
+      evidenceDocument("OTHER#0#0", "javascript:alert(1)"),
+    ]);
+
+    expect(groups.get("ART#0#0")?.sourceUrl).toBe("https://later.test/doc");
+    expect(groups.get("OTHER#0#0")?.sourceUrl).toBeNull();
+  });
+});
+
+const TEXT = "Posologie\nChez l'enfant de 18 kg, la dose est de 270 mg.\nContre-indications";
+
+describe("passage anchors", () => {
+  it("bounds a long passage and drops a trailing ellipsis", () => {
+    const quote = passageAnchorQuote(`${"mot ".repeat(200)}…`);
+    expect(quote.length).toBeLessThanOrEqual(480);
+    expect(quote.endsWith("mot")).toBe(true);
+    expect(quote).not.toContain("…");
+  });
+
+  it("locates an exact passage", () => {
+    const quote = "la dose est de 270 mg.";
+    const anchor = findPassageAnchor(TEXT, quote);
+    expect(anchor).toEqual({ start: TEXT.indexOf(quote), end: TEXT.indexOf(quote) + quote.length });
+  });
+
+  it("locates a passage across collapsed whitespace", () => {
+    const anchor = findPassageAnchor(TEXT, "Chez l'enfant de 18 kg,\n\n  la dose est de 270 mg.");
+    expect(anchor).not.toBeNull();
+    expect(TEXT.slice(anchor!.start, anchor!.end)).toBe(
+      "Chez l'enfant de 18 kg, la dose est de 270 mg.",
+    );
+  });
+
+  it("returns null instead of guessing", () => {
+    expect(findPassageAnchor(TEXT, "phrase absente")).toBeNull();
+    expect(findPassageAnchor(TEXT, "")).toBeNull();
+  });
+});
+
+function payload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ok: true,
+    artifactId: "ARTIFACT",
+    documentId: "DOC001",
+    current: {
+      contentSha256: "c".repeat(64),
+      title: "Titre",
+      updatedAt: "2026-11-21T10:00:00.000Z",
+      contentMarkdown: "après",
+      truncated: false,
+    },
+    versions: [
+      {
+        versionId: "v1",
+        artifactId: "ARTIFACT",
+        documentId: "DOC001",
+        contentSha256: "a".repeat(64),
+        supersededBySha256: "c".repeat(64),
+        supersededAt: "2026-11-21T10:00:00.000Z",
+        contentMarkdown: "avant",
+        truncated: false,
+      },
+    ],
+    total: 1,
+    truncated: false,
+    ...overrides,
+  };
+}
+
+describe("parseDocumentVersions", () => {
+  it("reads the current document and its history", () => {
+    const parsed = parseDocumentVersions(payload());
+    expect(parsed.artifactId).toBe("ARTIFACT");
+    expect(parsed.current.contentMarkdown).toBe("après");
+    expect(parsed.versions[0]?.contentMarkdown).toBe("avant");
+  });
+
+  it("throws on an error envelope and on a missing current document", () => {
+    expect(() => parseDocumentVersions({ ok: false, error: "boom" })).toThrow(/boom/);
+    const broken = payload();
+    delete broken.current;
+    expect(() => parseDocumentVersions(broken)).toThrow(/current/);
+  });
+});
+
+describe("diffDocumentLines", () => {
+  it("pairs a replacement and ignores line-ending differences", () => {
+    const diff = diffDocumentLines("a\r\nb", "a\nc");
+    expect(diff.lines.map((line) => line.kind)).toEqual(["same", "removed", "added"]);
+    expect(diff.removed).toBe(1);
+    expect(diff.added).toBe(1);
+  });
+
+  it("bounds the display and flags truncation", () => {
+    const before = Array.from({ length: 10 }, (_, index) => `old-${index}`).join("\n");
+    const after = Array.from({ length: 10 }, (_, index) => `new-${index}`).join("\n");
+    const diff = diffDocumentLines(before, after, { maxLines: 4 });
+    expect(diff.lines).toHaveLength(4);
+    expect(diff.truncated).toBe(true);
+  });
+
+  it("reports a coarse diff when the middle is too large to align", () => {
+    const before = Array.from({ length: 600 }, (_, index) => `left ${index}`).join("\n");
+    const after = Array.from({ length: 600 }, (_, index) => `right ${index}`).join("\n");
+    const diff = diffDocumentLines(before, after, { maxLines: 2_000 });
+    expect(diff.coarse).toBe(true);
+    expect(diff.removed).toBe(600);
+    expect(diff.added).toBe(600);
+  });
+});
+
+describe("shortHash", () => {
+  it("elides a long hash", () => {
+    expect(shortHash("b".repeat(64))).toBe("b".repeat(12));
+    expect(shortHash("short")).toBe("short");
+  });
+});
+
+describe("servedAsFromResponse", () => {
+  it("trusts the route's explicit header over the file name", () => {
+    expect(parseServedAs("original")).toBe("original");
+    expect(parseServedAs("Extracted")).toBe("extracted");
+    expect(parseServedAs("other")).toBeNull();
+    expect(servedAsFromResponse("original", "text/markdown", "smpc.pdf")).toBe("original");
+    expect(servedAsFromResponse("extracted", "text/markdown", "smpc.md")).toBe("extracted");
+  });
+
+  it("falls back to the file-name heuristic only without a header", () => {
+    expect(servedAsFromResponse(null, "text/markdown", "smpc.pdf")).toBe("extracted");
+    expect(servedAsFromResponse(null, "text/plain", "notice.html")).toBe("original");
+  });
+
+  it("says unknown rather than original when Markdown cannot be attributed", () => {
+    expect(servedAsFromResponse(null, "text/markdown; charset=utf-8", "smpc.md")).toBe("unknown");
+    expect(servedAsFromResponse(null, "text/markdown; charset=utf-8", null)).toBe("unknown");
+  });
+});
+
+describe("sourceDocumentPresentation", () => {
+  it("shows text in place and offers the original download", () => {
+    expect(sourceDocumentPresentation({ kind: "text", servedAs: "original" })).toEqual({
+      mode: "text",
+      servedAs: "original",
+      showOriginalUnavailable: false,
+      primaryDownload: "original",
+      secondaryDownload: null,
+    });
+  });
+
+  it("keeps a PDF original as an explicit download state on native", () => {
+    const presentation = sourceDocumentPresentation({ kind: "pdf", servedAs: "original" });
+    expect(presentation.mode).toBe("pdf");
+    expect(presentation.primaryDownload).toBe("original");
+    expect(presentation.secondaryDownload).toBe("extracted");
+  });
+
+  it("flags the extracted fallback and never offers a fake original download", () => {
+    expect(sourceDocumentPresentation({ kind: "text", servedAs: "extracted" })).toEqual({
+      mode: "text",
+      servedAs: "extracted",
+      showOriginalUnavailable: true,
+      primaryDownload: "extracted",
+      secondaryDownload: null,
+    });
+  });
+
+  it("claims no form when it is unknown", () => {
+    expect(sourceDocumentPresentation({ kind: "text", servedAs: "unknown" })).toEqual({
+      mode: "text",
+      servedAs: "unknown",
+      showOriginalUnavailable: false,
+      primaryDownload: null,
+      secondaryDownload: null,
+    });
+  });
+});

@@ -79,6 +79,25 @@ export {
   type NumericClaim,
 } from "./retrieval-numeric";
 export {
+  PRESCRIPTION_LIMITS,
+  PRESCRIPTION_REVIEW_ABSENCE_NOTICE,
+  PRESCRIPTION_REVIEW_DISCLAIMER,
+  PRESCRIPTION_REVIEW_VERSION,
+  type PrescriptionAlert,
+  type PrescriptionCandidate,
+  type PrescriptionIssue,
+  type PrescriptionIssueCode,
+  type PrescriptionMention,
+  type PrescriptionPair,
+  type PrescriptionPairSkipReason,
+  type PrescriptionPairStatus,
+  type PrescriptionResolution,
+  type PrescriptionResolutionVerdict,
+  type PrescriptionReviewOk,
+  type PrescriptionReviewRejected,
+  type PrescriptionReviewResult,
+} from "./prescription";
+export {
   agentEvidenceConflicts,
   agentEvidenceFromOutputs,
   agentToolOutput,

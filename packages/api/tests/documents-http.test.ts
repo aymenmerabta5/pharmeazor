@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  extractedFileName,
   handleAgentDocumentRequest,
+  sourceDocumentVariant,
+  SOURCE_SERVED_AS_HEADER,
   type AgentDocumentDependencies,
 } from "../src/harness/documents-http";
 
@@ -116,6 +119,10 @@ describe("agent document route", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("content-security-policy")).toBeNull();
+    // A cross-origin client (Expo web) can only read these when exposed.
+    expect(response.headers.get("access-control-expose-headers")).toBe(
+      "Content-Disposition, X-Source-Served-As",
+    );
   });
 
   it("serves regulator HTML as sandboxed plain text", async () => {
@@ -169,5 +176,74 @@ describe("agent document route", () => {
     );
 
     expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(response.headers.get(SOURCE_SERVED_AS_HEADER)).toBe("extracted");
+    // The Markdown is named honestly, never as the original `.pdf`.
+    expect(response.headers.get("content-disposition")).toBe(
+      "inline; filename=\"rcp.md\"; filename*=UTF-8''rcp.md",
+    );
+  });
+
+  it("marks a PDF original as original, inline and downloadable", async () => {
+    const inline = await handleAgentDocumentRequest(request(), harness());
+    expect(inline.headers.get(SOURCE_SERVED_AS_HEADER)).toBe("original");
+    expect(inline.headers.get("content-type")).toBe("application/pdf");
+    expect(inline.headers.get("content-disposition")?.startsWith("inline;")).toBe(true);
+
+    const download = await handleAgentDocumentRequest(
+      request("/api/agent/documents?chunk=x&download=1"),
+      harness(),
+    );
+    expect(download.headers.get(SOURCE_SERVED_AS_HEADER)).toBe("original");
+    expect(download.headers.get("content-type")).toBe("application/pdf");
+    expect(download.headers.get("content-disposition")).toBe(
+      "attachment; filename=\"rcp.pdf\"; filename*=UTF-8''rcp.pdf",
+    );
+  });
+
+  it("serves the extracted Markdown on demand even when the original exists", async () => {
+    const response = await handleAgentDocumentRequest(
+      request("/api/agent/documents?chunk=x&variant=extracted"),
+      harness(),
+    );
+
+    expect(response.headers.get("content-type")).toBe("text/markdown; charset=utf-8");
+    expect(response.headers.get(SOURCE_SERVED_AS_HEADER)).toBe("extracted");
+    expect(response.headers.get("content-disposition")).toBe(
+      "inline; filename=\"rcp.md\"; filename*=UTF-8''rcp.md",
+    );
+
+    const download = await handleAgentDocumentRequest(
+      request("/api/agent/documents?chunk=x&variant=extracted&download=1"),
+      harness(),
+    );
+    expect(download.headers.get("content-disposition")).toBe(
+      "attachment; filename=\"rcp.md\"; filename*=UTF-8''rcp.md",
+    );
+  });
+
+  it("refuses an explicit original request when the bytes are unavailable", async () => {
+    const response = await handleAgentDocumentRequest(
+      request("/api/agent/documents?chunk=x&variant=original"),
+      harness({ source: { ...(PDF as object), bytes: null } }),
+    );
+
+    expect(response.status).toBe(404);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe("original_unavailable");
+  });
+
+  it("reads only the known variants", () => {
+    expect(sourceDocumentVariant(new URLSearchParams("variant=original"))).toBe("original");
+    expect(sourceDocumentVariant(new URLSearchParams("variant=extracted"))).toBe("extracted");
+    expect(sourceDocumentVariant(new URLSearchParams("variant=other"))).toBeNull();
+    expect(sourceDocumentVariant(new URLSearchParams())).toBeNull();
+  });
+
+  it("names the extracted Markdown honestly", () => {
+    expect(extractedFileName("rcp.pdf")).toBe("rcp.md");
+    expect(extractedFileName("notice.html")).toBe("notice.md");
+    expect(extractedFileName("already.md")).toBe("already.md");
+    expect(extractedFileName("no-extension")).toBe("no-extension.md");
+    expect(extractedFileName("   ")).toBe("document.md");
   });
 });

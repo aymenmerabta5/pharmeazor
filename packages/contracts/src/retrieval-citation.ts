@@ -107,9 +107,14 @@ export function extractCitations(
  * Validate that every citation in `answer` was in the retrieved candidate set.
  *
  * `candidates` may be a `Set` or any iterable of chunk ids. Duplicate
- * citations of the same id count once. An answer with no citations is valid:
- * abstention is a legitimate outcome, and citation completeness is measured
- * separately rather than guessed from prose.
+ * citations of the same id count once.
+ *
+ * This function checks membership only. Whether an answer may carry no
+ * citation at all is a turn-level question, decided by the caller: an
+ * explicit abstention is legitimate, but an evidence turn that retrieved
+ * passages and keeps making claims must cite at least one of them. The
+ * harness's `evaluateGrounding` enforces that distinction; citation
+ * completeness is measured separately rather than guessed from prose.
  */
 export function validateCitations(
   answer: string,

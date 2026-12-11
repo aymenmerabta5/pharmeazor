@@ -740,6 +740,12 @@ export async function executeReasoningChain(
         truncated: expansion.truncated,
       });
       frontier = [];
+      if (rejectedExpansions > 0) {
+        // The reader returned candidates that could not be attached or were not
+        // published: the closure is unknown, never an exact zero.
+        truncated = true;
+        seenReasonCodes.add("invalid_expansion");
+      }
       if (truncated || expansion.truncated) {
         stopReason = "expansion_empty";
       }
@@ -814,6 +820,13 @@ export async function executeReasoningChain(
       targets.push({ node, path: entry.path, support: entry.support });
     }
     targets.sort(compareTargets);
+  }
+
+  if (rejectedExpansions > 0) {
+    // A rejected candidate is a reader defect: a target set produced around it
+    // is not provably complete, even when the beam finished.
+    truncated = true;
+    seenReasonCodes.add("invalid_expansion");
   }
 
   const complete = stopReason === "completed" && !truncated;
@@ -913,7 +926,7 @@ export function evaluateChainExecution(
     f1,
     exactMatch:
       predictedSet.size === goldSet.size && [...goldSet].every((id) => predictedSet.has(id)),
-    traversalCompleted: result.diagnostics.stopReason === "completed",
+    traversalCompleted: result.diagnostics.stopReason === "completed" && !result.truncated,
     pathDepthCorrect: result.targets.every(
       (target) => target.path.edges.length === gold.expectedDepth,
     ),

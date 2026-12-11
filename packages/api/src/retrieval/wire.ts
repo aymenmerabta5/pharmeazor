@@ -149,6 +149,7 @@ export function toInteractionWireResponse(
       severityRank: entry.severityRank,
       severityLabels: entry.severityLabels,
       riskText: entry.riskText,
+      sourcePages: entry.sourcePages,
       sourceId: entry.sourceId,
       sourceUrl: entry.sourceUrl,
       edition: entry.edition,

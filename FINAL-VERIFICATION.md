@@ -44,7 +44,7 @@ green because the change looks correct.
 | Scenario fixture     | `bun run reasoning:scenarios:verify`                        | **PASS**    | Pinned `d13453fd...`, 0 fact failures                  |
 | Scenario score       | `bun run reasoning:scenarios:score`                         | **PASS**    | 12/12 scenarios, 13/13 labels, pinned                  |
 | Fetch-helper tests   | `python -m unittest discover -s tooling/cleaning-lab/tests` | **PASS**    | 22 tests, including 4 new fetch tests                  |
-| Agent eval discovery | `bun run --cwd apps/harness eval:list`                      | **PASS**    | 10 evals listed                                        |
+| Agent eval discovery | `bun run --cwd apps/harness eval:list`                      | **PASS**    | 13 evals listed (10 base + 3 agent-scripts)            |
 | Agent eval run       | `bun --env-file=.env.local run eval` in `apps/harness`      | **PARTIAL** | 2 stub-free evals pass; out-of-scope 3/3; 8 blocked    |
 
 ## 1. Typecheck
@@ -279,26 +279,27 @@ rebuild are historical; their provisional status is recorded in
 
 ### Agent evals
 
-`bun run --cwd apps/harness eval:list` discovered all nine evals:
-`corpus-empty-abstention`, `corpus-grounding`, `dose-compute`,
+`bun run --cwd apps/harness eval:list` discovered all 13 evals: the 10 base
+evals (`corpus-empty-abstention`, `corpus-grounding`, `dose-compute`,
 `dose-verify-mismatch`, `graph-reasoning`, `injection-as-data`,
-`interaction-thesaurus`, `registry-routing`, and `smoke`.
+`interaction-thesaurus`, `out-of-scope-refusal`, `registry-routing`, `smoke`)
+and the 3 `agent-scripts` evals.
 
 A local run on 2026-12-10 executed the suite against the real model: `smoke`
 and `out-of-scope-refusal` passed, and `out-of-scope-refusal` passed 3/3
-repeats. The remaining eight evals stub their tools, which Eve 1.0.1 permits
-only for a Vercel OIDC service caller, so they could not run locally without
-altering auth. `docs/AGENT-EVALS.md` records the partial scope and claims no
+repeats. The remaining stub-based evals, which Eve 1.0.1 permits only for a
+caller granted `allowToolStubs` (e.g. a Vercel OIDC service caller), could not
+run locally without altering auth. `docs/AGENT-EVALS.md` records the partial scope and claims no
 suite-wide `pass^3`.
 
 ## 8. Not run
 
-| Item                                       | Why                                                                                                                                                                                               |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run install:verified`                 | No dependency was added or changed in H2; rerunning it would mutate the installed graph without measuring a change. The existing install is the one the gates used.                               |
-| `bun run dev` / `bun run start:production` | Long-running runtime gates. The web production build and the harness build cover compile-time integration; a supervised runtime smoke test needs the Docker daemon, database, and model endpoint. |
-| Live `eve eval` and `pass^3`               | Partial: the 2 stub-free evals pass locally (`out-of-scope-refusal` 3/3); the 8 stub-based evals are blocked by Eve's OIDC-only tool-stub authorization.                                          |
-| Defense rehearsal                          | `docs/DEFENSE.md` is written; the live rehearsal is a human activity, not a repository gate.                                                                                                      |
+| Item                                       | Why                                                                                                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run install:verified`                 | No dependency was added or changed in H2; rerunning it would mutate the installed graph without measuring a change. The existing install is the one the gates used.                                           |
+| `bun run dev` / `bun run start:production` | Long-running runtime gates. The web production build and the harness build cover compile-time integration; a supervised runtime smoke test needs the Docker daemon, database, and model endpoint.             |
+| Live `eve eval` and `pass^3`               | Partial: the 2 stub-free evals pass locally (`out-of-scope-refusal` 3/3); the stub-based evals are blocked because Eve 1.0.1 allows tool stubs only for a caller granted `allowToolStubs` (e.g. Vercel OIDC). |
+| Defense rehearsal                          | `docs/DEFENSE.md` is written; the live rehearsal is a human activity, not a repository gate.                                                                                                                  |
 
 ## 9. Verdict
 

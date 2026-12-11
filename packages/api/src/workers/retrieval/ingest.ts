@@ -16,7 +16,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq, notInArray, sql } from "drizzle-orm";
 import { db, pool } from "@repo/database";
 import {
   retrievalChunkIdMap,
@@ -32,7 +32,6 @@ import {
   type ChunkDraft,
   type ChunkSourceDocument,
 } from "@repo/modules/retrieval";
-import { sha256 } from "@repo/modules/retrieval/hash";
 import {
   LEXICAL_TOKENIZER_VERSION,
   lexicalDocumentLength,
@@ -55,6 +54,21 @@ import {
   type ExtractionProvenance,
 } from "./provenance";
 import { cliCursor } from "./cli";
+import {
+  archiveAndUpsertDocument,
+  documentDeletionRecord,
+  documentWriteStore,
+  lockArtifact,
+  saveDocumentVersion,
+  verifiedContentSha256,
+} from "./document-versions";
+import {
+  describeEmbeddingSpace,
+  discardMismatchedEmbeddingSpaces,
+  planEmbeddingSpaceWrite,
+  readEmbeddingSpaces,
+  writeIndexMeta,
+} from "./embedding-space";
 import { positiveInteger, nonNegativeInteger, stringValue, stringArray } from "./json";
 
 interface ManifestRow {
@@ -94,6 +108,8 @@ interface IngestOptions {
   readonly dryRun: boolean;
   readonly force: boolean;
   readonly prune: boolean;
+  /** Explicitly discard stored vectors from another embedding space and rebuild. */
+  readonly rebuild: boolean;
   readonly targetTokens: number;
   readonly maxTokens: number;
   readonly overlapTokens: number;
@@ -181,8 +197,20 @@ async function main(): Promise<void> {
     : createHttpEmbeddingAdapter(readRetrievalRuntimeConfig().embedding);
   const embeddingModel = vectorSource?.model ?? httpEmbedding!.model;
   const embeddingRevision = vectorSource?.revision ?? null;
-  if (vectorSource) {
-    await assertRevisionCompatible(embeddingModel, embeddingRevision, options);
+  const existingSpaces = await readEmbeddingSpaces();
+  const discardedSpaces = planEmbeddingSpaceWrite(
+    existingSpaces,
+    { model: embeddingModel, revision: embeddingRevision },
+    { rebuild: options.rebuild, full: isFullRun(options) },
+  );
+  if (discardedSpaces.length > 0) {
+    console.warn(
+      `[retrieval] --rebuild discards ${discardedSpaces.map(describeEmbeddingSpace).join(", ")}`,
+    );
+    await discardMismatchedEmbeddingSpaces({
+      model: embeddingModel,
+      revision: embeddingRevision,
+    });
   }
   const meta = await db
     .select({ tokenizerVersion: retrievalIndexMeta.tokenizerVersion })
@@ -299,10 +327,18 @@ async function main(): Promise<void> {
           : document.row,
         updatedAt: new Date(),
       };
-      await transaction.insert(retrievalDocuments).values(documentRow).onConflictDoUpdate({
-        target: retrievalDocuments.artifactId,
-        set: documentRow,
-      });
+      // A changed notice is archived before its live row is replaced, exactly
+      // as the metadata importer does; the versions history must not depend on
+      // which writer ran last.
+      await archiveAndUpsertDocument(
+        documentWriteStore(transaction, async () => {
+          await transaction.insert(retrievalDocuments).values(documentRow).onConflictDoUpdate({
+            target: retrievalDocuments.artifactId,
+            set: documentRow,
+          });
+        }),
+        documentRow,
+      );
 
       const keepIds = document.chunks.map((chunk) => chunk.chunkId);
       await transaction.execute(sql`
@@ -390,25 +426,9 @@ async function main(): Promise<void> {
     deletedDocuments = await pruneDocuments(rows);
   }
 
-  await db.execute(sql`
-    DELETE FROM retrieval_index_meta
-    WHERE embedding_model NOT IN (SELECT DISTINCT embedding_model FROM retrieval_chunks)
-  `);
-  await db.execute(sql`
-    INSERT INTO retrieval_index_meta (
-      embedding_model, embedding_revision, chunk_count, average_document_length, tokenizer_version, updated_at
-    )
-    SELECT embedding_model, max(embedding_revision), count(*)::int, coalesce(avg(term_count), 0)::float8,
-      ${LEXICAL_TOKENIZER_VERSION}, now()
-    FROM retrieval_chunks
-    GROUP BY embedding_model
-    ON CONFLICT (embedding_model) DO UPDATE SET
-      embedding_revision = EXCLUDED.embedding_revision,
-      chunk_count = EXCLUDED.chunk_count,
-      average_document_length = EXCLUDED.average_document_length,
-      tokenizer_version = EXCLUDED.tokenizer_version,
-      updated_at = EXCLUDED.updated_at
-  `);
+  // Record this run's model and revision explicitly; `max(revision)` would
+  // report a mixed index as one revision.
+  await writeIndexMeta(embeddingModel, embeddingRevision);
   await db.execute(sql`ANALYZE retrieval_chunks`);
   await db.execute(sql`ANALYZE retrieval_chunk_terms`);
 
@@ -449,7 +469,7 @@ async function main(): Promise<void> {
   );
 }
 
-function parseOptions(argv: readonly string[]): IngestOptions {
+export function parseOptions(argv: readonly string[]): IngestOptions {
   let root = process.env.RETRIEVAL_CORPUS_ROOT?.trim() || "tooling/cleaning-lab/output";
   let manifest: string | null = null;
   let limit: number | null = null;
@@ -457,6 +477,7 @@ function parseOptions(argv: readonly string[]): IngestOptions {
   let dryRun = false;
   let force = false;
   let prune = false;
+  let rebuild = false;
   let targetTokens = 800;
   let maxTokens = 1_024;
   let overlapTokens = 100;
@@ -533,6 +554,9 @@ function parseOptions(argv: readonly string[]): IngestOptions {
       case "--prune":
         prune = true;
         break;
+      case "--rebuild":
+        rebuild = true;
+        break;
       case "--help":
         console.log(
           [
@@ -557,6 +581,7 @@ function parseOptions(argv: readonly string[]): IngestOptions {
             "  --dry-run           chunk and report without a database or embedding server",
             "  --force             re-embed every selected chunk",
             "  --prune             delete documents absent from the manifest (full run only)",
+            "  --rebuild           discard vectors from another model/revision and rebuild (full run only)",
           ].join("\n"),
         );
         process.exit(0);
@@ -569,6 +594,9 @@ function parseOptions(argv: readonly string[]): IngestOptions {
 
   if (prune && (limit !== null || medicineIds.length > 0 || artifactId)) {
     throw new Error("--prune is only allowed on a full, unfiltered ingest");
+  }
+  if (rebuild && (limit !== null || medicineIds.length > 0 || artifactId)) {
+    throw new Error("--rebuild is only allowed on a full, unfiltered ingest");
   }
   if (vectorsAsSource && !vectors) {
     throw new Error("--vectors-as-source requires --vectors");
@@ -584,6 +612,7 @@ function parseOptions(argv: readonly string[]): IngestOptions {
     dryRun,
     force,
     prune,
+    rebuild,
     targetTokens,
     maxTokens,
     overlapTokens,
@@ -655,7 +684,12 @@ async function loadDocument(
   const filePath = resolveCorpusPath(options.root, outputPath);
   const markdown = await readFile(filePath, "utf8");
   const partId = stringValue(row.part_id);
-  const contentSha256 = stringValue(row.content_sha256) ?? sha256(stripFrontMatter(markdown));
+  const contentMarkdown = stripFrontMatter(markdown);
+  const contentSha256 = verifiedContentSha256(
+    artifactId,
+    stringValue(row.content_sha256),
+    contentMarkdown,
+  );
   const source: ChunkSourceDocument = {
     artifactId,
     documentId: stringValue(row.document_id) ?? artifactId,
@@ -684,7 +718,7 @@ async function loadDocument(
     collectedAt: dateValue(row.collected_at),
     revisionDate: dateValue(row.revision_date),
     contentSha256,
-    markdown: stripFrontMatter(markdown),
+    markdown: contentMarkdown,
     chunks: chunkMarkdownDocument(source, markdown, {
       targetTokens: options.targetTokens,
       maxTokens: options.maxTokens,
@@ -806,32 +840,8 @@ function validatePrecomputedCoverage(
   return { chunks: seen.size, artifactChunks: source.rows, extra: extra.length };
 }
 
-async function assertRevisionCompatible(
-  model: string,
-  revision: string | null,
-  options: IngestOptions,
-): Promise<void> {
-  if (!revision) return;
-  const rows = await db
-    .selectDistinct({ revision: retrievalChunks.embeddingRevision })
-    .from(retrievalChunks)
-    .where(eq(retrievalChunks.embeddingModel, model));
-  const conflicting = rows
-    .map((row) => row.revision)
-    .filter((value): value is string => Boolean(value) && value !== revision);
-  if (conflicting.length === 0) return;
-  const filtered =
-    options.limit !== null || options.medicineIds.length > 0 || options.artifactId !== null;
-  if (filtered) {
-    throw new Error(
-      `The index already holds ${model} vectors from revision(s) ${conflicting.join(
-        ", ",
-      )}; run an unfiltered ingest to replace the whole model`,
-    );
-  }
-  console.warn(
-    `[retrieval] replacing ${model} vectors from revision(s) ${conflicting.join(", ")} with ${revision}`,
-  );
+function isFullRun(options: IngestOptions): boolean {
+  return options.limit === null && options.medicineIds.length === 0 && options.artifactId === null;
 }
 
 async function pruneDocuments(rows: readonly ManifestRow[]): Promise<number> {
@@ -847,12 +857,32 @@ async function pruneDocuments(rows: readonly ManifestRow[]): Promise<number> {
     console.warn("[retrieval] refusing to prune against an empty manifest");
     return 0;
   }
-  const result = await db.execute<{ artifact_id: string }>(sql`
-    DELETE FROM retrieval_documents
-    WHERE NOT (artifact_id = ANY(${textArray(keep)}))
-    RETURNING artifact_id
-  `);
-  return result.rows.length;
+  return db.transaction(async (transaction) => {
+    // A pruned document is still a version: archive the live snapshot before
+    // the DELETE cascades into its chunks, or its content is unrecoverable.
+    const doomed = await transaction
+      .select()
+      .from(retrievalDocuments)
+      .where(notInArray(retrievalDocuments.artifactId, keep))
+      .orderBy(retrievalDocuments.artifactId);
+    const deletedAt = new Date();
+    for (const previous of doomed) {
+      // Same per-artifact lock as the writers: a row committed between the
+      // SELECT and the DELETE cannot slip in without a tombstone. The rows are
+      // ordered, so concurrent prunes cannot deadlock each other.
+      await lockArtifact(transaction, previous.artifactId);
+      await saveDocumentVersion(transaction, documentDeletionRecord(previous, deletedAt));
+    }
+    const result = await transaction.execute<{ artifact_id: string }>(sql`
+      DELETE FROM retrieval_documents
+      WHERE NOT (artifact_id = ANY(${textArray(keep)}))
+      RETURNING artifact_id
+    `);
+    for (const row of result.rows) {
+      console.warn(`[retrieval] pruned ${row.artifact_id}`);
+    }
+    return result.rows.length;
+  });
 }
 
 function summarizeDryRun(
@@ -964,12 +994,14 @@ function batchOf<T>(items: readonly T[], size: number): T[][] {
   return batches;
 }
 
-main()
-  .then(async () => {
-    await pool.end();
-  })
-  .catch(async (error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    await pool.end().catch(() => undefined);
-    process.exitCode = 1;
-  });
+if (import.meta.main) {
+  main()
+    .then(async () => {
+      await pool.end();
+    })
+    .catch(async (error: unknown) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      await pool.end().catch(() => undefined);
+      process.exitCode = 1;
+    });
+}

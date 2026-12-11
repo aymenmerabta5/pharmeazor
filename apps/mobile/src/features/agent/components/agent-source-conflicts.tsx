@@ -4,7 +4,8 @@ import type { AgentConflictType, AgentEvidenceConflict } from "@repo/contracts";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
 
-const CONFLICT_KEYS: Readonly<
+/** The localized label of each conflict rule, shared by every conflict view. */
+export const CONFLICT_TYPE_KEYS: Readonly<
   Record<
     AgentConflictType,
     | "conflictAuthority"
@@ -43,7 +44,7 @@ export function AgentSourceConflicts({
         {conflicts.map((conflict) => (
           <View key={conflict.key}>
             <Text className="text-xs font-medium leading-5 text-foreground">
-              {t(CONFLICT_KEYS[conflict.conflictType])}
+              {t(CONFLICT_TYPE_KEYS[conflict.conflictType])}
             </Text>
             <Text className="text-xs leading-5 text-muted-foreground">
               {conflict.sectionCodes.join(", ")}

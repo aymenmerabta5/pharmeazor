@@ -112,6 +112,13 @@ class ReferentialTests(unittest.TestCase):
         for entry in self.entries:
             self.assertNotIn("29", entry["risk_text"].split())
 
+    def test_merged_pair_keeps_its_source_pages(self) -> None:
+        for entry in self.entries:
+            pages = entry["pages"]
+            self.assertTrue(pages)
+            self.assertTrue(all(isinstance(page, int) and page > 0 for page in pages))
+            self.assertEqual(pages, sorted(set(pages)))
+
 
 if __name__ == "__main__":
     unittest.main()

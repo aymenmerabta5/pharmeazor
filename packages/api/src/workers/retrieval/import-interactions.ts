@@ -49,6 +49,7 @@ interface InteractionRecord {
   severity_rank: number;
   severity_labels: string[];
   risk_text: string;
+  source_pages: number[];
   source_id: string;
   source_url: string;
   edition: string;
@@ -134,6 +135,21 @@ function stringList(value: unknown): string[] {
 }
 
 /**
+ * The source PDF pages the parser recorded for one pair.
+ *
+ * A page is a positive integer. Anything else is dropped rather than guessed:
+ * a wrong page is worse than no page, and the passage text remains the exact
+ * evidence. Duplicates are removed and the list is sorted for stable diffs.
+ */
+export function pageList(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const pages = value.filter(
+    (item): item is number => typeof item === "number" && Number.isInteger(item) && item > 0,
+  );
+  return [...new Set(pages)].sort((left, right) => left - right);
+}
+
+/**
  * Split an INN list on `+` outside parentheses. `cotrimoxazole (sulfaméthoxazole
  * + triméthoprime)` is one medicine, not two.
  */
@@ -176,7 +192,7 @@ async function readMedicineIndex(path: string): Promise<Map<string, string>> {
   return byInn;
 }
 
-function buildInteractions(
+export function buildInteractions(
   raw: readonly Record<string, unknown>[],
   byInn: ReadonlyMap<string, string>,
 ): InteractionRecord[] {
@@ -208,6 +224,7 @@ function buildInteractions(
       severity_rank: severityRank,
       severity_labels: stringList(row.severity_labels),
       risk_text: optionalText(row.risk_text),
+      source_pages: pageList(row.pages),
       source_id: requireText(row.source_id, "source_id", line),
       source_url: requireText(row.source_url, "source_url", line),
       edition: requireText(row.edition, "edition", line),
@@ -271,6 +288,7 @@ async function main(): Promise<void> {
         severity_rank smallint,
         severity_labels text[],
         risk_text text,
+        source_pages integer[],
         source_id text,
         source_url text,
         edition text,
@@ -279,11 +297,11 @@ async function main(): Promise<void> {
     )
     INSERT INTO retrieval_interactions (
       pair_key, a_label, a_norm, a_kind, b_label, b_norm, b_kind, severity,
-      severity_rank, severity_labels, risk_text, source_id, source_url, edition,
+      severity_rank, severity_labels, risk_text, source_pages, source_id, source_url, edition,
       medicine_ids, updated_at
     )
     SELECT pair_key, a_label, a_norm, a_kind, b_label, b_norm, b_kind, severity,
-           severity_rank, severity_labels, risk_text, source_id, source_url, edition,
+           severity_rank, severity_labels, risk_text, source_pages, source_id, source_url, edition,
            medicine_ids, now()
     FROM incoming
     ON CONFLICT (pair_key) DO UPDATE SET
@@ -297,6 +315,7 @@ async function main(): Promise<void> {
       severity_rank = EXCLUDED.severity_rank,
       severity_labels = EXCLUDED.severity_labels,
       risk_text = EXCLUDED.risk_text,
+      source_pages = EXCLUDED.source_pages,
       source_id = EXCLUDED.source_id,
       source_url = EXCLUDED.source_url,
       edition = EXCLUDED.edition,
@@ -369,4 +388,7 @@ async function main(): Promise<void> {
   );
 }
 
-await main();
+// Importing this module for its pure mapping must not touch the database.
+if (import.meta.main) {
+  await main();
+}

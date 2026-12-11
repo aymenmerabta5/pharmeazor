@@ -1403,6 +1403,14 @@ def cmd_extract(args):
 
 def cmd_extract_eval(args):
     """Build the 20-notice evaluation set and score the structured extractor."""
+    if getattr(args, "score", False):
+        from src.extraction.evaluation import run_notice_sample_evaluation
+
+        run_notice_sample_evaluation(
+            sample_path=Path(args.sample) if getattr(args, "sample", "") else None,
+        )
+        return 0
+
     from src.extraction.evaluation import run_evaluation
 
     summary = run_evaluation(
@@ -1730,6 +1738,10 @@ def build_parser():
     ev.add_argument("--refresh-sample", action="store_true")
     ev.add_argument("--no-provisional", action="store_true",
                     help="do not generate the provisional reference")
+    ev.add_argument("--score", action="store_true",
+                    help="score the extractor against the committed 20-notice sample")
+    ev.add_argument("--sample", default="",
+                    help="path to the committed notice sample JSON")
     ev.set_defaults(func=cmd_extract_eval)
     sub.add_parser("export-list").set_defaults(func=cmd_export_list)
     sub.add_parser("extract-brands").set_defaults(func=cmd_extract_brands)

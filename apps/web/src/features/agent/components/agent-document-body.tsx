@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { SavedAnnotationBundle } from "../annotation-persistence";
-import type { SourceDocumentState } from "../document-viewer";
+import { sourceDocumentPresentation, type SourceDocumentState } from "../document-viewer";
 import { DocumentText } from "./agent-document-text";
 
 /**
@@ -74,10 +74,28 @@ function DocumentUnsupported(): React.JSX.Element {
   );
 }
 
+/**
+ * The explicit fallback notice: the original bytes were unavailable, so the
+ * clean Markdown is shown instead. It is never silent and never dressed as the
+ * original file.
+ */
+function ExtractedBanner(): React.JSX.Element {
+  const t = useSurfaceTranslations("agent");
+  return (
+    <p
+      role="status"
+      className="shrink-0 border-b border-warning/30 bg-warning/5 px-5 py-2 text-xs leading-5 text-warning"
+    >
+      {t("sourceViewerExtracted")}
+    </p>
+  );
+}
+
 /** What the sheet shows below its header: a PDF, scrolled text, or an explicit state. */
 export function AgentDocumentBody({
   open,
   chunkId,
+  passage,
   state,
   loading,
   onRetry,
@@ -86,6 +104,7 @@ export function AgentDocumentBody({
 }: {
   open: boolean;
   chunkId: string | null;
+  passage: string | null;
   state: SourceDocumentState | null;
   loading: boolean;
   onRetry: () => void;
@@ -97,16 +116,27 @@ export function AgentDocumentBody({
   if (state?.status === "error")
     return <DocumentError httpStatus={state.httpStatus} onRetry={onRetry} />;
   if (state?.status !== "ready") return null;
-  if (state.kind === "pdf" && state.pdf)
-    return (
-      <AgentPdfViewer
-        source={state.pdf}
-        savedAnnotations={savedAnnotations}
-        onViewerReady={onViewerReady}
-      />
-    );
-  if (state.kind === "text" && state.text !== null) {
-    return <DocumentText text={state.text} extracted={state.extracted} />;
-  }
-  return <DocumentUnsupported />;
+  const presentation = sourceDocumentPresentation({
+    kind: state.kind,
+    servedAs: state.servedAs,
+  });
+  return (
+    <div className="flex h-full flex-col">
+      {presentation.showOriginalUnavailable ? <ExtractedBanner /> : null}
+      <div className="min-h-0 flex-1">
+        {presentation.mode === "pdf" && state.pdf ? (
+          <AgentPdfViewer
+            source={state.pdf}
+            passage={passage}
+            savedAnnotations={savedAnnotations}
+            onViewerReady={onViewerReady}
+          />
+        ) : presentation.mode === "text" && state.text !== null ? (
+          <DocumentText text={state.text} passage={passage} />
+        ) : (
+          <DocumentUnsupported />
+        )}
+      </div>
+    </div>
+  );
 }

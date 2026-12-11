@@ -3,7 +3,8 @@ import { Pressable, View } from "react-native";
 import { formatRetrievalDate, type AgentEvidenceDocument } from "@repo/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
-import type { NamespaceTranslate } from "@/lib/i18n";
+import { usePlatformI18n, type NamespaceTranslate } from "@/lib/i18n";
+import { viewerCopy } from "../viewer-copy";
 import {
   AgentSourceDocumentActionRow,
   type AgentSourceDocumentActions,
@@ -36,6 +37,8 @@ export function AgentSourceRow({
   documentActions: AgentSourceDocumentActions | null;
 }): React.JSX.Element {
   const [expanded, setExpanded] = React.useState(false);
+  const { locale } = usePlatformI18n();
+  const copy = viewerCopy(locale);
   return (
     <View className="rounded-2xl border border-border bg-card px-3 py-3">
       <View className="flex-row flex-wrap items-center gap-2">
@@ -94,7 +97,9 @@ export function AgentSourceRow({
           ) : null}
         </>
       ) : null}
-      {documentActions ? <AgentSourceDocumentActionRow actions={documentActions} t={t} /> : null}
+      {documentActions ? (
+        <AgentSourceDocumentActionRow actions={documentActions} t={t} copy={copy} />
+      ) : null}
     </View>
   );
 }

@@ -4,7 +4,7 @@
 **Historical status as of 2026-11-27:** Draft — the proposed logical schema and canonical graph were not approved for implementation. The separate `graph-evidence-v1` chunking text model, candidate-only entity/relationship/link artifacts, and approval-gated importer existed; no approved corpus graph had yet been published and no graph retrieval endpoint existed. The later published graph and current retrieval contract are documented in [`../KG.md`](../KG.md) and [`../RETRIEVAL.md`](../RETRIEVAL.md).<br>
 **Date:** 2026-11-27<br>
 **Ontology contract:** [GRAPH_ONTOLOGY.md](./GRAPH_ONTOLOGY.md)<br>
-**Runtime context:** [RETRIEVAL.md](./RETRIEVAL.md), [RAG_CHUNKER_PHASE1.md](./RAG_CHUNKER_PHASE1.md), [GRAPH_CHUNKING_PROFILE.md](./GRAPH_CHUNKING_PROFILE.md)
+**Runtime context:** [RETRIEVAL.md](../RETRIEVAL.md), [RAG_CHUNKER_PHASE1.md](./RAG_CHUNKER_PHASE1.md), [GRAPH_CHUNKING_PROFILE.md](./GRAPH_CHUNKING_PROFILE.md)
 
 This document defines **how** the ontology is logically structured: node
 records, relationship records, identity keys, hashes, qualifiers, evidence,

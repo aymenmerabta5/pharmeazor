@@ -13,6 +13,10 @@
  * contextualization. `content_hash` is rewritten to hash the new stored text, so
  * the clone can no longer be incrementally ingested from the cleaning-lab
  * manifest; rebuild it from a dump instead.
+ *
+ * It refuses to rewrite an index whose stored embedding space differs from the
+ * served model: the HTTP server reports no revision, so the vectors it returns
+ * cannot be labelled with a stored revision they may not match.
  */
 import { readFile } from "node:fs/promises";
 import { sql } from "drizzle-orm";
@@ -21,7 +25,6 @@ import { retrievalChunks, retrievalChunkTerms } from "@repo/database/retrieval";
 import { buildDefaultContextNote, type ChunkSourceDocument } from "@repo/modules/retrieval";
 import { sha256 } from "@repo/modules/retrieval/hash";
 import {
-  LEXICAL_TOKENIZER_VERSION,
   lexicalDocumentLength,
   termFrequencies,
   tokenizeForLexical,
@@ -29,6 +32,12 @@ import {
 import { readRetrievalRuntimeConfig } from "../../adapters/retrieval/config";
 import { createHttpEmbeddingAdapter } from "../../adapters/retrieval/embedding";
 import { cliCursor } from "./cli";
+import {
+  planEmbeddingSpaceWrite,
+  readEmbeddingSpaces,
+  writeIndexMeta,
+  type EmbeddingSpace,
+} from "./embedding-space";
 import { positiveInteger, stringArray, stringValue } from "./json";
 
 const BATCH = 32;
@@ -40,6 +49,22 @@ interface ChunkRow {
   readonly content: string;
   readonly section_path: string;
   readonly contextualized_content: string;
+}
+
+/**
+ * The labels a rewrite may record for the served embedding model.
+ *
+ * The HTTP embedding server reports no revision, so this refuses when the
+ * stored index carries one (or another model): writing the served vectors
+ * under the stored label would mix two embedding spaces. A stored unknown
+ * revision stays unknown; null-vs-null is undetectable on this path.
+ */
+export function planRecontextualizeLabels(
+  stored: readonly EmbeddingSpace[],
+  served: { readonly model: string; readonly revision: string | null },
+): { readonly embeddingModel: string; readonly embeddingRevision: string | null } {
+  planEmbeddingSpaceWrite(stored, served, { rebuild: false, full: true });
+  return { embeddingModel: served.model, embeddingRevision: served.revision };
 }
 
 function batchOf<T>(items: readonly T[], size: number): T[][] {
@@ -193,6 +218,10 @@ async function main(): Promise<void> {
 
   const embedding = createHttpEmbeddingAdapter(readRetrievalRuntimeConfig().embedding);
   if (!embedding) throw new Error("embedding adapter is not configured");
+  const labels = planRecontextualizeLabels(await readEmbeddingSpaces(), {
+    model: embedding.model,
+    revision: null,
+  });
 
   let embedded = 0;
   for (const batch of batchOf(changed, BATCH)) {
@@ -212,6 +241,8 @@ async function main(): Promise<void> {
             contextualizedContent: text,
             contentHash: sha256(text),
             termCount: lexicalDocumentLength(tokenizeForLexical(text)),
+            embeddingModel: labels.embeddingModel,
+            embeddingRevision: labels.embeddingRevision,
             embedding: vectors[index]!,
             updatedAt: new Date(),
           })
@@ -232,21 +263,7 @@ async function main(): Promise<void> {
     }
   }
 
-  await db.execute(sql`
-    INSERT INTO retrieval_index_meta (
-      embedding_model, embedding_revision, chunk_count, average_document_length, tokenizer_version, updated_at
-    )
-    SELECT embedding_model, max(embedding_revision), count(*)::int, coalesce(avg(term_count), 0)::float8,
-      ${LEXICAL_TOKENIZER_VERSION}, now()
-    FROM retrieval_chunks
-    GROUP BY embedding_model
-    ON CONFLICT (embedding_model) DO UPDATE SET
-      embedding_revision = EXCLUDED.embedding_revision,
-      chunk_count = EXCLUDED.chunk_count,
-      average_document_length = EXCLUDED.average_document_length,
-      tokenizer_version = EXCLUDED.tokenizer_version,
-      updated_at = EXCLUDED.updated_at
-  `);
+  await writeIndexMeta(labels.embeddingModel, labels.embeddingRevision);
   await db.execute(sql`ANALYZE retrieval_chunks`);
   await db.execute(sql`ANALYZE retrieval_chunk_terms`);
 
@@ -261,12 +278,14 @@ async function main(): Promise<void> {
   );
 }
 
-main()
-  .then(async () => {
-    await pool.end();
-  })
-  .catch(async (error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    await pool.end().catch(() => undefined);
-    process.exitCode = 1;
-  });
+if (import.meta.main) {
+  main()
+    .then(async () => {
+      await pool.end();
+    })
+    .catch(async (error: unknown) => {
+      console.error(error instanceof Error ? error.message : String(error));
+      await pool.end().catch(() => undefined);
+      process.exitCode = 1;
+    });
+}

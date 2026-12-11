@@ -436,6 +436,15 @@ export const retrievalInteractions = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     riskText: text("risk_text"),
+    /**
+     * Source PDF page(s) the passage was read from. The offline parser emits
+     * them; they locate the verbatim `risk_text` inside the published edition.
+     * Empty when the parser could not attribute a page.
+     */
+    sourcePages: integer("source_pages")
+      .array()
+      .notNull()
+      .default(sql`'{}'::integer[]`),
     sourceId: text("source_id").notNull(),
     sourceUrl: text("source_url").notNull(),
     edition: text("edition").notNull(),

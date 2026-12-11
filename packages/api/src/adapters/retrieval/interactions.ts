@@ -35,6 +35,7 @@ interface InteractionRow {
   severity_rank: number;
   severity_labels: string[] | null;
   risk_text: string | null;
+  source_pages: number[] | null;
   source_id: string;
   source_url: string;
   edition: string;
@@ -51,6 +52,7 @@ function toEntry(row: InteractionRow): InteractionEntry {
     severityRank: Number(row.severity_rank),
     severityLabels: row.severity_labels ?? [],
     riskText: row.risk_text,
+    sourcePages: row.source_pages ?? [],
     sourceId: row.source_id,
     sourceUrl: row.source_url,
     edition: row.edition,
@@ -78,7 +80,7 @@ export const postgresInteractions: InteractionPort = {
 
     const result = await db.execute<InteractionRow>(sql`
       SELECT pair_key, a_label, b_label, severity, severity_rank, severity_labels,
-             risk_text, source_id, source_url, edition, medicine_ids,
+             risk_text, source_pages, source_id, source_url, edition, medicine_ids,
              CAST(count(*) OVER () AS int) AS total
       FROM retrieval_interactions
       WHERE ${condition}

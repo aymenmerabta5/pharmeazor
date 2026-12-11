@@ -1,6 +1,9 @@
 {
   "schemaVersion": 1,
-  "status": "approved",
+  "status": "superseded",
+  "historical": true,
+  "supersededAt": "2026-12-11T00:00:00.000Z",
+  "supersededReason": "Historical record only. All four recorded input checksums no longer match the current link/relationship artifacts, and the file carries no owner signature or independent review record. It must not authorize an import or publication. A new approval must be recorded after a real review of the exact current artifacts.",
   "approvedBy": "Project owner",
   "approvedAt": "2026-12-05T00:00:00.000Z",
   "reviewReference": "owner-approval-2026-12-05",

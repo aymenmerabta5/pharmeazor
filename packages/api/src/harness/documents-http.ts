@@ -10,6 +10,34 @@ import { resolveAuthenticatedEveActor, type AuthenticatedEveActor } from "./acto
 import { configuredBrowserOrigin, hasTrustedBrowserOrigin } from "./policy";
 import { privateResponse } from "./upstream";
 
+/** Which form of the document the caller asked for. */
+export type SourceDocumentVariant = "original" | "extracted";
+
+/** Response header that states what was really served, so the client never guesses. */
+export const SOURCE_SERVED_AS_HEADER = "X-Source-Served-As";
+
+/** The requested variant, or null when the parameter is absent or unknown. */
+export function sourceDocumentVariant(params: URLSearchParams): SourceDocumentVariant | null {
+  const value = params.get("variant");
+  return value === "original" || value === "extracted" ? value : null;
+}
+
+/**
+ * The honest name of the extracted Markdown.
+ *
+ * The extracted text is Markdown whatever the collected file was, so it is
+ * named `.md` instead of keeping a `.pdf` or `.docx` extension that would lie
+ * about its bytes.
+ */
+export function extractedFileName(fileName: string): string {
+  const safe = safeFileName(fileName);
+  const dot = safe.lastIndexOf(".");
+  const extension = dot > 0 ? safe.slice(dot + 1).toLowerCase() : "";
+  if (extension === "md" || extension === "markdown") return safe;
+  const base = dot > 0 ? safe.slice(0, dot) : safe;
+  return `${base || "document"}.md`;
+}
+
 /** The boundary's dependencies; production uses the defaults, a test injects them. */
 export interface AgentDocumentDependencies {
   readonly resolveActor?: (headers: Headers) => Promise<AuthenticatedEveActor | null>;
@@ -30,6 +58,11 @@ export interface AgentDocumentDependencies {
  * Untrusted regulator content is served defensively: HTML/XML/JSON arrive as
  * plain text, only PDF and plain-text formats render inline, and everything
  * else is an attachment.
+ *
+ * The response always states which form it served (`X-Source-Served-As`), so a
+ * client never has to guess whether it holds the original or the clean
+ * Markdown. `variant=original` fails closed instead of silently answering with
+ * the Markdown, and `variant=extracted` serves the Markdown on demand.
  */
 export async function handleAgentDocumentRequest(
   request: Request,
@@ -63,6 +96,7 @@ export async function handleAgentDocumentRequest(
 
   const params = new URL(request.url).searchParams;
   const chunkId = params.get("chunk") ?? "";
+  const variant = sourceDocumentVariant(params);
   let document;
   try {
     document = await resolveDocument(chunkId);
@@ -73,32 +107,51 @@ export async function handleAgentDocumentRequest(
     return privateResponse(404, "document_not_found", "No source document for this passage.");
   }
 
-  const bytes = document.bytes ?? new TextEncoder().encode(document.contentMarkdown);
   const requestedDownload = params.get("download") === "1";
+  const originalBytes = document.bytes;
+  // An explicit original request is refused instead of silently answering with
+  // the extracted Markdown under the original file name.
+  if (variant === "original" && !originalBytes) {
+    return privateResponse(
+      404,
+      "original_unavailable",
+      "The original file is unavailable for this passage.",
+    );
+  }
+  const serveExtracted = variant === "extracted" || !originalBytes;
+  const extractedBytes = new TextEncoder().encode(document.contentMarkdown);
+  const bytes = serveExtracted ? extractedBytes : originalBytes;
+  const servedAs: SourceDocumentVariant = serveExtracted ? "extracted" : "original";
   // A declared PDF renders inline only when the bytes really are one; anything
-  // else is untrusted data and is forced to a download.
+  // else is untrusted data and is forced to a download. Extracted Markdown is
+  // passive text and may render inline under a sandbox policy.
   const inline =
     !requestedDownload &&
-    isInlineType(document.contentType) &&
-    (document.contentType !== "application/pdf" || isPdfBytes(bytes));
-  const servedType = document.bytes
-    ? document.contentType === "application/pdf" && !isPdfBytes(bytes)
+    (serveExtracted ||
+      (isInlineType(document.contentType) &&
+        (document.contentType !== "application/pdf" || isPdfBytes(bytes))));
+  const servedType = serveExtracted
+    ? "text/markdown; charset=utf-8"
+    : document.contentType === "application/pdf" && !isPdfBytes(bytes)
       ? "text/plain"
-      : document.contentType
-    : "text/markdown; charset=utf-8";
+      : document.contentType;
   const headers = new Headers({
     "Content-Type": servedType,
     "Content-Disposition": contentDisposition(
       inline ? "inline" : "attachment",
-      safeFileName(document.fileName),
+      serveExtracted ? extractedFileName(document.fileName) : safeFileName(document.fileName),
     ),
     "Cache-Control": "private, no-store",
     Vary: "Cookie, Origin",
     "X-Content-Type-Options": "nosniff",
+    // The viewer reads both headers; a cross-origin client (Expo web) may only
+    // read them when they are explicitly exposed.
+    "Access-Control-Expose-Headers": "Content-Disposition, X-Source-Served-As",
+    [SOURCE_SERVED_AS_HEADER]: servedAs,
   });
   // Text formats are passive bytes; PDFs need the browser's own viewer, which a
   // sandbox policy can break, so the strict policy is applied to text only.
-  if (inline && document.contentType !== "application/pdf") {
+  if (inline && servedType !== "application/pdf") {
     headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
   }
   return new Response(Uint8Array.from(bytes), { headers });

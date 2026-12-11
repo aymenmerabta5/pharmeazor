@@ -1,6 +1,6 @@
 # Agent trajectory evals
 
-- **Status:** the suite is authored, 10 evals are discovered by `eve eval --list`, and type-checks. On 2026-12-10 the two evals that need no tool stubs (`smoke`, `out-of-scope-refusal`) ran against the real model and passed; `out-of-scope-refusal` passed 3/3 repeats. The other eight stub their tools, and Eve 1.0.1 permits tool stubs only for a Vercel OIDC service caller, not a local eval host, so they remain unmeasured rather than being run with altered auth. The numbers below are the method; measured lines say so.
+- **Status:** the suite is authored, the base suite is 10 evals (`evals/*.eval.ts`; 3 more agent-scripts evals live under `evals/agent-scripts/`, see [`agent-scripts.md`](./agent-scripts.md)), and it type-checks. On 2026-12-10 the two evals that need no tool stubs (`smoke`, `out-of-scope-refusal`) ran against the real model and passed; `out-of-scope-refusal` passed 3/3 repeats. The raw run output is committed in [`agent-eval-runs/2026-12-10/`](./agent-eval-runs/2026-12-10/). The other eight stub their tools, and tool stubs are allowed only for a caller granted `allowToolStubs` (for example a Vercel OIDC service caller), not this local eval host, so they remain unmeasured rather than being run with altered auth. The numbers below are the method; measured lines say so.
 - **Scope:** trajectory-level behaviour of `apps/harness` — routing, grounding, the imposed answer format, abstention, dose arithmetic, and prompt injection.
 - **Not in scope:** corpus quality, retrieval recall, judge-based generation metrics, or a replacement for `docs/reasoning-evaluation.md`.
 
@@ -75,16 +75,24 @@ bun run eval               # one attempt per eval
 bun run eval:pass3         # three attempts per eval; pass^k below
 ```
 
-`eve eval` starts its own local server, authorizes the eval channel with
-`EVE_EVAL_AUTH_TOKEN` (≥32 characters), and enables tool stubs only when
-`EVE_EVAL_TOOL_STUBS=true`. The token is not a user credential and is not the
-proxy Basic secret; `agent/channels/eve.ts` compares it in constant time and keeps
-`localDev()` last in the auth chain.
+`eve eval` starts its own local server. The harness channel authenticates it
+through Eve's `localDev()` helper (the proxy Basic credential is tried first),
+and `localDev()` accepts only a loopback development request without a
+cross-site browser origin (`apps/harness/agent/channels/eve.ts`). Tool stubs
+require the caller's authentication result to carry `allowToolStubs: true`.
+Only an authenticator can grant it - a Vercel OIDC service subject via
+`eveVercelOidc`, or a custom authenticator that wraps `localDev()` - and the
+channel does not, so stub-based evals are refused locally with "Tool stubbing is
+not permitted for this caller." Neither `EVE_EVAL_AUTH_TOKEN` nor
+`EVE_EVAL_TOOL_STUBS` is read by the harness or defined in this repository;
+earlier text here that described them was wrong. [`agent-scripts.md`](./agent-scripts.md)
+§5 records the same rule.
 
 A run needs a live credential for the selected provider: `OPENROUTER_API_KEY` by
-default, or `GROQ_API_KEY` when `AGENT_MODEL_PROVIDER=groq`. The current
-environment's Groq keys are rejected before the first token, which is why the
-status at the top of this page is "authored, not measured".
+default, or `GROQ_API_KEY` when `AGENT_MODEL_PROVIDER=groq` (`agent/lib/model-provider.ts`).
+The eight stub-based evals are blocked by the stub authorization, not by the
+model credential: tool stubs require a caller granted `allowToolStubs` (for
+example a Vercel OIDC service caller).
 
 ## 4. pass^k
 
@@ -109,24 +117,27 @@ counts across evals, and do not report a single successful attempt as `pass^3`.
 
 `pass^3` is claimed only for the scope that actually ran. The 2026-12-10 local
 run is **1/1 runnable eval with 3/3 attempts** (`out-of-scope-refusal`), a
-partial scope out of 10 evals, never the suite's score. The eight stub-based
-evals stay unmeasured until they can run.
+partial scope out of the 10-eval base suite, never the suite's score. The raw
+output is committed in [`agent-eval-runs/2026-12-10/`](./agent-eval-runs/2026-12-10/):
+the base-suite summary (2 passed, 8 refused for tool stubbing) and the
+3-attempt summary. The eight stub-based evals stay unmeasured until they can run.
 
 ## 5. Session limits
 
 `agent/agent.ts` sets the only per-session bounds the framework supports:
 
-| Limit         | Value     | Why                                                                              |
-| ------------- | --------- | -------------------------------------------------------------------------------- |
-| Input tokens  | 1,000,000 | Roughly eight compacted 131,072-token windows; a clinical thread is far shorter. |
-| Output tokens | 128,000   | About one full window of generated text.                                         |
-| Cost          | $1.00 USD | Backstop for providers that report a price.                                      |
-| Idle timeout  | 24 hours  | A day-old session is finished; the next message starts a new one.                |
+| Limit         | Value     | Why                                                                                      |
+| ------------- | --------- | ---------------------------------------------------------------------------------------- |
+| Input tokens  | 1,000,000 | Several compacted model windows (200k on the OpenRouter default, 131k on Groq).          |
+| Output tokens | 128,000   | About one model window of generated text (131k on Groq, 200k on the OpenRouter default). |
+| Cost          | $1.00 USD | Backstop for providers that report a price.                                              |
+| Idle timeout  | 24 hours  | A day-old session is finished; the next message starts a new one.                        |
 
-The model window is `modelContextWindowTokens: 131_072`. Eve has no per-turn step
-or tool-call cap in the agent configuration, so these usage limits are the
-supported bound. The agent's own instructions add the behavioural bound: one
-corpus search per question, one reformulation at most, and no retrieval loop.
+`modelContextWindowTokens` comes from the selected provider: 200,000 for the
+OpenRouter default, 131,072 for Groq, overridable with
+`AGENT_MODEL_CONTEXT_WINDOW` (`agent/lib/model-provider.ts`). Eve has no per-turn
+step or tool-call cap in the agent configuration, so these usage limits are the
+supported bound.
 
 ## 6. Approval policy
 
@@ -150,13 +161,15 @@ instead, without weakening the default.
 - It does not run against Neo4j or PostgreSQL. A stub proves the agent's handling
   of a result, not that the live adapter returns one.
 - It does not include judge-based faithfulness or answer-correctness scores. Those
-  remain a scheduled, trend-only measurement.
+  remain a planned, trend-only measurement.
 - It does not prove the mobile or web answer surface renders the citations; that
   is a UI test, not a trajectory test.
 
 ## 8. Next run
 
-When the provider accepts the key again:
+When the stub-based evals can run (a caller granted `allowToolStubs`, for
+example a Vercel OIDC service caller, or a framework version that permits local
+stubs):
 
 1. `bun run eval:list` to confirm discovery.
 2. `bun run eval` once and read every failure as a product defect or a fixture

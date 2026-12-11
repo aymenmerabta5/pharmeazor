@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -10,6 +11,37 @@ import { verifyDisagreementTexts } from "./verify-source-disagreements";
  */
 
 const FIXTURE_DIR = resolve(import.meta.dir, "../eval/disagreements");
+const REPO_ROOT = resolve(import.meta.dir, "../../..");
+
+/** Reads the cleaned corpus from the repository root, like the CLI does. */
+function corpusResolver(path: string): string | null {
+  try {
+    return readFileSync(resolve(REPO_ROOT, path), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+async function committed(): Promise<{ manifestText: string; annotationText: string }> {
+  const [manifestText, annotationText] = await Promise.all([
+    readFile(resolve(FIXTURE_DIR, "manifest.json"), "utf8"),
+    readFile(resolve(FIXTURE_DIR, "annotations.jsonl"), "utf8"),
+  ]);
+  return { manifestText, annotationText };
+}
+
+/** Rewrites one committed record; the rest of the file is untouched. */
+async function mutateRecord(
+  index: number,
+  mutate: (record: Record<string, unknown>) => void,
+): Promise<string> {
+  const { annotationText } = await committed();
+  const lines = annotationText.trim().split("\n");
+  const record = JSON.parse(lines[index]!) as Record<string, unknown>;
+  mutate(record);
+  lines[index] = JSON.stringify(record);
+  return `${lines.join("\n")}\n`;
+}
 
 function manifest(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
@@ -75,12 +107,11 @@ function jsonl(records: readonly unknown[]): string {
 }
 
 describe("committed scaffold", () => {
-  test("the empty annotation file is insufficient, never PASS", async () => {
-    const [manifestText, annotationText] = await Promise.all([
-      readFile(resolve(FIXTURE_DIR, "manifest.json"), "utf8"),
-      readFile(resolve(FIXTURE_DIR, "annotations.jsonl"), "utf8"),
-    ]);
-    const report = verifyDisagreementTexts(manifestText, annotationText);
+  test("an empty annotation file is insufficient, never PASS", () => {
+    const report = verifyDisagreementTexts(
+      manifest({ record_counts: { annotated: 0, distinct_medicine_section_pairs: 0 } }),
+      "",
+    );
     expect(report.verdict).toBe("INSUFFICIENT_ANNOTATIONS");
     expect(report.problems).toEqual([]);
     expect(report.counts.records).toBe(0);
@@ -94,6 +125,192 @@ describe("committed scaffold", () => {
     ]);
     const report = verifyDisagreementTexts(manifestText, templateText);
     expect(report.verdict).toBe("FAIL");
+  });
+});
+
+describe("committed machine-assisted record", () => {
+  test("every quote verifies against the corpus and the verdict never claims pharmacist review", async () => {
+    const { manifestText, annotationText } = await committed();
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.problems).toEqual([]);
+    expect(report.verdict).toBe("PASS_PENDING_PHARMACIST_REVIEW");
+    expect(report.reviewStatus).toBe("machine_annotated_pending_pharmacist_review");
+    expect(report.counts.records).toBe(11);
+    expect(report.counts.distinctMedicineSectionPairs).toBe(11);
+    expect(report.counts.evidenceQuotesVerified).toBe(22);
+    expect(report.counts.retainedByHigherAuthority).toBe(11);
+    expect(report.counts.retainedByOverride).toBe(0);
+  });
+
+  test("a quote that is not the file text at the recorded offsets fails", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(0, (record) => {
+      const source = record.sourceA as Record<string, unknown>;
+      source.quote = `X${source.quote as string}`;
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(report.problems.some((problem) => problem.where.endsWith(".sourceA.quote"))).toBe(true);
+  });
+
+  test("an authority level the document does not declare fails", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(0, (record) => {
+      const source = record.sourceA as Record<string, unknown>;
+      source.authorityLevel = 2;
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(
+      report.problems.some((problem) => problem.where.endsWith(".sourceA.authorityLevel")),
+    ).toBe(true);
+  });
+
+  test("differing comparability fields need an equivalence note", async () => {
+    const { manifestText } = await committed();
+    const withoutNote = await mutateRecord(0, (record) => {
+      record.routeB = "rectal";
+      record.equivalenceNote = "";
+    });
+    const failed = verifyDisagreementTexts(manifestText, withoutNote, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(failed.verdict).toBe("FAIL");
+    expect(failed.problems.some((problem) => problem.message.includes("equivalenceNote"))).toBe(
+      true,
+    );
+
+    const withNote = await mutateRecord(0, (record) => {
+      record.routeB = "rectal";
+      record.equivalenceNote = "TEST FIXTURE: the same systemic claim despite the route label.";
+    });
+    const passed = verifyDisagreementTexts(manifestText, withNote, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(passed.verdict).toBe("PASS_PENDING_PHARMACIST_REVIEW");
+    expect(passed.problems).toEqual([]);
+  });
+
+  test("a quoted passage contained in the other is a subset, not a disagreement", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(0, (record) => {
+      const sourceA = record.sourceA as Record<string, unknown>;
+      const sourceB = record.sourceB as Record<string, unknown>;
+      sourceB.quote = `${sourceA.quote as string} extra`;
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(
+      report.problems.some((problem) => problem.message.includes("contained in the other")),
+    ).toBe(true);
+  });
+
+  test("a product-level record rejects a comparability difference even with a note", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(0, (record) => {
+      record.parameterClass = "product";
+      record.routeB = "rectal";
+      record.equivalenceNote = "TEST FIXTURE: a note cannot relax a product-level record.";
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(
+      report.problems.some((problem) => problem.message.includes("product-level record")),
+    ).toBe(true);
+  });
+
+  test("a missing refutation attempt fails", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(0, (record) => {
+      delete record.refutationAttempt;
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(report.problems.some((problem) => problem.where.endsWith(".refutationAttempt"))).toBe(
+      true,
+    );
+  });
+
+  test("a value that is not in its quoted passage fails", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(0, (record) => {
+      const values = record.conflictingValues as Record<string, unknown>;
+      values.sourceA = "not in the quote";
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(
+      report.problems.some((problem) => problem.where.endsWith(".conflictingValues.sourceA")),
+    ).toBe(true);
+  });
+
+  test("a machine record that claims a pharmacist role fails", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(0, (record) => {
+      record.annotatorRole = "pharmacist";
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(report.problems.some((problem) => problem.where.endsWith(".annotatorRole"))).toBe(true);
+  });
+
+  test("an omission whose text is present in B's section fails", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(8, (record) => {
+      record.omittedTextB = "hypersensibilité";
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(report.problems.some((problem) => problem.where.endsWith(".omittedTextB"))).toBe(true);
+  });
+
+  test("a contradiction cannot carry omission fields", async () => {
+    const { manifestText } = await committed();
+    const annotationText = await mutateRecord(0, (record) => {
+      record.omittedTextA = "some text";
+      record.display = "A states X; B is silent.";
+    });
+    const report = verifyDisagreementTexts(manifestText, annotationText, {
+      resolveSourceFile: corpusResolver,
+    });
+    expect(report.verdict).toBe("FAIL");
+    expect(
+      report.problems.some((problem) => problem.message.includes("belongs only to an omission")),
+    ).toBe(true);
+  });
+
+  test("the same two passages cannot be annotated twice", async () => {
+    const { manifestText, annotationText } = await committed();
+    const lines = annotationText.trim().split("\n");
+    const duplicate = JSON.parse(lines[0]!) as Record<string, unknown>;
+    duplicate.recordId = "DA-99";
+    const report = verifyDisagreementTexts(
+      manifestText,
+      `${lines.join("\n")}\n${JSON.stringify(duplicate)}\n`,
+      { resolveSourceFile: corpusResolver },
+    );
+    expect(report.verdict).toBe("FAIL");
+    expect(report.problems.some((problem) => problem.message.includes("same two passages"))).toBe(
+      true,
+    );
   });
 });
 

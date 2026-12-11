@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { cn } from "@/lib/utils";
 import type { AgentEvidenceDocument } from "../evidence";
-import { sourceDocumentActions } from "../document-viewer";
+import { sourceDocumentIndex } from "../document-viewer";
 import { useAgentDocumentActions } from "../agent-document-viewer";
 import { AgentSourceRow } from "./agent-source-row";
 
@@ -23,7 +23,7 @@ export function AgentSourcePassages({
 }): React.JSX.Element | null {
   const t = useSurfaceTranslations("agent");
   const documentViewer = useAgentDocumentActions();
-  const actionGroups = React.useMemo(() => sourceDocumentActions(documents), [documents]);
+  const actionGroups = React.useMemo(() => sourceDocumentIndex(documents), [documents]);
   const [expanded, setExpanded] = React.useState(false);
   const listId = React.useId();
 
@@ -55,14 +55,9 @@ export function AgentSourcePassages({
                 index={index}
                 t={t}
                 documentActions={
-                  group
-                    ? {
-                        chunkId: group.chunkId,
-                        sourceUrl: group.sourceUrl,
-                        onOpen: documentViewer.openDocument,
-                      }
-                    : null
+                  group ? { chunkId: group.chunkId, sourceUrl: group.sourceUrl } : null
                 }
+                onOpenPassage={documentViewer?.openDocument ?? null}
               />
             );
           })}
