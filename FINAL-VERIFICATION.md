@@ -7,7 +7,8 @@ green because the change looks correct.
 
 ## Environment
 
-- Windows 11, Bun 1.4.5, Node 26, TypeScript 7, Turbo 2.11.11.
+- Windows 11, Bun 1.4.5, Node 24.19.0 (the repository pin; the local machine
+  runs Node 26), TypeScript 7, Turbo 2.11.11.
 - Next.js 16.4.6 with Turbopack; Eve 1.0.1.
 - PostgreSQL 18.7 + pgvector and Neo4j 5.26.34 run from
   `docker-compose.yml`; `.env.local` points at the local Neo4j on port 7475.
@@ -29,7 +30,7 @@ green because the change looks correct.
 | -------------------- | ----------------------------------------------------------- | ----------- | ------------------------------------------------------ |
 | Typecheck            | `bun run typecheck`                                         | **PASS**    | 23/23 tasks, no type errors                            |
 | Workspace format     | `bun run format:check`                                      | **PASS**    | 25/25 tasks                                            |
-| Root format          | `bunx --no-install oxfmt --check .`                         | **PASS**    | 1,776 files                                            |
+| Root format          | `bunx --no-install oxfmt --check .`                         | **PASS**    | 1,747 files                                            |
 | Lint (all stages)    | `bun run lint:all`                                          | **PASS**    | All stages green, typecheck 23/23                      |
 | Tests                | `bun run test`                                              | **PASS**    | 1,298 pass, 1 skipped, 0 fail, 11 tasks                |
 | Build                | `bun run build`                                             | **PASS**    | CI Build job passed on `a1ae545`; local network failed |
@@ -310,9 +311,12 @@ generated-state check are clean. The name, chain and scenario measurements are
 reproducible against the pinned artifact, and the scenario verifier and scorer
 agree on that identity.
 
-No required repository gate is red. The only unrun check with a quality claim is
-the live agent eval, and the model endpoint is the blocker: Groq returned HTTP
-403 in this network, so `docs/AGENT-EVALS.md` claims no score. The human
+No required repository gate is red. The live agent eval is only partially
+measured: on 2026-12-10 two no-stub evals passed against the real model
+(`out-of-scope-refusal` 3/3 repeats), and the eight stub-based evals remain
+unmeasured because tool stubs require a caller granted `allowToolStubs`. An
+earlier attempt in this network hit Groq HTTP 403; the later run is recorded in
+`docs/agent-eval-runs/2026-12-10/`. The human
 annotation and rehearsal items are tracked in `docs/SUBMISSION.md`; this
 verification does not claim them as delivered.
 
@@ -323,16 +327,16 @@ After the replay above, the corpus evidence projection moved to
 sources panel, grounding banner and relation count the web already had. The
 modified tree re-ran the affected gates:
 
-| Gate             | Command                                   | Result   | Evidence                                           |
-| ---------------- | ----------------------------------------- | -------- | -------------------------------------------------- |
-| Typecheck        | `bun run lint:all` (typecheck stage)      | **PASS** | 23/23 tasks; contracts 12 files                    |
-| Workspace format | `bun run format:check`                    | **PASS** | 25/25 tasks                                        |
-| Root format      | `bunx --no-install oxfmt --check .`       | **PASS** | 1,776 files                                        |
-| Lint             | `bun run lint:all`                        | **PASS** | 23/23 tasks                                        |
-| Tests            | `bun run test`                            | **PASS** | 11/11 tasks; mobile 34, web 102, total 1,298       |
-| Architecture     | `bunx --bun ghostinit@0.1.0 check --json` | **PASS** | 0 blockers, 0 high, 0 medium                       |
-| Generated state  | `bunx --bun ghostinit@0.1.0 sync --check` | **PASS** | `inSync: true`                                     |
-| Build            | `bun run build`                           | **PASS** | CI run 48420024841, 8/8 jobs, full sandbox prewarm |
+| Gate             | Command                                   | Result   | Evidence                                                                                               |
+| ---------------- | ----------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| Typecheck        | `bun run lint:all` (typecheck stage)      | **PASS** | 23/23 tasks; contracts 12 files                                                                        |
+| Workspace format | `bun run format:check`                    | **PASS** | 25/25 tasks                                                                                            |
+| Root format      | `bunx --no-install oxfmt --check .`       | **PASS** | 1,747 files                                                                                            |
+| Lint             | `bun run lint:all`                        | **PASS** | 23/23 tasks                                                                                            |
+| Tests            | `bun run test`                            | **PASS** | 11/11 tasks; mobile 34, web 102, total 1,298                                                           |
+| Architecture     | `bunx --bun ghostinit@0.1.0 check --json` | **PASS** | 0 blockers, 0 high, 0 medium                                                                           |
+| Generated state  | `bunx --bun ghostinit@0.1.0 sync --check` | **PASS** | `inSync: true`                                                                                         |
+| Build            | `bun run build`                           | **PASS** | CI run 48420024841, 8/8 jobs, full sandbox prewarm (8 jobs at that commit; the workflow now defines 9) |
 
 The full `bun run build` was not re-run locally because the sandbox prewarm is
 network-blocked in this checkout; GitHub Actions ran it on `a1e4ac3` and all

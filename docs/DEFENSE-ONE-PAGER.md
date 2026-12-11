@@ -7,7 +7,7 @@ not carry.
 ```text
  collection (offline)                retrieval (server)                      agent (Eve)
  --------------------                ------------------                      -----------
- 5 sources, 40 medicines             query embedding (BGE-M3, local)         instructions + 6 tools
+ 5 sources, 40 medicines             query embedding (BGE-M3, local)         instructions + 10 tools
    official: ANPP RCP, SANTE_MSP       dense pgvector HNSW  ----\
    foreign: BDPM, DailyMed            lexical BM25 in SQL  -----+--> RRF -> rerank -> injection re-scan
    secondary: Pharm'Net              graph arm (Neo4j, published) /        -> citation/numeric/format guard
@@ -32,9 +32,11 @@ not carry.
 - **Reasoning.** The graph arm resolves terms to dossiers and answers
   closed-template questions with a deterministic engine; the model explains an
   assigned verdict but cannot change it.
-- **Agent.** Six typed tools (`search_medical_corpus`,
+- **Agent.** Ten typed tools (`search_medical_corpus`,
   `reason_with_verified_evidence`, `lookup_algerian_registry`,
-  `check_interaction`, `calculate_dose`, `extract_document`) behind a citation
+  `check_interaction`, `calculate_dose`, `extract_document`,
+  `find_equivalent_products`, `review_prescription`, `patient_precautions`,
+  `counseling_sheet`) behind a citation
   guard. A failed answer gets one corrective continuation, never a loop.
 - **Surfaces.** Web and mobile share the evidence projection and the answer
   catalog from `packages/contracts`; only the renderers differ. The answer

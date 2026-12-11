@@ -5,9 +5,11 @@ repository delivers code, documentation and committed evaluation fixtures.**
 
 The bucket is the `pharmeazor` bucket on Cloudflare R2, reached through its
 S3-compatible API. The bucket name and credentials live in `.env.local` and are
-never committed; `S3_ENDPOINT` is the account-level endpoint
-(`https://<account>.r2.cloudflarestorage.com`), and the bucket is addressed
-separately through `STORAGE_BUCKET`.
+never committed. `S3_ENDPOINT` is the account-level endpoint
+(`https://<account>.r2.cloudflarestorage.com`); in this repository it is
+configured with the bucket as a path suffix, which
+`tooling/storage_lab/config.py` normalizes, and `STORAGE_BUCKET` names the
+bucket.
 
 ## What the bucket holds
 
@@ -24,6 +26,9 @@ machine-readable copy is [`data/bucket-manifest.json`](./data/bucket-manifest.js
 | collection-quarantine | `collection-lab/quarantine/` |              2 |           2 |
 | cleaning-output       | `cleaning-lab/`              |          1,321 |       2,202 |
 | embedding-output      | `embedding-lab/`             |             13 |          13 |
+
+The manifest also records `collection-recon` and `collection-evaluation` at 0
+remote / 0 local objects; its remote total is 1,707.
 
 `status` reports "in sync" when the remote dataset carries its marker and the
 local tree is non-empty; it does not compare object sets. The cleaning prefix

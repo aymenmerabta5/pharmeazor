@@ -299,8 +299,9 @@ current artifacts.
 The 2026-12-05 publication promoted that run: 1,746 entity nodes,
 5,294 relationships, 23,444 `Evidence` nodes, 38,032 `HAS_EVIDENCE` edges and
 3,344 `MENTIONS` edges carried the published lifecycle. These counts are
-historical and unverified in this checkout: Neo4j is not running and no
-import/publish report is committed, so they cannot be replayed. That publication
+historical and unverified in this checkout: they are recorded in the reasoning
+scenario manifest, but Neo4j is not running and no replayable import/publish
+report is committed, so they cannot be replayed. That publication
 ran on the earlier build. The current pinned registry projection carries no
 `Evidence`, `HAS_EVIDENCE` or `MENTIONS` records because no extracted candidate
 has been approved for import against it; the absence is not a negative fact. The

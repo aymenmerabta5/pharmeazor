@@ -9,7 +9,7 @@
   three scripts passed with **successful real tool chains** (S1 2/2, S2 2/2, S3 3/3, every tool call
   `completed`): the register DCI fed the interaction lookup, the brand-miss retry hit the corpus,
   and the dose tool computed 300 mg against a stated 250 mg. Transcripts are in
-  `tooling/agent-scripts/transcripts-live/`; the replay notes are in `docs/work/LIVE-AGENT-report.md`.
+  `tooling/agent-scripts/transcripts-live/`.
   Known flake: S2 exceeded the 120 s eval timeout on the first suite run and passed isolated.
 - **Scope:** end-to-end agent behaviour (planning, tool choice and order, argument construction,
   final answer) and the harness-side principal boundary.
@@ -135,8 +135,9 @@ a stub-capable eval deployment exists, exactly like the existing stub-based eval
   secret (instead of the derived key) and one captured for another route or method are rejected.
 
 The receiver half lives in `packages/api/src/internal/signed-envelope.ts` and is verified by
-`packages/api/tests/retrieval-http.test.ts`; `internal-auth.test.ts` and
-`retrieval-client.test.ts` pin the shared fixed vector, so both sides fail together if the
+`packages/api/tests/retrieval-http.test.ts`; `internal-auth.test.ts` asserts the envelope's
+binding invariants (method, path, body, principal, raw-secret rejection) and
+`retrieval-client.test.ts` pins the shared fixed vector, so both sides fail together if the
 construction drifts.
 
 ## 7. Honest limits

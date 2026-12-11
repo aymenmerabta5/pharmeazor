@@ -1,6 +1,7 @@
 # Submission
 
-Pharmeazor is a French-language medicine assistant for pharmacy staff. It
+Pharmeazor is a medicine assistant for pharmacy staff, French-first in content,
+with an interface that ships in English, French and Arabic. It
 answers questions about 40 core medicines across three therapeutic classes with
 cited passages, an imposed four-part answer format, and a fail-closed numeric
 check. The corpus is the Algerian public register, ANPP product documents, and
@@ -84,8 +85,9 @@ AI-assisted annotations; pharmacist review is pending.**
 - Measured on 2026-12-09: verdict 100%, top-1 100%, exact set 100%, silent
   resolutions 0, false resolutions 0, equivalence 12/12 at P/R/F1 = 1. The
   exact-fold baseline scores 72.5% / 76.6% / 74.4%.
-- **Limit:** the fixture is `pending_human_spot_check`, and the production
-  reasoning adapter still uses its own exact-fold resolver. See
+- **Limit:** the fixture is `pending_human_spot_check`. The production
+  reasoning adapter calls the same resolver
+  (`packages/api/src/adapters/retrieval/graph-reasoning.ts`). See
   `docs/name-resolution-evaluation.md` for the full result and the third-slot
   salt-ranking weakness.
 
@@ -104,7 +106,8 @@ measured.**
   `docs/benchmark.md`.
 - Citation validation is code, not prompt text: a cited chunk must be in the
   retrieved candidate set, and a number must appear verbatim in the cited
-  passage or the answer is blocked.
+  passage (or come from the dose-tool result or a validated graph answer) or the
+  answer is blocked.
 - The imposed answer format — (a) short answer, (b) explanation, (c) sources
   with authority and collection date, (d) confidence and limits — is required by
   the harness instructions and checked at runtime by the `citation-guard` hook
@@ -218,8 +221,8 @@ delivered; the generation numbers come from a cached judge.**
 
 | Extension                       | Status                                                                                                                                                                     | Where                                                                            |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Revue d'ordonnance              | In progress this round                                                                                                                                                     | `docs/extensions-status.md`                                                      |
-| Fiche conseil au comptoir       | In progress this round                                                                                                                                                     | `docs/extensions-status.md`                                                      |
+| Revue d'ordonnance              | Delivered: agent tool, no dedicated UI view                                                                                                                                | `docs/extensions-status.md`                                                      |
+| Fiche conseil au comptoir       | Delivered: agent tool, unit-tested                                                                                                                                         | `docs/extensions-status.md`                                                      |
 | Suivi des versions d'une notice | Delivered: archive on re-import, versions route, web+mobile panel with line diff, in-memory demo test; no committed multi-version notice, side-by-side/as-of not delivered | `docs/extensions-status.md`, `packages/api/tests/document-versions-flow.test.ts` |
 | Autres classes thérapeutiques   | Not implemented: requires new collection (corpus fixed at 40 medicines / 3 classes)                                                                                        | `docs/extensions-status.md`                                                      |
 
@@ -249,8 +252,6 @@ delivered; the generation numbers come from a cached judge.**
 - Latencies are single-run library measurements on one host, not load tests.
 - The 50-question benchmark is a retrieval and answer-level review; it is not a
   clinical validation.
-- The mobile and web surfaces have known uncommitted work in the tree that this
-  H2 change does not own.
 
 ## Repository map
 
@@ -271,7 +272,8 @@ delivered; the generation numbers come from a cached judge.**
 
 ## Environment
 
-- Bun 1.4.5, Node 26, TypeScript 7.
+- Bun 1.4.5, Node 24.19.0 (the repository pin; the developer machine runs Node
+  26), TypeScript 7.
 - PostgreSQL 18.7 with pgvector 0.8.7; Neo4j 5.26.34 Community.
 - `GROQ_API_KEY` and `OPENROUTER_API_KEY` are server-only. Never commit `.env`
   or `.env.local`.

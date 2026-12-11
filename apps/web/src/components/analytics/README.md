@@ -1,8 +1,11 @@
 # Analytics components
 
-- posthog-provider.tsx — PostHogProvider wrapping app, bootstraps flags via SSR.
-- posthog-pageview.tsx — captures $pageview on pathname/search changes.
-- Feature flag gates, experiment gates, toolbar debug, consent banner.
+The analytics components live in `packages/analytics/src/client` and are
+consumed through `@repo/analytics/client`:
+
+- provider.tsx — PostHogProvider wrapping the app, bootstraps flags via SSR.
+- pageview.tsx — captures $pageview on pathname/search changes.
+- components.tsx — feature flag gates, experiment gates, toolbar debug, consent banner.
 
 Usage monorepo:
 

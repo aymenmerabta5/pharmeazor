@@ -78,6 +78,8 @@ every unapproved source, and every decision is written to
 | `recon --source X --url U`                                                                        | Playwright reconnaissance (refused unless the gate allows it)                                                                                                                                                                            |
 | `resolve-names`                                                                                   | builds the DCI → brand name map (`data/metadata/name_map.csv`)                                                                                                                                                                           |
 | `import-nomenclature --file data/input/nomenclature_algerienne.xlsx`                              | reads the **official** nomenclature downloaded by hand: writes the product table, fills column E and records the Algerian commercial names                                                                                               |
+| `import-pharmnet [--snapshot PATH] [--refresh]`                                                   | imports the public Pharm'Net catalogue as a register snapshot (name/registration source, no leaflets): keeps the full register, writes one provenance row per medicine, and feeds the cleaning lab like the official nomenclature        |
+| `enrich-metadata`                                                                                 | backfills title, holder, strength form and publication date from the saved files (no new requests)                                                                                                                                       |
 | `names [--med MED031] [--algerian]`                                                               | shows the name map                                                                                                                                                                                                                       |
 | `discover --med MED031 [--source X]`                                                              | shows the candidate documents a source would yield                                                                                                                                                                                       |
 | `collect --med MED031 [--source X] [--refresh]`                                                   | collects one medicine                                                                                                                                                                                                                    |
@@ -374,7 +376,7 @@ python main.py report
 ```
 
 The corpus holds **454 verified document rows** for the 40 medicines of the
-professor's list, stored as 338 physical files (identical bytes shared by
+professor's list, stored as 340 physical files (identical bytes shared by
 hash, one provenance row per medicine and per source).
 
 | source                                       | authority | verified rows | role                                               |

@@ -2,10 +2,10 @@
 
 See interface.ts port contract. Each provider is split into services:
 
-- stripe/: client, mappers, checkout, customer, portal, webhook, subscriptions, cancel + barrel stripe.ts
-- chargily/: client, product, payment-link, customer, checkout, operations, webhook, subscriptions
+- stripe/: client, mappers, checkout, customer, portal, webhook, subscriptions, cancel, price, api-version + barrel stripe.ts
+- chargily/: client, product, price, payment-link, customer, checkout, operations, webhook, subscriptions
 
-All webhooks use Buffer.from(await req.arrayBuffer()) NOT req.json().
+Webhook verification reads the raw request bytes before parsing; never call req.json() first.
 
 The manual rail has no provider adapter. It settles by bank transfer and
 administrator approval, so it never reaches a hosted checkout. It writes to the

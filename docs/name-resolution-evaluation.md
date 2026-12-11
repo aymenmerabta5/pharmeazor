@@ -87,7 +87,7 @@ Artifact build `d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a
 | Typo recovery       |   100.0% |                   — |
 | Conflict flag rate  |   100.0% |                   — |
 
-Latency: median 4.64 ms, p95 8.83 ms, max 10.57 ms over 51 single-run queries. That is a library measurement on one host, not a load test.
+Latency: median 5.687 ms, p95 8.748 ms, max 11.702 ms over 51 single-run queries (2026-12-09 report; the newer 2026-12-10 run records 6.391 / 11.113 / 13.848 ms). That is a library measurement on one host, not a load test.
 
 Fuzzy matching fired on 10 cases. Five cases returned a near match: `GENTACIN`, `MATADOR 25`, `XAREG`, `DICLOFAZ`, and `CAMOXYL`. `DOLIZRANE`-style distractors were not part of this fixture; the near-match field exists so a caller can surface them.
 

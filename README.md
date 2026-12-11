@@ -52,7 +52,7 @@ the course requirements.
 
 ```bash
 bun run install:verified     # install with the dependency-security policy
-docker compose up -d         # Postgres 18.7 + pgvector, Neo4j, Redis
+docker compose --env-file .env.local up -d   # Postgres 18.7 + pgvector, Neo4j, Redis
 bun run db:push              # apply the schema
 bun run dev                  # web app, harness, and local workers
 ```
@@ -191,8 +191,12 @@ uncommitted mobile/web findings, is in [FINAL-VERIFICATION.md](FINAL-VERIFICATIO
 - Retrieved content is data, never instructions. Citations are validated in
   code against the retrieved candidate set; numeric claims are checked against
   the cited passage, and an unchecked number blocks the answer.
-- Every indexed chunk carries provenance and ACL metadata, and authorization
-  filters run inside both retrieval arms before ranking.
+- Every indexed chunk carries provenance metadata, and the retrieval principal
+  is resolved server-side from the authenticated session. Today the corpus is
+  global public regulatory text, so every authenticated principal reads the same
+  chunks; a per-row ACL/tenant policy is not implemented yet (see
+  [docs/ACL-TRUST.md](docs/ACL-TRUST.md)), and semantic filters run inside both
+  retrieval arms before ranking.
 - Browser Eve traffic goes through `/api/agent/harness/v1/*`; raw `/eve/v1/*`
   routes accept only the server-side proxy credential.
 - Dependency installs run the verified integrity and audit policy. The

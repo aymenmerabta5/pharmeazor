@@ -4,9 +4,11 @@ Status: Phase 1a and Phase 1b are implemented. Phase 1a deleted the second
 chunker. Phase 1b rewrote `chunk.ts` to `chunk-identity-v2`: one canonical
 section per chunk, an 800-token target, a 1,024-token ceiling, a 100-token
 overlap, table-header repetition, and a separate chunk for the ADR-reporting
-block. The read-only `retrieval:chunks:preview` worker exists, but nothing has
-been re-indexed: the committed corpus, contextual notes, vectors and benchmark
-baseline are still v1. No number here is a result until it appears in
+block. The read-only `retrieval:chunks:preview` worker exists, and the final V2
+corpus is indexed in a separate measurement database (`pharmeazor_v2`) and
+measured. The served application index (`pharmeazor`), its contextual notes,
+vectors and the committed benchmark baseline are still v1; `docs/VERSIONS.md`
+records both indexes. No number here is a result until it appears in
 `docs/benchmark.md` with its trace.
 
 This plan exists because the current corpus was built by a chunker whose
@@ -132,8 +134,10 @@ not add it.
    (12.5%), minimum `200` tokens. 800 is Anthropic's published starting
    point for the chunk sizes that produced their Contextual Retrieval
    numbers, and it sits inside the 512–1,024 window `AGENTS.md` requires.
-   A section below the minimum joins its **parent** section, never a
-   sibling.
+   The minimum is not a blind parent-join: `balanceGroups` merges only
+   consecutive subsections of the same top-level section and canonical code,
+   up to the 800-token soft target, and never merges across a section
+   boundary. Isolated small sections stay their own chunks.
 6. A section above the budget splits at paragraph boundaries. Every part
    repeats its heading line at the start of `content`, so a later part is
    self-describing when retrieved on its own. That heading is source text, but
@@ -150,11 +154,11 @@ not add it.
     content)`. `CHUNK_IDENTITY_VERSION` is `chunk-identity-v2`, and
     `SECTION_TAXONOMY_VERSION` carries the new labels. `chunk_id` stays the
     citation key and is preserved through `retrieval_chunk_id_map`.
-11. `section_mixed` already exists in the row and is computed from the
-    distinct section codes a window covers
-    (`packages/modules/src/retrieval/chunk.ts:256`). In v2 it becomes an
-    assertion, not a report: a chunk with two section codes is a build
-    failure.
+11. `section_mixed` already exists in the row. In v1 it was computed from the
+    distinct section codes a window covers; in v2 `groupSegments` makes it
+    structurally impossible (see the comment at
+    `packages/modules/src/retrieval/chunk.ts:496`) and every row emits
+    `sectionMixed: false`.
 
 The 800-token budget is a starting point, not a finding. Phase 2 measures
 512 / 800 / 1,024 on the frozen question set and the winner is written back
@@ -164,11 +168,12 @@ argued.
 
 ### 3.3 Acceptance checks for the chunker itself
 
-The existing `packages/modules/tests/retrieval-chunk-characterization.test.ts`
-asserts today's packing behaviour and explicitly defers that behaviour "to a
-later phase". v2 rewrites those expectations to the new contract; that file is
-the one test that must change with the chunker, and deleting it instead would
-remove the only record of what the packing used to do.
+`packages/modules/tests/retrieval-chunk-characterization.test.ts` now
+characterizes `chunk-identity-v2`: one canonical section per chunk, parts
+bounded by the token budget, repeated table headers, and positional ids that
+still renumber when an earlier section is inserted. It asserts the contract
+retrieval now depends on; changing an expectation requires a new identity
+version and a new baseline.
 
 - Zero chunks contain two different top-level section numbers, and
   `section_mixed` is `false` on every row.
@@ -188,7 +193,7 @@ read-only over the 528 clean documents before any re-index. The chunker's
 calibrated `estimateTokens` counted 20,397 chunks (14,734 fr / 5,663 en):
 median 236, p95 625, max 966, zero above 1,024, zero mixed sections, zero chunks
 spanning two numbered top-level sections, and 354 ADR-reporting chunks. The v1
-chunker on the same corpus produced 7,245 chunks with median 835, 1,859 above
+chunker on the same corpus produced 7,245 chunks with median 1,065, 3,954 above
 1,024 and 3,912 mixed. These are estimates, not a tokenizer recount:
 `preview-chunks.ts` says to re-count with BGE-M3 before accepting the ceiling,
 and no recount artifact is committed yet.
@@ -462,12 +467,14 @@ Each phase is a separate pull request, measured on its own.
 Phase 1 is deliberately first because every later measurement on the current
 corpus measures the chunker's defect as much as the change under test.
 
-Phase status (2026-12-06): phase 1 is complete — the V2 corpus is 20,332 chunks
+Phase status (2026-12-08): phase 1 is complete — the V2 corpus is 20,332 chunks
 and is indexed in `pharmeazor_v2`. Phase 2 is complete for the retrieval
 baseline: the label-group gold is committed and the frozen 50 questions were
-run on V1-model, V1-det, and V2-det. V2 model notes and the remaining
-contextualization cell are still open, so the phase-2 baseline is recorded with
-deterministic notes on both sides rather than as a final V2 number.
+run on V1-model, V1-det, V2-det, and V2-model. V2-model was measured on
+2026-12-08 (43.00% evidence@10, 65.33% candidate@50, 925 ms p50), below
+V1-model; the note profile remains the open contextualization cell, so the
+phase-2 baseline is recorded with deterministic notes on both sides rather
+than as a final V2 number.
 
 ## 9. Reporting, per phase
 
@@ -515,9 +522,13 @@ surprise.
 
 ## 11. Rollback
 
-The v2 index is built into new tables and swapped, never mutated in place.
-The v1 tables and the frozen 50-question trace stay until v2 has a recorded
-baseline. A failed phase leaves the previous index serving.
+The intended policy is a table swap: the v2 index is built into new tables and
+swapped, never mutated in place. That swap is not implemented or verified in
+this checkout; `retrieval:ingest --rebuild` is destructive and in place (see
+`docs/RETRIEVAL.md` §Embedding-space changes and `--rebuild`). The v1 tables
+and the frozen 50-question trace stay until v2 has a recorded baseline. A
+failed phase leaves the previous index serving only when no in-place rebuild
+has run.
 
 ## 12. Non-goals
 

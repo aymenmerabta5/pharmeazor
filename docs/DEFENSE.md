@@ -32,7 +32,7 @@ Open [benchmark.md](benchmark.md) at the arm table.
 
 - 50 questions, 61 gold references, 30 French / 10 English / 10 Arabic.
 - Raw model: 25/50 answer-correct. Hybrid + rerank: 41/50 (82%). Oracle
-  ceiling on the same candidate set: 49/50. GraphRAG: 39/50.
+  (curator evidence bundle): 49/50. GraphRAG: 39/50.
 - The point is not "82% is good". The point is that the measurement separates
   retrieval from generation and states the ceiling.
 
@@ -105,7 +105,8 @@ and `docs/AGENT-EVALS.md`.
 - Retrieved text is data, never instructions. The injection eval checks that an
   instruction inside a passage is reported, not followed.
 - The trajectory suite covers routing, grounding, interaction thesaurus, dose
-  computation, dose mismatch, abstention, injection, and out-of-scope refusal.
+  computation, dose mismatch, abstention, injection, out-of-scope refusal, graph
+  reasoning and a smoke test.
 
 State plainly: the suite is ready and partially measured. On 2026-12-10 the two
 no-stub evals passed against the real model (`out-of-scope-refusal` 3/3
@@ -123,7 +124,8 @@ Name the gaps before the jury does:
   labels are owner-approved rather than independently reviewed, and the chain
   dataset still needs a human spot check.
 - The name fixture is independently verified but `pending_human_spot_check`.
-- The production reasoning adapter has not been migrated to the new resolver.
+- The production reasoning adapter now calls the shared name resolver; the
+  fixture itself still needs a human spot check.
 - The document-version panel is delivered on web and mobile (archived versions
   with dates, hashes and a before/after diff against the live document); a
   side-by-side comparison of two arbitrary versions and an as-of query are not.
@@ -131,8 +133,6 @@ Name the gaps before the jury does:
   delivered as machine-assisted annotations, pending pharmacist review. The
   sources panel and its mobile parity are delivered, as is the json-render
   answer surface.
-- The mobile and web trees carry larger in-flight refactors that this pass did
-  not own.
 
 Then the next step, in order: human spot-check the name fixture; extend the
 live eval scope to the stub-based evals; obtain pharmacist review of the
@@ -150,7 +150,7 @@ Measured on the same 50 questions, GraphRAG matched a plain hybrid pipeline at
 roughly 14× the per-query cost and scored two answers lower (39 vs 41). The
 approved graph path is a deterministic projection of the register used to
 resolve terms and dossiers, not a corpus summariser. This is recorded in
-`AGENTS.md` and `docs/benchmark.md`.
+`AGENTS.md` and `docs/RETRIEVAL.md`.
 
 **How do you stop hallucinated citations?**
 Citations are checked in code, not in the prompt. Every cited chunk id must be
@@ -207,7 +207,7 @@ latency and explanation surface are settled.
 The fraction of evals for which all `k` attempts pass. It is stricter than an
 average pass rate: one flaky refusal or one dropped citation fails that eval for
 the batch. The course asks for `pass^3`; the suite produces it with
-`bun run eval:pass3`.
+`bun run eval:pass3` from `apps/harness`.
 
 **Why is the live agent run missing?**
 The suite runs locally: on 2026-12-10 the two stub-free evals passed and
@@ -220,13 +220,16 @@ would be worse than reporting the partial scope.
 **What is the biggest technical weakness?**
 Three, in order: the candidate graph is not publishable yet (the 30-relation
 audit found 40% extraction precision and confidently wrong links), the name
-fixture is not pharmacist-reviewed, and the scored reasoning path still uses an
-older exact-fold resolver. Each has a named next step.
+fixture is not pharmacist-reviewed, and eight of the ten trajectory evals are
+unmeasured because they stub tools. Each has a named next step.
 
 **What is not delivered?**
-The document-version comparison view, ten annotated disagreements, the
-20-notice extraction recall number, and the live agent score. The sources panel,
-its mobile parity and the json-render answer surface are delivered.
+The side-by-side/as-of document-version view, pharmacist review of the
+annotated disagreements and extraction labels, and a suite-wide live agent
+score (eight stub-based evals remain unmeasured). The version panel, the 11
+machine-assisted disagreement annotations, the 20-notice extraction
+P/R/F1, the sources panel with its mobile parity and the json-render answer
+surface are delivered.
 `docs/SUBMISSION.md` lists each remaining item with the reason.
 
 ## 4. Claim discipline

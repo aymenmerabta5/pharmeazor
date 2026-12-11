@@ -172,7 +172,7 @@ Acceptance: one screenshot of the trace for a question that used two tools.
 
 Owner: `____`
 
-All six tools are already wired to real data. Pick two and record their real
+All ten tools are already wired to real data. Pick two and record their real
 output for the checkpoint:
 
 - [x] `lookup_algerian_registry("DOLIPRANE")` - returns 16 register rows
@@ -208,7 +208,8 @@ Owner: `____`
       chosen by the agent, not hard-coded by the caller.
 - [x] Document the stop conditions (retrieval budget, depth policy, ambiguity
       stops): `packages/services/src/retrieval/policy.ts` (request limits),
-      `path-validation.ts` (`REASONING_MAX_DEPTH`), `authority.ts` (ambiguous
+      `packages/modules/src/retrieval/reasoning/path-validation.ts`
+      (`REASONING_MAX_DEPTH`), `authority.ts` (ambiguous
       aliases) and `docs/RETRIEVAL.md`.
 
 Suggested scripts:
@@ -235,7 +236,8 @@ Owner: `____`
       check is recorded.
 - [x] Verify `/api/health` on a local run: 2026-12-10, HTTP 200,
       `{"status":"ok","time":"2026-12-10T12:06:48.965Z"}`, `nosniff`,
-      `strict-origin-when-cross-origin` (Node.js v26.15.0).
+      `strict-origin-when-cross-origin` (observed on the local Node v26.15.0;
+      the repository pins Node 24.19.0).
 - [ ] Deploy once to the production host.
 - [ ] Prepare a demo account with a live subscription or admin role.
 

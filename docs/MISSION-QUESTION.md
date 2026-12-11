@@ -65,12 +65,11 @@ No script implements `MQ-001`: none combines identification, dose, interaction
 and contraindication in one prompt, and none exercises the contraindication
 step. The closest partial implementations are `s1` (identification ->
 interaction) and `s3` (retrieval -> dose). The tool order is asserted in both
-modes (`s1-brand-to-interaction.eval.ts:84`, `s2-brand-to-corpus.eval.ts:86`,
-`s3-dose-verification.eval.ts:62`), and the recorded real run passed those
-assertions (`docs/agent-scripts.md:50`); only the successful chain is provable
-in stub mode - the DCI handoff to the interaction lookup and the second corpus
-search - because the default run uses stubs that require a caller granted
-`allowToolStubs`, while the real run's backing services were unavailable.
+modes (`s1-brand-to-interaction.eval.ts:84`, `s2-brand-to-corpus.eval.ts:89`,
+`s3-dose-verification.eval.ts:62`), and the recorded runs passed those
+assertions (`docs/agent-scripts.md:56`): on 2026-12-11 the live stack produced
+successful real tool chains (S1 2/2, S2 2/2, S3 3/3). The stub mode still
+requires a caller granted `allowToolStubs`.
 
 **The 50-question benchmark set supersedes `MQ-001` as the measured question
 set**, for three reasons:

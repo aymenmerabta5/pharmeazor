@@ -80,7 +80,8 @@ dose), not `max_dose`, because their values are ranges, not maxima.
 
 ## Verifier output
 
-`bun tooling/rules/scripts/verify-source-disagreements.ts` (exit code 0):
+`bun tooling/rules/scripts/verify-source-disagreements.ts` originally printed the
+following when the local corpus matched the annotations (exit code 0):
 
 ```text
 source-disagreement record: PASS_PENDING_PHARMACIST_REVIEW
@@ -94,8 +95,13 @@ note: every recorded quote was re-read from its corpus file: offsets, source id,
 pending pharmacist review: the machine-assisted record is valid, but no pharmacist has reviewed it.
 ```
 
+The cleaning corpus is a generated, gitignored artifact, so re-running the verifier
+against a regenerated tree can report quote/offset mismatches even though the annotations
+are unchanged; the recorded output above is the run made against the matching corpus.
+The annotations remain machine-assisted and pending pharmacist review.
+
 The rules test suite (`bun test tooling/rules/scripts/verify-source-disagreements.test.ts`)
-runs 28 tests: the committed record is re-verified against the corpus, and
+runs 29 tests: the committed record is re-verified against the corpus, and
 negative tests cover a tampered quote, a wrong authority level, an ungrounded
 value, a claimed pharmacist role, a duplicated passage pair, a comparability
 mismatch without an equivalence note, a product-level record that a note cannot

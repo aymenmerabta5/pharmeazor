@@ -10,7 +10,7 @@ paginate: true
 - M1 prototype for pharmacy staff: 40 core medicines across three therapeutic classes.
 - The rule that shapes the product: **no source, no answer**.
 - Every claim in this deck maps to a file listed in `docs/SUBMISSION.md`.
-- Final defence, 10 December 2026.
+- Final defence, 18 December 2026.
 
 <!--
 Say: open with the clinical rule, not with model or framework names. Pharmeazor is an evidence-first medicine assistant for Algerian pharmacy staff: it retrieves from a curated corpus, cites the passage behind every fact, checks every number in code, and abstains when the evidence is insufficient.
@@ -46,7 +46,7 @@ If asked for evidence, open: docs/SUBMISSION.md (introduction) and docs/sources.
 - 40 core medicines in three classes: antalgiques et anti-inflammatoires (12), antibiotiques (14), antihypertenseurs (14), listed in `docs/data/medicines.csv`.
 - Five sources contributed clean documents: SANTE_MSP and ANPP RCP (authority 1), BDPM_FR and DailyMed (3), Pharm'Net catalogue (4).
 - Eight sources are registered; ANPP_SITE, EMA and the old PHARMNET have no v1 contribution.
-- 454 verified document rows, stored as 338 physical files by content hash.
+- 454 verified document rows, stored as 340 physical files by content hash.
 - Registers are far larger than the scope: 5,590 of 35,000 rows match the 40 medicines.
 - Registers feed the graph; only documents feed the retrieval corpus.
 
@@ -84,7 +84,7 @@ If asked for evidence, open: docs/SUBMISSION.md (introduction and B4), apps/harn
 - **Cleaning, sections, normalization**: clean Markdown plus an import manifest; heading-based sections (3,360 sections from 336 documents); name and register normalization.
 - **Retrieval**: chunk, contextualize, embed with BGE-M3, index in pgvector HNSW and BM25, fuse with RRF, rerank, re-scan for injection.
 - **Reasoning**: a deterministic engine over the published Neo4j register projection; the model explains a verdict but cannot change it.
-- **Agent**: Eve instructions plus six typed tools, behind the citation, numeric and format guard.
+- **Agent**: Eve instructions plus ten typed tools, behind the citation, numeric and format guard.
 - **Web and mobile**: one evidence projection and a closed json-render answer catalog; only the renderers differ.
 
 <!--
@@ -121,7 +121,7 @@ If asked for evidence, open: docs/SUBMISSION.md B1, docs/DEFENSE-ONE-PAGER.md ("
 - The set: 50 questions, 61 gold references, 30 French / 10 English / 10 Arabic; 47 expect an answer and 3 are in-corpus abstention traps.
 - Five arms on the same questions, one reviewer, 250 answers graded C (correct), P (partly correct) or I (incorrect).
 - C/P/I counts: raw 25/18/7; rag 36/7/7; rag-rerank 41/7/2; oracle 49/0/1; rag-graph 39/9/2.
-- The deployed ordering is 41/50 = 82%; raw is 25/50 = 50%; the oracle ceiling on the same candidate sets is 49/50 = 98%.
+- The deployed ordering is 41/50 = 82%; raw is 25/50 = 50%; the oracle (curator evidence bundle) ceiling is 49/50 = 98%.
 - The 8-question gap to oracle is the retrieval gap; candidate recall@50 is 80.33% macro, so about one in five references never reaches the reranker.
 - Reranking the same 12 passages gains 5 correct answers; the graph arm loses 2 (both C to P) and scores lower Recall@5, Recall@10, MRR and nDCG@10.
 
@@ -179,7 +179,7 @@ If asked for evidence, open: docs/reasoning-evaluation.md §2 and §12, tooling/
 - Citations are validated in code: a cited chunk id must be in the retrieved candidate set, and a number must appear in the cited passage or an authorized tool result.
 - A failed check blocks or corrects the answer once; the model is not the validator.
 - Retrieved text is data, never instructions: it is delimited, scanned at ingest and again at read time, and the prompt declares it untrusted.
-- Six typed tools: corpus search, verified reasoning, registry lookup, interaction check, dose calculation, document extraction.
+- Ten typed tools: corpus search, verified reasoning, registry lookup, interaction check, dose calculation, document extraction, equivalent-product search, prescription review, patient precautions and counseling sheet.
 - The interface renders a closed catalog of semantic blocks; a model string can never become layout.
 
 <!--
@@ -200,7 +200,7 @@ If asked for evidence, open: apps/harness/agent/instructions.md, apps/harness/ag
 - 1:30-4:00 Retrieval evidence: `docs/benchmark.md` arm table; 41/50 against oracle 49/50 and GraphRAG 39/50.
 - 4:00-6:00 Name resolution live: `bun run names:verify`, `bun run names:measure -- --assert`, one ambiguous row.
 - 6:00-8:00 Multi-hop chains: `bun run reasoning:chains:verify`, then `docs/reasoning-evaluation.md` §12.
-- 8:00-9:30 Answer contract: instructions, citation guard, `docs/AGENT-EVALS.md`; state that the live run is pending.
+- 8:00-9:30 Answer contract: instructions, citation guard, `docs/AGENT-EVALS.md`; state that 2 of the 10 evals ran live.
 - 9:30-11:00 Limits and next step; 11:00-12:00 questions.
 
 <!--
@@ -239,7 +239,7 @@ If asked for evidence, open: docs/DEFENSE-ONE-PAGER.md §Measured limits, docs/A
 - The document-version panel is built on web and mobile; a side-by-side comparison of two arbitrary versions and an as-of query are not.
 - Judge-based generation metrics are measured over the committed answers with a cached judge (94.2% faithfulness over 199/200 answers, citation precision 87.0%); no human agreement measurement exists.
 - The suite-wide live `pass^3` run: only the two no-stub evals ran on 2026-12-10; the eight stub-based evals are refused because the channel does not grant `allowToolStubs`.
-- Human spot checks of the name fixture and chain dataset, plus wiring the new resolver into the scored reasoning path: each needs its own measurement.
+- Human spot checks of the name fixture and chain dataset: each needs its own measurement.
 
 <!--
 Say: this list is deliberate. Every absent item has a reason and a next step, and none of them is replaced by a generated example.
@@ -256,14 +256,14 @@ If asked for evidence, open: docs/SUBMISSION.md (B2, B5, B6, E) and docs/DEFENSE
 - The system answers from a fixed, sourced corpus and abstains when the evidence is insufficient.
 - The measurements are separated: retrieval, name resolution, graph reasoning, chains and the answer contract each have their own artifact.
 - The limits are documented with the same care as the results: no live pass^3, no OCR claim, no invented labels.
-- Next: human spot checks, the live pass^3, 20-notice extraction recall, ten annotated disagreements, then the version view and mobile parity.
+- Next: human spot checks, the remaining stub-based evals for a suite-wide pass^3, pharmacist review of the extraction and disagreement labels, then the side-by-side/as-of version view.
 - Every claim in this deck maps to a file in `docs/SUBMISSION.md`.
 - Thank you; questions.
 
 <!--
 Say: close on the rule, not on a percentage: no source, no answer. Then invite questions and point to the artifact for each claim.
 
-If asked for the single biggest weakness: the candidate graph is not publishable yet, the name fixture is not pharmacist-reviewed, and the scored reasoning path still uses the older exact-fold resolver. Each has a named next step.
+If asked for the single biggest weakness: the candidate graph is not publishable yet, the name fixture is not pharmacist-reviewed, and eight of the ten trajectory evals are unmeasured because they stub tools. Each has a named next step.
 
 If asked for evidence, open: docs/SUBMISSION.md, FINAL-VERIFICATION.md, and docs/DEFENSE.md §3 (likely questions).
 -->

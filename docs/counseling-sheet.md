@@ -176,6 +176,6 @@ cd packages/modules && bun test tests/counseling-sheet.test.ts
 cd apps/harness && bun test tests/counseling-sheet.test.ts
 ```
 
-At the time of writing the full suites also pass: `packages/modules` 458 tests
-and `apps/harness` 177 tests (both include this work). Typecheck, `oxlint
+At the time of writing the full suites also pass: `packages/modules` 462 tests
+and `apps/harness` 178 tests (both include this work; counts recorded 2026-12-11). Typecheck, `oxlint
 --deny-warnings` and `oxfmt --check` pass on every changed file.

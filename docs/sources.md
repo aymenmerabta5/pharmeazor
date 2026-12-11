@@ -240,8 +240,9 @@ those paths are missing.
 
 The registry graph needs document metadata in PostgreSQL before it can emit
 `:Document` nodes and `PUBLISHED_BY` edges. `retrieval:import:documents` reads
-the cleaning lab's clean Markdown and manifest and writes only
-`retrieval_documents`:
+the cleaning lab's clean Markdown and manifest and writes `retrieval_documents`
+plus, when a document's content changed, the archived previous snapshot in
+`retrieval_document_versions`:
 
 ```bash
 bun run retrieval:import:documents:dry   # validate the selection

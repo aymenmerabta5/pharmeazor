@@ -327,10 +327,12 @@ since been embedded and imported (7,245 chunks on `BAAI/bge-m3`), which is what
 the live probe queries. The R2 artifact remains the reproducible delivery path;
 the notes below describe the baseline run, not the current local database.
 
-- R2 contains no object under `embedding-lab/`. Direct probes for
+- R2 previously contained no object under `embedding-lab/`. Direct probes for
   `embeddings/manifest.json`, `embeddings/chunks.jsonl`, `embeddings/vectors.npy`
-  and `embeddings/run-report.json` all return HTTP 404. A full bucket scan found
-  1,692 objects, none of them a `.npy`.
+  and `embeddings/run-report.json` returned HTTP 404, and a full bucket scan
+  found 1,692 objects, none of them a `.npy`. The bucket now holds 1,707 remote
+  objects, 13 of them under `embedding-lab/` (measured 2026-12-10;
+  `docs/DATA.md` and `docs/data/bucket-manifest.json`).
 - At the time of the baseline, no `vectors.npy` existed locally
   (`tooling/embedding-lab/output/` was absent). It is present now (7,245 rows on
   `BAAI/bge-m3`) but gitignored, so it is not a committed artifact.
@@ -367,9 +369,10 @@ cd ../..
 bun run retrieval:import:r2
 ```
 
-Until step 3 completes, `bun run retrieval:import:r2` fails closed with
-`dataset 'embedding-output' is not complete in R2`. That is the intended
-behaviour: a missing marker must never import a partial tree.
+`bun run retrieval:import:r2` now has the uploaded artifact to pull (13 objects
+under `embedding-lab/`). It still fails closed with
+`dataset 'embedding-output' is not complete in R2` when the marker is missing.
+That is the intended behaviour: a missing marker must never import a partial tree.
 
 ## Limitations
 

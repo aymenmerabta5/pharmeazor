@@ -58,26 +58,24 @@ const { generate } = usePdf();
 await generate({ template: "invoice", data: exampleInvoiceData });
 ```
 
-## Expo (mobile) — recommended
+## Expo (mobile)
 
-Do NOT bundle `@react-pdf/renderer` on device. Call the server endpoint and use expo-file-system + expo-sharing:
+Do NOT bundle `@react-pdf/renderer` on device. Fetch the PDF from the
+authenticated server endpoint, write it to the cache with `expo-file-system`,
+and hand it to the platform with `expo-sharing` (see
+`apps/mobile/src/features/agent/source-document.ts` for the same
+download-then-share pattern):
 
 ```ts
-import { usePdfMobile } from "@/hooks/usePdf";
-await generateAndShare({ template: "certificate", data: exampleCertificateData });
+import { Directory, File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+
+const file = await File.downloadFileAsync(url, directory, { headers });
+await Sharing.shareAsync(file.uri);
 ```
 
-## Desktop (Electron)
+## Validation
 
-Same HTTP path as web. Electron main is Node so you _can_ import
-`@repo/pdf` directly in main process, but prefer HTTP for parity.
-
-## Single mode
-
-Import server APIs from `@/server/pdf/src` instead of `@repo/pdf`. The web-only
-hook is emitted at `@/hooks/usePdf`; client code is never placed below
-`src/server`.
-
-## GenerationMatrix
-
-Every `.ts/.tsx` parses and relative imports resolve for both `monorepo` and `single` via `oxc-parser`.
+The package is typechecked and linted with the rest of the monorepo
+(`bun run typecheck`, `bun run lint`); templates are plain `.tsx` rendered by
+`@react-pdf/renderer`.

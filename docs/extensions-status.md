@@ -10,12 +10,12 @@
 
 ## Status
 
-| Extension                       | Status                                      | Evidence / pointer                                                                                                                                               |
-| ------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Revue d'ordonnance              | Delivered: agent tool, no dedicated UI view | `review_prescription` tool: bounded intake, register resolution with visible ambiguity, pairwise Thesaurus alerts with pages. See `docs/prescription-review.md`. |
-| Fiche conseil au comptoir       | In progress this round                      | No dedicated feature yet; the parallel O2 work owns the result. Not claimed here.                                                                                |
-| Suivi des versions d'une notice | Delivered (panel, route, demo)              | `packages/api/src/retrieval/document-versions-http.ts`, the web/mobile versions panel, `packages/api/tests/document-versions-flow.test.ts`; runbook below.       |
-| Autres classes thérapeutiques   | Not implemented: requires new collection    | The collected corpus, register projection and R2 manifest are all scoped to the same 40 medicines in 3 classes (evidence below).                                 |
+| Extension                       | Status                                      | Evidence / pointer                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Revue d'ordonnance              | Delivered: agent tool, no dedicated UI view | `review_prescription` tool: bounded intake, register resolution with visible ambiguity, pairwise Thesaurus alerts with pages. See `docs/prescription-review.md`.     |
+| Fiche conseil au comptoir       | Delivered: agent tool, unit-tested          | `counseling_sheet` tool, `packages/modules/src/retrieval/counseling/` (French output, caps and length bounds), 24 + 8 focused tests. See `docs/counseling-sheet.md`. |
+| Suivi des versions d'une notice | Delivered (panel, route, demo)              | `packages/api/src/retrieval/document-versions-http.ts`, the web/mobile versions panel, `packages/api/tests/document-versions-flow.test.ts`; runbook below.           |
+| Autres classes thérapeutiques   | Not implemented: requires new collection    | The collected corpus, register projection and R2 manifest are all scoped to the same 40 medicines in 3 classes (evidence below).                                     |
 
 ## Suivi des versions d'une notice
 
@@ -105,7 +105,7 @@ Evidence checked in this checkout (2026-12-11):
 | Scope list                  | 40 medicines, 3 classes                                                                                                                                                                        | `docs/data/medicines.csv`                                        |
 | Collection input list       | Same 40 medicines, 3 classes                                                                                                                                                                   | `tooling/collection-lab/data/input/medicines.csv`                |
 | Collected raw corpus        | 40 medicine directories (plus `_shared`)                                                                                                                                                       | `tooling/collection-lab/data/raw/`                               |
-| Cleaned corpus              | Generated, gitignored artifact: `manifest.jsonl` covers MED001-MED040 (559 rows, 531 with `output_path` on 2026-12-11); the `documents/` tree is not committed and can be absent after a clone | `tooling/cleaning-lab/output/manifest.jsonl`                     |
+| Cleaned corpus              | Generated, gitignored artifact: `manifest.jsonl` covers MED001-MED040 (624 rows, 561 with `output_path` on 2026-12-11); the `documents/` tree is not committed and can be absent after a clone | `tooling/cleaning-lab/output/manifest.jsonl`                     |
 | Register projection         | `MedicineGroup` = 40; all 2,101 products map to MED001-MED040; `productScope: "in_scope"`                                                                                                      | `tooling/cleaning-lab/output/registry-graph/manifest.json`       |
 | R2 manifest                 | `collection-raw` = 340 objects under one prefix; no fourth-class prefix                                                                                                                        | `docs/data/bucket-manifest.json`                                 |
 | National nomenclature input | 5,425 products, 1,412 DCIs; 1,395 DCIs do not match the 40 target INNs                                                                                                                         | `tooling/collection-lab/data/input/nomenclature_algerienne.xlsx` |

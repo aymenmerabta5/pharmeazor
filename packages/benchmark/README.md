@@ -71,10 +71,13 @@ retained.
 ## Layout
 
     data/v1/                     versioned dataset (questions + gold annotations)
+    data/v2/                     v2 gold evidence and remap artifacts
+    data/v2/experiments/         committed experiment reports and READMEs
     docs/dataset.md              dataset format and reviewer workflow
     docs/oracle.md               evidence-bundle authoring and the [E#] contract
     docs/evaluation.md           deterministic rubric, human review, metrics
     docs/reporting.md            run artifacts, comparison, reproducibility
+    scripts/                     corpus/arabic variant builders and report helpers
     src/dataset/                 schemas, loaders, validators, hashing
     src/prompts/                 versioned system prompts (raw-v1, oracle-v1, rag-v1)
     src/providers/groq/          SDK adapter and error classification
@@ -84,9 +87,13 @@ retained.
     src/arms.ts                  five-arm registry, labels and ordering map
     src/evaluation/              deterministic signals, grounding, review, metrics
     src/reporting/               per-run report, comparison, arms report, provenance
+    src/shared/                  cross-cutting helpers
+    src/storage/                 run artifact persistence
     src/config/                  generation settings, env, provenance
     src/cli/                     command modules and dispatcher
     tests/                       unit tests, including isolation tests
+    STATUS.md                    package status and dataset sign-off state
+    runs/                        committed baselines and the five-arm report
 
 ## Commands
 

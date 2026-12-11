@@ -164,7 +164,7 @@ scoreable.
 | RS-08 | Near-name collision                   | ACTIFED                                         | `ambiguous_entity` (exact matches only)            | real source-derived; scored `ambiguous_entity` (2 exact candidates)          |
 | RS-09 | Shared-hub false path                 | Are DOLIPRANE and CLAMOXYL related?             | `disallowed_relationship`                          | real source-derived; scored `disallowed_relationship`                        |
 | RS-10 | Depth policy (5 hops)                 | Find a 5-hop path from MED001 to a substance.   | `unsupported_depth`                                | real source-derived; scored `unsupported_depth`                              |
-| RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                              | real source-derived; scored `supported_truncated` (10 of 290)                |
+| RS-11 | Truncated result                      | List all products in MED001 (limit 10).         | `supported_truncated`                              | real source-derived; scored `supported_truncated` (10 of 307)                |
 | RS-12 | Invalid LLM citation                  | Explain RS-02, citing an unretrieved class.     | `invalid_citation` (fallback reason)               | synthetic LLM output; scored `invalid_citation` fallback                     |
 
 Every row above is scored against the pinned `d13453fd...` artifact identified
@@ -549,7 +549,8 @@ Under the builder's directed edges, the longest simple forward path from a
 MedicineGroup is two edges:
 `MedicineGroup -> MedicinalProduct -> {Substance, TherapeuticClass, DoseForm,
 Organization, Source}`. There is no forward edge out of those terminal labels.
-`MENTIONS` is now populated from approved text-span evidence; `HAS_ROUTE` is empty.
+`MENTIONS` is zero in the current pinned projection (an earlier projection carried
+approved text-span mentions); `HAS_ROUTE` is empty.
 
 If the adapter traverses relationships undirected, longer paths become possible
 through shared hubs (source, class, holder, form), but most of them are

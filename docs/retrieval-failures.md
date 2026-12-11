@@ -117,11 +117,11 @@ Question (translated): "What are the absolute contraindications of ibuprofen?"
 Gold: `MED002__SRC_BDPM_FR__DOC001__rcp#indications-0#0`, the ibuprofen SmPC
 chunk that contains 4.1 and 4.3. The fused top 10 is dominated by `MED029`
 (perindopril) `indications` chunks, a different medicine, plus three `MED002`
-chunks. The candidate list does contain 20 `MED002` chunks overall, but the
+chunks. The candidate list does contain 21 `MED002` chunks overall, but the
 `DOC001` chunks that carry 4.3 are not among them:
 
-- `DOC001#4` (4.4 warnings) is candidate 14 / rerank 2.
-- `DOC001#8` (4.6 pregnancy) is candidate 21.
+- `DOC001#4` (4.4 warnings) is candidate 15 / rerank 2.
+- `DOC001#8` (4.6 pregnancy) is candidate 23.
 - `DOC001#0` and `DOC001#1` (the chunks that carry 4.3) are absent from all 50.
 
 This is a real section miss, made worse by the Arabic query and by
@@ -269,7 +269,7 @@ graph class expansion.
 
 ### `Q-GMK-001` - amlodipine class and indication
 
-Two references: the ANPP pharmacodynamics chunk is candidate 21 / fusion 11 /
+Two references: the ANPP pharmacodynamics chunk is candidate 23 / fusion 11 /
 rerank 12; the DailyMed header (`other-0#0`) is absent. The reranked top 10 is eight BDPM
 `pharmacodynamics`/notice chunks for amlodipine, one ANPP `pharmacodynamics`
 chunk (DOC003, not the gold DOC002), and one valsartan notice chunk. The ANPP

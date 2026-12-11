@@ -41,12 +41,12 @@ The files are byte-identical copies made with `Copy-Item`; no content was edited
 Verify with SHA-256:
 
 ```text
-baab821ddcfee0262619cf83177663b8c3dea7930949bfa3b9cc0cbf8aa99f00  base-suite/out-of-scope-refusal.json
+8e189d8b561680c5fcbdd870b409831d168d83c83c7a895dab49bffb8d703724  base-suite/out-of-scope-refusal.json
 297754d56367798faae5e98f4546c70c7c375c0feb4254c370735e92e9ffd9bb  base-suite/results.jsonl
-eef0bddbf9ead14f4b2d2b94ef331b821ab118e7b0869f9c5fef0530bdca0d3e  base-suite/smoke.json
-706def2bd64c34633b2c60a4bb6adea4604095348bda40c3e4f55dc4e4f1a145  base-suite/summary.json
+64acd54d1f9fad7d8905cd1cbdadca37677c0695767db32418d9b4ee37fec829  base-suite/smoke.json
+2df8c063fcbfaa08620b3c6c741ed28d51d0599579a0b0c80878142c6062b515  base-suite/summary.json
 22ae1f69d053a8572a53899522918797bddddf718d19eb34700b92da517556b2  out-of-scope-refusal-pass3/results.jsonl
-51522e8d65864ae3cee5967d61f6bc11578ac9960bed4c766bd367901793f7e1  out-of-scope-refusal-pass3/summary.json
+6e85d285c41bcf000073ef67dae624811632802cb8edc3d61b9bafe8b1da9826  out-of-scope-refusal-pass3/summary.json
 ```
 
 Only these six files were copied. No environment file, credential or proxy

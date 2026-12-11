@@ -1,8 +1,7 @@
 # Rule-Based Reasoning Engine workspace
 
 - **Owner:** Rule-Based Reasoning Engine workstream (adem). The name "adem"
-  was supplied by the project owner; the repository itself names only
-  Person 4 ("fayssal", `docs/reasoning-evaluation.md:4`).
+  was supplied by the project owner and is not verifiable from the repository.
 - **Created:** 2026-12-03, after project-owner approval of the location
   analysis and of the folder name.
 - **Location:** `tooling/rules/`. `tooling/` is the repository's home for
@@ -49,7 +48,7 @@ Defined by the repository in `docs/reasoning-evaluation.md` and
 `tooling/rules/eval/reasoning-scenarios/manifest.json`:
 
 - **Path rules.** RS-09 is "a direct test of the rule engine's path rules"
-  (`docs/reasoning-evaluation.md:461`).
+  (`docs/reasoning-evaluation.md`, RS-09 scenario).
 - **Interface questions owned or co-owned by the rule-engine workstream**
   (`manifest.json` `open_questions`, `docs/reasoning-evaluation.md` §8):
   - Q1 direction and relationship allowlist (graph adapter with rule engine)
@@ -60,10 +59,10 @@ Defined by the repository in `docs/reasoning-evaluation.md` and
   - Q11 multi-dossier semantics (rule engine with graph adapter)
 - **Verdict labels.** The candidate behaviour labels of
   `docs/reasoning-evaluation.md` §3 are descriptive; "the rule-engine owner
-  may rename them" (`:91`).
+  may rename them" (§3).
 - **Scenario promotion.** A scenario becomes reviewed only when "the
   expected behaviour agreed with the rule engine" is recorded
-  (`docs/reasoning-evaluation.md:592`, `manifest.json:72`).
+  (`manifest.json` `review_protocol`, line 231).
 
 Not this workstream's responsibility: the graph adapter, the LLM
 output schema (Person 3), the scenario matrix (Person 4).
@@ -78,6 +77,9 @@ tooling/rules/
   ARCHITECTURE-ANALYSIS.md repository analysis with file/line evidence
   REASONING-RULES.md      approved rules plus the UNDEFINED register
   VALIDATION-REPORT.md    independent final audit with per-item evidence
+  approvals/              recorded graph-population approvals
+  eval/                   reasoning scenarios, disagreements and their results
+  scripts/                read-only verifiers for the eval artifacts
 ```
 
 The scoped implementation lives in the application workspace:
@@ -406,14 +408,14 @@ Each item begins only on project-owner approval:
 
 ## 7. Blocked work
 
-| Work                               | Blocked by                                                                                                                                                     | Evidence                                                                |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Peer review of RS-09 and RS-10     | manual scenario review; the labels are approved only under Person 4's 2026-12-04 owner override, and the rule-engine owner countersigned Q4/U-09 on 2026-12-04 | `REASONING-RULES.md` §5.1/§6; `manifest.json` `owner_approval_override` |
-| Pinned-artifact scoring baseline   | the pin is now `d13453fd…`; the 2026-12-07 score remains historical against `6225e7…`; RS-06 is fixed (CHK-141); Q3/Q5/Q8/Q10 remain unsigned                  | `manifest.json` (`scoring_run`, `partial_review`)                       |
-| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6           |
-| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                              | `packages/api/src/adapters/retrieval/graph-evidence.ts:37-43`           |
-| Document `MENTIONS` evidence       | the 2026-12-05 approved subset published 3,344 MENTIONS edges; the current pinned projection carries none until a candidate is approved for import             | `retrieval:graph:import`; `manifest.json`                               |
-| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-06; U-04 is decided; Q4, the earlier U-09 and the 2026-12-05 U-09 change are all countersigned by Person 1         | `tooling/rules/REASONING-RULES.md` §5/§6                                |
+| Work                               | Blocked by                                                                                                                                                     | Evidence                                                                  |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Peer review of RS-09 and RS-10     | manual scenario review; the labels are approved only under Person 4's 2026-12-04 owner override, and the rule-engine owner countersigned Q4/U-09 on 2026-12-04 | `REASONING-RULES.md` §5.1/§6; `manifest.json` `owner_approval_override`   |
+| Pinned-artifact scoring baseline   | the pin is now `d13453fd…`; the 2026-12-07 score remains historical against `6225e7…`; RS-06 is fixed (CHK-141); Q3/Q5/Q8/Q10 remain unsigned                  | `manifest.json` (`scoring_run`, `partial_review`)                         |
+| Review of RS-12                    | joint sign-off with Person 3 on Q8 and the structured-output/citation contract                                                                                 | `docs/reasoning-evaluation.md:565-566`; REASONING-RULES.md §6             |
+| Validating live text-span evidence | the published reader returns only `evidenceId`, `artifactId`, `quote` and `entityId`; no adapter selects the R-08 span fields yet                              | `packages/api/src/adapters/retrieval/graph-evidence.ts` (`GraphEvidence`) |
+| Document `MENTIONS` evidence       | the 2026-12-05 approved subset published 3,344 MENTIONS edges; the current pinned projection carries none until a candidate is approved for import             | `retrieval:graph:import`; `manifest.json`                                 |
+| Completing the rules specification | remaining Q3/Q5/Q8/Q10 decisions and U-03/U-06; U-04 is decided; Q4, the earlier U-09 and the 2026-12-05 U-09 change are all countersigned by Person 1         | `tooling/rules/REASONING-RULES.md` §5/§6                                  |
 
 ## 8. Files created or modified
 
@@ -793,8 +795,7 @@ and build jobs pass. The package-access cause is recorded in §10.
   same pattern as `tooling/embedding-lab/` and `tooling/storage_lab/`), so
   turbo tasks do not cover it. Registering it would modify a tracked file
   and is a separate approval decision.
-- "adem" is not verifiable from the repository; only Person 4 is named
-  (CHK-002, CHK-003).
+- "adem" is not verifiable from the repository (CHK-002, CHK-003).
 - The rule-engine brief is not in the repository. The graph-adapter brief is
   referenced at `docs/reasoning-evaluation.md:660`, but no brief document
   is committed.

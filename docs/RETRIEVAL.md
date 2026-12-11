@@ -277,9 +277,13 @@ surface. Controls, in the order they must be implemented:
 
 1. **Authorization at query time.** The principal is resolved server-side from
    the authenticated session, never from request parameters and never from
-   model output. Filters apply inside both retrieval arms, before ranking.
-   Retrieving unauthorized content and asking the model to ignore it is not
-   access control.
+   model output. Filters run inside both retrieval arms, before ranking. Today
+   the corpus is global public regulatory text, so every authenticated principal
+   reads the same chunks and the filters are semantic, not authorization; no
+   per-row ACL exists yet (`packages/services/src/retrieval/contracts.ts`,
+   `docs/ACL-TRUST.md`). A principal-derived predicate is required before any
+   tenant-owned or patient document is indexed. Retrieving unauthorized content
+   and asking the model to ignore it is not access control.
 2. **Sanitize and attest at ingest.** Strip hidden text, invisible Unicode, and
    zero-width characters. Attach provenance to every chunk: source URI, content
    hash, ingesting principal, timestamp, classification, and the source ACL.
@@ -346,7 +350,9 @@ Retrieval (no LLM in the loop, fast and deterministic):
 - `MRR` — reciprocal rank of the first correct result.
 - `nDCG@k` — rank-aware, supports graded relevance.
 
-Generation (judge-based, planned):
+Generation (judge-based, implemented in
+`packages/benchmark/src/evaluation/generation-metrics.ts`; see
+[`generation-metrics.md`](./generation-metrics.md)):
 
 - Faithfulness — is the answer supported by the retrieved context?
 - Answer correctness — does it match the reference?
@@ -423,10 +429,13 @@ ar 10), graph arm off so each cell is attributable. Rerank order:
   R@10 60.67% — and keying on the contextualized text collapses nothing at all
   (every metric identical to control). The shipped order is the best of the
   three, with a known exact-ID cost. Default `true`.
-- Arabic query variants buy 2.0 pp candidate recall and move Arabic candidate
-  recall from 80% to 90%, but cut Arabic evidence MRR by 46% (0.3250 to 0.1758)
-  because the Latin glossary expansion pulls French chunks above the Arabic
-  result. Default `false`; enable it only to reproduce the experiment.
+- Arabic query variants add 2.0 pp candidate recall overall (80.33% to 82.33%)
+  and move Arabic candidate@50 from 60% to 70%, but they lower Arabic evidence
+  MRR: 0.3250 to 0.1758 with dedupe off, and 0.3250 to 0.1917 with dedupe on.
+  The Latin glossary expansion pulls French chunks above the Arabic result. The
+  older −46% figure predates weighted RRF and does not reproduce; see
+  `benchmark.md` §Arabic query translation. Default `false`; enable it only to
+  reproduce the experiment.
 
 Neither flag changes the generation pipeline.
 
@@ -511,11 +520,12 @@ not at the byte level, and both limits are measured:
   `LIMIT` says. With the default of 40, a `LIMIT 50` dense arm returned 40 rows
   on 47 of the 50 benchmark questions, and at 40 the approximate graph missed a
   chunk whose exact rank was 6. The dense arm now sets
-  `hnsw.ef_search = max(2 × limit, 100)` and `hnsw.iterative_scan = strict_order`
-  in the same transaction as the query, so a filtered scan keeps going instead of
-  returning a short list. Measured on the default cell: candidate evidence R@50
-  87.33% to 89.33%, evidence R@10 60.67% to 62.67%, evidence MRR 0.4264 to
-  0.4477. The trace descriptor records the resolved `ef_search`.
+  `hnsw.ef_search = min(max(2 × limit, 100), 1,000)` and
+  `hnsw.iterative_scan = strict_order` in the same transaction as the query, so
+  a filtered scan keeps going instead of returning a short list. Measured on
+  the default cell: candidate evidence R@50 78.33% to 80.33%, evidence R@10
+  60.67% to 62.67%, evidence MRR 0.4264 to 0.4477. The trace descriptor records
+  the resolved `ef_search`.
 - A wider budget was measured and rejected. Raising the dense, lexical, fusion
   and rerank budgets from 50 to 150 lowered evidence R@10 from 62.67% to 61.67%,
   evidence MRR from 0.4477 to 0.4423, and raised mean latency from 2.23 s to
@@ -576,8 +586,10 @@ cross-reference tails were accepted as headings) removed 65 of them, and the
 final corpus produces 20,332 chunks with zero mixed sections. That corpus is
 indexed in a separate database and measured against a V1 clone with identical
 deterministic notes: candidate@50 ties at 72.00%, evidence R@10 rises 42.67% →
-51.33%, and rerank p50 falls from 1,914 to 941 ms. The remaining cell is V2
-with model notes. See [`benchmark.md`](./benchmark.md) §V2. Steps 1–4 below
+51.33%, and rerank p50 falls from 1,914 to 941 ms. V2 with model notes is
+measured too (2026-12-08: 43.00% evidence R@10, 65.33% candidate@50, 925 ms
+p50), and it does not beat V1-model. See [`benchmark.md`](./benchmark.md) §V2.
+Steps 1–4 below
 describe the target pipeline; the plan describes how the current one gets
 there without measuring the defect as if it were the change.
 
@@ -604,6 +616,7 @@ Mirror the `storage` capability rather than inventing a new shape.
 
 | Concern                                             | Location                                          |
 | --------------------------------------------------- | ------------------------------------------------- |
+| Offline corpus collection (maintainer batch tool)   | `tooling/collection-lab/`                         |
 | Offline raw-source cleaning (maintainer batch tool) | `tooling/cleaning-lab/`                           |
 | Chunking and retrieval text models                  | `packages/modules/src/retrieval/`                 |
 | Retrieval ports, authorization filters, policies    | `packages/services/src/retrieval/`                |
@@ -1205,6 +1218,7 @@ Server-only variables, read by `packages/api/src/adapters/retrieval/config.ts`:
 | `RETRIEVAL_EMBEDDING_URL`         | required                                            | BGE-M3 endpoint, TEI `/embed` or OpenAI `/v1/embeddings`                     |
 | `RETRIEVAL_EMBEDDING_MODE`        | `tei`                                               | `tei` or `openai`                                                            |
 | `RETRIEVAL_EMBEDDING_MODEL`       | `BAAI/bge-m3`                                       | Stored on every chunk; changing it forces re-embedding                       |
+| `RETRIEVAL_EMBEDDING_REVISION`    | unset                                               | Operator assertion of the served snapshot's revision; stored on every chunk  |
 | `RETRIEVAL_EMBEDDING_DIMENSIONS`  | `1024`                                              | Must stay 1024 to match the `halfvec` column                                 |
 | `RETRIEVAL_EMBEDDING_API_KEY`     | unset                                               | Sent as `Authorization: Bearer` when set                                     |
 | `RETRIEVAL_EMBEDDING_TIMEOUT_MS`  | `20000`                                             | Per-request timeout                                                          |
@@ -1227,6 +1241,10 @@ Server-only variables, read by `packages/api/src/adapters/retrieval/config.ts`:
 | `RETRIEVAL_GRAPH_RESERVED`        | `0`                                                 | Graph-only candidates appended to the pool under `reserved-graph`            |
 | `RETRIEVAL_RERANK_CANDIDATES`     | `50`                                                | Candidates sent to the reranker; `reserved-graph` requires fusion + reserved |
 | `RETRIEVAL_GRAPH_ENABLED`         | on when Neo4j is configured                         | `false` disables the published-graph arm; `true` requires Neo4j credentials  |
+| `NEO4J_HTTP_URL`                  | unset (graph arm off)                               | Neo4j HTTP endpoint; a real URL enables the arm when the flag is unset       |
+| `NEO4J_USER`                      | required for the graph arm                          | Neo4j user                                                                   |
+| `NEO4J_PASSWORD`                  | required for the graph arm                          | Neo4j password                                                               |
+| `NEO4J_DATABASE`                  | `neo4j`                                             | Neo4j database name                                                          |
 | `RETRIEVAL_GRAPH_TIMEOUT_MS`      | `3000`                                              | Per-transaction Neo4j timeout; a slow graph degrades to hybrid               |
 | `RETRIEVAL_GRAPH_ENTITY_LIMIT`    | `24`                                                | Seed entities matched from the query                                         |
 | `RETRIEVAL_GRAPH_NEIGHBOR_LIMIT`  | `48`                                                | One-hop published neighbours                                                 |
