@@ -415,3 +415,42 @@ happened.
   config or identity changed, and keeps gating a metric that disappeared.
 - Docs that still said "Groq HTTP 403" or "9 evals" now report the measured
   partial scope instead.
+
+## 2026-12-11 – Week 5 closure: trace relations and version comparison
+
+- The reasoning wire gained an optional, strictly parsed `path`:
+  `packages/contracts/src/reasoning.ts` validates nodes and relations, rejects a
+  relation that does not join its endpoints, and the modules project the same
+  path into both the model and fallback payloads (`reasoningTracePath`). The
+  harness client keeps the relation order from the validated response.
+- `AgentEvidence` now carries a bounded, deduplicated relation list built from
+  three deterministic sources: validated graph edges from the reasoning path,
+  interaction rows from the Thesaurus lookup, and measured source overlaps.
+  Model prose never creates a relation. Web and mobile group the list in the
+  folded trace, graph edges first, and the mobile answer bubble consumes the
+  same projection.
+- Node labels prefer the specific field (`brand`, `dci`, `title`,
+  `medicineId`) over a generic `label`, so a trace row names the medicine
+  instead of repeating a coarse node kind.
+- Document versions gained a side-by-side comparison on web and mobile: choose
+  any two snapshots, including the live document, and read the archived
+  Markdown of each side with the measured added/removed line counts. The
+  comparison is display-only. An as-of view is still not delivered because the
+  archive stores supersession time but no validity interval.
+- `docs/ACCEPTANCE-W5-W6.md` records the requirement-by-requirement verdict,
+  and the submission, defence, versions, extensions and conflict docs were
+  brought in line with the code. Clinical sign-off is stated as not pursued;
+  the annotation identity string is preserved as data, not as a pending task.
+- The 15-slide Marp deck was exported to `docs/Pharmeazor-defence.pptx` with
+  `bun x --bun @marp-team/marp-cli@4.5.1`; the container tests clean.
+- Gates on this tree: `format:check` 25/25, `lint:all` 23/23 typecheck tasks,
+  `test` 11/11 workspace tasks (web 175, mobile 70, modules 471, api 391,
+  benchmark 291 pass + 1 skip, harness 180, services 203), `build` 2/2
+  (web and mobile; the Next build reported two dynamic-fs tracing warnings in
+  unchanged source-document code), `ghostinit check --json` success with one
+  pre-existing MEDIUM finding about a Playwright import in a mobile e2e
+  artifact script.
+- Not run here: the live `/agent` walkthrough, database-backed retrieval, and
+  browser screenshots. Docker/Postgres/Neo4j are unavailable in this
+  environment; the acceptance matrix marks those checks as owner actions or
+  not run rather than claiming them.

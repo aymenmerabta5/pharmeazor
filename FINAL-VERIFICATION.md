@@ -345,3 +345,37 @@ chain, scenario and scorer gates were not re-run for this addendum: the change
 touches the presentation projection and mobile rendering, not the corpus,
 embeddings, graph artifact, resolver or scorer. Their recorded results above
 remain the evidence for those layers.
+
+## 11. Closure — trace relations, version comparison, submission
+
+On 2026-12-11 the tree gained the validated reasoning path (`path` in
+`packages/contracts/src/reasoning.ts`), the relation projection in
+`packages/contracts/src/agent-evidence.ts`, grouped relation views in the web
+and mobile traces, side-by-side document-version comparison in both apps, the
+Week-5 acceptance matrix, and the exported defence deck. The gates below were
+re-run on that tree:
+
+| Gate             | Command                                                                                               | Result   | Evidence                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck        | `bun run lint:all` (typecheck stage)                                                                  | **PASS** | 23/23 tasks; web 910, mobile 568, modules 203 files                                                                       |
+| Workspace format | `bun run format:check`                                                                                | **PASS** | 25/25 tasks                                                                                                               |
+| Root format      | `bun x oxfmt --check .`                                                                               | **PASS** | 2,004 files                                                                                                               |
+| Lint             | `bun run lint:all`                                                                                    | **PASS** | 23/23 tasks; import, RTL, animation, server-only and ownership checks pass                                                |
+| Tests            | `bun run test`                                                                                        | **PASS** | 11/11 tasks; web 175, mobile 70, modules 471, api 391, benchmark 291+1 skip, harness 180                                  |
+| Build            | `bun run build`                                                                                       | **PASS** | 2/2 app builds (web and mobile) plus the harness build; two dynamic-fs tracing warnings in unchanged source-document code |
+| Architecture     | `bunx --bun ghostinit@0.1.0 check --json`                                                             | **PASS** | success; 0 blockers, 0 high, 1 pre-existing MEDIUM (`playwright` in a mobile e2e artifact script)                         |
+| Generated state  | `bunx --bun ghostinit@0.1.0 sync --check --json`                                                      | **PASS** | `inSync: true`                                                                                                            |
+| Deck export      | `bun x --bun @marp-team/marp-cli@4.5.1 docs/DEFENSE-SLIDES.md --pptx -o docs/Pharmeazor-defence.pptx` | **PASS** | 15 slides; ZIP integrity test clean; page-image PPTX (~3.9 MB)                                                            |
+
+The targeted version and trace suites also passed:
+`apps/web/tests/agent-document-versions.test.ts` and
+`apps/mobile/tests/agent-document-viewer.test.ts` (34 tests),
+`packages/modules/tests/reasoning-trace-path.test.ts` (4),
+`packages/modules/tests/agent-evidence-relations.test.ts` (5), and
+`apps/harness/tests/reasoning-client.test.ts` (path parser cases).
+
+Not run in this pass: the live `/agent` walkthrough, any database-backed
+retrieval call, browser screenshots, the production deployment, the demo
+account, and the timed defence rehearsal. Docker, PostgreSQL, Neo4j and a model
+provider are unavailable in this checkout. These remain owner actions, not
+repository claims; `docs/ACCEPTANCE-W5-W6.md` carries the same split.

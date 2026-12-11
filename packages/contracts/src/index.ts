@@ -30,7 +30,10 @@ export {
   type ReasoningConflict,
   type ReasoningConflictClaim,
   type ReasoningDiagnostics,
+  type ReasoningPathNode,
+  type ReasoningPathRelation,
   type ReasoningPayload,
+  type ReasoningTracePath,
   type ReasoningVerdict,
   type ReasoningWireError,
   type ReasoningWireResponse,
@@ -111,6 +114,8 @@ export {
   type AgentEvidenceInteractionRow,
   type AgentEvidenceRegistryLookup,
   type AgentEvidenceRegistryProduct,
+  type AgentEvidenceRelation,
+  type AgentEvidenceRelationKind,
   type AgentEvidenceToolOutputs,
 } from "./agent-evidence";
 export {

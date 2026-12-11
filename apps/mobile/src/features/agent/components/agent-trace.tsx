@@ -1,10 +1,12 @@
 import * as React from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
+import type { AgentEvidenceRelation } from "@repo/contracts";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { runningTraceCall, trailingReasoning, type AgentTraceStep } from "../model";
+import { AgentTraceRelations } from "./agent-trace-relations";
 import { AgentTraceStepRow } from "./agent-trace-step";
 
 /**
@@ -19,10 +21,12 @@ import { AgentTraceStepRow } from "./agent-trace-step";
  */
 export function AgentTrace({
   trace,
+  relations,
   streaming,
   t,
 }: {
   trace: readonly AgentTraceStep[];
+  relations?: readonly AgentEvidenceRelation[];
   streaming: boolean;
   t: NamespaceTranslate<"agent">;
 }): React.JSX.Element | null {
@@ -89,6 +93,7 @@ export function AgentTrace({
           {trace.map((step, index) => (
             <AgentTraceStepRow key={step.id} step={step} last={index === trace.length - 1} t={t} />
           ))}
+          <AgentTraceRelations relations={relations ?? []} t={t} />
         </View>
       ) : null}
     </View>

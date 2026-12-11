@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  compareDocumentSides,
   diffDocumentLines,
   parseDocumentVersions,
   shortHash,
@@ -117,6 +118,40 @@ describe("diffDocumentLines", () => {
     expect(diff.coarse).toBe(true);
     expect(diff.removed).toBe(600);
     expect(diff.added).toBe(600);
+  });
+});
+
+describe("compareDocumentSides", () => {
+  it("shows both archived texts and the measured line counts", () => {
+    const comparison = compareDocumentSides(
+      "dose: 500 mg\nroute: oral",
+      "dose: 1000 mg\nroute: oral",
+    );
+    expect(comparison.leftLines).toEqual(["dose: 500 mg", "route: oral"]);
+    expect(comparison.rightLines).toEqual(["dose: 1000 mg", "route: oral"]);
+    expect(comparison.removed).toBe(1);
+    expect(comparison.added).toBe(1);
+    expect(comparison.truncated).toBe(false);
+    expect(comparison.coarse).toBe(false);
+  });
+
+  it("normalises line endings so the two columns read alike", () => {
+    const comparison = compareDocumentSides("a\r\nb", "a\nb");
+    expect(comparison.leftLines).toEqual(["a", "b"]);
+    expect(comparison.rightLines).toEqual(["a", "b"]);
+    expect(comparison.added).toBe(0);
+    expect(comparison.removed).toBe(0);
+  });
+
+  it("bounds each side and says it truncated", () => {
+    const left = Array.from({ length: 5 }, (_, index) => `old-${index}`).join("\n");
+    const right = Array.from({ length: 5 }, (_, index) => `new-${index}`).join("\n");
+    const comparison = compareDocumentSides(left, right, { maxLines: 2 });
+    expect(comparison.leftLines).toHaveLength(2);
+    expect(comparison.rightLines).toHaveLength(2);
+    expect(comparison.truncated).toBe(true);
+    expect(comparison.added).toBe(5);
+    expect(comparison.removed).toBe(5);
   });
 });
 

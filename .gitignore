@@ -6,6 +6,11 @@ node_modules/
 __pycache__/
 *.py[cod]
 
+# Legacy collection-lab path (renamed to tooling/collection-lab). The collected
+# corpus now lives at tooling/collection-lab/data and is ignored there; this
+# directory is a local leftover and must never be tracked.
+/tooling/retrieval-lab/
+
 # Framework and build artifacts
 /dist/
 /apps/*/dist/
