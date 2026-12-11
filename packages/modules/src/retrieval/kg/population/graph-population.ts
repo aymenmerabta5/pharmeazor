@@ -170,6 +170,23 @@ const LINK_GROUP_SET = new Set<string>(LINK_GROUPS);
 const DIRECTIONS = new Set<GraphPopulationDirection>(["forward", "reverse"]);
 
 /**
+ * The expiry rule shared by approval validation and publication.
+ *
+ * An approval with no `expiresAt` does not expire. A malformed value is an
+ * issue, and a value at or before `now` is expired.
+ */
+export function graphApprovalExpiryIssue(
+  value: { readonly expiresAt?: unknown },
+  now: Date = new Date(),
+): string | null {
+  if (value.expiresAt === undefined) return null;
+  if (typeof value.expiresAt !== "string" || Number.isNaN(Date.parse(value.expiresAt))) {
+    return "expiresAt must be an ISO date when present";
+  }
+  return Date.parse(value.expiresAt) <= now.getTime() ? "Approval has expired" : null;
+}
+
+/**
  * Validate an approval file against the exact upstream artifacts.
  *
  * The function is deliberately fail-closed: any missing reviewer identity,
@@ -231,13 +248,8 @@ export function validateGraphPopulationApproval(
       }
     }
   }
-  if (typeof value.expiresAt === "string" && !Number.isNaN(Date.parse(value.expiresAt))) {
-    if (Date.parse(value.expiresAt) <= (expected.now ?? new Date()).getTime()) {
-      issues.push("Approval has expired");
-    }
-  } else if (value.expiresAt !== undefined) {
-    issues.push("expiresAt must be an ISO date when present");
-  }
+  const expiryIssue = graphApprovalExpiryIssue(value, expected.now ?? new Date());
+  if (expiryIssue) issues.push(expiryIssue);
 
   const approvedNodeGroups = Array.isArray(value.approvedNodeGroups)
     ? value.approvedNodeGroups.filter((entry): entry is string => typeof entry === "string")

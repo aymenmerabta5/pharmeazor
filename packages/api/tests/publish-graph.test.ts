@@ -136,4 +136,28 @@ describe("graph publication", () => {
       expect(statement.parameters).toMatchObject({ schemaVersion: "kg-v1" });
     }
   });
+
+  it("blocks an expired or malformed approval before publishing", async () => {
+    const expired = { ...APPROVAL, expiresAt: "2020-01-01T00:00:00.000Z" };
+    const expiredClient = new FakeClient(approvalHash(expired));
+    const expiredReport = await publishGraphRun({
+      runId: "gimp_1",
+      approval: expired,
+      client: expiredClient,
+      dryRun: false,
+    });
+    expect(expiredReport.status).toBe("blocked");
+    expect(expiredReport.reason).toContain("expired");
+    expect(expiredClient.statements).toHaveLength(0);
+
+    const malformed = { ...APPROVAL, expiresAt: "not-a-date" };
+    const malformedReport = await publishGraphRun({
+      runId: "gimp_1",
+      approval: malformed,
+      client: new FakeClient(approvalHash(malformed)),
+      dryRun: false,
+    });
+    expect(malformedReport.status).toBe("blocked");
+    expect(malformedReport.reason).toContain("ISO date");
+  });
 });
