@@ -112,6 +112,16 @@ export {
 } from "./registry";
 export { hnswEfSearch, normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
 export {
+  applySectionIntent,
+  detectSectionIntent,
+  isRegisterChunk,
+  isRegisterSection,
+  isRegisterSections,
+  type SectionIntent,
+  type SectionIntentChunk,
+  type SectionIntentOrdering,
+} from "./section-intent";
+export {
   LEXICAL_TOKENIZER_VERSION,
   lexicalDocumentLength,
   queryTerms,

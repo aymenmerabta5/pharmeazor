@@ -871,12 +871,17 @@ swap has not been implemented or verified against a live PostgreSQL in this
 checkout; the in-place rebuild keeps the fail-closed guard and is the only path
 exercised here. Its risk is the mid-run window above, not a silent mix.
 
-The HTTP embedding path records no revision: the TEI/OpenAI response carries
-none, so `embedding_revision` stays null for those runs. A served-model revision
-change is therefore undetectable there (null against null passes the guard); the
-precomputed-vector path, whose manifest pins the revision, is the only one that
-can detect it. Expose a revision for the served snapshot before trusting an
-HTTP-built index across a model update.
+The HTTP embedding path cannot read a revision from the server: the TEI/OpenAI
+response carries none. `RETRIEVAL_EMBEDDING_REVISION` lets the operator assert
+the revision of the served snapshot; it is stored on every chunk and in
+`retrieval_index_meta` exactly like the precomputed artifact's pinned revision.
+When it is unset (or empty), `embedding_revision` stays null: null against null
+passes, but a pinned index fails closed and the message names the stored space.
+The assertion is the operator's statement about what the server is serving, not
+a measurement. A wrong assertion is therefore an explicit decision the guard
+cannot detect, and `--rebuild` remains the destructive alternative that
+discards the stored vectors and rebuilds in place. Do not trust an HTTP-built
+index across a model update unless the served revision is pinned.
 
 ### Dates and extraction quality
 

@@ -10,9 +10,11 @@
  *   bun run retrieval:ingest
  *
  * Required environment:
- *   RETRIEVAL_EMBEDDING_URL   BGE-M3 HTTP endpoint (TEI /embed by default)
- *   RETRIEVAL_EMBEDDING_MODEL defaults to BAAI/bge-m3
- *   RETRIEVAL_RERANKER_URL    optional BGE reranker endpoint (TEI /rerank)
+ *   RETRIEVAL_EMBEDDING_URL      BGE-M3 HTTP endpoint (TEI /embed by default)
+ *   RETRIEVAL_EMBEDDING_MODEL    defaults to BAAI/bge-m3
+ *   RETRIEVAL_EMBEDDING_REVISION optional operator assertion of the served
+ *                               snapshot's revision; unset means "(no revision)"
+ *   RETRIEVAL_RERANKER_URL       optional BGE reranker endpoint (TEI /rerank)
  */
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
@@ -192,11 +194,16 @@ async function main(): Promise<void> {
     }
   }
 
-  const httpEmbedding = vectorSource
-    ? null
-    : createHttpEmbeddingAdapter(readRetrievalRuntimeConfig().embedding);
+  const httpEmbeddingConfig = vectorSource ? null : readRetrievalRuntimeConfig().embedding;
+  const httpEmbedding = httpEmbeddingConfig
+    ? createHttpEmbeddingAdapter(httpEmbeddingConfig)
+    : null;
   const embeddingModel = vectorSource?.model ?? httpEmbedding!.model;
-  const embeddingRevision = vectorSource?.revision ?? null;
+  // The HTTP embedding response carries no revision, so the operator's
+  // explicit RETRIEVAL_EMBEDDING_REVISION assertion is the only revision the
+  // served snapshot can record. Unasserted stays null and the embedding-space
+  // guard keeps failing closed against a pinned index.
+  const embeddingRevision = vectorSource?.revision ?? httpEmbeddingConfig?.revision ?? null;
   const existingSpaces = await readEmbeddingSpaces();
   const discardedSpaces = planEmbeddingSpaceWrite(
     existingSpaces,

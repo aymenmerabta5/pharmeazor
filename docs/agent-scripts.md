@@ -5,6 +5,12 @@
   **3 passed, 7 gates passed**. Verbatim transcripts are in
   `tooling/agent-scripts/transcripts/`. The deterministic stub mode is authored but **unmeasured**:
   Eve 1.0.1 refused it locally with `Tool stubbing is not permitted for this caller.`
+- **Status (2026-12-11, live stack):** with Postgres, Neo4j and the TEI servers running, the same
+  three scripts passed with **successful real tool chains** (S1 2/2, S2 2/2, S3 3/3, every tool call
+  `completed`): the register DCI fed the interaction lookup, the brand-miss retry hit the corpus,
+  and the dose tool computed 300 mg against a stated 250 mg. Transcripts are in
+  `tooling/agent-scripts/transcripts-live/`; the replay notes are in `docs/work/LIVE-AGENT-report.md`.
+  Known flake: S2 exceeded the 120 s eval timeout on the first suite run and passed isolated.
 - **Scope:** end-to-end agent behaviour (planning, tool choice and order, argument construction,
   final answer) and the harness-side principal boundary.
 - **Not in scope:** retrieval quality, clinical correctness of the corpus, or a full data-backed

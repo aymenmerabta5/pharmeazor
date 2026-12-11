@@ -184,6 +184,13 @@ export interface RetrievalDiagnostics {
   readonly expandedTerms: readonly string[];
   /** Brands that matched more than one substance and were therefore not expanded. */
   readonly ambiguousAliases: readonly string[];
+  /**
+   * Clinical section the query explicitly named, when one was detected. Null
+   * when the query names no section or names a register scope.
+   */
+  readonly sectionIntent?: string | null;
+  /** Register rows moved behind clinical passages by the section-intent policy. */
+  readonly sectionIntentDemoted?: number;
   /** Fusion strategy that produced the candidate list. */
   readonly fusionStrategy?: "rrf" | "union" | "reserved-graph";
   /** Distinct candidates handed to the reranker. */

@@ -443,6 +443,50 @@ describe("retrieval service", () => {
     });
   });
 
+  it("moves register rows behind clinical passages for a section-intent query", async () => {
+    const candidates = [
+      candidate("register", {
+        sectionCode: "nomenclature_registered",
+        sectionCodes: ["nomenclature_registered"],
+      }),
+      candidate("clinical", {
+        sectionCode: "contraindications",
+        sectionCodes: ["contraindications"],
+      }),
+    ];
+    const service = createRetrievalService({ index: index(candidates), embedding: embedding() });
+    const result = await service.search(PRINCIPAL, {
+      query: "AUGMENTIN contre-indications",
+      limit: 2,
+    });
+
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["clinical", "register"]);
+    expect(result.diagnostics.sectionIntent).toBe("contraindications");
+    expect(result.diagnostics.sectionIntentDemoted).toBe(1);
+  });
+
+  it("leaves register rows in place when the query is about the register", async () => {
+    const candidates = [
+      candidate("register", {
+        sectionCode: "nomenclature_registered",
+        sectionCodes: ["nomenclature_registered"],
+      }),
+      candidate("clinical", {
+        sectionCode: "dosage",
+        sectionCodes: ["dosage"],
+      }),
+    ];
+    const service = createRetrievalService({ index: index(candidates), embedding: embedding() });
+    const result = await service.search(PRINCIPAL, {
+      query: "La fiche Pharm'Net peut-elle remplacer un RCP pour la posologie ?",
+      limit: 2,
+    });
+
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["register", "clinical"]);
+    expect(result.diagnostics.sectionIntent).toBeNull();
+    expect(result.diagnostics.sectionIntentDemoted).toBe(0);
+  });
+
   it("returns an empty result when neither arm finds a candidate", async () => {
     const service = createRetrievalService({
       index: index([], {

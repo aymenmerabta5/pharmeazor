@@ -120,4 +120,11 @@ export const serverSchema = {
   S3_PUBLIC_URL: z.union([z.string().url(), z.literal("")]).optional(),
   UPLOADS_DIR: z.string().min(1).default("./data/uploads"),
   SOURCE_CORPUS_RAW_ROOT: z.string().min(1).optional(),
+  // Operator assertion of the served embedding snapshot's revision. The
+  // embedding server reports none, so an empty value means unasserted and the
+  // indexer fails closed rather than mixing embedding spaces.
+  RETRIEVAL_EMBEDDING_REVISION: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
 } as const;

@@ -17,6 +17,7 @@ import type { FusedCandidate } from "./fusion";
 import { aliasCandidateKeys, expandQueryTerms, type QueryExpansion } from "./expand";
 import { planQueryVariants, type QueryPlan, type QueryVariant } from "./multilingual";
 import { normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
+import { applySectionIntent, detectSectionIntent } from "./section-intent";
 import type {
   AliasPort,
   EmbeddingPort,
@@ -349,6 +350,8 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
             queryVariants: queryPlan.variants.length,
             expandedTerms: expansion.expandedTerms,
             ambiguousAliases: expansion.ambiguousAliases,
+            sectionIntent: null,
+            sectionIntentDemoted: 0,
             fusionStrategy: fusionPolicy.strategy,
             rerankPool: 0,
             timings: roundedTimings(timings),
@@ -439,11 +442,20 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         }
       }
 
+      // A query that names a clinical section is asking for clinical prose.
+      // Register rows keep their evidence but move behind the passages that
+      // can actually answer the question; nothing is dropped.
+      const sectionIntent = detectSectionIntent(query);
+      const intentOrdering = applySectionIntent(reranked, sectionIntent, (item) => ({
+        sectionCodes: item.candidate.sectionCodes,
+        documentType: item.candidate.documentType,
+      }));
+
       const perArtifact = new Map<string, number>();
       const selected: RetrievedChunk[] = [];
       let droppedForInjection = 0;
       let diversityDropped = 0;
-      for (const { candidate, score } of reranked) {
+      for (const { candidate, score } of intentOrdering.ordered) {
         if (candidate.injectionRisk) {
           droppedForInjection += 1;
           continue;
@@ -496,6 +508,8 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           queryVariants: queryPlan.variants.length,
           expandedTerms: expansion.expandedTerms,
           ambiguousAliases: expansion.ambiguousAliases,
+          sectionIntent: sectionIntent?.code ?? null,
+          sectionIntentDemoted: intentOrdering.demoted,
           fusionStrategy: fusionPolicy.strategy,
           rerankPool: ordered.length,
           timings: roundedTimings(timings),

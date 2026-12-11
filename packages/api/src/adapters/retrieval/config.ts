@@ -11,6 +11,13 @@ import { RetrievalError, resolveFusionPolicy, type FusionPolicy } from "@repo/se
 export interface EmbeddingRuntimeConfig {
   readonly url: string;
   readonly model: string;
+  /**
+   * The revision of the served model snapshot, asserted by the operator via
+   * `RETRIEVAL_EMBEDDING_REVISION`. The TEI/OpenAI response carries no
+   * revision, so this is the only way the HTTP path can name one. Null means
+   * unasserted, which the embedding-space guard treats as "(no revision)".
+   */
+  readonly revision: string | null;
   readonly dimensions: number;
   readonly mode: "tei" | "openai";
   readonly apiKey?: string;
@@ -294,6 +301,9 @@ export function readRetrievalRuntimeConfig(
     embedding: {
       url: url.replace(/\/+$/, ""),
       model: trimmed(env.RETRIEVAL_EMBEDDING_MODEL) ?? "BAAI/bge-m3",
+      // The operator asserts the served snapshot's revision; an empty value
+      // means unasserted, exactly like a variable that is not set at all.
+      revision: trimmed(env.RETRIEVAL_EMBEDDING_REVISION) ?? null,
       dimensions,
       mode,
       ...(trimmed(env.RETRIEVAL_EMBEDDING_API_KEY)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
+import { readRetrievalRuntimeConfig } from "../src/adapters/retrieval/config";
 import {
   describeEmbeddingSpace,
   planEmbeddingSpaceWrite,
@@ -98,6 +99,56 @@ describe("ingest embedding-space guard", () => {
   it("names the model and revision of a space, including an unknown revision", () => {
     expect(describeEmbeddingSpace(PINNED)).toBe("BAAI/bge-m3@5617a9f6 (120 chunk(s))");
     expect(describeEmbeddingSpace(UNPINNED)).toBe("BAAI/bge-m3@(no revision) (12 chunk(s))");
+  });
+});
+
+describe("operator-asserted embedding revision", () => {
+  function incoming(env: Record<string, string> = {}) {
+    const config = readRetrievalRuntimeConfig({
+      RETRIEVAL_EMBEDDING_URL: "http://tei.test",
+      ...env,
+    } as NodeJS.ProcessEnv);
+    return { model: config.embedding.model, revision: config.embedding.revision };
+  }
+
+  it("is unasserted by default, so a pinned index is refused", () => {
+    const served = incoming();
+    expect(served).toEqual({ model: MODEL, revision: null });
+    expect(() => planEmbeddingSpaceWrite([PINNED], served, { rebuild: false, full: true })).toThrow(
+      /no revision/,
+    );
+  });
+
+  it("treats an empty value as unasserted", () => {
+    expect(incoming({ RETRIEVAL_EMBEDDING_REVISION: "" }).revision).toBeNull();
+    expect(incoming({ RETRIEVAL_EMBEDDING_REVISION: "   " }).revision).toBeNull();
+  });
+
+  it("proceeds when the assertion matches the stored revision", () => {
+    expect(
+      planEmbeddingSpaceWrite([PINNED], incoming({ RETRIEVAL_EMBEDDING_REVISION: "5617a9f6" }), {
+        rebuild: false,
+        full: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("trims the assertion before comparing it", () => {
+    expect(
+      planEmbeddingSpaceWrite([PINNED], incoming({ RETRIEVAL_EMBEDDING_REVISION: " 5617a9f6 " }), {
+        rebuild: false,
+        full: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuses when the assertion mismatches the stored revision", () => {
+    expect(() =>
+      planEmbeddingSpaceWrite([PINNED], incoming({ RETRIEVAL_EMBEDDING_REVISION: "other" }), {
+        rebuild: false,
+        full: true,
+      }),
+    ).toThrow(/must never mix/);
   });
 });
 
