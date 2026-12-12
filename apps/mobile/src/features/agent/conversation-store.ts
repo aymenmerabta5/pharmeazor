@@ -8,6 +8,12 @@ export interface AgentConversationSnapshot {
   readonly messages: readonly ChatMessage[];
 }
 
+/** A hydrated window and the scope it belongs to, so a late read cannot cross scopes. */
+export interface RestoredAgentConversation {
+  readonly scope: string;
+  readonly snapshot: AgentConversationSnapshot;
+}
+
 const STORAGE_PREFIX = "pharmeazor:agent-conversation:v1:";
 /**
  * The transcript the device keeps.
@@ -30,7 +36,7 @@ interface ScopeEntry {
 }
 
 const scopes = new Map<string, ScopeEntry>();
-const reads = new Map<string, Promise<AgentConversationSnapshot>>();
+const reads = new Map<string, Promise<RestoredAgentConversation>>();
 const writes = new Map<string, ReturnType<typeof setTimeout>>();
 
 function entryFor(scope: string): ScopeEntry {
@@ -154,9 +160,9 @@ export function saveAgentConversation(scope: string, snapshot: AgentConversation
  * copy, so a send during the read is never rolled back. The resolved snapshot
  * is what the caller should render.
  */
-export function hydrateAgentConversation(scope: string): Promise<AgentConversationSnapshot> {
+export function hydrateAgentConversation(scope: string): Promise<RestoredAgentConversation> {
   const entry = entryFor(scope);
-  if (entry.ready) return Promise.resolve(entry.snapshot);
+  if (entry.ready) return Promise.resolve({ scope, snapshot: entry.snapshot });
   const pending = reads.get(scope);
   if (pending) return pending;
   const read = AsyncStorage.getItem(STORAGE_PREFIX + encodeURIComponent(scope))
@@ -170,7 +176,7 @@ export function hydrateAgentConversation(scope: string): Promise<AgentConversati
       entry.ready = true;
       entry.dirty = false;
       scheduleWrite(scope);
-      return entry.snapshot;
+      return { scope, snapshot: entry.snapshot };
     });
   reads.set(scope, read);
   return read;

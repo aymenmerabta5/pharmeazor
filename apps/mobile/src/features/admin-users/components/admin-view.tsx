@@ -6,7 +6,6 @@ import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { AdminScreenState } from "../screen";
-import { useAdminPaymentsHandoff } from "../use-admin-payments-handoff";
 import { AdminAccessCard } from "./admin-access-card";
 import { AdminSkeleton } from "./admin-skeleton";
 import { AdminUsersCard } from "./admin-users-card";
@@ -28,9 +27,8 @@ function formatCount(
 export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Element {
   const t = useTranslations("adminUsers");
   const billing = useSurfaceTranslations("billing");
-  const { identity, users, operations } = state;
+  const { identity, users, operations, paymentsHandoff } = state;
   const createNameInput = React.useRef<TextInput>(null);
-  const paymentsHandoff = useAdminPaymentsHandoff();
   const { sessionPending, hasSession, applicationPending, isAdmin } = identity;
   const { error } = operations;
   const loadMore = React.useCallback(() => {

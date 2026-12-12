@@ -6,7 +6,7 @@ import {
   agentConversationSnapshot,
   hydrateAgentConversation,
   saveAgentConversation,
-  type AgentConversationSnapshot,
+  type RestoredAgentConversation,
 } from "./conversation-store";
 import {
   agentDisplayText,
@@ -37,7 +37,7 @@ interface ConversationState {
 
 type ConversationAction =
   | ConversationEvent
-  | { kind: "restore"; scope: string; snapshot: AgentConversationSnapshot }
+  | { kind: "restore"; restored: RestoredAgentConversation }
   | { kind: "session"; session: EveSessionCursor | null };
 
 function conversationStateReducer(
@@ -45,7 +45,9 @@ function conversationStateReducer(
   action: ConversationAction,
 ): ConversationState {
   if (action.kind === "restore") {
-    return action.scope === state.scope ? { scope: state.scope, ...action.snapshot } : state;
+    return action.restored.scope === state.scope
+      ? { scope: state.scope, ...action.restored.snapshot }
+      : state;
   }
   if (action.kind === "session") return { ...state, session: action.session };
   return { ...state, messages: conversationReducer(state.messages, action) };
@@ -100,11 +102,11 @@ export function useAgentConversation(scope: string, waitingMessage: string, erro
   );
   useEffect(() => {
     let active = true;
-    void hydrateAgentConversation(scope).then((snapshot) => {
+    void hydrateAgentConversation(scope).then((restored) => {
       if (!active || touched.current) return;
-      sequence.current = Math.max(sequence.current, highestMessageId(snapshot.messages));
-      session.current = snapshot.session;
-      dispatch({ kind: "restore", scope, snapshot });
+      sequence.current = Math.max(sequence.current, highestMessageId(restored.snapshot.messages));
+      session.current = restored.snapshot.session;
+      dispatch({ kind: "restore", restored });
     });
     return () => {
       active = false;

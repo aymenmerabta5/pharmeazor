@@ -19,8 +19,8 @@ export interface AppProvidersProps {
 export function AppProviders({ children, queryClient }: AppProvidersProps): React.JSX.Element {
   const client = queryClient ?? getQueryClient();
   const locale = useLocale();
-  // Sonner's corner is physical, so mirror the toast stack for right-to-left
-  // locales to keep it at the reading-trailing edge.
+  // Sonner's corner is physical, so mirror the toast stack for RTL locales to
+  // keep it at the reading-trailing edge.
   const toastPosition = isRtl(locale) ? "bottom-left" : "bottom-right";
   return (
     <QueryClientProvider client={client}>
