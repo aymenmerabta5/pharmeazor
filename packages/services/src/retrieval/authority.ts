@@ -346,12 +346,14 @@ function divergence(left: ReadonlySet<string>, right: ReadonlySet<string>): stri
   for (const [unit, leftValues] of leftUnits) {
     const rightValues = rightUnits.get(unit);
     if (!rightValues) continue;
-    const same =
-      leftValues.size === rightValues.size &&
-      [...leftValues].every((value) => rightValues.has(value));
-    if (same) continue;
-    for (const value of leftValues) differing.add(`${value} ${unit}`);
-    for (const value of rightValues) differing.add(`${value} ${unit}`);
+    // Only values that appear on one side are divergent: a number both
+    // passages state is agreement, not a disagreement to report.
+    for (const value of leftValues) {
+      if (!rightValues.has(value)) differing.add(`${value} ${unit}`);
+    }
+    for (const value of rightValues) {
+      if (!leftValues.has(value)) differing.add(`${value} ${unit}`);
+    }
   }
   return [...differing].sort((a, b) => a.localeCompare(b));
 }
