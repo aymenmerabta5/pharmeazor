@@ -384,6 +384,8 @@ brought up Docker, PostgreSQL, Neo4j and the TEI embedding server: `bun run dev`
 reaches ready with Next on 3000 and Eve on 4274, `/api/health` returns 200, the
 Playwright smoke suite passes 5/5, seed accounts sign in, `retrieval:demo-tools`
 returns real register and Thesaurus rows, and a live hybrid call returned five
-cited chunks with the graph arm applied. The CPU reranker was stopped, so that
-call kept fusion order. These remain owner actions where noted;
-`docs/ACCEPTANCE-W5-W6.md` carries the same split.
+cited chunks with the graph arm applied. `/agent` renders on a signed-in session
+and `e2e/agent.spec.ts` passes 9/9 with 1 skipped under one worker; no model turn
+was sent. The CPU reranker was stopped, so the hybrid call kept fusion order.
+These remain owner actions where noted; `docs/ACCEPTANCE-W5-W6.md` carries the
+same split.
