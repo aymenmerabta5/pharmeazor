@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "@repo/database";
 import { subscriptions } from "@repo/billing";
 import type { BillingProviderName, SubscriptionStatus } from "@repo/billing";
@@ -174,6 +174,33 @@ export const billingSubscriptionRepository: SubscriptionRepositoryPort = {
           eq(subscriptions.providerSubscriptionId, input.providerSubscriptionId),
         ),
       );
+  },
+
+  async listOtherLiveRails(
+    input: { userId: string; planId: string; providerSubscriptionId: string },
+    options?: { executor?: BillingExecutor },
+  ): Promise<readonly { provider: BillingProviderName; providerSubscriptionId: string }[]> {
+    const executor = options?.executor ?? db;
+    // The null comparison is deliberate: a row without a provider
+    // subscription id has nothing to cancel and is filtered out by `ne`.
+    const rows = await executor
+      .select({
+        provider: subscriptions.provider,
+        providerSubscriptionId: subscriptions.providerSubscriptionId,
+      })
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.userId, input.userId),
+          ne(subscriptions.planId, input.planId),
+          ne(subscriptions.providerSubscriptionId, input.providerSubscriptionId),
+          notInArray(subscriptions.status, ["canceled", "expired", "incomplete_expired"]),
+        ),
+      );
+    return rows.filter(
+      (row): row is { provider: BillingProviderName; providerSubscriptionId: string } =>
+        row.providerSubscriptionId !== null,
+    );
   },
 
   async findByProviderReference(
