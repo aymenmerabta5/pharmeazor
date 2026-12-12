@@ -4,8 +4,13 @@ import { authClient } from "@/lib/auth-client";
 import { mobileRouteHeaders, resolveMobileApiBaseUrl } from "@/lib/api-base-url";
 
 export function useDashboardIdentity() {
-  const { data: session, isPending } = authClient.useSession();
-  return { user: session?.user, isPending };
+  const { data: session, isPending, error, refetch } = authClient.useSession();
+  return {
+    user: session?.user,
+    isPending,
+    error: error ?? null,
+    retry: () => void refetch(),
+  };
 }
 
 /**

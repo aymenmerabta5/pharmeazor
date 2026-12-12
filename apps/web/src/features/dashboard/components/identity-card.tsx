@@ -1,10 +1,12 @@
 "use client";
 import type * as React from "react";
 import Link from "next/link";
+import { isAdminRole } from "@repo/auth/roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { DashboardIdentityStatus } from "./identity-state";
+import { dashboardRole, dashboardRoleLabelKey } from "../model";
 import type { DashboardIdentityState } from "../types";
 
 export function IdentityCard({ user, pending, error }: DashboardIdentityState): React.JSX.Element {
@@ -12,13 +14,9 @@ export function IdentityCard({ user, pending, error }: DashboardIdentityState): 
   if (!user)
     return <DashboardIdentityStatus pending={pending} error={error} className="lg:col-span-7" />;
   const name = String(user.name || t("identity.nameNotSet"));
-  const role = user.role ?? "user";
-  const roleLabel =
-    role === "user"
-      ? t("identity.roleUser")
-      : role === "admin"
-        ? t("identity.roleAdmin")
-        : String(role);
+  const role = dashboardRole(user.role);
+  const roleLabelKey = dashboardRoleLabelKey(role);
+  const roleLabel = roleLabelKey ? t(roleLabelKey) : role;
   const initials = String(user.name || user.email || "U")
     .trim()
     .split(/\s+/)
@@ -58,7 +56,7 @@ export function IdentityCard({ user, pending, error }: DashboardIdentityState): 
           <Button size="sm" render={<Link href="/settings" />} nativeButton={false}>
             {t("identity.editProfile")}
           </Button>
-          {user.role === "admin" ? (
+          {isAdminRole(role) ? (
             <Button
               variant="outline"
               size="sm"

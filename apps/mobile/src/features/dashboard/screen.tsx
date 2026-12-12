@@ -2,7 +2,7 @@ import * as React from "react";
 import { View, ScrollView } from "react-native";
 import { Link } from "expo-router";
 import { useDashboardIdentity } from "./queries";
-import { authUserRole, dashboardInitials, isAdminUser } from "./model";
+import { authUserRole, dashboardIdentityState, dashboardInitials, isAdminUser } from "./model";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,29 @@ import { AdminOverview } from "./admin-overview";
 export function DashboardScreen(): React.JSX.Element {
   const t = useTranslations("dashboard");
   const navigationT = useTranslations("navigation");
-  const { user, isPending } = useDashboardIdentity();
+  const common = useTranslations("common");
+  const errors = useTranslations("errors");
+  const { user, isPending, error, retry } = useDashboardIdentity();
+  const identityState = dashboardIdentityState({ user, isPending, error });
 
-  if (isPending) return <DashboardSkeleton />;
+  if (identityState === "loading") return <DashboardSkeleton />;
 
   if (!user) {
+    if (identityState === "error") {
+      return (
+        <View className="flex-1 items-center justify-center gap-3 bg-background p-6">
+          <Text className="text-center text-xl font-semibold">{errors("genericTitle")}</Text>
+          <Text className="text-center text-sm leading-6 text-muted-foreground">
+            {errors("genericDescription")}
+          </Text>
+          <View className="mt-4">
+            <Button onPress={retry}>
+              <Text>{common("retry")}</Text>
+            </Button>
+          </View>
+        </View>
+      );
+    }
     return (
       <View className="flex-1 items-center justify-center gap-3 bg-background p-6">
         <Text className="text-center text-xl font-semibold">{t("unauthenticatedTitle")}</Text>

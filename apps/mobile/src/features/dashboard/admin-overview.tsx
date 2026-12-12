@@ -20,7 +20,7 @@ export function AdminOverview(): React.JSX.Element {
   const t = useTranslations("dashboard");
   const common = useTranslations("common");
   const { locale } = usePlatformI18n();
-  const { overview, days, statusLabel, pending, failed, onDaysChange, onRetry } =
+  const { overview, days, statusLabel, pending, failed, refreshFailed, onDaysChange, onRetry } =
     useAdminOverview();
   const indicatorColor = useResolveClassNames("text-muted-foreground").color;
   const rangeLabels: Record<AdminOverviewDays, string> = {
@@ -69,6 +69,18 @@ export function AdminOverview(): React.JSX.Element {
       {failed ? (
         <View className="gap-3 rounded-[14px] border border-destructive/30 bg-destructive/5 p-4">
           <Text className="text-sm text-destructive">{t("overview.error")}</Text>
+          <Button variant="outline" size="sm" onPress={onRetry}>
+            <Text>{t("overview.retry")}</Text>
+          </Button>
+        </View>
+      ) : null}
+
+      {refreshFailed ? (
+        <View
+          accessibilityRole="alert"
+          className="flex-row flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-muted/40 p-3"
+        >
+          <Text className="text-sm text-muted-foreground">{t("overview.error")}</Text>
           <Button variant="outline" size="sm" onPress={onRetry}>
             <Text>{t("overview.retry")}</Text>
           </Button>

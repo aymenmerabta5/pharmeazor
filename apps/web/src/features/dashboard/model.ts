@@ -7,6 +7,7 @@ import type {
   AdminOverviewPlanCount,
   AdminOverviewStatusCount,
 } from "@repo/contracts";
+import { isAdminRole } from "@repo/auth/roles";
 import { formatBillingPriceAmount } from "@/lib/billing-money";
 
 /**
@@ -278,4 +279,37 @@ export function quotaShare(used: number, limit: number | null): number {
   if (!Number.isFinite(used) || used <= 0) return 0;
   if (!Number.isFinite(limit) || limit <= 0) return 100;
   return Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
+}
+
+/** The role as the session reports it, normalized for display. */
+export function dashboardRole(role: unknown): string {
+  return typeof role === "string" && role.trim() ? role : "user";
+}
+
+export type DashboardRoleLabelKey = "identity.roleUser" | "identity.roleAdmin";
+
+/**
+ * Translation key for the role badge, or null for a role the catalog does not
+ * name. `isAdminRole` is the shared administrator vocabulary, so a super
+ * administrator reads as an administrator here exactly as on mobile.
+ */
+export function dashboardRoleLabelKey(role: unknown): DashboardRoleLabelKey | null {
+  const value = dashboardRole(role);
+  if (value === "user") return "identity.roleUser";
+  if (isAdminRole(value)) return "identity.roleAdmin";
+  return null;
+}
+
+export type OverviewFailure = "none" | "blocking" | "refresh";
+
+/**
+ * A failed first load blocks the section; a failed refetch over cached data does
+ * not, so the charts stay visible and the failure is announced beside them.
+ */
+export function overviewFailureState(input: {
+  readonly isError: boolean;
+  readonly hasOverview: boolean;
+}): OverviewFailure {
+  if (!input.isError) return "none";
+  return input.hasOverview ? "refresh" : "blocking";
 }
