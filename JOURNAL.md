@@ -484,6 +484,19 @@ happened.
   and the pipeline kept fusion order; the top chunks were dosage rather than
   contraindication sections. The call is recorded as observed, not as a
   relevance pass.
+- `/agent` stayed on its loading shell because this database predated four
+  additive schema changes: `eve_agent_sessions.title` and `updated_at`,
+  `checkouts.subscription_grant_completed_at`, and the `agent_ai_usage` and
+  `agent_conversation_shares` tables. `drizzle-kit push` cannot repair this
+  database: it plans to drop the billing and legacy `kg_*` tables that sit
+  outside the Drizzle registry, and `--tablesFilter` filters introspection, not
+  the plan, so it tried to recreate every table. The four additions were
+  generated from the schema, applied to a restored clone, confirmed drift-free
+  there, then applied to the live database. `/agent` renders and
+  `e2e/agent.spec.ts` passes 9/9 with 1 skipped under one worker; the two-worker
+  run is flaky because on-demand Turbopack compilation exceeds the 30 s heading
+  budget. The history spec now checks an already-open sheet before re-clicking
+  its trigger.
 - Host limits, not code: CPU TEI needs 17–32 s per query embedding and the graph
   arm 6–27 s while Metro and Neo4j compete for the 7 GB VM. The committed trace
   and baseline remain the quality gate.
