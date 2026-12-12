@@ -221,6 +221,12 @@ export interface SubscriptionLifecyclePort {
      * connection while the first one is held.
      */
     plan?: Awaited<ReturnType<BillingPlanCatalogPort["resolvePlan"]>>;
+    /**
+     * Runs a follow-up after the caller's transaction commits. When set, the
+     * superseded rail is cancelled through it instead of inline: a rollback
+     * must not leave the customer without the rail it replaced.
+     */
+    deferCancellation?: (task: () => Promise<void>) => void;
   }): Promise<SubscriptionApplyOutcome>;
 }
 
@@ -434,7 +440,9 @@ export function createSubscriptionLifecycle(deps: {
       );
       if (!written) return { outcome: "superseded" };
       if (takesTheRail) {
-        await cancelPreviousRail(claim, input);
+        const cancel = () => cancelPreviousRail(claim, input);
+        if (input.deferCancellation) input.deferCancellation(cancel);
+        else await cancel();
       } else {
         console.error(
           JSON.stringify({
