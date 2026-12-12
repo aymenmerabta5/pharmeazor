@@ -51,7 +51,9 @@ async function main(): Promise<void> {
     batchSize: options.batchSize,
   };
   if (options.mode === "validate") {
-    const report = await validateGraphPopulation({ ...common, write: true });
+    // The CLI contract is read-only: print the validation report, write nothing.
+    // Persisting validation artifacts is left to callers that ask for it.
+    const report = await validateGraphPopulation({ ...common, write: false });
     console.log(JSON.stringify(report, null, 2));
     return;
   }
