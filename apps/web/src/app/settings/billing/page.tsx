@@ -13,18 +13,19 @@ import { RequestLocalizedMetadataBoundary } from "@/lib/request-localized-metada
  * The account's billing state.
  *
  * The plan and the balance are read together, because the page is making one
- * promise: what this account owns and what it can spend. An unverified account
- * still sees its balance but has no subscriptions to show yet.
+ * promise: what this account owns and what it can spend. Billing reads require
+ * a verified account, so an unverified one is sent to verify its email first.
  */
 async function BillingData(): Promise<React.JSX.Element> {
   const application = await createRequestApplicationForRequest(new Headers(await headers()));
   const me = await application.me();
   const principal = application.principal;
   if (!me.user || !principal) redirect("/auth/sign-in");
+  if (!principal.emailVerified) redirect("/auth/verify-email");
   const [catalog, summary, snapshot] = await Promise.all([
     application.billing.plans(),
     application.billing.manual.summary(),
-    principal.emailVerified ? application.billing.subscriptions() : null,
+    application.billing.subscriptions(),
   ]);
   const scope = {
     userId: principal.identityUserId,

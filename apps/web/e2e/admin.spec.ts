@@ -72,16 +72,18 @@ test.describe("admin users", () => {
     const adminRow = page.getByRole("row", { name: /admin@pharmeazor\.local/ });
     await expect(adminRow).toBeVisible();
     await expect(adminRow.getByText("admin@pharmeazor.local")).toBeVisible();
-    await expect(adminRow.getByText(copy("roles.admin", "Administrator"))).toBeVisible();
-    await expect(adminRow.getByText(copy("status.active", "Active"))).toBeVisible();
+    await expect(adminRow.getByRole("cell").nth(1)).toHaveText(
+      copy("roles.admin", "Administrator"),
+    );
+    await expect(adminRow.getByRole("cell").nth(2)).toHaveText(copy("status.active", "Active"));
 
     await search.fill("guest@pharmeazor.local");
     await searchButton.click();
     const guestRow = page.getByRole("row", { name: /guest@pharmeazor\.local/ });
     await expect(guestRow).toBeVisible();
     await expect(guestRow.getByText("guest@pharmeazor.local")).toBeVisible();
-    await expect(guestRow.getByText(copy("roles.user", "User"))).toBeVisible();
-    await expect(guestRow.getByText(copy("status.active", "Active"))).toBeVisible();
+    await expect(guestRow.getByRole("cell").nth(1)).toHaveText(copy("roles.user", "User"));
+    await expect(guestRow.getByRole("cell").nth(2)).toHaveText(copy("status.active", "Active"));
 
     await page.getByRole("button", { name: copy("filters.clear", "Clear") }).click();
     await expect(search).toHaveValue("");
@@ -151,8 +153,8 @@ test.describe("admin user creation", () => {
     const row = page.getByRole("row").filter({ hasText: email });
     await expect(row).toBeVisible();
     await expect(row.getByText(name)).toBeVisible();
-    await expect(row.getByText(copy("roles.user", "User"))).toBeVisible();
-    await expect(row.getByText(copy("status.active", "Active"))).toBeVisible();
+    await expect(row.getByRole("cell").nth(1)).toHaveText(copy("roles.user", "User"));
+    await expect(row.getByRole("cell").nth(2)).toHaveText(copy("status.active", "Active"));
 
     // There is no delete control, so the disposable account is suspended
     // instead: it exercises the ban flow and cannot be signed into afterwards.
@@ -165,12 +167,12 @@ test.describe("admin user creation", () => {
     await dialog
       .getByRole("button", { name: copy("dialogs.suspendAccount", "Suspend account") })
       .click();
-    await expect(row.getByText(copy("status.suspended", "Suspended"))).toBeVisible();
+    await expect(row.getByRole("cell").nth(2)).toHaveText(copy("status.suspended", "Suspended"));
   });
 });
 
 test.describe("admin payments", () => {
-  test("renders the review queue and refreshes it", async ({ page }) => {
+  test("renders the review queue and filters by account", async ({ page }) => {
     await page.goto("/admin/payments");
     await expect(page.getByRole("heading", { name: "Payment review" })).toBeVisible();
     await expect(
@@ -179,17 +181,25 @@ test.describe("admin payments", () => {
       ),
     ).toBeVisible();
 
-    const refresh = page.getByRole("button", { name: "Refresh" });
-    await expect(refresh).toBeVisible();
+    // The queue refreshes itself; there is no manual refresh control.
+    await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(0);
 
-    // The screen has no filters or tabs: the queue either lists pending
-    // receipts or shows its empty state, depending on the seeded database.
+    // The queue either lists pending receipts or shows its empty state,
+    // depending on the seeded database.
     const empty = page.getByText("No payments awaiting review");
     const queue = page.locator("ul.divide-y");
     await expect(empty.or(queue)).toBeVisible();
 
-    await refresh.click();
-    await expect(refresh).toHaveAttribute("aria-busy", "false");
+    // The account filter only appears when there is something to filter.
+    const search = page.getByRole("searchbox", { name: "Search" });
+    if (await queue.isVisible()) {
+      await expect(search).toBeVisible();
+      await search.fill("no-such-account@example.com");
+      await expect(page.getByText("No results found.")).toBeVisible();
+      await search.fill("");
+    } else {
+      await expect(search).toHaveCount(0);
+    }
   });
 });
 

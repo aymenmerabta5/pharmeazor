@@ -106,6 +106,7 @@ const STATEMENTS: readonly string[] = [
      BEGIN
        IF to_regclass('public.checkouts') IS NOT NULL THEN
          ALTER TABLE checkouts ADD COLUMN IF NOT EXISTS subscription_granted_at timestamp;
+         ALTER TABLE checkouts ADD COLUMN IF NOT EXISTS subscription_grant_completed_at timestamp;
        END IF;
      END $$`,
 
@@ -144,7 +145,10 @@ const STATEMENTS: readonly string[] = [
      END $$`,
   `DO $$
      BEGIN
-       IF to_regclass('public.manual_payments') IS NOT NULL THEN
+       -- A wallet top-up deliberately has no plan. Once the wallet ledger
+       -- exists, a null plan_id is meaningful and must not be backfilled.
+       IF to_regclass('public.manual_payments') IS NOT NULL
+          AND to_regclass('public.manual_credit_ledger') IS NULL THEN
          UPDATE manual_payments SET plan_id = 'pro' WHERE plan_id IS NULL OR plan_id = '';
        END IF;
      END $$`,
@@ -215,8 +219,13 @@ const STATEMENTS: readonly string[] = [
                     AND a.created_at < b.created_at));
        END IF;
      END $$`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_user_plan_unique
-     ON subscriptions (user_id, plan_id)`,
+  `DO $$
+     BEGIN
+       IF to_regclass('public.subscriptions') IS NOT NULL THEN
+         CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_user_plan_unique
+           ON subscriptions (user_id, plan_id);
+       END IF;
+     END $$`,
 
   // The constraints the new model relies on.
   `DO $$
@@ -236,6 +245,7 @@ const STATEMENTS: readonly string[] = [
   `DO $$
      BEGIN
        IF to_regclass('public.manual_payments') IS NOT NULL
+          AND to_regclass('public.manual_credit_ledger') IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM pg_constraint WHERE conname = 'manual_payments_plan_id_fkey'
           ) THEN
@@ -261,58 +271,50 @@ const STATEMENTS: readonly string[] = [
   // a rail without an adapter cannot be cast to the new enum, so it is
   // recorded on Stripe, the global rail, before the type is replaced.
   `DO $$
+     DECLARE
+       target record;
      BEGIN
-       IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'billing_provider')
-          AND EXISTS (
-            SELECT 1 FROM pg_enum
-             WHERE enumtypid = 'billing_provider'::regtype
-               AND enumlabel NOT IN ('stripe', 'chargily', 'manual')
-          ) THEN
-         UPDATE subscriptions SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE checkouts SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE customers SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE invoices SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE prices SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE usage_events SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         UPDATE license_keys SET provider = 'stripe'
-          WHERE provider::text NOT IN ('stripe', 'chargily', 'manual');
-         ALTER TABLE subscriptions
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE checkouts
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE customers
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE invoices
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE prices
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE usage_events
-           ALTER COLUMN provider TYPE text USING provider::text;
-         ALTER TABLE license_keys
-           ALTER COLUMN provider TYPE text USING provider::text;
-         DROP TYPE billing_provider;
-         CREATE TYPE billing_provider AS ENUM ('stripe', 'chargily', 'manual');
-         ALTER TABLE subscriptions
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE checkouts
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE customers
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE invoices
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE prices
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE usage_events
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
-         ALTER TABLE license_keys
-           ALTER COLUMN provider TYPE billing_provider USING provider::billing_provider;
+       IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'billing_provider') THEN
+         RETURN;
        END IF;
+       IF NOT EXISTS (
+         SELECT 1 FROM pg_enum
+          WHERE enumtypid = 'billing_provider'::regtype
+            AND enumlabel NOT IN ('stripe', 'chargily', 'manual')
+       ) THEN
+         RETURN;
+       END IF;
+
+       -- Capture every column that depends on the enum before moving any of them.
+       CREATE TEMP TABLE billing_provider_columns ON COMMIT DROP AS
+         SELECT c.table_name, c.column_name
+           FROM information_schema.columns c
+          WHERE c.table_schema = 'public'
+            AND c.udt_name = 'billing_provider';
+
+       -- A row on a rail without an adapter cannot be cast to the new enum.
+       FOR target IN SELECT * FROM billing_provider_columns LOOP
+         EXECUTE format(
+           'UPDATE %I SET %I = ''stripe'' WHERE %I::text NOT IN (''stripe'', ''chargily'', ''manual'')',
+           target.table_name, target.column_name, target.column_name
+         );
+         EXECUTE format(
+           'ALTER TABLE %I ALTER COLUMN %I TYPE text USING %I::text',
+           target.table_name, target.column_name, target.column_name
+         );
+       END LOOP;
+
+       DROP TYPE billing_provider;
+       CREATE TYPE billing_provider AS ENUM ('stripe', 'chargily', 'manual');
+
+       FOR target IN SELECT * FROM billing_provider_columns LOOP
+         EXECUTE format(
+           'ALTER TABLE %I ALTER COLUMN %I TYPE billing_provider USING %I::billing_provider',
+           target.table_name, target.column_name, target.column_name
+         );
+       END LOOP;
+
+       DROP TABLE billing_provider_columns;
      END $$`,
 ];
 
@@ -322,9 +324,14 @@ const STATEMENTS: readonly string[] = [
  * The statements are idempotent, so running the script twice is safe.
  */
 export async function migrateBillingSubscriptions(): Promise<void> {
-  for (const statement of STATEMENTS) {
-    await db.execute(sql.raw(statement));
-  }
+  // One transaction: a statement that fails (for example the enum rebuild on
+  // an object it cannot capture) rolls the whole migration back instead of
+  // leaving the database half migrated. PostgreSQL DDL is transactional.
+  await db.transaction(async (transaction) => {
+    for (const statement of STATEMENTS) {
+      await transaction.execute(sql.raw(statement));
+    }
+  });
 }
 
 function isDirectExecution(): boolean {

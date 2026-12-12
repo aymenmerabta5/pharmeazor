@@ -152,7 +152,8 @@ function isChargilyFailedEvent(eventType: string, status: string | null): boolea
  * delivery can be retried, so the claim is what keeps one payment from
  * buying two periods. The claim is leased: a claim left behind by a process
  * that died is taken over once the lease has run out, so a crashed delivery
- * cannot lose the period.
+ * cannot lose the period. A checkout whose period was granted is marked
+ * terminally and is never claimed again, however long ago the lease ran out.
  */
 async function claimChargilySubscriptionGrant(checkoutId: string): Promise<boolean> {
   const leaseExpiredBefore = new Date(Date.now() - CHARGILY_GRANT_LEASE_MS);
@@ -163,6 +164,7 @@ async function claimChargilySubscriptionGrant(checkoutId: string): Promise<boole
       and(
         eq(checkouts.provider, "chargily"),
         eq(checkouts.providerCheckoutId, checkoutId),
+        isNull(checkouts.subscriptionGrantCompletedAt),
         or(
           isNull(checkouts.subscriptionGrantedAt),
           lt(checkouts.subscriptionGrantedAt, leaseExpiredBefore),
@@ -171,6 +173,20 @@ async function claimChargilySubscriptionGrant(checkoutId: string): Promise<boole
     )
     .returning({ id: checkouts.id });
   return claimed !== undefined;
+}
+
+/**
+ * Mark the claim terminal after the period was granted.
+ *
+ * The lease timestamp alone cannot distinguish a live claim from a finished
+ * one, so without this a later delivery for the same checkout could extend
+ * the subscription by another full period.
+ */
+async function completeChargilySubscriptionGrant(checkoutId: string): Promise<void> {
+  await db
+    .update(checkouts)
+    .set({ subscriptionGrantCompletedAt: new Date() })
+    .where(and(eq(checkouts.provider, "chargily"), eq(checkouts.providerCheckoutId, checkoutId)));
 }
 
 /** Release a claim so a retry can still grant the period. */
@@ -297,15 +313,17 @@ async function processChargilyCheckout(input: {
   if (!stored && existingCheckout?.userId !== userId)
     throw new Error(`Chargily checkout ${checkoutId} belongs to another actor`);
   if (!completed && !failed) return;
-  const planId = nonEmptyString(metadata?.planId);
-  if (!planId) {
-    throw new Error(`Chargily ${eventType} event did not include a plan`);
-  }
   if (!completed) {
-    // A failed or expired checkout grants nothing and cancels nothing.
+    // A failed or expired checkout grants nothing and cancels nothing, and it
+    // has no plan to grant. Return before the plan check so a provider retry is
+    // acknowledged instead of failing forever with a 500.
     // Coverage a previous payment opened simply runs out on its own.
     logger.info(`[chargily webhook] ${eventType} for checkout ${checkoutId} granted no coverage`);
     return;
+  }
+  const planId = nonEmptyString(metadata?.planId);
+  if (!planId) {
+    throw new Error(`Chargily ${eventType} event did not include a plan`);
   }
   if (!(await claimChargilySubscriptionGrant(checkoutId))) {
     // This checkout already bought its period. Chargily reports the same
@@ -332,6 +350,9 @@ async function processChargilyCheckout(input: {
     // The claim is released so a retry can still grant the period.
     await releaseChargilySubscriptionGrant(checkoutId);
     throw error;
+  }
+  if (applied.outcome === "applied") {
+    await completeChargilySubscriptionGrant(checkoutId);
   }
   if (applied.outcome === "superseded") {
     // The claim is released so the retry can still grant the period.

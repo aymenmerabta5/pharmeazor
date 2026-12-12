@@ -16,7 +16,7 @@ provider.
   `bun run db:ensure-extensions && bun run db:push && bun run seed:rbac-demo`.
 - Two servers, started from the repository root with `.env.local`:
   - the web app and API on `http://localhost:3000` (`bun run dev:web`);
-  - Expo web on `http://localhost:8081`
+  - Expo web on `http://localhost:19000`
     (`cd apps/mobile && bun --env-file=../../.env.local run web`).
 - The Chromium browser: `bunx playwright install chromium` (from `apps/web`).
 
@@ -37,7 +37,7 @@ cd apps/web
 bunx playwright test --config ../mobile/playwright.config.ts --workers=1 ../mobile/e2e/tabs.spec.ts
 ```
 
-When nothing answers on `:8081`, Playwright starts Expo web itself
+When nothing answers on `:19000`, Playwright starts Expo web itself
 (`bun --env-file=../../.env.local run web` from `apps/mobile`) and waits up to
 five minutes. Set `E2E_SKIP_WEBSERVER=1` to never start it.
 
@@ -65,7 +65,7 @@ test.use({ storageState: storageStatePath("admin") });
 
 ## Origin notes
 
-The Expo web bundle is served from `:8081` while the API answers on `:3000`.
+The Expo web bundle is served from `:19000` while the API answers on `:3000`.
 The development API trusts only its configured origin and rejects cross-origin
 browser mutations, so the shared `page` fixture relays API requests with the
 API's own origin metadata. Playwright fulfills the responses itself, so the

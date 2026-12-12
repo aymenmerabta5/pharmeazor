@@ -1,7 +1,8 @@
 export const MAX_MANUAL_AMOUNT_MINOR = 100_000_000;
 export const MIN_MANUAL_TOPUP_MINOR = 10_000;
 export const MAX_MANUAL_RECEIPT_BYTES = 5 * 1024 * 1024;
-export const MAX_MANUAL_PENDING = 10;
+/** One top-up may wait for review at a time; the next is accepted only after a decision. */
+export const MAX_MANUAL_PENDING = 1;
 export const MAX_MANUAL_RECEIPTS_PER_OWNER = 1000;
 
 export interface ManualPaymentActor {

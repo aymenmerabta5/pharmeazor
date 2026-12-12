@@ -72,10 +72,10 @@ export const AdminUserCard = React.memo(function AdminUserCard({
           </Text>
         </View>
         <View className="flex-row flex-wrap items-center justify-end gap-2">
-          <Badge variant="secondary">
+          <Badge variant={isAdmin ? "destructive" : "outline"}>
             <Text>{roleLabel}</Text>
           </Badge>
-          <Badge variant={user.banned ? "destructive" : "outline"}>
+          <Badge variant={user.banned ? "destructive" : "default"}>
             <Text>{user.banned ? t("status.suspended") : t("status.active")}</Text>
           </Badge>
         </View>

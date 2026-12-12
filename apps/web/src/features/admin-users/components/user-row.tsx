@@ -38,25 +38,32 @@ export function UserRow({
   confirmAction,
   translate,
 }: UserRowProps): React.JSX.Element {
+  const roleBadge = (
+    <Badge variant={user.role === "admin" ? "destructive" : "outline"}>
+      {translate(user.role === "admin" ? "roles.admin" : "roles.user")}
+    </Badge>
+  );
+  const statusBadge = (
+    <Badge variant={user.banned ? "destructive" : "success"}>
+      {translate(user.banned ? "status.suspended" : "status.active")}
+    </Badge>
+  );
+
   return (
     <>
       <TableRow>
-        <TableCell>
+        <TableCell className="w-full max-w-0">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="truncate font-medium">{user.name ?? user.email}</span>
             <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 sm:hidden">
+              {roleBadge}
+              {statusBadge}
+            </div>
           </div>
         </TableCell>
-        <TableCell>
-          <Badge variant="secondary">
-            {translate(user.role === "admin" ? "roles.admin" : "roles.user")}
-          </Badge>
-        </TableCell>
-        <TableCell>
-          <Badge variant={user.banned ? "destructive" : "outline"}>
-            {translate(user.banned ? "status.suspended" : "status.active")}
-          </Badge>
-        </TableCell>
+        <TableCell className="hidden sm:table-cell">{roleBadge}</TableCell>
+        <TableCell className="hidden sm:table-cell">{statusBadge}</TableCell>
         <TableCell>
           <div className="flex justify-end">
             <DropdownMenu>

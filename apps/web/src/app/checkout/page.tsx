@@ -26,7 +26,10 @@ async function CheckoutData({ searchParams }: SearchProps): Promise<React.JSX.El
   const planId = first((await searchParams).plan) ?? "";
   const application = await createRequestApplicationForRequest(new Headers(await headers()));
   const me = await application.me();
-  if (!me.user) redirect("/auth/sign-in");
+  const principal = application.principal;
+  if (!me.user || !principal) redirect("/auth/sign-in");
+  // The manual summary rejects an unverified actor, so send it to verify first.
+  if (!principal.emailVerified) redirect("/auth/verify-email");
   const [catalog, summary] = await Promise.all([
     application.billing.plans(),
     application.billing.manual.summary(),

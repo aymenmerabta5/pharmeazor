@@ -173,10 +173,14 @@ test.describe("account billing", () => {
 
       const amountField = page.getByLabel("Amount transferred (DZD)");
       const unavailable = page.getByText(/Manual payments are not ready/);
-      await expect(amountField.or(unavailable)).toBeVisible();
+      // One top-up may wait for review at a time: an earlier run can leave a
+      // pending payment that replaces the form with the waiting notice.
+      const waiting = page.getByText(/is waiting for review/);
+      await expect(amountField.or(unavailable).or(waiting)).toBeVisible();
       // CI disables the manual rail (MANUAL_PAYMENTS_ENABLED is false by
       // default), so there is no form to exercise there.
       test.skip(await unavailable.isVisible(), "manual payments are disabled in this environment");
+      test.skip(await waiting.isVisible(), "a previous run left a top-up pending review");
 
       const reference = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       await amountField.fill("2500");
@@ -188,12 +192,9 @@ test.describe("account billing", () => {
       });
       await page.getByRole("button", { name: "Submit receipt" }).click();
 
-      // The submission is a real pending row: it is never approved here.
-      await expect(
-        page.getByText(
-          "Receipt submitted. Your payment is pending review; your balance has not changed.",
-        ),
-      ).toBeVisible({ timeout: 20_000 });
+      // The submission is a real pending row: it is never approved here. The
+      // form gives way to the waiting notice once the history sees it.
+      await expect(page.getByText(/is waiting for review/)).toBeVisible({ timeout: 20_000 });
       const historyItem = page.locator("li").filter({ hasText: reference });
       await expect(historyItem).toBeVisible();
       await expect(historyItem.getByText("Pending review")).toBeVisible();
@@ -208,7 +209,8 @@ test.describe("admin payment review", () => {
     await page.goto("/admin/payments");
 
     await expect(page.getByRole("heading", { name: "Payment review" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Refresh" })).toBeVisible();
+    // The queue refreshes itself; there is no manual refresh control.
+    await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(0);
 
     // A pending transfer may or may not exist (the manual rail is disabled in
     // CI), so the queue is asserted through its two real outcomes.

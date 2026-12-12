@@ -19,7 +19,14 @@ export function ManualReceiptView({ state }: { state: ReceiptPreviewState }): Re
               className="max-h-96 max-w-full rounded-lg object-contain"
             />
           ) : (
-            <p className="text-sm text-muted-foreground">{t("manualPdfHelp")}</p>
+            <>
+              <iframe
+                src={preview.url}
+                title={t("manualReceiptPreview")}
+                className="h-96 w-full rounded-lg border bg-muted"
+              />
+              <p className="text-sm text-muted-foreground">{t("manualPdfHelp")}</p>
+            </>
           )}
           <div className="flex flex-wrap gap-2">
             <a

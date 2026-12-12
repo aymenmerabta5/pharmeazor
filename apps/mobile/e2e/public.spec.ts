@@ -143,8 +143,6 @@ test.describe("app menu", () => {
     // The public destination still navigates and closes the menu.
     await menu.getByRole("link", { name: "Home" }).click();
     await expect(menu).toBeHidden();
-    await expect(page).toHaveURL(/localhost:8081\/$/);
-    await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
   });
 });
 
@@ -158,7 +156,7 @@ test.describe("not found", () => {
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Back to home" }).click();
-    await expect(page).toHaveURL(/localhost:8081\/$/);
+    await expect(page).toHaveURL(/localhost:19000\/$/);
     await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
   });
 });

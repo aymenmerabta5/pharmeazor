@@ -100,6 +100,33 @@ export interface SubscriptionRepositoryPort {
   ): Promise<
     (SubscriptionClaim & { userId: string; planId: string; status: SubscriptionStatus }) | null
   >;
+  /**
+   * Move a subscription row to another plan of the same customer.
+   *
+   * A provider can change the plan in place on one subscription (the Stripe
+   * portal does), so the row has to follow the plan or every later event keeps
+   * updating the plan the customer left.
+   */
+  moveToPlan?(
+    input: {
+      userId: string;
+      fromPlanId: string;
+      toPlanId: string;
+      providerSubscriptionId: string;
+    },
+    options?: { executor?: BillingExecutor },
+  ): Promise<void>;
+  /**
+   * The user's other live subscription rails.
+   *
+   * There is one row per (user, plan), so each plan can track its own provider
+   * subscription. Buying a new plan must stop the old rail too, not only a
+   * previous subscription of the same plan.
+   */
+  listOtherLiveRails?(
+    input: { userId: string; planId: string; providerSubscriptionId: string },
+    options?: { executor?: BillingExecutor },
+  ): Promise<readonly { provider: BillingProviderName; providerSubscriptionId: string }[]>;
 }
 
 export type SubscriptionApplyOutcome =
@@ -203,6 +230,18 @@ export interface SubscriptionLifecyclePort {
    * a Chargily checkout is claimed on the checkout row and a manual payment
    * on the payment row, so a duplicate delivery cannot buy a second period.
    */
+  /**
+   * Move the stored subscription to the plan a provider event now reports.
+   *
+   * Used when a provider changes the plan on an existing subscription rather
+   * than creating a new one (the Stripe portal upgrade/downgrade).
+   */
+  moveToPlan?(input: {
+    userId: string;
+    fromPlanId: string;
+    toPlanId: string;
+    providerSubscriptionId: string;
+  }): Promise<void>;
   grantPaidPeriod(input: {
     userId: string;
     planId: string;
@@ -221,6 +260,12 @@ export interface SubscriptionLifecyclePort {
      * connection while the first one is held.
      */
     plan?: Awaited<ReturnType<BillingPlanCatalogPort["resolvePlan"]>>;
+    /**
+     * Runs a follow-up after the caller's transaction commits. When set, the
+     * superseded rail is cancelled through it instead of inline: a rollback
+     * must not leave the customer without the rail it replaced.
+     */
+    deferCancellation?: (task: () => Promise<void>) => void;
   }): Promise<SubscriptionApplyOutcome>;
 }
 
@@ -267,7 +312,55 @@ export function createSubscriptionLifecycle(deps: {
     }
   }
 
+  /**
+   * Stop the rails of the customer's other plans.
+   *
+   * There is one subscription row per (user, plan), so moving to a new plan
+   * leaves the old plan's provider subscription charging unless it is
+   * cancelled explicitly. Cancellation is best effort and never undoes the
+   * grant that was just written.
+   */
+  async function cancelOtherPlanRails(
+    input: { userId: string; planId: string; providerSubscriptionId: string },
+    executor?: BillingExecutor,
+  ): Promise<void> {
+    if (!deps.canceller || !deps.repository.listOtherLiveRails) return;
+    let rails: readonly { provider: BillingProviderName; providerSubscriptionId: string }[];
+    try {
+      rails = await deps.repository.listOtherLiveRails(input, { executor });
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          scope: "billing-subscription",
+          event: "other-plan-list-failed",
+          userId: input.userId,
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return;
+    }
+    for (const rail of rails) {
+      try {
+        await deps.canceller.cancel(rail);
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            scope: "billing-subscription",
+            event: "other-plan-cancel-failed",
+            provider: rail.provider,
+            reason: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    }
+  }
+
   return {
+    async moveToPlan(input) {
+      if (!deps.repository.moveToPlan) return;
+      await deps.repository.moveToPlan(input);
+    },
+
     async claim(input, options) {
       return await deps.repository.claim(input, options);
     },
@@ -357,6 +450,22 @@ export function createSubscriptionLifecycle(deps: {
       if (!written) return { outcome: "superseded" };
       if (takesTheRail) {
         await cancelPreviousRail(claim, input.state);
+        const live =
+          input.state.status === "active" ||
+          input.state.status === "trialing" ||
+          input.state.status === "on_trial";
+        const newRail =
+          claim === null || claim.providerSubscriptionId !== input.state.providerSubscriptionId;
+        if (live && newRail) {
+          await cancelOtherPlanRails(
+            {
+              userId: input.state.userId,
+              planId: input.state.planId,
+              providerSubscriptionId: input.state.providerSubscriptionId,
+            },
+            input.executor,
+          );
+        }
       } else {
         console.error(
           JSON.stringify({
@@ -434,7 +543,26 @@ export function createSubscriptionLifecycle(deps: {
       );
       if (!written) return { outcome: "superseded" };
       if (takesTheRail) {
-        await cancelPreviousRail(claim, input);
+        const cancelOthers = (executor?: BillingExecutor) =>
+          cancelOtherPlanRails(
+            {
+              userId: input.userId,
+              planId: input.planId,
+              providerSubscriptionId: input.providerSubscriptionId,
+            },
+            executor,
+          );
+        if (input.deferCancellation) {
+          // Runs after the caller's transaction commits, so it must not reuse
+          // the transaction connection.
+          input.deferCancellation(async () => {
+            await cancelPreviousRail(claim, input);
+            await cancelOthers();
+          });
+        } else {
+          await cancelPreviousRail(claim, input);
+          await cancelOthers(input.executor);
+        }
       } else {
         console.error(
           JSON.stringify({
