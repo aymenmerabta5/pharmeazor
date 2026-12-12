@@ -48,6 +48,18 @@ function createRepository() {
     async findByProviderReference() {
       return null;
     },
+    async moveToPlan(input) {
+      const fromKey = key(input.userId, input.fromPlanId);
+      const toKey = key(input.userId, input.toPlanId);
+      const source = rows.get(fromKey);
+      if (!source) return;
+      if (rows.has(toKey)) {
+        rows.set(fromKey, { ...source, status: "canceled", autoRenew: false });
+        return;
+      }
+      rows.delete(fromKey);
+      rows.set(toKey, { ...source, planId: input.toPlanId });
+    },
   };
   return { repository, rows };
 }
@@ -367,6 +379,30 @@ describe("subscription lifecycle", () => {
     expect(rows.get("user-8:pro")?.providerSubscriptionId).toBe("sub-1");
     // The rail the customer left must not keep charging them.
     expect(cancelled).toEqual([{ provider: "chargily", providerSubscriptionId: "checkout-1" }]);
+  });
+
+  it("moves the row to a plan the provider changed to", async () => {
+    const { repository, rows } = createRepository();
+    const lifecycle = billing.createSubscriptionLifecycle({ repository, planCatalog });
+    await lifecycle.grantPaidPeriod({
+      userId: "user-12",
+      planId: "pro",
+      provider: "stripe",
+      providerSubscriptionId: "sub-1",
+      paidAt: new Date("2026-03-10T12:00:00.000Z"),
+    });
+    // The Stripe portal changed the plan on the same subscription.
+    await lifecycle.moveToPlan?.({
+      userId: "user-12",
+      fromPlanId: "pro",
+      toPlanId: "standard",
+      providerSubscriptionId: "sub-1",
+    });
+    expect(rows.get("user-12:pro")).toBeUndefined();
+    expect(rows.get("user-12:standard")?.providerSubscriptionId).toBe("sub-1");
+    // Later events resolve under the new plan, not the one left behind.
+    const claim = await lifecycle.claim({ userId: "user-12", planId: "standard" });
+    expect(claim?.providerSubscriptionId).toBe("sub-1");
   });
 
   it("adds the length of a purchase to the coverage it is bought on top of", async () => {
