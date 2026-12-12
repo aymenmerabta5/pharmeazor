@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-12T13:59:55.059Z",
+  "auditedAt": "2026-12-12T15:17:53.062Z",
   "lockSha256": "43b34cbe6da7dcb85da78ef0c4c72af491692a55e3aa4da5f398baa5095cc6c7",
   "releases": [
     {
