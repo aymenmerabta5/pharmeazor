@@ -76,7 +76,9 @@ type JsonToken =
   | { readonly kind: "punctuation"; readonly value: string }
   | { readonly kind: "string"; readonly value: string };
 
-const HAS_IMAGE_SIZE_PATCH = true;
+// image-size is no longer in the resolved graph, so its reviewed patch is
+// retired rather than carried forward. Re-review it before re-adding a binding.
+const HAS_IMAGE_SIZE_PATCH = false;
 const HAS_OPENNEXT_PATCH = false;
 const HAS_BRACES_PATCH = true;
 // node-forge 1.4.3 clears every advisory the 1.4.0 patch worked around, so the

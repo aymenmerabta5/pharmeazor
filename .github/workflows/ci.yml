@@ -387,8 +387,12 @@ jobs:
         working-directory: apps/web
         run: bunx playwright install --with-deps chromium
       - name: Start the web application
+        working-directory: apps/web
         run: |
-          nohup bun --env-file=.env.local run --cwd apps/web dev:web \
+          # Run from apps/web like the web e2e config: Bun resolves a relative
+          # --env-file against the script directory, so `.env.local` must be
+          # addressed from here or the server starts without its environment.
+          nohup bun --env-file=../../.env.local run dev:web \
             > "$RUNNER_TEMP/web.log" 2>&1 &
           for attempt in $(seq 1 90); do
             if curl -fsS http://localhost:3000/api/health >/dev/null; then
