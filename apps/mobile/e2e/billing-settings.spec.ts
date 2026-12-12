@@ -158,7 +158,9 @@ test.describe("settings as guest", () => {
     await deleteDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(deleteDialog).toBeHidden();
 
-    await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
+    // Settings no longer offers the signed-in "Forgot password?" dead end:
+    // the change-password card above is the recovery path here.
+    await expect(page.getByRole("link", { name: "Forgot password?" })).toHaveCount(0);
   });
 });
 

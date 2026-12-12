@@ -1,6 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { allowedCorsOrigin, corsHeaders } from "@/lib/cors";
 import {
   MAINTENANCE_COOKIE,
   isMaintenanceSecretConfigured,
@@ -38,6 +39,27 @@ async function checkMaintenanceStatus(request: NextRequest): Promise<Maintenance
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // API requests never enter the page flow below. They still pass through
+  // here so a browser on another trusted origin (the Expo web target) can
+  // read the response: answer the preflight and stamp the allowed origin.
+  if (pathname.startsWith("/api/")) {
+    const origin = allowedCorsOrigin(request.headers.get("origin"), {
+      appOrigin: process.env.BETTER_AUTH_URL ?? null,
+      production: process.env.NODE_ENV === "production",
+    });
+    if (!origin) return NextResponse.next();
+    const headers = corsHeaders(origin, request.headers);
+    if (request.method === "OPTIONS") {
+      const preflight = new NextResponse(null, { status: 204 });
+      for (const [key, value] of Object.entries(headers)) preflight.headers.set(key, value);
+      return preflight;
+    }
+    const response = NextResponse.next();
+    for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
+    return response;
+  }
+
   const maintenance = await checkMaintenanceStatus(request);
 
   if (!isMaintenanceExemptPath(pathname)) {
@@ -67,5 +89,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next|_vercel|static|.*\\..*).*)"],
+  matcher: ["/((?!_next|_vercel|static|.*\\..*).*)"],
 };
