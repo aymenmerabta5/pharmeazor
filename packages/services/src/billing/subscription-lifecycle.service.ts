@@ -100,6 +100,22 @@ export interface SubscriptionRepositoryPort {
   ): Promise<
     (SubscriptionClaim & { userId: string; planId: string; status: SubscriptionStatus }) | null
   >;
+  /**
+   * Move a subscription row to another plan of the same customer.
+   *
+   * A provider can change the plan in place on one subscription (the Stripe
+   * portal does), so the row has to follow the plan or every later event keeps
+   * updating the plan the customer left.
+   */
+  moveToPlan?(
+    input: {
+      userId: string;
+      fromPlanId: string;
+      toPlanId: string;
+      providerSubscriptionId: string;
+    },
+    options?: { executor?: BillingExecutor },
+  ): Promise<void>;
 }
 
 export type SubscriptionApplyOutcome =
@@ -203,6 +219,18 @@ export interface SubscriptionLifecyclePort {
    * a Chargily checkout is claimed on the checkout row and a manual payment
    * on the payment row, so a duplicate delivery cannot buy a second period.
    */
+  /**
+   * Move the stored subscription to the plan a provider event now reports.
+   *
+   * Used when a provider changes the plan on an existing subscription rather
+   * than creating a new one (the Stripe portal upgrade/downgrade).
+   */
+  moveToPlan?(input: {
+    userId: string;
+    fromPlanId: string;
+    toPlanId: string;
+    providerSubscriptionId: string;
+  }): Promise<void>;
   grantPaidPeriod(input: {
     userId: string;
     planId: string;
@@ -268,6 +296,11 @@ export function createSubscriptionLifecycle(deps: {
   }
 
   return {
+    async moveToPlan(input) {
+      if (!deps.repository.moveToPlan) return;
+      await deps.repository.moveToPlan(input);
+    },
+
     async claim(input, options) {
       return await deps.repository.claim(input, options);
     },
