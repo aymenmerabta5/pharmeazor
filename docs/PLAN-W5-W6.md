@@ -245,7 +245,12 @@ Acceptance: three transcripts with tool sequence, citations and final answer.
 Owner: `____`
 
 - [ ] Freeze the UI; no new features after the Week-5 checkpoint.
-- [ ] Run the full application locally and fix loading/error states.
+- [x] Run the full application locally and fix loading/error states. 2026-12-12:
+      `bun run dev` reaches `[ghostinit] development processes ready`, `/` and
+      `/auth/sign-in` render, and the Playwright smoke suite passes 5/5. Two
+      local causes were fixed: the readiness budget for Eve's cold start
+      (`apps/web/scripts/start-development.mjs`) and a Postgres role password
+      that no longer matched `.env.local` (machine-local, not in git).
 - [ ] Check web/mobile parity for the agent surface
       (`apps/web/src/features/agent`, `apps/mobile/src/features/agent`).
       Advanced by `d013469e`, `dd1079b2` (mirrored translations), `a1e4ac3d`
@@ -256,7 +261,10 @@ Owner: `____`
       `strict-origin-when-cross-origin` (observed on the local Node v26.15.0;
       the repository pins Node 24.19.0).
 - [ ] Deploy once to the production host.
-- [ ] Prepare a demo account with a live subscription or admin role.
+- [x] Prepare a demo account with a live subscription or admin role:
+      `bun run seed:rbac-demo` creates `admin@pharmeazor.local`,
+      `subscriber@pharmeazor.local` (Pro) and `guest@pharmeazor.local`; all
+      three sign in through `/api/auth/sign-in/email` on 2026-12-12.
 
 Commands:
 
