@@ -409,7 +409,7 @@ function renderSample(chunks: readonly PreviewRow[], stats: ReturnType<typeof su
   if (split) picked.set("__split", split);
 
   const lines = [
-    "# Chunk preview (chunk-identity-v2)",
+    "# Chunk preview (chunk-identity-v3)",
     "",
     `${stats.documents} documents, ${stats.chunks} chunks, target ${stats.settings.target_tokens} tokens, ceiling ${stats.settings.max_tokens}.`,
     "",

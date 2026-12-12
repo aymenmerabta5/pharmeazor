@@ -33,6 +33,7 @@ function AuthenticatedLanding({ isAuthenticated }: { isAuthenticated: boolean })
 function AppNavigation() {
   const t = useTranslations("navigation");
   const commonT = useTranslations("common");
+  const billingT = useTranslations("billing");
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const queryClient = useMemo(() => makeNativeQueryClient(), []);
   const canonical = useCanonicalQueryAuthScope(
@@ -98,6 +99,12 @@ function AppNavigation() {
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen name="2fa" options={{ title: t("twoFactor") }} />
             <Stack.Screen name="auth" options={{ headerShown: false }} />
+            <Stack.Screen name="pricing" options={{ headerShown: false }} />
+            <Stack.Screen name="checkout" options={{ headerShown: false }} />
+            <Stack.Screen name="share/[token]" options={{ headerShown: false }} />
+            <Stack.Screen name="maintenance" options={{ headerShown: false }} />
+            <Stack.Screen name="forbidden" options={{ headerShown: false }} />
+            <Stack.Screen name="unauthorized" options={{ headerShown: false }} />
             <Stack.Protected guard={isAuthenticated}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="dashboard" options={{ title: t("dashboard") }} />
@@ -107,6 +114,7 @@ function AppNavigation() {
 
               <Stack.Screen name="billing" options={{ title: t("billing") }} />
               <Stack.Screen name="agent" options={{ title: t("agent") }} />
+              <Stack.Screen name="admin-payments" options={{ title: billingT("manualQueue") }} />
             </Stack.Protected>
           </Stack>
         </ThemeProvider>

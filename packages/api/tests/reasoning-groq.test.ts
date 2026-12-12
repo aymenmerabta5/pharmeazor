@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
-import { GroqReasoningError, createGroqReasoningClient } from "../src/adapters/reasoning/groq";
+import {
+  GroqReasoningError,
+  createGroqReasoningClient,
+  createOpenRouterReasoningClient,
+} from "../src/adapters/reasoning/groq";
 
 const originalFetch = globalThis.fetch;
 
@@ -34,6 +38,31 @@ describe("Groq reasoning adapter", () => {
     expect(body.stream).toBe(false);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.reasoning_effort).toBe("low");
+  });
+
+  it("routes the OpenRouter variant to the pinned model without Groq-only parameters", async () => {
+    let body: Record<string, unknown> = {};
+    let url = "";
+    const adapter = createOpenRouterReasoningClient({
+      apiKey: "test-key",
+      fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+        url = String(input);
+        body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"answer":"ok"}' } }] }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as typeof fetch,
+    });
+
+    const result = await adapter.complete({ system: "system", user: "user" });
+
+    expect(result.text).toBe('{"answer":"ok"}');
+    expect(result.model).toBe("google/gemma-4-31b-it:free");
+    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(body.model).toBe("google/gemma-4-31b-it:free");
+    expect(body.reasoning_effort).toBeUndefined();
+    expect(body.response_format).toEqual({ type: "json_object" });
   });
 
   it("classifies an HTTP failure without exposing the response body", async () => {

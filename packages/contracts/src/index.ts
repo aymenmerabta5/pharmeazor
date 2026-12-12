@@ -101,10 +101,14 @@ export {
   type PrescriptionReviewResult,
 } from "./prescription";
 export {
+  ANSWER_WITHHELD_COPY,
   agentEvidenceConflicts,
   agentEvidenceFromOutputs,
+  agentEvidenceHasBlock,
   agentToolOutput,
+  answerWithheldCopy,
   evidenceHasBlock,
+  prescriptionInteractionOutputs,
   type AgentConflictType,
   type AgentEvidence,
   type AgentEvidenceConflict,
@@ -117,6 +121,7 @@ export {
   type AgentEvidenceRelation,
   type AgentEvidenceRelationKind,
   type AgentEvidenceToolOutputs,
+  type AgentTurnEvidenceOutputs,
 } from "./agent-evidence";
 export {
   AGENT_UI_BLOCK_TYPES,

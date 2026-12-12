@@ -4,6 +4,12 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { adminClient, twoFactorClient, magicLinkClient } from "better-auth/client/plugins";
 import { resolveMobileApiOrigin } from "./mobile-api-origin";
+import {
+  authenticatePasskeyCeremony,
+  registerPasskeyCeremony,
+  type PasskeyCeremonyDeps,
+  type PasskeyCeremonyResult,
+} from "../adapters/passkey-ceremony";
 
 /**
  * Keychain options for the stored session cookie.
@@ -98,14 +104,43 @@ export {
 } from "./auth-validation";
 export type { EmailPasswordMessages, NameMessages } from "./auth-validation";
 
+/**
+ * Ceremonies run natively via `react-native-passkey` (lazy-loaded, so Expo Go
+ * surfaces an unsupported error instead of crashing) and via the browser
+ * WebAuthn API on the Expo web target — see `@/adapters/passkey-ceremony`. The pinned
+ * Better Auth passkey client still hard-wires `@simplewebauthn/browser` with
+ * no injection point, so the split generate -> ceremony -> verify flow is
+ * driven here over the auth client's own `$fetch` (Expo cookie store).
+ *
+ * A device ceremony can only complete when the operator has supplied the
+ * real values: server `PASSKEY_NATIVE_ORIGINS` (the shipped Android signing
+ * hash), `/.well-known/assetlinks.json` fingerprints,
+ * `/.well-known/apple-app-site-association` Team ID + app id, the matching
+ * iOS `webcredentials` associated domain (see `app.config.ts`), and a
+ * development/production build — never Expo Go, and never a localhost origin
+ * for Android attestation.
+ */
 export const identityPasskeyCapability = Object.freeze({
-  status: "unsupported",
+  status: "supported",
   database: "postgres",
   target: "expo",
-  operationIds: [],
-  acceptanceOperationIds: [],
+  operationIds: [
+    "identity.passkey.authenticate",
+    "identity.passkey.delete",
+    "identity.passkey.list",
+    "identity.passkey.register",
+    "identity.passkey.rename",
+  ],
+  acceptanceOperationIds: [
+    "identity.passkey.authenticate.v1",
+    "identity.passkey.delete.v1",
+    "identity.passkey.list.v1",
+    "identity.passkey.register.v1",
+    "identity.passkey.rename.v1",
+  ],
+  unsupportedOperationIds: [] as string[],
   reason:
-    "The pinned Better Auth passkey client is browser WebAuthn-only; no audited Expo native credential binding is installed.",
+    "Native WebAuthn ceremonies run via react-native-passkey in a development build (not Expo Go) and via browser WebAuthn on the Expo web target; completing a device ceremony additionally requires the operator-supplied native origins, asset-links fingerprints, and iOS Team ID/app id (see passkey-ceremony).",
 } as const);
 export const identityClientCapabilities = Object.freeze({
   emailPassword: true,
@@ -153,7 +188,81 @@ interface IdentityEmailFlowClient {
 
 const identityEmailFlowClient = authClient as typeof authClient & IdentityEmailFlowClient;
 
-export const identityPasskeyClient = identityPasskeyCapability;
+export interface IdentityPasskeyResult {
+  data: unknown;
+  error: { code?: string; message?: string; status?: number; statusText?: string } | null;
+}
+
+interface PasskeyEndpointFetchOptions {
+  method?: string;
+  body?: Record<string, unknown>;
+  query?: Record<string, string>;
+  signal?: AbortSignal;
+  throw?: boolean;
+}
+
+interface PasskeyEndpointClient {
+  $fetch(path: string, options?: PasskeyEndpointFetchOptions): Promise<IdentityPasskeyResult>;
+}
+
+const passkeyEndpointClient = authClient as unknown as PasskeyEndpointClient;
+
+function passkeyCeremonyDeps(): PasskeyCeremonyDeps {
+  return {
+    fetch: passkeyEndpointClient.$fetch as PasskeyCeremonyDeps["fetch"],
+    platformOs: Platform.OS,
+  };
+}
+
+/**
+ * Passkeys over the auth client's own fetch (the Expo cookie store carries
+ * the session and the signed challenge cookie), instead of the browser
+ * `@better-auth/passkey` client, whose import would drag
+ * `@simplewebauthn/browser` into the native bundle. The ceremony step itself
+ * lives in `@/adapters/passkey-ceremony`; this object only binds it to the client.
+ */
+export const identityPasskeyClient = Object.freeze({
+  supported: true as const,
+  ceremonySupported: true as const,
+  capability: identityPasskeyCapability,
+  register(input: { name?: string } = {}): Promise<IdentityPasskeyResult> {
+    return registerPasskeyCeremony(passkeyCeremonyDeps(), input) as Promise<IdentityPasskeyResult>;
+  },
+  async authenticate(): Promise<IdentityPasskeyResult> {
+    const result = (await authenticatePasskeyCeremony(
+      passkeyCeremonyDeps(),
+    )) as PasskeyCeremonyResult;
+    if (!result.error) {
+      // Mirror the pinned web client: a verified authentication refreshes the
+      // session signal so `useSession` observes the new cookie immediately.
+      (authClient as unknown as { $store?: { notify(signal: string): void } }).$store?.notify(
+        "$sessionSignal",
+      );
+    }
+    return result as IdentityPasskeyResult;
+  },
+  list(options: { signal?: AbortSignal } = {}): Promise<IdentityPasskeyResult> {
+    return passkeyEndpointClient.$fetch("/passkey/list-user-passkeys", {
+      method: "GET",
+      signal: options.signal,
+      throw: false,
+    });
+  },
+  rename(input: { id: string; name: string }): Promise<IdentityPasskeyResult> {
+    return passkeyEndpointClient.$fetch("/passkey/update-passkey", {
+      method: "POST",
+      body: input,
+      throw: false,
+    });
+  },
+  delete(input: { id: string }): Promise<IdentityPasskeyResult> {
+    return passkeyEndpointClient.$fetch("/passkey/delete-passkey", {
+      method: "POST",
+      body: input,
+      throw: false,
+    });
+  },
+});
 
 export const identityClient = Object.freeze({
   capabilities: identityClientCapabilities,

@@ -11,12 +11,17 @@ import type {
   RetrievalTimings,
 } from "./contracts";
 import { RetrievalError, isRetrievalError } from "./errors";
-import { AUTHORITY_PRECEDENCE, authorityDescriptor, findAuthorityOverlaps } from "./authority";
+import { AUTHORITY_PRECEDENCE, authorityDescriptor, findAuthorityOverlapReport } from "./authority";
 import { fuseWithPolicy, resolveFusionPolicy, type FusionPolicy } from "./fusion-policy";
 import type { FusedCandidate } from "./fusion";
 import { aliasCandidateKeys, expandQueryTerms, type QueryExpansion } from "./expand";
 import { planQueryVariants, type QueryPlan, type QueryVariant } from "./multilingual";
-import { normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
+import {
+  estimateChunkTokens,
+  normalizeRetrievalRequest,
+  resolveContextTokenBudget,
+  RETRIEVAL_LIMITS,
+} from "./policy";
 import { applySectionIntent, detectSectionIntent } from "./section-intent";
 import type {
   AliasPort,
@@ -48,6 +53,13 @@ export interface RetrievalServiceDependencies {
    * quality is a stated guarantee.
    */
   readonly requireRerank?: boolean;
+  /**
+   * Token budget for the final composed context (see policy.ts). `undefined`
+   * selects the default (4000), `null` disables the cap (e.g. an offline
+   * benchmark that measures recall at a fixed chunk limit), a positive number
+   * is the budget. A per-search `SearchOptions.contextTokenBudget` overrides.
+   */
+  readonly contextTokenBudget?: number | null;
   /** Collapse identical same-medicine passages before reranking. Default true. */
   readonly dedupe?: boolean;
   /** Run the deterministic Arabic query expansion. Default true. */
@@ -73,6 +85,12 @@ export interface SearchOptions {
    * variants; without it the original query is used.
    */
   readonly rerankQuery?: string;
+  /**
+   * Per-search token-budget override. `null` disables the cap for this search;
+   * `undefined` uses the service-level budget / default. Server-side callers
+   * only (offline evaluation); never model- or request-controlled.
+   */
+  readonly contextTokenBudget?: number | null;
 }
 
 interface Timings {
@@ -107,6 +125,18 @@ function roundedTimings(timings: Timings): RetrievalTimings {
 export function createRetrievalService(dependencies: RetrievalServiceDependencies) {
   const now = dependencies.now ?? (() => performance.now());
   const reranker = dependencies.reranker ?? null;
+  // Fail closed when reranking is a stated guarantee: a deployment that sets
+  // requireRerank without configuring a reranker must fail loudly at
+  // construction, not silently return fusion order on every search. With
+  // requireRerank=false (the default) a missing reranker stays the documented
+  // degraded mode and diagnostics report rerank:"disabled".
+  if (dependencies.requireRerank && !reranker) {
+    throw new RetrievalError(
+      "RETRIEVAL_NOT_CONFIGURED",
+      "Reranking is required (requireRerank=true) but no reranker is configured",
+    );
+  }
+  const serviceTokenBudget = resolveContextTokenBudget(dependencies.contextTokenBudget);
   const aliases = dependencies.aliases ?? null;
   const dedupeEnabled = dependencies.dedupe ?? true;
   const variantsEnabled = dependencies.queryVariants ?? true;
@@ -123,6 +153,10 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         throw new RetrievalError("RETRIEVAL_UNAUTHENTICATED", "Authentication required");
       }
       const { query, limit, filter, includeCandidateIds } = normalizeRetrievalRequest(request);
+      const tokenBudget =
+        options.contextTokenBudget !== undefined
+          ? resolveContextTokenBudget(options.contextTokenBudget)
+          : serviceTokenBudget;
       const startedAt = now();
       const timings: Timings = {
         embeddingMs: 0,
@@ -355,6 +389,13 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
             fusionStrategy: fusionPolicy.strategy,
             rerankPool: 0,
             timings: roundedTimings(timings),
+            estimatedContextTokens: 0,
+            contextTokenBudget: tokenBudget,
+            droppedForTokenBudget: 0,
+            authorityOverlapTotal: 0,
+            authorityOverlapTruncated: false,
+            authorityOverlapLimit: findAuthorityOverlapReport([]).limit,
+            authorityOverlapPoolSize: 0,
           },
           ...(includeCandidateIds
             ? {
@@ -451,10 +492,27 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
         documentType: item.candidate.documentType,
       }));
 
+      // Authority overlaps are computed over the whole eligible reranked pool
+      // (after dedupe + rerank + section-intent ordering, before limit /
+      // diversity / token-budget truncation), not only over the chunks that
+      // survive final selection. Pool candidates carry every field the pure
+      // authority report needs (medicineIds, sectionCodes, sourceId,
+      // authorityLevel, content, publicationDate), so no metadata is missing.
+      // Injection-risk candidates are excluded: they are never passages.
+      // Note: a reported group may therefore reference a pool chunk that final
+      // selection truncated; diagnostics carry the pool total/truncation so
+      // callers can distinguish "no conflicts" from "conflicts cut by a limit".
+      const overlapPool = intentOrdering.ordered
+        .map((item) => item.candidate)
+        .filter((candidate) => !candidate.injectionRisk);
+      const overlapReport = findAuthorityOverlapReport(overlapPool);
+
       const perArtifact = new Map<string, number>();
       const selected: RetrievedChunk[] = [];
       let droppedForInjection = 0;
       let diversityDropped = 0;
+      let droppedForTokenBudget = 0;
+      let estimatedContextTokens = 0;
       for (const { candidate, score } of intentOrdering.ordered) {
         if (candidate.injectionRisk) {
           droppedForInjection += 1;
@@ -465,7 +523,27 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           diversityDropped += 1;
           continue;
         }
+        // Token-budgeted final selection, after rerank + intent ordering.
+        // Estimate on the longer of content / contextualizedContent so the
+        // bound holds for whichever surface a consumer renders. The first
+        // eligible chunk is always kept, even if it alone exceeds the budget.
+        // Later chunks that would exceed the budget are passed over (counted
+        // in droppedForTokenBudget); a smaller later chunk may still fit.
+        const estimatedTokens = estimateChunkTokens(
+          candidate.content.length >= (candidate.contextualizedContent?.length ?? 0)
+            ? candidate.content
+            : candidate.contextualizedContent,
+        );
+        if (
+          tokenBudget !== null &&
+          selected.length > 0 &&
+          estimatedContextTokens + estimatedTokens > tokenBudget
+        ) {
+          droppedForTokenBudget += 1;
+          continue;
+        }
         perArtifact.set(candidate.artifactId, count + 1);
+        estimatedContextTokens += estimatedTokens;
         const descriptor = authorityDescriptor(candidate.authorityLevel);
         selected.push({
           ...candidate,
@@ -476,7 +554,7 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
             official: descriptor.official,
             description: descriptor.description,
           },
-          scores: scoresFor(candidate.chunkId, fused, score),
+          scores: scoresFor(candidate.chunkId, fused, score, estimatedTokens),
           citation: {
             chunkId: candidate.chunkId,
             label: citationLabel(candidate),
@@ -487,7 +565,7 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
 
       return {
         chunks: selected,
-        authorityOverlaps: findAuthorityOverlaps(selected),
+        authorityOverlaps: [...overlapReport.overlaps],
         authorityPolicy: AUTHORITY_PRECEDENCE,
         diagnostics: {
           embeddingModel: dependencies.embedding.model,
@@ -513,6 +591,13 @@ export function createRetrievalService(dependencies: RetrievalServiceDependencie
           fusionStrategy: fusionPolicy.strategy,
           rerankPool: ordered.length,
           timings: roundedTimings(timings),
+          estimatedContextTokens,
+          contextTokenBudget: tokenBudget,
+          droppedForTokenBudget,
+          authorityOverlapTotal: overlapReport.total,
+          authorityOverlapTruncated: overlapReport.truncated,
+          authorityOverlapLimit: overlapReport.limit,
+          authorityOverlapPoolSize: overlapPool.length,
         },
         ...(includeCandidateIds
           ? {
@@ -535,6 +620,7 @@ function scoresFor(
   chunkId: string,
   fused: readonly FusedCandidate[],
   rerankScore: number | undefined,
+  estimatedTokens?: number,
 ): RetrievedChunk["scores"] {
   const match = fused.find((candidate) => candidate.chunkId === chunkId);
   return {
@@ -546,6 +632,7 @@ function scoresFor(
     ...(match?.graphRank !== undefined ? { graphRank: match.graphRank } : {}),
     rrf: match?.rrfScore ?? 0,
     ...(rerankScore !== undefined ? { rerank: rerankScore } : {}),
+    ...(estimatedTokens !== undefined ? { estimatedTokens } : {}),
   };
 }
 

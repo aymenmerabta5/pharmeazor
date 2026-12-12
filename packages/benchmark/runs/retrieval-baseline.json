@@ -1,5 +1,8 @@
 {
-  "generated_at": "2026-12-03T19:58:49.020Z",
+  "generated_at": "2026-12-12T12:29:56.832Z",
+  "dataset_hash": "df9415f80bf72d60eeb329aeb65f29ece4e8001383fa1ea97add3435ba998b56",
+  "annotations_hash": "cbc89482bee03ac1fb58f9ca4504f56d7098f19e539b0ee360c5cb0d4f91a12a",
+  "tolerance": 0.01,
   "questions": 50,
   "configHash": "b58bb69dc446e34ed5dd8813004b9257bad13d6f98fdb41e3c7e87a20834d61d",
   "traceHash": "f2f9510fb9e5e66ceb10fe8bfba21387ad817214ea0494d5408e0e5a80e902a7",

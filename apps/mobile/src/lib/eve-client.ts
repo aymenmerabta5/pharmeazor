@@ -52,4 +52,12 @@ const transport: EveTransport = {
 };
 
 export const eveClient = createEveClient(transport);
-export type { EveInvokeOptions, EveInvokeResult, EveSessionCursor } from "./eve-protocol";
+export type {
+  EveInvokeOptions,
+  EveInvokeResult,
+  EveMessageContent,
+  EveMessageFilePart,
+  EveMessagePart,
+  EveMessageTextPart,
+  EveSessionCursor,
+} from "./eve-protocol";

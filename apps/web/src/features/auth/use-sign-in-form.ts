@@ -17,7 +17,12 @@ export function useSignInForm() {
   const captcha = useAuthCaptcha();
   const [error, setError] = useState<string | null>(null);
   const [needsVerification, setNeedsVerification] = useState(false);
-  const methods = useAuthMethods(intent, "signIn", () => setError(null));
+  const methods = useAuthMethods(
+    intent,
+    "signIn",
+    () => setError(null),
+    (twoFactor) => navigation.afterSignIn(twoFactor),
+  );
   const form = useAppForm({
     defaultValues: { email: "", password: "" },
     validators: {

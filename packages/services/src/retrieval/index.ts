@@ -75,20 +75,39 @@ export {
   expandQueryTerms,
   type QueryExpansion,
 } from "./expand";
-export type { AliasMatch, AliasPort, InteractionPort, RegistryPort } from "./ports";
+export type {
+  AliasMatch,
+  AliasPort,
+  InteractionPort,
+  RegistryLookupPageInput,
+  RegistryNameIndexEntry,
+  RegistryNameIndexInput,
+  RegistryNameIndexPage,
+  RegistryPort,
+} from "./ports";
 export {
   INTERACTION_ABSENCE_NOTICE,
   INTERACTION_DISCLAIMER,
   INTERACTION_LIMITS,
   InteractionError,
+  SMPC_CLASSIFIER_LIMITS_NOTICE,
+  SMPC_NOT_CHECKED_NOTICE,
+  assessSmpcInteractionPassages,
+  classifySmpcInteractionStance,
   createInteractionService,
   foldInteractionText,
+  interactionStanceDisagreesWithThesaurus,
   isInteractionError,
   normalizeInteractionRequest,
   type InteractionLookupRequest,
   type InteractionLookupResult,
   type InteractionService,
   type InteractionServiceDependencies,
+  type SmpcInteractionAssessment,
+  type SmpcInteractionPassageAssessment,
+  type SmpcInteractionPassageInput,
+  type SmpcInteractionStance,
+  type SmpcInteractionStanceAssessment,
 } from "./interactions";
 export {
   hasArabicScript,
@@ -99,18 +118,30 @@ export {
 export {
   REGISTRY_DISCLAIMER,
   REGISTRY_LIMITS,
+  REGISTRY_NAME_INDEX_LIMIT,
   RegistryError,
   compactRegistryText,
   createRegistryService,
   foldRegistryText,
   isRegistryError,
+  normalizeRegistryNameIndexRequest,
   normalizeRegistryRequest,
   type RegistryLookupRequest,
   type RegistryLookupResult,
+  type RegistryNameIndexRequest,
+  type RegistryNameIndexResult,
   type RegistryService,
   type RegistryServiceDependencies,
 } from "./registry";
-export { hnswEfSearch, normalizeRetrievalRequest, RETRIEVAL_LIMITS } from "./policy";
+export {
+  CONTEXT_TOKEN_CHARS_PER_TOKEN,
+  DEFAULT_CONTEXT_TOKEN_BUDGET,
+  RETRIEVAL_LIMITS,
+  estimateChunkTokens,
+  hnswEfSearch,
+  normalizeRetrievalRequest,
+  resolveContextTokenBudget,
+} from "./policy";
 export {
   applySectionIntent,
   detectSectionIntent,

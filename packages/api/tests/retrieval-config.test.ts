@@ -65,6 +65,49 @@ describe("retrieval runtime config", () => {
     expect(config.graph).toBeNull();
   });
 
+  it("keeps the graph disabled without throwing when the flag is unset and credentials are partial", () => {
+    // URL only, URL+user and URL+password are all "not configured" when the
+    // flag is unset: the arm stays off instead of throwing on read.
+    expect(
+      readRetrievalRuntimeConfig({ ...BASE_ENV, NEO4J_HTTP_URL: "http://localhost:7475/" }).graph,
+    ).toBeNull();
+    expect(
+      readRetrievalRuntimeConfig({
+        ...BASE_ENV,
+        NEO4J_HTTP_URL: "http://localhost:7475/",
+        NEO4J_USER: "neo4j",
+      }).graph,
+    ).toBeNull();
+    expect(
+      readRetrievalRuntimeConfig({
+        ...BASE_ENV,
+        NEO4J_HTTP_URL: "http://localhost:7475/",
+        NEO4J_PASSWORD: "strong-password",
+      }).graph,
+    ).toBeNull();
+  });
+
+  it("keeps the graph disabled when the flag is unset and any Neo4j value is a placeholder or non-http", () => {
+    expect(
+      readRetrievalRuntimeConfig({ ...BASE_ENV, ...NEO4J_ENV, NEO4J_USER: "REPLACE_WITH_USER" })
+        .graph,
+    ).toBeNull();
+    expect(
+      readRetrievalRuntimeConfig({
+        ...BASE_ENV,
+        ...NEO4J_ENV,
+        NEO4J_PASSWORD: "REPLACE_WITH_A_STRONG_NEO4J_PASSWORD",
+      }).graph,
+    ).toBeNull();
+    expect(
+      readRetrievalRuntimeConfig({
+        ...BASE_ENV,
+        ...NEO4J_ENV,
+        NEO4J_HTTP_URL: "bolt://localhost:7688",
+      }).graph,
+    ).toBeNull();
+  });
+
   it("fails closed when the graph arm is enabled without Neo4j credentials", () => {
     expectNotConfigured({ ...BASE_ENV, RETRIEVAL_GRAPH_ENABLED: "true" });
     expectNotConfigured({

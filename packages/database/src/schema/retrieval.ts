@@ -403,6 +403,16 @@ export const retrievalProducts = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     sourceSheet: text("source_sheet"),
+    /**
+     * Per-source provenance dates: source id -> ISO collected/verified date
+     * (e.g. `{ SANTE_MSP: "2026-11-20T12:53:48", PHARMNET_CATALOG: "..." }`).
+     * Nullable: a product carried by a catalogue without a date keeps null
+     * rather than borrowing another source's date. Mirrored in
+     * `ensure-retrieval.ts`; populate via `retrieval:import-registry`.
+     * Applied by `retrieval:ensure-schema` (the canonical migration path
+     * for retrieval tables), not by a Drizzle migration file.
+     */
+    sourceDates: jsonb("source_dates").$type<Record<string, string> | null>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

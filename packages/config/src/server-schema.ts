@@ -54,6 +54,27 @@ export const serverSchema = {
     .transform((value) => Number.parseInt(value, 10)),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.string().url(),
+  // Native passkey origins (comma-separated `android:apk-key-hash:<hash>` /
+  // iOS origins) admitted by the passkey plugin's `origin` allowlist.
+  // Operator must supply the real Android signing-certificate SHA-256 hash;
+  // unset keeps the plugin default (baseURL origin only, web ceremonies).
+  PASSKEY_NATIVE_ORIGINS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  // Comma-separated Android signing-certificate SHA-256 fingerprints served
+  // at `/.well-known/assetlinks.json`. Operator must supply real values.
+  PASSKEY_ANDROID_SHA256_FINGERPRINTS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
+  // `<Apple Team ID>.<bundle identifier>` served at
+  // `/.well-known/apple-app-site-association` (`webcredentials`). Operator
+  // must supply the real Team ID + app id for the shipped iOS build.
+  PASSKEY_IOS_APP_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
   TURNSTILE_SECRET_KEY: z.string().min(1).default("REPLACE_WITH_TURNSTILE_SECRET_KEY"),
   GOOGLE_CLIENT_ID: z.string().min(1).default("REPLACE_WITH_GOOGLE_CLIENT_ID"),
   GOOGLE_CLIENT_SECRET: z.string().min(1).default("REPLACE_WITH_GOOGLE_CLIENT_SECRET"),
@@ -79,9 +100,23 @@ export const serverSchema = {
   AI_GATEWAY_API_KEY: z.string().min(1).default("REPLACE_WITH_AI_GATEWAY_API_KEY"),
   GROQ_API_KEY: z.string().min(1).default("REPLACE_WITH_GROQ_API_KEY"),
   AGENT_MODEL_PROVIDER: z.enum(["groq", "openrouter"]).default("openrouter"),
+  // Per-provider allowlist (enforced in apps/harness/agent/lib/model-provider.ts):
+  // groq -> openai/gpt-oss-120b; openrouter -> google/gemma-4-31b-it:free
+  // (default) or nvidia/nemotron-3.5-super-vl:free. Unset uses the provider default.
+  // Sync obligation: keep pinned model ids in parity across every allowlist site; guarded by apps/harness/tests/model-allowlist-parity.test.ts.
   AGENT_MODEL_ID: z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z.string().min(1).optional(),
+    z
+      .string()
+      .min(1)
+      .refine(
+        (value) =>
+          value === "openai/gpt-oss-120b" ||
+          value === "google/gemma-4-31b-it:free" ||
+          value === "nvidia/nemotron-3.5-super-vl:free",
+        "AGENT_MODEL_ID must be allowlisted for the selected AGENT_MODEL_PROVIDER: openai/gpt-oss-120b (groq), google/gemma-4-31b-it:free or nvidia/nemotron-3.5-super-vl:free (openrouter)",
+      )
+      .optional(),
   ),
   AGENT_MODEL_CONTEXT_WINDOW: z.preprocess(
     (value) => (value === "" ? undefined : value),

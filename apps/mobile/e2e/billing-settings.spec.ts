@@ -57,27 +57,27 @@ test.describe("billing as subscriber", () => {
     await expect(page.getByText("Your payments")).toBeVisible();
   });
 
-  test("the web receipt handoff is offered when the manual rail is enabled", async ({ page }) => {
+  test("the native top-up form is offered when the manual rail is enabled", async ({ page }) => {
     await page.goto("/billing");
 
-    const handoff = page.getByRole("button", { name: "Submit receipt on web" });
+    const amountField = page.getByLabel("Amount paid (DZD)");
+    const submit = page.getByRole("button", { name: "Submit receipt" });
     const unavailable = page.getByText(
       "Manual payments are not ready. Ask the account administrator for payment instructions before sending money.",
     );
     // The card starts with skeletons while the account summary loads, so wait
     // for whichever rail state the server reports before deciding.
-    await expect(handoff.or(unavailable)).toBeVisible({ timeout: 60_000 });
-    if (!(await handoff.isVisible())) {
+    await expect(amountField.or(unavailable)).toBeVisible({ timeout: 60_000 });
+    if (!(await amountField.isVisible())) {
       // The deployment did not configure the manual rail (no receiving
-      // instructions), so there is nothing to hand off.
+      // instructions), so there is nothing to submit.
       test.skip(true, "The manual payment rail is disabled in this deployment.");
     }
-    await expect(handoff).toBeEnabled();
-    await expect(
-      page.getByText(
-        "Use your web account to upload a receipt or review payments. You may need to sign in again.",
-      ),
-    ).toBeVisible();
+    await expect(amountField).toBeVisible();
+    // The field label carries the same words as the picker button, so scope
+    // to the button itself.
+    await expect(page.getByRole("button", { name: "Payment receipt" })).toBeVisible();
+    await expect(submit).toBeVisible();
   });
 });
 
@@ -130,7 +130,8 @@ test.describe("settings as guest", () => {
 
     await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
     await expect(page.getByText("guest@pharmeazor.local", { exact: true })).toBeVisible();
-    await expect(page.getByLabel("Name")).toBeVisible();
+    // Exact: the passkey card's "Passkey name" field also contains "Name".
+    await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Update profile" })).toBeVisible();
 
     await expect(page.getByRole("heading", { name: "Assistant limits" })).toBeVisible();

@@ -49,15 +49,15 @@ function product(overrides: Record<string, unknown> = {}) {
 }
 
 function registryResponse(
-  request: { query: string; kind?: string },
+  request: { query?: string; kind?: string; nameIndex?: boolean },
   products: ReadonlyArray<Record<string, unknown>>,
   options: { total?: number; truncated?: boolean } = {},
 ) {
   return {
     ok: true,
     wireVersion: 1,
-    query: request.query,
-    kind: request.kind ?? "auto",
+    query: request.query ?? "",
+    kind: request.kind ?? (request.nameIndex === true ? "name_index" : "auto"),
     products,
     total: options.total ?? products.length,
     truncated: options.truncated ?? false,
@@ -75,7 +75,9 @@ interface Captured {
  * The production adapter folds the query and applies it as ONE substring to
  * `brand_norm` or `dci_norm` (packages/api/src/adapters/retrieval/registry.ts).
  * The fake applies the same rule, so a query carrying a dosage or a form
- * matches nothing here exactly as it would in production.
+ * matches nothing here exactly as it would in production. The bounded name
+ * index (`nameIndex: true`) is returned whole, as the adapter lists it; a
+ * page `offset` slices the filtered rows the way the adapter's OFFSET does.
  */
 function foldRegistry(value: string): string {
   return value
@@ -120,11 +122,28 @@ function captureRegistry(
     const answer = handler(body.request);
     const returned = Array.isArray(answer) ? answer : answer.products;
     const options = Array.isArray(answer) ? {} : answer;
-    const products = returned.filter((entry) => matchesRegistryQuery(entry, body.request));
-    return new Response(JSON.stringify(registryResponse(body.request, products, options)), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
+    let products: ReadonlyArray<Record<string, unknown>>;
+    let total = options.total;
+    let truncated = options.truncated;
+    if (body.request.nameIndex === true) {
+      products = returned;
+      total ??= returned.length;
+      truncated ??= false;
+    } else {
+      const filtered = returned.filter((entry) => matchesRegistryQuery(entry, body.request));
+      const offset = typeof body.request.offset === "number" ? body.request.offset : 0;
+      const limit = typeof body.request.limit === "number" ? body.request.limit : 25;
+      products = filtered.slice(offset, offset + limit);
+      total ??= filtered.length;
+      truncated ??= offset + products.length < total;
+    }
+    return new Response(
+      JSON.stringify(registryResponse(body.request, products, { total, truncated })),
+      {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      },
+    );
   }) as typeof fetch;
   return captured;
 }
@@ -177,7 +196,9 @@ describe("find_equivalent_products tool", () => {
       "REG-1",
       "REG-2",
     ]);
-    expect(captured.bodies).toHaveLength(1);
+    // One name-index fetch, then one full-row load per candidate.
+    expect(captured.bodies[0]?.request.nameIndex).toBe(true);
+    expect(captured.bodies).toHaveLength(3);
     expect(output.guidance).toContain("ambiguous");
   });
 
@@ -206,9 +227,12 @@ describe("find_equivalent_products tool", () => {
       SIGNED_IN,
     );
 
-    // The register route matches ONE substring against the brand/DCI, so the
-    // lookup must not carry the dosage or the form.
-    expect(captured.bodies[0]?.request.query).toBe("DOLIPRANE");
+    // Resolution runs over the full name index; no substring lookup carries
+    // the dosage or the form, which only the resolver sees.
+    expect(captured.bodies[0]?.request.nameIndex).toBe(true);
+    expect(
+      captured.bodies.every((body) => !String(body.request.query ?? "").includes("500MG")),
+    ).toBe(true);
     expect(output.registerQuery).toBe("DOLIPRANE");
     expect(output.resolutionQuery).toContain("500MG");
     expect(output.resolved).toBe(true);
@@ -218,7 +242,11 @@ describe("find_equivalent_products tool", () => {
       "REG-2",
     ]);
     expect(output.equivalence?.registered).toEqual(["REG-1", "REG-2"]);
-    expect(output.provenance.lookups.map((lookup) => lookup.kind)).toEqual(["auto", "substance"]);
+    expect(output.provenance.lookups.map((lookup) => lookup.kind)).toEqual([
+      "name_index",
+      "registration",
+      "substance",
+    ]);
   });
 
   it("strips an embedded strength from the register lookup but keeps it for selection", async () => {
@@ -228,7 +256,8 @@ describe("find_equivalent_products tool", () => {
 
     const output = await tool.execute({ medicine: "DOLIPRANE 500MG" }, SIGNED_IN);
 
-    expect(captured.bodies[0]?.request.query).toBe("DOLIPRANE");
+    expect(captured.bodies[0]?.request.nameIndex).toBe(true);
+    expect(output.registerQuery).toBe("DOLIPRANE");
     expect(output.resolutionQuery).toBe("DOLIPRANE 500MG");
     expect(output.target?.registrationNumber).toBe("REG-1");
   });
@@ -238,7 +267,8 @@ describe("find_equivalent_products tool", () => {
 
     const output = await tool.execute({ medicine: "DOLIPRANE, 500 mg" }, SIGNED_IN);
 
-    expect(captured.bodies[0]?.request.query).toBe("DOLIPRANE");
+    expect(captured.bodies[0]?.request.nameIndex).toBe(true);
+    expect(output.registerQuery).toBe("DOLIPRANE");
     expect(output.resolutionQuery).toBe("DOLIPRANE, 500 mg");
     expect(output.resolved).toBe(true);
     expect(output.target?.registrationNumber).toBe("REG-1");
@@ -330,5 +360,185 @@ describe("find_equivalent_products tool", () => {
     expect(output.resolved).toBe(false);
     expect(output.verdict).toBe("not_found");
     expect(output.candidates).toEqual([]);
+  });
+
+  it("surfaces an internal typo as ambiguous instead of not_found (CAMOXYL)", async () => {
+    // CAMOXYL is one edit from both AMOXYL (extra C) and CLAMOXYL (missing L):
+    // a substring pre-filter found neither; the full index resolves both.
+    captureRegistry(() => [
+      product({
+        registrationNumber: "REG-AMX",
+        brand: "AMOXYL",
+        dci: "AMOXICILLINE",
+        dciCode: "J01CA04",
+      }),
+      product({
+        registrationNumber: "REG-CLX",
+        brand: "CLAMOXYL",
+        dci: "AMOXICILLINE + ACIDE CLAVULANIQUE",
+        dciCode: "J01CR02",
+      }),
+    ]);
+
+    const output = await tool.execute({ medicine: "CAMOXYL" }, SIGNED_IN);
+
+    expect(output.resolved).toBe(false);
+    expect(output.verdict).toBe("ambiguous");
+    expect(output.candidates?.map((entry) => entry.registrationNumber).sort()).toEqual([
+      "REG-AMX",
+      "REG-CLX",
+    ]);
+    expect(output.guidance).toContain("ambiguous");
+  });
+
+  it("surfaces an internal typo as ambiguous instead of not_found (DOLIZRANE)", async () => {
+    // DOLIZRANE is one edit from both DOLIPRANE (Z for P) and DOLIZANE (extra R).
+    captureRegistry(() => [
+      product({ registrationNumber: "REG-DOL", brand: "DOLIPRANE", dciCode: "N02BE01" }),
+      product({
+        registrationNumber: "REG-DOZ",
+        brand: "DOLIZANE",
+        dci: "PARACETAMOL",
+        dciCode: "N02BE01",
+      }),
+    ]);
+
+    const output = await tool.execute({ medicine: "DOLIZRANE" }, SIGNED_IN);
+
+    expect(output.resolved).toBe(false);
+    expect(output.verdict).toBe("ambiguous");
+    expect(output.candidates?.map((entry) => entry.registrationNumber).sort()).toEqual([
+      "REG-DOL",
+      "REG-DOZ",
+    ]);
+  });
+
+  it("resolves AMOXYL and exposes nearMatches on the resolved branch", async () => {
+    captureRegistry(() => [
+      product({
+        registrationNumber: "REG-AMX",
+        brand: "AMOXYL",
+        dci: "AMOXICILLINE",
+        dciCode: "J01CA04",
+      }),
+      product({
+        registrationNumber: "REG-CLX",
+        brand: "CLAMOXYL",
+        dci: "AMOXICILLINE + ACIDE CLAVULANIQUE",
+        dciCode: "J01CR02",
+      }),
+    ]);
+
+    const output = await tool.execute({ medicine: "AMOXYL" }, SIGNED_IN);
+
+    expect(output.resolved).toBe(true);
+    expect(output.target?.brand).toBe("AMOXYL");
+    expect(Array.isArray(output.nearMatches)).toBe(true);
+  });
+
+  it("hedges a fuzzy resolution when a rival sits one edit further away", async () => {
+    // XMOXYL is one edit from AMOXYL and two from LAMOXYL: resolved, but the
+    // near rival must be visible and the guidance must hedge.
+    captureRegistry(() => [
+      product({
+        registrationNumber: "REG-AMX",
+        brand: "AMOXYL",
+        dci: "AMOXICILLINE",
+        dciCode: "J01CA04",
+      }),
+      product({
+        registrationNumber: "REG-LMX",
+        brand: "LAMOXYL",
+        dci: "AMOXICILLINE",
+        dciCode: "J01CA04",
+      }),
+    ]);
+
+    const output = await tool.execute({ medicine: "XMOXYL" }, SIGNED_IN);
+
+    expect(output.resolved).toBe(true);
+    expect(output.target?.brand).toBe("AMOXYL");
+    expect(output.nearMatches).toContainEqual(
+      expect.objectContaining({ label: "LAMOXYL", editDistance: 2 }),
+    );
+    expect(output.guidance).toContain("similarly spelled rival is close");
+  });
+
+  it("resolves an ATC code to class guidance, not fabricated equivalents", async () => {
+    const captured = captureRegistry(() => [
+      product({ registrationNumber: "REG-1", brand: "DOLIPRANE", dciCode: "N02BE01" }),
+      product({
+        registrationNumber: "REG-2",
+        brand: "PARADOL",
+        dciCode: "N02BE01",
+        medicineIds: ["MED002"],
+      }),
+      product({
+        registrationNumber: "REG-3",
+        brand: "AMOXYL",
+        dci: "AMOXICILLINE",
+        dciCode: "J01CA04",
+      }),
+    ]);
+
+    const output = await tool.execute({ medicine: "N02BE01" }, SIGNED_IN);
+
+    expect(output.resolved).toBe(true);
+    expect(output.verdict).toBe("resolved");
+    expect(output.matchedClass?.atcCode).toBe("N02BE01");
+    expect(output.registerRowsWithAtcCode).toBe(2);
+    expect(output.equivalence).toBeNull();
+    expect(output.equivalenceUnavailableReason).toBe("atc_class_query");
+    expect(output.guidance).toContain("ATC code");
+    // Class guidance only: no substance/equivalence lookup was performed.
+    expect(captured.bodies).toHaveLength(1);
+  });
+
+  it("pages the by-substance lookup past one 25-row page", async () => {
+    const rows = [
+      product({ registrationNumber: "REG-T", brand: "DOLIPRANE" }),
+      ...Array.from({ length: 59 }, (_, index) =>
+        product({
+          registrationNumber: `REG-${String(index).padStart(3, "0")}`,
+          brand: `PARADOL ${index}`,
+          medicineIds: [`MED${index}`],
+        }),
+      ),
+    ];
+    const captured = captureRegistry(() => rows);
+
+    const output = await tool.execute({ medicine: "DOLIPRANE" }, SIGNED_IN);
+
+    expect(output.resolved).toBe(true);
+    expect(output.equivalence?.members).toHaveLength(60);
+    expect(output.truncated).toBe(false);
+    const substanceBodies = captured.bodies.filter((body) => body.request.kind === "substance");
+    expect(substanceBodies.map((body) => body.request.offset ?? 0)).toEqual([0, 25, 50]);
+  });
+
+  it("caps the by-substance read and flags truncation honestly past the cap", async () => {
+    const rows = [
+      product({ registrationNumber: "REG-T", brand: "DOLIPRANE" }),
+      ...Array.from({ length: 209 }, (_, index) =>
+        product({
+          registrationNumber: `REG-${String(index).padStart(3, "0")}`,
+          brand: `PARADOL ${index}`,
+          medicineIds: [`MED${index}`],
+        }),
+      ),
+    ];
+    const captured = captureRegistry(() => rows);
+
+    const output = await tool.execute({ medicine: "DOLIPRANE" }, SIGNED_IN);
+
+    expect(output.resolved).toBe(true);
+    expect(output.equivalence?.members).toHaveLength(200);
+    expect(output.truncated).toBe(true);
+    expect(output.registerPageTruncated).toBe(true);
+    const substanceBodies = captured.bodies.filter((body) => body.request.kind === "substance");
+    expect(substanceBodies.map((body) => body.request.offset ?? 0)).toEqual([
+      0, 25, 50, 75, 100, 125, 150, 175,
+    ]);
+    expect(output.guidance).toContain("may be incomplete");
   });
 });

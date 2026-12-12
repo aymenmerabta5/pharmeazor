@@ -43,6 +43,7 @@ export function SignUpForm({ state }: { state: SignUpFormState }): React.JSX.Ele
         <AuthOAuthButtons
           googleLabel={t("signUp.oauthGoogle")}
           appleLabel={t("signUp.oauthApple")}
+          githubLabel={t("signUp.oauthGitHub")}
           separatorLabel={t("signUp.or")}
           onSelect={methods.onOAuth}
           disabled={methods.pending}

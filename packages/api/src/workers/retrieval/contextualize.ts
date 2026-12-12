@@ -20,8 +20,11 @@
  *   bun run retrieval:contextualize -- apply notes/MED001.jsonl
  *   bun run retrieval:contextualize -- export --require-context
  *
- * Note rows are JSONL:
- *   {"context_key":"…","chunk_id":"…","note":"…"}
+ * Note rows are JSONL. New rows carry provenance end-to-end
+ * (`model`, `prompt_version`, `prompt_sha256`); the shipped legacy corpus
+ * has none and is tolerated (and counted) at ingest instead:
+ *   {"context_key":"…","chunk_id":"…","note":"…","model":"…",
+ *    "prompt_version":"context-summary-v1","prompt_sha256":"…"}
  *
  * `export` writes the exact strings the embedding model will receive, so the
  * corpus can be embedded by any BGE-M3 server without re-deriving them.
@@ -42,12 +45,25 @@ const DEFAULT_ROOT = "tooling/cleaning-lab/output";
 const DEFAULT_NOTES = "tooling/cleaning-lab/output/context/notes.jsonl";
 const DEFAULT_PACKETS = "tooling/cleaning-lab/output/context/packets";
 const DEFAULT_EMBED_INPUT = "tooling/cleaning-lab/output/context/embed-input.jsonl";
-const NOTE_PROMPT_VERSION = "context-note-v2.1";
-const NOTE_TARGET_MIN_TOKENS = 50;
-const NOTE_TARGET_MAX_TOKENS = 100;
+/**
+ * Note profiles, named honestly. `context-summary-v1` is the shipped
+ * summary profile measured better than the short-note profile: longer
+ * summary-style paragraphs (observed up to ~3,000 characters in the shipped
+ * corpus), so the strict Anthropic-style 50–100-token / 360-character
+ * budget of `context-note-v2.1` does NOT apply to it. The v2 profile is
+ * still accepted (legacy rows in notes-v2) and keeps its strict limits.
+ */
+export const CONTEXT_SUMMARY_V1_PROFILE = "context-summary-v1" as const;
+export const CONTEXT_NOTE_V2_PROFILE = "context-note-v2.1" as const;
+/** Profile new packets are written under. */
+const NOTE_PROMPT_VERSION = CONTEXT_SUMMARY_V1_PROFILE;
 const MIN_NOTE_CHARS = 100;
 const WARN_NOTE_CHARS = 160;
+/** Hard ceiling for the v2 short-note profile only. */
 const MAX_NOTE_CHARS = 360;
+/** v1 summaries: floor only, plus a sanity ceiling far above observed lengths. */
+const V1_MIN_NOTE_CHARS = 80;
+const V1_MAX_NOTE_CHARS = 4096;
 
 /**
  * A note is indexed next to the chunk, so it must read as plain prose. These
@@ -90,7 +106,7 @@ Read the whole document first. Then read the chunk. For each chunk, write a note
 1. Name the medicine or product, the document type (RCP/SmPC, notice, label), and the section number and title the chunk belongs to.
 2. Say in one sentence what this chunk covers, using only facts visible in the whole document.
 3. Be a standalone phrase a reader can understand without the chunk.
-4. Stay between ${NOTE_TARGET_MIN_TOKENS} and ${NOTE_TARGET_MAX_TOKENS} BGE-M3 tokens and never exceed ${MAX_NOTE_CHARS} characters.
+4. Write a summary-style note (the ${NOTE_PROMPT_VERSION} profile): one short paragraph situating the chunk. Longer than Anthropic's 50-100-token note is expected for this profile; never exceed ${V1_MAX_NOTE_CHARS} characters and do not pad.
 5. Use plain text: one or two sentences, no line breaks, no Markdown, no headings, no bullet points, no surrounding quotation marks.
 
 Do not add a number, dose, strength, indication, warning, contraindication, drug name, or company that is not in the whole document. Do not copy the chunk's first sentence or list its table rows. Do not write "this chunk", "the document", "the passage", or "the text". Do not translate the note. Do not use any previous note as a source. If a chunk is only a heading, a source line, or a table fragment, name the section and what the fragment is part of; do not invent content.
@@ -192,18 +208,25 @@ export interface ContextNoteValidation {
  *
  * The note is embedded and indexed, so a note that invents a number, names a
  * different medicine, or repeats a previous note is a retrieval defect that no
- * later stage can detect. Provenance is part of validity: a note without a
- * model and a prompt version cannot be audited or reproduced.
+ * later stage can detect. Provenance is part of validity on this path: a
+ * note without a model and a prompt version cannot be audited or
+ * reproduced. (Legacy shipped notes with no provenance at all never reach
+ * this validator — ingest tolerates and counts them; see ingest.ts.)
+ * Length limits are per profile: v1 summaries are long by design, the
+ * legacy v2.1 short notes keep the 360-character ceiling.
  */
 export function validateContextNote(input: ContextNoteValidationInput): ContextNoteValidation {
   const errors: string[] = [];
   const warnings: string[] = [];
   const note = collapse(input.note);
 
+  const isV1Summary = input.promptVersion === CONTEXT_SUMMARY_V1_PROFILE;
   if (!input.model?.trim()) errors.push("note has no model provenance");
   if (!input.promptVersion) errors.push("note has no prompt_version");
-  else if (input.promptVersion !== NOTE_PROMPT_VERSION) {
-    errors.push(`note prompt_version ${input.promptVersion} is not ${NOTE_PROMPT_VERSION}`);
+  else if (!isV1Summary && input.promptVersion !== CONTEXT_NOTE_V2_PROFILE) {
+    errors.push(
+      `note prompt_version ${input.promptVersion} is not ${CONTEXT_SUMMARY_V1_PROFILE} or ${CONTEXT_NOTE_V2_PROFILE}`,
+    );
   }
   if (!input.promptSha256 || !/^[a-f0-9]{64}$/.test(input.promptSha256)) {
     errors.push("note has no valid prompt_sha256");
@@ -212,13 +235,24 @@ export function validateContextNote(input: ContextNoteValidationInput): ContextN
     errors.push(`note language ${input.rowLanguage} is not ${input.language}`);
   }
 
-  if (note.length < MIN_NOTE_CHARS) {
-    errors.push(`note is ${note.length} characters, minimum ${MIN_NOTE_CHARS}`);
-  } else if (note.length < WARN_NOTE_CHARS) {
-    warnings.push(`note is short (${note.length} characters)`);
-  }
-  if (note.length > MAX_NOTE_CHARS) {
-    errors.push(`note is ${note.length} characters, maximum ${MAX_NOTE_CHARS}`);
+  if (isV1Summary) {
+    if (note.length < V1_MIN_NOTE_CHARS) {
+      errors.push(`note is ${note.length} characters, minimum ${V1_MIN_NOTE_CHARS}`);
+    } else if (note.length < WARN_NOTE_CHARS) {
+      warnings.push(`note is short (${note.length} characters)`);
+    }
+    if (note.length > V1_MAX_NOTE_CHARS) {
+      errors.push(`note is ${note.length} characters, maximum ${V1_MAX_NOTE_CHARS}`);
+    }
+  } else {
+    if (note.length < MIN_NOTE_CHARS) {
+      errors.push(`note is ${note.length} characters, minimum ${MIN_NOTE_CHARS}`);
+    } else if (note.length < WARN_NOTE_CHARS) {
+      warnings.push(`note is short (${note.length} characters)`);
+    }
+    if (note.length > MAX_NOTE_CHARS) {
+      errors.push(`note is ${note.length} characters, maximum ${MAX_NOTE_CHARS}`);
+    }
   }
   if (NOTE_MARKDOWN.test(input.note)) {
     errors.push("note contains a newline or Markdown");
@@ -436,7 +470,7 @@ async function main(): Promise<void> {
           applied: accepted.length,
           skippedUnknown: unknown.length,
           rejected: rejected.length,
-          promptVersion: NOTE_PROMPT_VERSION,
+          acceptedPromptVersions: [CONTEXT_SUMMARY_V1_PROFILE, CONTEXT_NOTE_V2_PROFILE],
           notesPath: options.notes,
         },
         null,
@@ -487,7 +521,7 @@ async function main(): Promise<void> {
         noteTemplate: {
           context_key: "<from packet>",
           chunk_id: "<from packet>",
-          note: "<50-100 token situating note>",
+          note: "<context-summary-v1 situating summary; include model, prompt_version, prompt_sha256>",
         },
       },
       null,
@@ -521,11 +555,12 @@ function buildPacket(document: LoadedDocument, missing: readonly ChunkDraft[]) {
     document_outline: row.sections ?? [],
     prompt_version: NOTE_PROMPT_VERSION,
     prompt: NOTE_PROMPT,
+    // v1 summary profile: no 50–100-token / 360-character budget (that is
+    // the legacy v2.1 profile only). See the constants above.
     note_constraints: {
-      min_tokens: NOTE_TARGET_MIN_TOKENS,
-      max_tokens: NOTE_TARGET_MAX_TOKENS,
-      min_chars: MIN_NOTE_CHARS,
-      max_chars: MAX_NOTE_CHARS,
+      profile: NOTE_PROMPT_VERSION,
+      min_chars: V1_MIN_NOTE_CHARS,
+      max_chars: V1_MAX_NOTE_CHARS,
     },
     document_markdown: stripFrontMatter(document.markdown),
     total_chunks: document.chunks.length,

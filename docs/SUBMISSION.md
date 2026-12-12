@@ -203,11 +203,28 @@ is planned in this submission.
 
 - The chain is collect → clean → chunk/contextualise → index → hybrid retrieve
   → rerank → compose → cite → verify.
-- The model runs through the Eve harness: OpenRouter `openrouter/free` by
-  default, or Groq `openai/gpt-oss-120b` when `AGENT_MODEL_PROVIDER=groq`.
-  Retrieval is
+- The model runs through the Eve harness: OpenRouter
+  `google/gemma-4-31b-it:free` by default (pinned named model, 262,144-token
+  context; `nvidia/nemotron-3.5-super-vl:free` is the allowlisted alternative),
+  or Groq `openai/gpt-oss-120b` when `AGENT_MODEL_PROVIDER=groq`. Retrieval is
   local: PostgreSQL with pgvector and a BM25 postings index; the graph arm reads
   the published Neo4j projection.
+
+  **Model deviation, stated explicitly.** The benchmark numbers in this
+  submission were measured on the imposed Groq `openai/gpt-oss-120b` and stay
+  pinned there. The delivered agent defaults to the pinned OpenRouter model
+  above instead, because the agent loop cannot sustainably run inside the
+  free Groq per-minute budget: every loop call repeats the system prompt and
+  the tool schemas, retrieved passages alone are composed at roughly
+  2,000–4,000 tokens, and reasoning output is added on top — against the
+  8,000 tokens/minute free ceiling recorded in
+  `packages/benchmark/src/config/generation.ts`, the first loop calls can
+  exhaust a whole minute before the answer is composed. The benchmark results
+  are therefore evidence about retrieval and about the measured Groq model,
+  not a claim that the delivered OpenRouter model scores identically; both
+  providers remain selectable (`AGENT_MODEL_PROVIDER=groq` restores the
+  measured Groq model for the agent).
+
 - The key is server-only. Cached and offline runs are the default for
   evaluation; the retrieval gate and the arms that read the V1 base trace are
   replayable from committed data. The graph arm needs its graph trace recorded

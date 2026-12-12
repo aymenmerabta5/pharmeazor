@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import { useSurfaceTranslations } from "@/lib/translations";
+import { useRouter, type Href } from "expo-router";
 import type { AdminScreenState } from "../screen";
-import { useAdminPaymentsHandoff } from "../use-admin-payments-handoff";
 import { AdminAccessCard } from "./admin-access-card";
 import { AdminSkeleton } from "./admin-skeleton";
 import { AdminUsersCard } from "./admin-users-card";
@@ -30,7 +30,7 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
   const billing = useSurfaceTranslations("billing");
   const { identity, users, operations } = state;
   const createNameInput = React.useRef<TextInput>(null);
-  const paymentsHandoff = useAdminPaymentsHandoff();
+  const router = useRouter();
   const { sessionPending, hasSession, applicationPending, isAdmin } = identity;
   const { error } = operations;
   const loadMore = React.useCallback(() => {
@@ -90,16 +90,10 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
             <Button
               variant="outline"
               size="sm"
-              disabled={paymentsHandoff.pending}
-              onPress={paymentsHandoff.open}
+              onPress={() => router.push("/admin-payments" as Href)}
             >
               <Text>{billing("manualQueue")}</Text>
             </Button>
-            {paymentsHandoff.error ? (
-              <Text accessibilityRole="alert" className="text-xs text-destructive">
-                {billing("manualWebUnavailable")}
-              </Text>
-            ) : null}
           </View>
         </View>
         {updateError ? (

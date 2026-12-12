@@ -2,29 +2,39 @@ import * as React from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/components/ui/text";
 import { usePlatformI18n, useTranslations } from "@/lib/i18n";
-import { sourceDocumentPresentation, type SourceServedAs } from "../document-viewer";
+import type { SourceServedAs } from "../document-viewer";
 import type {
+  SourceDocumentAnnotations,
   SourceDocumentNotice,
   SourceDocumentOpenRequest,
   SourceDocumentReadState,
 } from "../use-source-document";
 import { viewerCopy } from "../viewer-copy";
-import { AgentSourceDocumentDownloads } from "./agent-source-document-download";
-import { AgentSourceDocumentText } from "./agent-source-document-text";
+import { AgentSourceDocumentPresentation } from "./agent-source-document-presentation";
 
 /**
- * The viewer's content: the explicit read states, the served document and the
- * downloads named after what they serve.
+ * The viewer's content shell: the explicit read states around the served
+ * document, plus the download notice for the open chunk.
  *
- * The original is the primary experience. Text is shown in place; a PDF is a
- * download state because the native surface has no PDF renderer; any other type
- * says so. The extracted Markdown is only a fallback and is always flagged.
+ * The ready document itself is `AgentSourceDocumentPresentation` (text,
+ * inline PDF or unsupported surface, with its annotation layer); this shell
+ * only owns loading/error and the unsupported fallback when no document was
+ * served at all.
  */
 export function AgentSourceDocumentBody({
   request,
   documentState,
   downloadingChunkId,
   notice,
+  pdfUri,
+  pdfState,
+  extractedText,
+  extractedState,
+  annotations,
+  preferExtractedText,
+  extractedOverrideText,
+  extractedOverrideState,
+  onShowExtractedText,
   onRetryDocument,
   onDownload,
 }: {
@@ -32,6 +42,15 @@ export function AgentSourceDocumentBody({
   documentState: SourceDocumentReadState | null;
   downloadingChunkId: string | null;
   notice: SourceDocumentNotice | null;
+  pdfUri: string | null;
+  pdfState: "idle" | "loading" | "ready" | "error";
+  extractedText: string | null;
+  extractedState: "idle" | "loading" | "ready" | "error";
+  annotations: SourceDocumentAnnotations;
+  preferExtractedText: boolean;
+  extractedOverrideText: string | null;
+  extractedOverrideState: "idle" | "loading" | "ready" | "error";
+  onShowExtractedText: () => void;
   onRetryDocument: () => void;
   onDownload: (chunkId: string, variant?: SourceServedAs) => void;
 }): React.JSX.Element {
@@ -40,13 +59,9 @@ export function AgentSourceDocumentBody({
   const common = useTranslations("common");
   const copy = viewerCopy(locale);
   const document = documentState?.status === "ready" ? documentState.document : null;
-  const presentation = document
-    ? sourceDocumentPresentation({ kind: document.kind, servedAs: document.servedAs })
-    : null;
   const downloading = request !== null && downloadingChunkId === request.chunkId;
   const currentNotice =
     request !== null && notice?.chunkId === request.chunkId ? notice.kind : null;
-  const fileName = document?.fileName ?? null;
 
   return (
     <View className="mt-3">
@@ -67,42 +82,23 @@ export function AgentSourceDocumentBody({
             <Text className="text-xs font-medium text-primary">{common("retry")}</Text>
           </Pressable>
         </View>
-      ) : document && presentation ? (
-        <View className="gap-2">
-          {presentation.showOriginalUnavailable ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-xs leading-5 text-warning"
-            >
-              {copy.extracted}
-            </Text>
-          ) : null}
-          {presentation.mode === "text" && document.text !== null ? (
-            <AgentSourceDocumentText text={document.text} passage={request?.passage ?? null} />
-          ) : presentation.mode === "pdf" ? (
-            <View className="gap-2">
-              {request?.passage ? (
-                <Text
-                  numberOfLines={6}
-                  style={{ writingDirection: "auto" }}
-                  className="rounded-xl border border-border/70 bg-secondary/30 p-3 text-xs leading-5 text-foreground/85"
-                >
-                  {request.passage}
-                </Text>
-              ) : null}
-              <Text className="text-xs leading-5 text-muted-foreground">{copy.pdfNotice}</Text>
-            </View>
-          ) : (
-            <Text className="text-xs leading-5 text-muted-foreground">{copy.unsupported}</Text>
-          )}
-          <AgentSourceDocumentDownloads
-            presentation={presentation}
-            fileName={fileName}
-            copy={copy}
-            busy={downloading}
-            onDownload={(variant) => request && onDownload(request.chunkId, variant)}
-          />
-        </View>
+      ) : document ? (
+        <AgentSourceDocumentPresentation
+          request={request}
+          document={document}
+          busy={downloading}
+          pdfUri={pdfUri}
+          pdfState={pdfState}
+          extractedText={extractedText}
+          extractedState={extractedState}
+          annotations={annotations}
+          preferExtractedText={preferExtractedText}
+          extractedOverrideText={extractedOverrideText}
+          extractedOverrideState={extractedOverrideState}
+          onShowExtractedText={onShowExtractedText}
+          onDownload={onDownload}
+          copy={copy}
+        />
       ) : (
         <Text className="text-xs leading-5 text-muted-foreground">{copy.unsupported}</Text>
       )}

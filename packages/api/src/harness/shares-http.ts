@@ -7,12 +7,16 @@ import { reconcileExpiredEveAdmissions } from "./admission-reconcile";
 import { ensureAgentConversationFallbackTitle, type AgentConversationOwner } from "./conversations";
 import { agentSessionOwnershipPort } from "./ownership-adapter";
 import { configuredBrowserOrigin, hasTrustedBrowserOrigin } from "./policy";
+import { answerWithheldCopy } from "@repo/contracts";
 import {
   createAgentConversationShare,
   deleteAgentConversationShare,
   deleteAllAgentConversationShares,
+  fetchEveSessionTurns,
+  isWithheldCopy,
   listAgentConversationShares,
   resolveAgentConversationShareForFork,
+  sanitizeShareTranscript,
 } from "./shares";
 import {
   admissionDeniedResponse,
@@ -111,13 +115,25 @@ export async function handleAgentSharesRequest(request: Request): Promise<Respon
     const body = await readBody(request);
     if (!body) return privateResponse(400, "invalid_json", "Expected a JSON object.");
     const eveSessionId = typeof body.eveSessionId === "string" ? body.eveSessionId : "";
+    // Optional locale only selects the withheld placeholder copy; the blocked
+    // verdict itself is derived server-side from the Eve session.
+    const locale = typeof body.locale === "string" ? body.locale : undefined;
     try {
       const result = await createAgentConversationShare({
         owner,
         eveSessionId,
         transcript: body.transcript,
+        ...(locale ? { locale } : {}),
+        signal: request.signal,
       });
       if (!result.ok) {
+        if (result.code === "sanitization_unavailable") {
+          return privateResponse(
+            503,
+            "share_sanitization_unavailable",
+            "Sharing is unavailable right now.",
+          );
+        }
         return result.code === "invalid_transcript"
           ? privateResponse(400, "invalid_transcript", "The transcript cannot be shared.")
           : privateResponse(404, "conversation_not_found", "Conversation not found.");
@@ -152,17 +168,27 @@ export async function handleAgentSharesRequest(request: Request): Promise<Respon
   return privateResponse(405, "method_not_allowed", "Method not allowed.");
 }
 
-function forkHistory(
-  transcript: readonly { readonly role: "user" | "assistant"; readonly text: string }[],
+export function forkHistory(
+  transcript: readonly {
+    readonly role: "user" | "assistant";
+    readonly text: string;
+    readonly blocked?: boolean;
+  }[],
 ): { id: string; role: "user" | "assistant"; text: string }[] {
   const recent: { id: string; role: "user" | "assistant"; text: string }[] = [];
   let total = 0;
   for (let index = transcript.length - 1; index >= 0; index -= 1) {
     const entry = transcript[index];
     if (!entry) continue;
-    if (total + entry.text.length > 60_000) break;
-    total += entry.text.length;
-    recent.unshift({ id: "shared-" + index, role: entry.role, text: entry.text });
+    // A blocked entry is seeded as the placeholder, never its stored text:
+    // a fork must never resurrect an answer the snapshot withheld.
+    const text =
+      entry.role === "assistant" && entry.blocked === true && !isWithheldCopy(entry.text)
+        ? answerWithheldCopy("en")
+        : entry.text;
+    if (total + text.length > 60_000) break;
+    total += text.length;
+    recent.unshift({ id: "shared-" + index, role: entry.role, text });
   }
   // Eve history reads most naturally when it opens with the person's turn.
   const firstUser = recent.findIndex((entry) => entry.role === "user");
@@ -234,6 +260,21 @@ export async function handleAgentShareForkRequest(
     return privateResponse(503, "eve_not_configured", "The Eve service is not configured.");
   }
 
+  // Re-derive the blocked verdicts from the source session before seeding:
+  // legacy snapshots carry no flag, and even flagged rows must not resurrect
+  // raw text. When the source session no longer replays, the fork refuses.
+  const sourceTurns = await fetchEveSessionTurns(share.eveSessionId, {
+    signal: request.signal,
+  }).catch(() => null);
+  if (!sourceTurns) {
+    return privateResponse(
+      503,
+      "fork_sanitization_unavailable",
+      "The conversation copy is unavailable.",
+    );
+  }
+  const sanitizedTranscript = sanitizeShareTranscript(share.transcript, sourceTurns, "en");
+
   const ownershipActor = asOwnershipActor(actor);
   let leaseId: string | null = null;
   try {
@@ -264,7 +305,7 @@ export async function handleAgentShareForkRequest(
       secret,
       {
         address,
-        history: forkHistory(share.transcript),
+        history: forkHistory(sanitizedTranscript),
         principal: forwardedPrincipal(actor, browserOrigin, leaseId),
         title: share.title,
       },

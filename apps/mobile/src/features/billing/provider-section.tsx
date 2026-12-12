@@ -1,5 +1,7 @@
 import type * as React from "react";
 import { View } from "react-native";
+import { Link } from "expo-router";
+import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { ProviderCard } from "./components/provider-card";
 import { PlanPicker } from "./components/plan-picker";
@@ -35,44 +37,52 @@ export function ProviderSection({
         const planId = planSelection.planIdFor(checkoutProvider);
         const plan = snapshot.plans.find((entry) => entry.id === planId) ?? null;
         return (
-          <ProviderCard
-            key={provider.id}
-            provider={provider}
-            description={t("providerDescription")}
-            checkoutLabel={t("startCheckout")}
-            portalLabel={t("openPortal")}
-            disabled={!snapshot.isAuthenticated || actions.isPending || !planId}
-            planPicker={
-              <PlanPicker
-                plans={snapshot.plans}
-                provider={checkoutProvider}
-                selectedPlanId={planId}
-                onSelect={planSelection.selectPlan}
-                disabled={!snapshot.isAuthenticated || actions.isPending}
-                label={t("choosePlan")}
-              />
-            }
-            onCheckout={() => {
-              void actions.run({ kind: "checkout", provider: checkoutProvider, planId });
-            }}
-            onPortal={() => {
-              void actions.run({ kind: "portal", provider: "stripe" });
-            }}
-            paymentLink={
-              provider.paymentLink ? (
-                snapshot.isAdmin ? (
-                  <PaymentLinkSection
-                    provider={provider.id}
-                    disabled={actions.isPending}
-                    submit={actions.submit}
-                    plan={plan}
-                  />
-                ) : (
-                  <Text className="text-xs text-muted-foreground">{t("adminPaymentLinks")}</Text>
-                )
-              ) : null
-            }
-          />
+          <View key={provider.id} className="gap-2">
+            <ProviderCard
+              provider={provider}
+              description={t("providerDescription")}
+              checkoutLabel={t("startCheckout")}
+              portalLabel={t("openPortal")}
+              disabled={!snapshot.isAuthenticated || actions.isPending || !planId}
+              planPicker={
+                <PlanPicker
+                  plans={snapshot.plans}
+                  provider={checkoutProvider}
+                  selectedPlanId={planId}
+                  onSelect={planSelection.selectPlan}
+                  disabled={!snapshot.isAuthenticated || actions.isPending}
+                  label={t("choosePlan")}
+                />
+              }
+              onCheckout={() => {
+                void actions.run({ kind: "checkout", provider: checkoutProvider, planId });
+              }}
+              onPortal={() => {
+                void actions.run({ kind: "portal", provider: "stripe" });
+              }}
+              paymentLink={
+                provider.paymentLink ? (
+                  snapshot.isAdmin ? (
+                    <PaymentLinkSection
+                      provider={provider.id}
+                      disabled={actions.isPending}
+                      submit={actions.submit}
+                      plan={plan}
+                    />
+                  ) : (
+                    <Text className="text-xs text-muted-foreground">{t("adminPaymentLinks")}</Text>
+                  )
+                ) : null
+              }
+            />
+            {planId ? (
+              <Link href={{ pathname: "/checkout", params: { plan: planId } }} asChild>
+                <Button variant="link" size="sm" className="self-start px-0">
+                  <Text>{t("checkout")}</Text>
+                </Button>
+              </Link>
+            ) : null}
+          </View>
         );
       })}
     </View>

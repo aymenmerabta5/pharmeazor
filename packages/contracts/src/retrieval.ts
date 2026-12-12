@@ -95,7 +95,17 @@ export interface RetrievalWireOverlap {
   readonly sectionCodes: readonly string[];
   readonly claimScope: string;
   readonly entries: readonly RetrievalWireOverlapEntry[];
-  readonly preferredChunkId: string;
+  /**
+   * The chunk the precedence rule prefers: the sole chunk at the lowest
+   * authority level. `null` when that level is tied across different sources
+   * (`sameLevelTie`) — precedence ranks levels, not equals, so no chunk is
+   * preferred and no winner may be invented downstream.
+   */
+  readonly preferredChunkId: string | null;
+  /** True when the lowest authority level is shared by chunks from different sources. */
+  readonly sameLevelTie: boolean;
+  /** Chunk ids sharing the lowest authority level in a tie; empty when there is none. */
+  readonly tiedChunkIds: readonly string[];
   readonly preferredAuthorityLevel: number;
   readonly authorityGap: number;
   readonly numericDivergence: readonly string[];
@@ -124,6 +134,24 @@ export interface RetrievalWireDiagnostics {
   readonly returnedChunks: number;
   readonly droppedForInjection: number;
   readonly elapsedMs: number;
+  /**
+   * Sum of the conservative per-chunk token estimates for the chunks actually
+   * returned, as computed by the retrieval service. Optional so an older
+   * application build that does not send it stays valid.
+   */
+  readonly estimatedContextTokens?: number;
+  /** Token budget applied to final selection, or null when disabled. */
+  readonly contextTokenBudget?: number | null;
+  /** Candidates passed over because they would have exceeded the token budget. */
+  readonly droppedForTokenBudget?: number;
+  /** Authority-overlap groups that existed before the report limit. */
+  readonly authorityOverlapTotal?: number;
+  /** True when the authority-overlap report limit cut the returned groups. */
+  readonly authorityOverlapTruncated?: boolean;
+  /** Resolved authority-overlap report limit; null means unbounded. */
+  readonly authorityOverlapLimit?: number | null;
+  /** Eligible reranked-pool chunks fed to the authority-overlap report. */
+  readonly authorityOverlapPoolSize?: number;
   /** Terms the alias layer appended to the lexical query. */
   readonly expandedTerms: readonly string[];
   /** Brands that matched more than one substance and were not expanded. */
@@ -210,6 +238,30 @@ function requireNumber(value: unknown, field: string): number {
   return value;
 }
 
+/** A finite number, or undefined when the sender did not provide one. */
+function optionalNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * A nullable number for diagnostics that distinguish "disabled" (explicit
+ * null) from "not reported" (absent). Undefined when neither was sent.
+ */
+function optionalNullableNumber(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  return optionalNumber(value);
+}
+
+/**
+ * The preferred chunk of an overlap: a non-empty string, or null for a
+ * same-level tie. A missing field is a half-parsed overlap and still throws.
+ */
+function preferredChunkIdValue(value: unknown): string | null {
+  if (value === null) return null;
+  const preferred = requireString(value, "authorityOverlaps.preferredChunkId");
+  return preferred.length > 0 ? preferred : null;
+}
+
 function stringArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((entry): entry is string => typeof entry === "string")
@@ -273,15 +325,20 @@ export function parseAuthorityOverlaps(value: unknown): RetrievalWireOverlap[] {
         });
       }
     }
+    const preferredChunkId = preferredChunkIdValue(overlap.preferredChunkId);
+    const tiedChunkIds = stringArray(overlap.tiedChunkIds);
+    // An older sender does not carry the tie fields: a null preferred chunk
+    // can only mean a tie, and a non-null one can only mean there was none.
+    const sameLevelTie =
+      typeof overlap.sameLevelTie === "boolean" ? overlap.sameLevelTie : preferredChunkId === null;
     overlaps.push({
       medicineIds: stringArray(overlap.medicineIds),
       sectionCodes: stringArray(overlap.sectionCodes),
       claimScope: optionalString(overlap.claimScope) ?? "clinical",
       entries,
-      preferredChunkId: requireString(
-        overlap.preferredChunkId,
-        "authorityOverlaps.preferredChunkId",
-      ),
+      preferredChunkId,
+      sameLevelTie,
+      tiedChunkIds,
       preferredAuthorityLevel: requireNumber(
         overlap.preferredAuthorityLevel,
         "authorityOverlaps.preferredAuthorityLevel",
@@ -376,6 +433,19 @@ export function parseRetrievalSearchResponse(payload: unknown): RetrievalWireRes
     throw new Error("Medical corpus retrieval returned no chunk list.");
   }
   const diagnostics = asRecord(envelope.diagnostics) ?? {};
+  // Service-computed diagnostics added after the first wire version. They are
+  // optional on the wire so an older application build stays valid; when the
+  // service sent them they are carried verbatim instead of recomputed.
+  const estimatedContextTokens = optionalNumber(diagnostics.estimatedContextTokens);
+  const contextTokenBudget = optionalNullableNumber(diagnostics.contextTokenBudget);
+  const droppedForTokenBudget = optionalNumber(diagnostics.droppedForTokenBudget);
+  const authorityOverlapTotal = optionalNumber(diagnostics.authorityOverlapTotal);
+  const authorityOverlapTruncated =
+    typeof diagnostics.authorityOverlapTruncated === "boolean"
+      ? diagnostics.authorityOverlapTruncated
+      : undefined;
+  const authorityOverlapLimit = optionalNullableNumber(diagnostics.authorityOverlapLimit);
+  const authorityOverlapPoolSize = optionalNumber(diagnostics.authorityOverlapPoolSize);
   return {
     ok: true,
     wireVersion:
@@ -404,6 +474,13 @@ export function parseRetrievalSearchResponse(payload: unknown): RetrievalWireRes
         "droppedForInjection",
       ),
       elapsedMs: requireNumber(diagnostics.elapsedMs ?? 0, "elapsedMs"),
+      ...(estimatedContextTokens !== undefined ? { estimatedContextTokens } : {}),
+      ...(contextTokenBudget !== undefined ? { contextTokenBudget } : {}),
+      ...(droppedForTokenBudget !== undefined ? { droppedForTokenBudget } : {}),
+      ...(authorityOverlapTotal !== undefined ? { authorityOverlapTotal } : {}),
+      ...(authorityOverlapTruncated !== undefined ? { authorityOverlapTruncated } : {}),
+      ...(authorityOverlapLimit !== undefined ? { authorityOverlapLimit } : {}),
+      ...(authorityOverlapPoolSize !== undefined ? { authorityOverlapPoolSize } : {}),
       expandedTerms: stringArray(diagnostics.expandedTerms),
       ambiguousAliases: stringArray(diagnostics.ambiguousAliases),
     },

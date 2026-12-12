@@ -112,6 +112,16 @@ function foldName(value: string): string {
     .trim();
 }
 
+/**
+ * Mentions as they may leave the review. The parser already limits `raw` to
+ * the dosage-instruction span; this re-applies the same bound here so a
+ * tool result can never carry the full pasted line, whatever the parser
+ * returns internally.
+ */
+function publicMentions(mentions: readonly PrescriptionMention[]): readonly PrescriptionMention[] {
+  return mentions.map((mention) => ({ ...mention, raw: mention.dosage ?? "" }));
+}
+
 function pairKey(left: string, right: string): string {
   const [low, high] = [foldName(left), foldName(right)].sort();
   return `${low}|${high}`;
@@ -226,7 +236,7 @@ export async function reviewPrescription(
       ok: false,
       version: PRESCRIPTION_REVIEW_VERSION,
       issues: parsed.issues,
-      mentions: parsed.mentions,
+      mentions: publicMentions(parsed.mentions),
     };
   }
 
@@ -378,7 +388,7 @@ export async function reviewPrescription(
   return {
     ok: true,
     version: PRESCRIPTION_REVIEW_VERSION,
-    mentions: parsed.mentions,
+    mentions: publicMentions(parsed.mentions),
     resolutions: resolved.map((entry) => entry.resolution),
     pairs,
     alerts,

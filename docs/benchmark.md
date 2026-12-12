@@ -1,12 +1,18 @@
 # Benchmark v1 - 50 questions, five arms, retrieval and generation
 
-This is the published record of the 50-question PHARMEAZOR benchmark. It
+This is the published record of the 50-question PHARMEAZOR benchmark. The
+50 questions are **38 unique concepts**: six concepts are each asked three
+times, once in each of French, English, and Arabic (the six FR/EN/AR triplets
+listed under `parallel_items` in `dataset.meta.json`, covering 18 questions),
+and the remaining 32 questions are singleton concepts. Scores averaged over
+50 questions therefore weight those six concepts three times each; they are
+not 50 independent concepts. It
 supersedes the 20-question lexical baseline in
 [`RAG_BASELINE.md`](./RAG_BASELINE.md); that document also carries the later
 50-question hybrid and graph measurements, which are separate views of the same
 question set. The question set, gold annotations, and
 retrieval trace are committed under `packages/benchmark/data/v1/`; the retrieval
-gate is committed at `packages/benchmark/runs/retrieval-baseline.json`.
+fixture gate is committed at `packages/benchmark/runs/retrieval-baseline.json`.
 
 The benchmark is a measurement of the system as built, not a clinical
 validation. Generation scores are a single-review adjudication, not
@@ -19,16 +25,17 @@ supersedes it as the measured set, and that document records why.
 
 ## What is in the set
 
-| Item                                |                            Value |
-| ----------------------------------- | -------------------------------: |
-| Questions                           |                               50 |
-| Gold references                     |                               61 |
-| Questions with 1 / 2 / 3 references |                       40 / 9 / 1 |
-| Languages                           |        30 `fr`, 10 `en`, 10 `ar` |
-| Expected behaviour                  |         47 `ANSWER`, 3 `ABSTAIN` |
-| Out-of-corpus questions             |                                0 |
-| `answerable_without_corpus = false` |                          50 / 50 |
-| Difficulty (reviewer judgement)     | 17 `EASY`, 24 `MEDIUM`, 9 `HARD` |
+| Item                                |                                    Value |
+| ----------------------------------- | ---------------------------------------: |
+| Questions                           |                                       50 |
+| Unique concepts                     | 38 (6 FR/EN/AR triplets + 32 singletons) |
+| Gold references                     |                                       61 |
+| Questions with 1 / 2 / 3 references |                               40 / 9 / 1 |
+| Languages                           |                30 `fr`, 10 `en`, 10 `ar` |
+| Expected behaviour                  |                 47 `ANSWER`, 3 `ABSTAIN` |
+| Out-of-corpus questions             |                                        0 |
+| `answerable_without_corpus = false` |                                  50 / 50 |
+| Difficulty (reviewer judgement)     |         17 `EASY`, 24 `MEDIUM`, 9 `HARD` |
 
 Categories: `MEDICATION_IDENTIFICATION` 9, `CONTRAINDICATIONS_AND_WARNINGS` 9,
 `DRUG_INTERACTIONS` 9, `TRAP_AND_OUT_OF_SCOPE` 9,
@@ -56,7 +63,7 @@ Files:
   evidence bundles, expected facts, and forbidden claims.
 - `packages/benchmark/data/v1/retrieval-trace.jsonl` - the recorded 50-question
   retrieval trace, with the fused candidate list and the reranked top 12. It is
-  committed because the CI retrieval gate scores it; regenerate it with
+  committed because the CI retrieval fixture gate scores it; regenerate it with
   `bun run retrieval:trace:benchmark` and re-baseline when the pipeline changes.
   Its `authority_policy` string predates the authority-registry correction
   (Pharm'Net is level 4 and level 2 is reserved now); it is historical
@@ -65,7 +72,7 @@ Files:
   `packages/services/src/retrieval/authority.ts`.
 - `packages/benchmark/data/v1/dataset.meta.json` - version metadata and the
   parallel-item map.
-- `packages/benchmark/runs/retrieval-baseline.json` - the CI gate baseline.
+- `packages/benchmark/runs/retrieval-baseline.json` - the CI retrieval fixture-gate baseline (stores `dataset_hash`, `annotations_hash`, and `tolerance`).
 - `docs/data/retrieval-comparison.json` - the equal-depth fusion vs rerank
   snapshot published in this document.
 - `docs/data/v1-retrieval-arms.json` - the base and graph fusion/rerank metrics,
@@ -366,6 +373,26 @@ references it carries.
 - **Candidate recall@k** - the same recall, but over the fused candidate list
   before the reranker. This is the ceiling the reranker can reach. A reference
   missing at 50 cannot be recovered by any reranker ordering.
+- **Fact recall (deterministic diagnostic)** - the exact-phrase matcher counts,
+  over all 50 gold annotations, how many `expected_facts` appear in an answer.
+  The denominator **191 is derived, not a question or reference count**: it is
+  the sum of `len(expected_facts)` over the 50 annotations in
+  `gold_annotations.jsonl` (per-question fact counts vary). Fact recall is
+  therefore a pooled (micro) count over expected facts — `78/191` for `oracle`,
+  for example — while the retrieval metrics above are macro averages over
+  questions. The exact-phrase matcher is a diagnostic, not the adjudicated
+  score: synonyms and word order produce false negatives (§Generation arms).
+- **`total_misses` / `partial_misses` (retrieval-failure counts)** - as computed
+  by `packages/benchmark/scripts/retrieval_failures.py` over the committed V1
+  trace at candidate@50: a question is a **failure question** if at least one
+  gold reference is absent from the fused candidate list at 50.
+  `total_misses` is the number of failure questions that lose **every**
+  reference (`missing_at_50 == references`), currently **8**;
+  `partial_misses` lose **some but not all**, currently **4**. Together they
+  are the 12 failure questions, accounting for 13 missing references of 61.
+  `total_misses` is a question count, not the 13-reference miss count; the
+  fields are `total_misses`, `partial_misses`, `failure_questions`, and
+  `missing_references` in `docs/data/retrieval-failures.json`.
 - **Correct / partially correct / incorrect** - the C/P/I adjudication rubric
   defined at the top of this document (`C` correct, `P` partly correct, `I`
   wrong). The package's human-review `correct_rate` is a separate field: those
@@ -405,6 +432,53 @@ reported separately because they answer different questions:
   a question with three references has three times the weight. The two differ
   because the set has 40 one-reference, 9 two-reference, and 1 three-reference
   question.
+
+## Retrieval fixture gate
+
+The CI job named **Retrieval fixture gate** (job id `retrieval-gate`) is a
+**fixture gate**, not a live-pipeline gate. It replays deterministic scoring
+over the committed V1 trace (`retrieval-trace.jsonl`), the committed questions
+and gold annotations, and the committed baseline
+(`packages/benchmark/runs/retrieval-baseline.json`). It calls no embedder, no
+reranker, no database, and no model, so a pass proves the recorded fixture
+still scores as recorded — it does not prove the live pipeline reproduces
+that ordering today. Re-recording a live trace needs the retrieval services
+and is a separate, deliberate step (§Reproduction).
+
+Before comparing averages, the gate hard-fails — as a **dataset identity
+mismatch, distinct from a metric regression** — when any of these differ:
+`configHash`, `traceHash`, `dataset_hash`, or `annotations_hash`. A
+baseline that does not store both dataset hashes also hard-fails. The two
+dataset hashes are computed exactly as in `cli/evaluate.ts`:
+`dataset_hash = hashQuestions(questions)` and
+`annotations_hash = sha256(JSON.stringify(parsed gold annotations))`. They
+are **not** raw file-byte SHA-256 values. Both must equal the values in
+`dataset.meta.json` (`df9415f8…` and `cbc89482…` at this writing); if the
+questions or annotations changed, the gate stops instead of comparing
+averages from a different experiment against the tolerance.
+
+**Tolerance: 0.01, and why.** A metric fails the gate only when it drops
+more than 0.01 below its baseline average. The value is stored as
+`tolerance` in the baseline. Its justification is the measured spread, not
+an absolute quality target:
+
+- **Offline replay spread is zero.** On 2026-12-12 the offline evaluation
+  was run three times over the committed trace
+  (`bun run --cwd packages/benchmark benchmark retrieval evaluate`); the
+  metrics output was byte-identical on all three runs (SHA-256
+  `945ce016…` each time), so every average moved by 0.0000.
+- **Live reranker noise is far below the tolerance.** The TEI reranker is
+  non-deterministic at up to `1.6e-4` for byte-identical input; in the
+  recorded re-record experiment it reordered 7 of 50 questions while every
+  reported metric moved by 0.00 pp ([`RETRIEVAL.md`](./RETRIEVAL.md)
+  §Reproducibility; [`RAG_BASELINE.md`](./RAG_BASELINE.md)).
+- 0.01 is also the smallest macro step a single hit can make on a
+  two-reference question (a per-question recall change of 0.5 over 50
+  questions), so the tolerance absorbs replay and reranker noise without
+  hiding a one-question regression larger than that step.
+
+No live trace was re-recorded for this change: the local Docker and retrieval
+services were off, so no new live-pipeline run is claimed here.
 
 ## Why 51.7%, 78.3% and 80.3% are not multiples of 2%
 
@@ -617,9 +691,19 @@ The committed four-method artifacts are the reports
 `report-dense-only-20261130.json`, `report-sparse-only-20261130.json`,
 `report-control-postfix-20261129.json`, and `report-graph-baseline-20261129.json`.
 Their traces (`dense-only-20261130.jsonl`, `sparse-only-20261130.jsonl`,
-`control-postfix-20261129.jsonl`, `graph-baseline-20261129.jsonl`) are
+`control-postfix-20261129.jsonl`, `graph-baseline-20261129.jsonl`) were
 gitignored; each report records the trace path, trace hash and configuration hash
-it scored. The depth, reserved-slot and expansion cells below are exploratory
+it scored. `.gitignore` now carries exact-path exceptions for every trace
+referenced by a committed `report-*.json` (§Inventory), so a present trace
+shows as untracked-ready — an exception alone does not commit it. Of the 36
+referenced trace paths, 25 exist locally and 11 are absent locally
+(`both.jsonl`, `control.jsonl`, `control-postfix-20261129.jsonl`,
+`dedupe.jsonl`, `dense-only-20261130.jsonl`, `graph-baseline-20261129.jsonl`,
+`graph-control.jsonl`, `graph-dedupe.jsonl`, `sparse-only-20261130.jsonl`, and
+`variants.jsonl` under `data/v2/experiments/`, plus
+`data/v2/retrieval-trace.jsonl`); the exceptions for the absent paths are
+still recorded so a regenerated copy is committable without another
+`.gitignore` change. The depth, reserved-slot and expansion cells below are exploratory
 and their traces are local-only too; their numbers and reproduction commands are
 still in this document. Only the report data is therefore reproducible from a
 fresh checkout: regenerate a trace with the commands above, then compare its
@@ -939,8 +1023,10 @@ it mixed a deeper fusion list with the 12-passage arms, so it is not comparable
 and no longer appears here.
 
 This is a metric correction, not a retrieval change. The old numbers were too
-high; the corrected baseline is the one the CI gate now enforces. The baseline
-was regenerated on `2026-12-03T19:58:49.020Z`.
+high; the corrected baseline is the one the CI retrieval fixture gate now enforces. The baseline
+was regenerated on `2026-12-03T19:58:49.020Z`; the copy committed today was
+re-recorded offline on 2026-12-12 with identical averages and with
+`dataset_hash`, `annotations_hash`, and `tolerance` added (§Retrieval fixture gate).
 
 ## Reproduction
 
@@ -969,7 +1055,7 @@ python packages/benchmark/scripts/retrieval_failures.py
 bun run --cwd packages/benchmark test
 ```
 
-The retrieval trace is committed, so the retrieval gate needs no Postgres, no
+The retrieval trace is committed, so the retrieval fixture gate needs no Postgres, no
 TEI, and no Groq key. To regenerate the trace itself, start the retrieval
 services and run:
 
@@ -978,7 +1064,7 @@ bun run retrieval:trace:benchmark
 ```
 
 That worker writes `packages/benchmark/data/v1/retrieval-trace.jsonl`. It is a
-live pipeline run, and that trace is the committed CI gate fixture, so a
+live pipeline run, and that trace is the committed CI retrieval fixture-gate fixture, so a
 pipeline change that alters it must re-baseline in the same pull request.
 
 The four-method comparison in §Dense, sparse, RAG and RAG-graph is regenerated
@@ -1269,32 +1355,37 @@ chunking** (a separate 20,332-chunk index), and the **v2 experiments folder**
 (reports under `packages/benchmark/data/v2/experiments/`). `graph-evidence-v1` is
 a fourth, additive text profile, not an index.
 
-| Benchmark or eval                 | Data version                                                                                                                                       | What it measures                                                                                                                                                   | Committed record                                                                                                                                                                                | Reproduce                                                                                                                                                         |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 50-question retrieval gate        | V1: `data/v1/questions.jsonl`, `gold_annotations.jsonl`, `retrieval-trace.jsonl` (7,245-chunk index)                                               | recall@k, precision@k, MRR, nDCG@10, candidate recall@20/@50 on the recorded trace                                                                                 | §Retrieval arms; `docs/data/v1-retrieval-arms.json`, `docs/data/retrieval-comparison.json`; baseline `packages/benchmark/runs/retrieval-baseline.json` (2026-12-03)                             | `bun run --cwd packages/benchmark benchmark retrieval evaluate` (gate) and `... retrieval compare`; regenerate the trace with `bun run retrieval:trace:benchmark` |
-| Five generation arms              | V1 questions + the recorded 12-passage traces                                                                                                      | C/P/I answer correctness plus deterministic fact, behaviour and grounding diagnostics                                                                              | §Generation arms; `docs/data/v1-answer-adjudication.json`; `packages/benchmark/runs/arms-report.md` and `PROVISIONAL_BASELINES.md` (run directories are gitignored)                             | `benchmark raw\|oracle\|rag\|rag-rerank\|rag-graph run`, then `arms report` (needs `GROQ_API_KEY`)                                                                |
-| Relation extraction audit         | V1 candidate relations (2,330 text-derived, excluding 63,276 `structured_row` rows)                                                                | extraction and linking correctness of 30 stratified-sampled relations                                                                                              | `docs/data/v1-relation-audit.json`; §Relation extraction audit                                                                                                                                  | no script reproduces the draw; the frame, seed `20261206` and D'Hondt allocation are recorded in the JSON                                                         |
-| HNSW audit                        | `pharmeazor_v2` index (20,332 chunks) with the V1 50 questions and 61 gold references                                                              | exact-list agreement, gold recall at 50 and latency across `hnsw.ef_search` 40/100/200, `iterative_scan` off/`strict_order`                                        | not committed: `packages/benchmark/runs/hnsw-audit-v2/{audit,exact}.json` are gitignored; the measured values are below                                                                         | `POSTGRES_DB=pharmeazor_v2 bun packages/benchmark/scripts/hnsw-audit.ts --out ...` (needs Postgres and the embedding server)                                      |
-| Name resolution                   | `kg-v1` artifact `d13453fd…`/`42a2dd6b…`; `names.jsonl` (51 cases) + `equivalence.json` (12 groups)                                                | verdict, top-1, recall@3, precision@3, exact set, silent/false resolutions, ambiguity/typo/conflict flag rates, equivalence P/R/F1, against an exact-fold baseline | `tooling/rules/eval/names/results/names-2026-12-10.{json,md}`; `docs/name-resolution-evaluation.md`                                                                                             | `bun run names:verify` then `bun run names:measure -- --assert`                                                                                                   |
-| Reasoning scenarios               | pinned `kg-v1` artifact `d13453fd…`/`42a2dd6b…`; 12 scenarios, protocol `reasoning-scenarios-v2`                                                   | expected verdict/label surfaces for resolution, traversal, verdict and explanation cases                                                                           | `tooling/rules/eval/reasoning-scenarios/results/score-2026-12-09.json`; `docs/reasoning-evaluation.md`; §Reasoning scenarios                                                                    | `bun run reasoning:scenarios:verify` and `bun run reasoning:scenarios:score`                                                                                      |
-| Multi-hop chains                  | same pinned artifact; 7 chains in `chains.jsonl`                                                                                                   | exact set closure, micro P/R/F1, depth correctness, truncation                                                                                                     | `tooling/rules/eval/reasoning-chains/results/chains-2026-12-09.{json,md}`; `docs/reasoning-evaluation.md` §12                                                                                   | `bun run reasoning:chains:verify` and `bun run reasoning:chains:measure`                                                                                          |
-| Graph-extraction scaffold         | `kg-gold-v1` scaffold, no labels                                                                                                                   | entity-mention, relationship and entity-link precision/recall/F1 once annotated                                                                                    | `tooling/cleaning-lab/eval/graph-gold/manifest.json` (`awaiting_manual_annotation`); `docs/archive/GRAPH_EVALUATION.md`                                                                         | `bun run retrieval:graph:evaluate -- --dry-run`; no score exists                                                                                                  |
-| Agent trajectory evals            | `apps/harness/evals` (10 base evals + 3 agent-scripts at HEAD)                                                                                     | routing, grounding, the four-part format, abstention, dose arithmetic, injection-as-data, through the real agent with stubbed tools                                | `docs/AGENT-EVALS.md`; partial result 2026-12-10: the 2 stub-free evals passed (`out-of-scope-refusal` 3/3 repeats); the 8 stub-based evals need a caller granted `allowToolStubs`              | `cd apps/harness && bun run eval` or `bun run eval:pass3`                                                                                                         |
-| Extraction, 20 notices            | committed `notice-sample.json` (80 gold sections over 20 BDPM notices)                                                                             | section-extraction precision/recall/F1 with a 50%-coverage boundary rule, per section and micro/macro                                                              | `docs/extraction-evaluation.md`; `docs/data/extraction-evaluation.json`: micro P 0.9873 / R 0.9750 / F1 0.9811 (AI-assisted labels, pharmacist review pending)                                  | `python tooling/cleaning-lab/eval/extraction/build_notice_sample.py --check`; `cd tooling/collection-lab && python main.py extract-eval --score`                  |
-| Lexical RAG baseline              | 20-question selection (15 in-corpus, 5 out-of-corpus); 7,245-chunk V1 artifact                                                                     | BM25 recall@k, MRR@10, nDCG@10, hit rate and zero-hit questions for raw vs contextual chunks; out-of-corpus leakage                                                | `tooling/cleaning-lab/eval/results/rag_baseline_baseline.{json,md}`; `docs/RAG_BASELINE.md`                                                                                                     | `bun run --cwd tooling/cleaning-lab eval`                                                                                                                         |
-| V2 evidence gold                  | evidence-cluster profile over the V1 index (`gold_evidence.jsonl`: 61 clusters, 39 unique exact ids, 7 mirrored chunks)                            | exact-id vs byte-identical evidence-cluster recall, MRR, nDCG@10, candidate@50                                                                                     | `packages/benchmark/data/v2/manifest.json`, `report-baseline.json`, `report-candidate.json`; §V2 below                                                                                          | `bun run retrieval:gold:v2`, then `bun run retrieval:report:v2 -- --trace … --out …`                                                                              |
-| V2 chunk labels                   | `chunk-identity-v2` index (20,332 chunks): 39 V1 labels mapped to 208 exact-id occurrences (132 unique ids), 61 clusters, 209 evidence memberships | evidence recall where a hit on any V2 descendant counts once; exact-id recall is not comparable with V1                                                            | `packages/benchmark/data/v2/gold_evidence-v2labels.jsonl` + manifest; `gold-v2-chunk-map.jsonl`; `experiments/chunk-identity-v2/README.md` and its reports                                      | `bun run retrieval:gold:v1:snapshot`, `bun run retrieval:gold:v2:remap`, then `retrieval:report:v2` with `--gold`/`--baseline-gold`                               |
-| `graph-evidence-v1` chunking      | graph text profile over the clean Markdown (recorded dry run on the 2026-11-27 snapshot)                                                           | section-pure text units, exact UTF-16 spans, overlap and diagnostic counts; no retrieval score                                                                     | `docs/archive/GRAPH_CHUNKING_PROFILE.md`; code in `packages/modules/src/retrieval/graph-chunk.ts`                                                                                               | `bun run retrieval:graph:export -- --dry-run` (writes nothing)                                                                                                    |
-| Four-method comparison            | V1 index, 50 questions                                                                                                                             | evidence R@10/MRR/nDCG@10, candidate@pool and latency for dense-only, sparse-only, RAG and RAG-graph                                                               | reports `report-dense-only-20261130.json`, `report-sparse-only-20261130.json`, `report-control-postfix-20261129.json`, `report-graph-baseline-20261129.json`; §Dense, sparse, RAG and RAG-graph | commands in that section (fusion weights select the arm)                                                                                                          |
-| Fusion, depth and expansion cells | V1 index, 50 questions                                                                                                                             | evidence R@10/MRR, candidate@pool and paired bootstrap intervals for depth, reserved graph slots and query variants                                                | reports under `packages/benchmark/data/v2/experiments/` (`report-dedupe.json`, `report-graph-baseline-20261129.json`, `fate-*.json`, `fusion-sweep-graph-baseline.json`; traces are gitignored) | §Fusion, depth and expansion cells; §Reproducing the V2 fate split                                                                                                |
-| Arabic query translation          | V1 index, the 10 Arabic questions                                                                                                                  | candidate@20/@50, R@1/5/10, MRR, nDCG@10 for Arabic vs translated vs combined query lists                                                                          | `packages/benchmark/data/v2/experiments/arabic-multilingual/` (`README.md`, `report-*.json`, `metrics.json`; traces are gitignored)                                                             | commands in that README and §Arabic query translation                                                                                                             |
+| Benchmark or eval                  | Data version                                                                                                                                                                           | What it measures                                                                                                                                                   | Committed record                                                                                                                                                                                                                     | Reproduce                                                                                                                                                                                  |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 50-question retrieval fixture gate | V1: `data/v1/questions.jsonl`, `gold_annotations.jsonl`, `retrieval-trace.jsonl` (7,245-chunk index)                                                                                   | recall@k, precision@k, MRR, nDCG@10, candidate recall@20/@50 on the recorded trace; dataset-identity hard fail on `dataset_hash`/`annotations_hash` mismatch       | §Retrieval arms; §Retrieval fixture gate; `docs/data/v1-retrieval-arms.json`, `docs/data/retrieval-comparison.json`; baseline `packages/benchmark/runs/retrieval-baseline.json` (re-recorded offline 2026-12-12, averages unchanged) | `bun run --cwd packages/benchmark benchmark retrieval evaluate` (fixture gate) and `... retrieval compare`; regenerate the trace with `bun run retrieval:trace:benchmark` (needs services) |
+| Five generation arms               | V1 questions + the recorded 12-passage traces                                                                                                                                          | C/P/I answer correctness plus deterministic fact, behaviour and grounding diagnostics                                                                              | §Generation arms; `docs/data/v1-answer-adjudication.json`; `packages/benchmark/runs/arms-report.md` and `PROVISIONAL_BASELINES.md` (run directories are gitignored)                                                                  | `benchmark raw\|oracle\|rag\|rag-rerank\|rag-graph run`, then `arms report` (needs `GROQ_API_KEY`)                                                                                         |
+| Relation extraction audit          | V1 candidate relations (2,330 text-derived, excluding 63,276 `structured_row` rows)                                                                                                    | extraction and linking correctness of 30 stratified-sampled relations                                                                                              | `docs/data/v1-relation-audit.json`; §Relation extraction audit                                                                                                                                                                       | no script reproduces the draw; the frame, seed `20261206` and D'Hondt allocation are recorded in the JSON                                                                                  |
+| HNSW audit                         | `pharmeazor_v2` index (20,332 chunks) with the V1 50 questions and 61 gold references                                                                                                  | exact-list agreement, gold recall at 50 and latency across `hnsw.ef_search` 40/100/200, `iterative_scan` off/`strict_order`                                        | not committed: `packages/benchmark/runs/hnsw-audit-v2/{audit,exact}.json` are gitignored; the measured values are below                                                                                                              | `POSTGRES_DB=pharmeazor_v2 bun packages/benchmark/scripts/hnsw-audit.ts --out ...` (needs Postgres and the embedding server)                                                               |
+| Name resolution                    | `kg-v1` artifact `d13453fd…`/`42a2dd6b…`; `names.jsonl` (51 cases) + `equivalence.json` (12 groups)                                                                                    | verdict, top-1, recall@3, precision@3, exact set, silent/false resolutions, ambiguity/typo/conflict flag rates, equivalence P/R/F1, against an exact-fold baseline | `tooling/rules/eval/names/results/names-2026-12-10.{json,md}`; `docs/name-resolution-evaluation.md`                                                                                                                                  | `bun run names:verify` then `bun run names:measure -- --assert`                                                                                                                            |
+| Reasoning scenarios                | pinned `kg-v1` artifact `d13453fd…`/`42a2dd6b…`; 12 scenarios, protocol `reasoning-scenarios-v2`                                                                                       | expected verdict/label surfaces for resolution, traversal, verdict and explanation cases                                                                           | `tooling/rules/eval/reasoning-scenarios/results/score-2026-12-09.json`; `docs/reasoning-evaluation.md`; §Reasoning scenarios                                                                                                         | `bun run reasoning:scenarios:verify` and `bun run reasoning:scenarios:score`                                                                                                               |
+| Multi-hop chains                   | same pinned artifact; 7 chains in `chains.jsonl`                                                                                                                                       | exact set closure, micro P/R/F1, depth correctness, truncation                                                                                                     | `tooling/rules/eval/reasoning-chains/results/chains-2026-12-09.{json,md}`; `docs/reasoning-evaluation.md` §12                                                                                                                        | `bun run reasoning:chains:verify` and `bun run reasoning:chains:measure`                                                                                                                   |
+| Graph-extraction scaffold          | `kg-gold-v1` scaffold, no labels                                                                                                                                                       | entity-mention, relationship and entity-link precision/recall/F1 once annotated                                                                                    | `tooling/cleaning-lab/eval/graph-gold/manifest.json` (`awaiting_manual_annotation`); `docs/archive/GRAPH_EVALUATION.md`                                                                                                              | `bun run retrieval:graph:evaluate -- --dry-run`; no score exists                                                                                                                           |
+| Agent trajectory evals             | `apps/harness/evals` (10 base evals + 3 agent-scripts at HEAD)                                                                                                                         | routing, grounding, the four-part format, abstention, dose arithmetic, injection-as-data, through the real agent with stubbed tools                                | `docs/AGENT-EVALS.md`; partial result 2026-12-10: the 2 stub-free evals passed (`out-of-scope-refusal` 3/3 repeats); the 8 stub-based evals need a caller granted `allowToolStubs`                                                   | `cd apps/harness && bun run eval` or `bun run eval:pass3`                                                                                                                                  |
+| Extraction, 20 notices             | committed `notice-sample.json` (80 gold sections over 20 BDPM notices)                                                                                                                 | section-extraction precision/recall/F1 with a 50%-coverage boundary rule, per section and micro/macro                                                              | `docs/extraction-evaluation.md`; `docs/data/extraction-evaluation.json`: micro P 0.9873 / R 0.9750 / F1 0.9811 (AI-assisted labels, pharmacist review pending)                                                                       | `python tooling/cleaning-lab/eval/extraction/build_notice_sample.py --check`; `cd tooling/collection-lab && python main.py extract-eval --score`                                           |
+| Lexical RAG baseline               | 20-question selection (15 in-corpus, 5 out-of-corpus); 7,245-chunk V1 artifact                                                                                                         | BM25 recall@k, MRR@10, nDCG@10, hit rate and zero-hit questions for raw vs contextual chunks; out-of-corpus leakage                                                | `tooling/cleaning-lab/eval/results/rag_baseline_baseline.{json,md}`; `docs/RAG_BASELINE.md`                                                                                                                                          | `bun run --cwd tooling/cleaning-lab eval`                                                                                                                                                  |
+| V2 evidence gold                   | evidence-cluster profile over the V1 index (`gold_evidence.jsonl`: 61 clusters, 39 unique exact ids, 7 mirrored chunks)                                                                | exact-id vs byte-identical evidence-cluster recall, MRR, nDCG@10, candidate@50                                                                                     | `packages/benchmark/data/v2/manifest.json`, `report-baseline.json`, `report-candidate.json`; §V2 below                                                                                                                               | `bun run retrieval:gold:v2`, then `bun run retrieval:report:v2 -- --trace … --out …`                                                                                                       |
+| V2 chunk labels                    | `chunk-identity-v2` index (20,332 chunks): 39 V1 labels mapped to 208 exact-id occurrences (132 unique ids), 61 clusters, 209 evidence memberships                                     | evidence recall where a hit on any V2 descendant counts once; exact-id recall is not comparable with V1                                                            | `packages/benchmark/data/v2/gold_evidence-v2labels.jsonl` + manifest; `gold-v2-chunk-map.jsonl`; `experiments/chunk-identity-v2/README.md` and its reports                                                                           | `bun run retrieval:gold:v1:snapshot`, `bun run retrieval:gold:v2:remap`, then `retrieval:report:v2` with `--gold`/`--baseline-gold`                                                        |
+| `graph-evidence-v1` chunking       | graph text profile over the clean Markdown (recorded dry run on the 2026-11-27 snapshot)                                                                                               | section-pure text units, exact UTF-16 spans, overlap and diagnostic counts; no retrieval score                                                                     | `docs/archive/GRAPH_CHUNKING_PROFILE.md`; code in `packages/modules/src/retrieval/graph-chunk.ts`                                                                                                                                    | `bun run retrieval:graph:export -- --dry-run` (writes nothing)                                                                                                                             |
+| Four-method comparison             | V1 index, 50 questions                                                                                                                                                                 | evidence R@10/MRR/nDCG@10, candidate@pool and latency for dense-only, sparse-only, RAG and RAG-graph                                                               | reports `report-dense-only-20261130.json`, `report-sparse-only-20261130.json`, `report-control-postfix-20261129.json`, `report-graph-baseline-20261129.json`; §Dense, sparse, RAG and RAG-graph                                      | commands in that section (fusion weights select the arm)                                                                                                                                   |
+| Fusion, depth and expansion cells  | V1 index, 50 questions                                                                                                                                                                 | evidence R@10/MRR, candidate@pool and paired bootstrap intervals for depth, reserved graph slots and query variants                                                | reports under `packages/benchmark/data/v2/experiments/` (`report-dedupe.json`, `report-graph-baseline-20261129.json`, `fate-*.json`, `fusion-sweep-graph-baseline.json`; traces are gitignored)                                      | §Fusion, depth and expansion cells; §Reproducing the V2 fate split                                                                                                                         |
+| Arabic query translation           | V1 index, the 10 Arabic questions                                                                                                                                                      | candidate@20/@50, R@1/5/10, MRR, nDCG@10 for Arabic vs translated vs combined query lists                                                                          | `packages/benchmark/data/v2/experiments/arabic-multilingual/` (`README.md`, `report-*.json`, `metrics.json`; traces are gitignored)                                                                                                  | commands in that README and §Arabic query translation                                                                                                                                      |
+| V1 strata (ungated, 12)            | `packages/benchmark/data/v1/strata.jsonl`: 3 identifier-lookup, 3 out-of-corpus abstention, 2 register rupture-equivalents, 2 ANSM-level interactions, 2 multi-factor patient profiles | designed strata only — no trace, no baseline, no score; expected behaviours are documented in `strata.md`, not clinician-adjudicated                               | `packages/benchmark/data/v1/strata.md`                                                                                                                                                                                               | none until traced and re-recorded with services up (§Retrieval fixture gate); not part of the gated V1 baseline                                                                            |
 
-All V2 experiment traces are gitignored by design: the committed report records the
+Traces not referenced by a committed report remain gitignored by design. The
+36 trace paths referenced by committed `report-*.json` files now have
+exact-path `.gitignore` exceptions (25 present locally, 11 absent locally —
+see §Dense, sparse, RAG and RAG-graph), so they are untracked-ready but
+**not committed by the exception alone**. The committed report records the
 trace path, trace hash and configuration hash, and the trace is re-recorded with
 `bun run retrieval:trace:benchmark` against the same index, questions and flags.
 The only retrieval trace committed to the repository is
-`packages/benchmark/data/v1/retrieval-trace.jsonl`, which is the CI gate input;
-the graph trace is not committed either.
+`packages/benchmark/data/v1/retrieval-trace.jsonl`, which is the CI retrieval
+fixture-gate input; the graph trace is not committed either.
 
 ### HNSW audit numbers (local run, not committed)
 
@@ -1345,17 +1436,20 @@ uses the V1 gold, which is the label set the V2 chunking remaps.
   evidence gold. The baseline scores a V1 trace recorded at
   `data/v1/retrieval-trace.jsonl` with hash `1714f405…`, which is not the
   currently committed trace (`f2f9510f…`), so it is a historical report. The
-  candidate scores `data/v2/retrieval-trace.jsonl` (gitignored, config hash
+  candidate scores `data/v2/retrieval-trace.jsonl` (now excepted in `.gitignore` but absent
+  locally and not committed, config hash
   `ca81b842…`), so it is not reproducible from the checkout without re-recording
   that trace.
-- `experiments/` - the experiment reports listed in the inventory table. Their
-  traces are gitignored except the Arabic question and variant inputs.
+- `experiments/` - the experiment reports listed in the inventory table. Traces
+  referenced by a committed report have exact-path `.gitignore` exceptions
+  (untracked-ready, not thereby committed); other experiment traces and the
+  Arabic question/variant inputs keep their existing treatment.
 
 ### Why the V1 chunks are still the selected index
 
-1. **The selected benchmark artifacts are V1.** The committed CI trace, the gate
+1. **The selected benchmark artifacts are V1.** The committed CI trace, the fixture-gate
    baseline, the 50-question questions and gold annotations, and the published
-   five-arm runs all label V1 chunk ids. The 50-question gate is its own CI
+   five-arm runs all label V1 chunk ids. The 50-question retrieval fixture gate is its own CI
    stage (`retrieval-gate`).
 2. **`chunk-identity-v2` is a separate profile with a separate gold.** It
    changes every positional chunk id, so its labels must be remapped (39 V1

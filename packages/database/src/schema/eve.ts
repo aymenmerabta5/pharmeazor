@@ -50,6 +50,14 @@ export interface ConversationShareEntry {
   readonly id: string;
   readonly role: "user" | "assistant";
   readonly text: string;
+  /**
+   * Server-derived evidence verdict for assistant entries, stamped at share
+   * creation. `true` means the stored text is the withheld placeholder, never
+   * the answer body. Absent on user entries and on legacy snapshots written
+   * before server-side sanitization existed; viewers treat an absent flag on
+   * an assistant entry as "not yet verified" and re-derive at read time.
+   */
+  readonly blocked?: boolean;
 }
 
 /**

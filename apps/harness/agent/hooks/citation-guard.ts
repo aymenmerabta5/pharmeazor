@@ -8,8 +8,12 @@ import type { DoseResult } from "@repo/modules/clinical";
 
 import calculateDose from "../tools/calculate_dose.ts";
 import checkInteraction from "../tools/check_interaction.ts";
+import counselingSheet from "../tools/counseling_sheet.ts";
+import findEquivalentProducts from "../tools/find_equivalent_products.ts";
 import lookupAlgerianRegistry from "../tools/lookup_algerian_registry.ts";
+import patientPrecautions from "../tools/patient_precautions.ts";
 import reasonWithVerifiedEvidence from "../tools/reason_with_verified_evidence.ts";
+import reviewPrescription from "../tools/review_prescription.ts";
 import searchMedicalCorpus from "../tools/search_medical_corpus.ts";
 import {
   composeReplyText,
@@ -96,18 +100,43 @@ const guard = defineState<CitationGuardState>("pharmeazor.citation-guard", () =>
  * source was refreshed. Keeping the union per chunk id is safe because the
  * chunk id is the citation key.
  */
+function stampsOf(passage: PassageNumbers): string[] {
+  return [
+    ...(passage.citationStamps ?? []),
+    ...(passage.citationStamp ? [passage.citationStamp] : []),
+  ]
+    .map((stamp) => stamp.trim())
+    .filter((stamp) => stamp.length > 0);
+}
+
 function mergePassageNumbers(
   current: readonly PassageNumbers[],
   incoming: readonly PassageNumbers[],
 ): PassageNumbers[] {
-  const merged = new Map<string, Set<string>>();
-  for (const passage of current) merged.set(passage.chunkId, new Set(passage.numbers));
-  for (const passage of incoming) {
-    const numbers = merged.get(passage.chunkId) ?? new Set<string>();
-    for (const number of passage.numbers) numbers.add(number);
-    merged.set(passage.chunkId, numbers);
+  const merged = new Map<string, { numbers: Set<string>; stamps: Set<string> }>();
+  const entryFor = (passage: PassageNumbers): { numbers: Set<string>; stamps: Set<string> } => {
+    const entry = merged.get(passage.chunkId) ?? {
+      numbers: new Set<string>(),
+      stamps: new Set<string>(),
+    };
+    merged.set(passage.chunkId, entry);
+    return entry;
+  };
+  for (const passage of current) {
+    const entry = entryFor(passage);
+    for (const number of passage.numbers) entry.numbers.add(number);
+    for (const stamp of stampsOf(passage)) entry.stamps.add(stamp);
   }
-  return [...merged].map(([chunkId, numbers]) => ({ chunkId, numbers: [...numbers] }));
+  for (const passage of incoming) {
+    const entry = entryFor(passage);
+    for (const number of passage.numbers) entry.numbers.add(number);
+    for (const stamp of stampsOf(passage)) entry.stamps.add(stamp);
+  }
+  return [...merged].map(([chunkId, entry]) => ({
+    chunkId,
+    numbers: [...entry.numbers],
+    ...(entry.stamps.size > 0 ? { citationStamps: [...entry.stamps] } : {}),
+  }));
 }
 
 /** A turn caused by this hook's continuation carries its name on the delivery. */
@@ -170,6 +199,220 @@ function reasoningNumbers(result: ReasoningWireResponse): string[] {
   ];
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asText(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0 ? value : undefined;
+}
+
+function asList(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+/**
+ * The passages (and stamps) a precautions or counseling tool returned.
+ *
+ * Those tools retrieve corpus chunks internally and hand back excerpts or
+ * sheet sentences keyed by chunkId. Registering them like search results
+ * closes the perverse case where an answer cites a precautions chunkId that
+ * no `search_medical_corpus` call in the turn returned: the citation would
+ * read as invented and its numbers as ungrounded, although the tool that
+ * produced the passage is the turn's own evidence.
+ */
+function passageFromRecord(
+  record: Record<string, unknown>,
+  texts: readonly (string | undefined)[],
+): PassageNumbers | null {
+  const chunkId = asText(record.chunkId);
+  if (!chunkId) return null;
+  const stamp = asText(record.citationStamp);
+  return {
+    chunkId,
+    numbers: [...numericClaimSet(texts)],
+    ...(stamp ? { citationStamps: [stamp] } : {}),
+  };
+}
+
+/** Precautions excerpts: one passage per excerpt, keyed by its chunkId. */
+function precautionPassages(output: unknown): PassageNumbers[] {
+  const passages: PassageNumbers[] = [];
+  for (const entry of asList(asRecord(output)?.excerpts)) {
+    const record = asRecord(entry);
+    if (!record) continue;
+    const passage = passageFromRecord(record, [
+      asText(record.excerpt),
+      asText(record.citationStamp),
+      asText(record.sourceName),
+      asText(record.publicationDate),
+    ]);
+    if (passage) passages.push(passage);
+  }
+  return passages;
+}
+
+/**
+ * SmPC interaction passages: one passage per classified passage, keyed by its
+ * chunkId, mirroring the precautions handling above. `check_interaction`
+ * retrieves corpus chunks internally and hands back their chunkId and
+ * citationStamp beside the stance/rank, so citing one of those passages (as
+ * its guidance requires) is grounded without a separate corpus search, and
+ * the rank the passage carries grounds the level the answer states.
+ */
+function smpcPassages(output: unknown): PassageNumbers[] {
+  const passages: PassageNumbers[] = [];
+  for (const entry of asList(asRecord(output)?.smpcPassages)) {
+    const record = asRecord(entry);
+    if (!record) continue;
+    const rank = typeof record.rank === "number" ? String(record.rank) : undefined;
+    const passage = passageFromRecord(record, [
+      asText(record.excerpt),
+      asText(record.citationStamp),
+      asText(record.sourceName),
+      asText(record.stance),
+      rank,
+    ]);
+    if (passage) passages.push(passage);
+  }
+  return passages;
+}
+
+/** Counseling sentences: one passage per sentence span, keyed by chunkId. */
+function counselingPassages(output: unknown): PassageNumbers[] {
+  const passages: PassageNumbers[] = [];
+  const sheet = asRecord(asRecord(output)?.sheet);
+  for (const sectionEntry of asList(sheet?.sections)) {
+    const section = asRecord(sectionEntry);
+    if (!section) continue;
+    for (const sentenceEntry of asList(section.sentences)) {
+      const sentence = asRecord(sentenceEntry);
+      if (!sentence) continue;
+      const passage = passageFromRecord(sentence, [
+        asText(sentence.evidenceText),
+        asText(sentence.text),
+        asText(sentence.citationStamp),
+        asText(sentence.sourceName),
+        asText(sentence.publicationDate),
+      ]);
+      if (passage) passages.push(passage);
+    }
+  }
+  return passages;
+}
+
+/** Collect the string/number values stored under `keys`, at any depth. */
+function collectKeyedValues(
+  value: unknown,
+  keys: ReadonlySet<string>,
+  into: string[],
+  depth = 0,
+): void {
+  if (depth > 12) return;
+  if (Array.isArray(value)) {
+    for (const item of value) collectKeyedValues(item, keys, into, depth + 1);
+    return;
+  }
+  const record = asRecord(value);
+  if (!record) return;
+  for (const [key, entry] of Object.entries(record)) {
+    if (keys.has(key)) {
+      if (typeof entry === "string" || typeof entry === "number") into.push(String(entry));
+      else if (Array.isArray(entry)) {
+        for (const item of entry) {
+          if (typeof item === "string" || typeof item === "number") into.push(String(item));
+        }
+      }
+    }
+    collectKeyedValues(entry, keys, into, depth + 1);
+  }
+}
+
+/**
+ * The numbers a deterministic row tool produced, from the fields that carry
+ * facts: registration numbers and dosages for register rows, severity ranks
+ * and editions for interaction rows, alert passages and pair counts for a
+ * prescription review. `guidance` prose is never harvested.
+ */
+function harvestedNumbers(output: unknown, keys: readonly string[]): string[] {
+  const texts: string[] = [];
+  collectKeyedValues(output, new Set(keys), texts);
+  return [...numericClaimSet(texts)];
+}
+
+const REGISTER_KEYS = [
+  "registrationNumber",
+  "brand",
+  "dci",
+  "dciCode",
+  "form",
+  "dosage",
+  "pack",
+  "schedule",
+  "holder",
+  "holderCountry",
+  "productType",
+  "registrationStatus",
+  "withdrawalDate",
+  "withdrawalReason",
+  "shelfLife",
+  "query",
+  "kind",
+  "total",
+  "strength",
+  "formKey",
+] as const;
+const INTERACTION_KEYS = [
+  "a",
+  "b",
+  "severity",
+  "severityLabels",
+  "severityRank",
+  "thesaurusRank",
+  "smpcRank",
+  "smpcStance",
+  "rank",
+  "stance",
+  "riskText",
+  "sourcePages",
+  "sourceId",
+  "edition",
+  "total",
+  "absenceNotice",
+  "chunkId",
+  "citationStamp",
+] as const;
+const PRESCRIPTION_KEYS = [
+  "severity",
+  "severityLabels",
+  "severityRank",
+  "passage",
+  "sourcePages",
+  "sourceId",
+  "edition",
+  "pairKey",
+  "aLabel",
+  "bLabel",
+  "thesaurusA",
+  "thesaurusB",
+  "total",
+  "index",
+  "pairIndex",
+  "checkedPairs",
+  "skippedPairs",
+  "failedPairs",
+  "pairsWithoutListedInteraction",
+  "raw",
+  "name",
+  "strength",
+  "registrationNumber",
+  "registrationStatus",
+  "dosage",
+  "status",
+] as const;
+
 export default defineHook({
   events: {
     "turn.started"(event, ctx) {
@@ -217,6 +460,9 @@ export default defineHook({
               chunk.extractedAt,
             ]),
           ],
+          // The expected stamp travels with the passage so a cited chunk
+          // whose stamp never appears verbatim in the answer is a failure.
+          ...(chunk.citationStamp ? { citationStamps: [chunk.citationStamp] } : {}),
         }));
         guard.update((current) => ({
           ...current,
@@ -254,11 +500,100 @@ export default defineHook({
       }
       // Register and interaction lookups are deterministic evidence as well:
       // their rows are facts, and an answer built on them still owes the
-      // imposed format.
+      // imposed format. The numbers those rows state (registration numbers,
+      // dosages, editions, severity ranks, source pages) join the allowed
+      // set, so quoting a row is grounded and inventing one is not.
       const registry = toolResultFrom(settled, lookupAlgerianRegistry);
+      if (registry) {
+        guard.update((current) => ({
+          ...current,
+          sawEvidenceTool: true,
+          evidenceNumbers: [
+            ...new Set([
+              ...(current.evidenceNumbers ?? []),
+              ...harvestedNumbers(registry.output, REGISTER_KEYS),
+            ]),
+          ],
+        }));
+      }
       const interaction = toolResultFrom(settled, checkInteraction);
-      if (registry || interaction) {
-        guard.update((current) => ({ ...current, sawEvidenceTool: true }));
+      if (interaction) {
+        // The SmPC passages join the candidate set like precautions excerpts
+        // do, so their chunkIds and stamps are grounded citations and the
+        // rank/stance they carry is checked per passage, not only globally.
+        const passages = smpcPassages(interaction.output);
+        guard.update((current) => ({
+          ...current,
+          sawEvidenceTool: true,
+          retrievedChunkIds: [
+            ...new Set([...current.retrievedChunkIds, ...passages.map((p) => p.chunkId)]),
+          ],
+          passageNumbers: mergePassageNumbers(current.passageNumbers ?? [], passages),
+          evidenceNumbers: [
+            ...new Set([
+              ...(current.evidenceNumbers ?? []),
+              ...harvestedNumbers(interaction.output, INTERACTION_KEYS),
+            ]),
+          ],
+        }));
+      }
+
+      // Every remaining evidence tool registers too. Precautions excerpts and
+      // counseling sentences carry chunkIds: they join the candidate set and
+      // the per-passage numbers (with their stamps), so citing them without
+      // a separate corpus search is grounded. Equivalent products and a
+      // prescription review are register/interaction rows: their fact fields
+      // (registration numbers, dosages, alert levels and passages, editions)
+      // join the deterministic numbers.
+      const precautions = toolResultFrom(settled, patientPrecautions);
+      if (precautions) {
+        const passages = precautionPassages(precautions.output);
+        guard.update((current) => ({
+          ...current,
+          sawEvidenceTool: true,
+          retrievedChunkIds: [
+            ...new Set([...current.retrievedChunkIds, ...passages.map((p) => p.chunkId)]),
+          ],
+          passageNumbers: mergePassageNumbers(current.passageNumbers ?? [], passages),
+        }));
+      }
+      const counseling = toolResultFrom(settled, counselingSheet);
+      if (counseling) {
+        const passages = counselingPassages(counseling.output);
+        guard.update((current) => ({
+          ...current,
+          sawEvidenceTool: true,
+          retrievedChunkIds: [
+            ...new Set([...current.retrievedChunkIds, ...passages.map((p) => p.chunkId)]),
+          ],
+          passageNumbers: mergePassageNumbers(current.passageNumbers ?? [], passages),
+        }));
+      }
+      const equivalents = toolResultFrom(settled, findEquivalentProducts);
+      if (equivalents) {
+        guard.update((current) => ({
+          ...current,
+          sawEvidenceTool: true,
+          evidenceNumbers: [
+            ...new Set([
+              ...(current.evidenceNumbers ?? []),
+              ...harvestedNumbers(equivalents.output, REGISTER_KEYS),
+            ]),
+          ],
+        }));
+      }
+      const prescription = toolResultFrom(settled, reviewPrescription);
+      if (prescription) {
+        guard.update((current) => ({
+          ...current,
+          sawEvidenceTool: true,
+          evidenceNumbers: [
+            ...new Set([
+              ...(current.evidenceNumbers ?? []),
+              ...harvestedNumbers(prescription.output, PRESCRIPTION_KEYS),
+            ]),
+          ],
+        }));
       }
     },
 
@@ -281,10 +616,11 @@ export default defineHook({
         guard.update((state) => ({ ...state, questionNumbers: questionNumberSet }));
       }
 
-      // Validate even when no corpus search happened: a corpus-shaped citation
-      // in an answer that never retrieved anything is invented by definition.
-      // The numeric rule needs retrieved evidence to compare against, so it
-      // stays scoped to turns that actually searched.
+      // Validate every finished answer, searched or not: a corpus-shaped
+      // citation in an answer that never retrieved anything is invented by
+      // definition, and a significant number is grounded only by a cited
+      // passage, a deterministic tool result, a validated reasoning answer,
+      // or the user's own question.
       const decision = evaluateGrounding({
         answer,
         retrievedChunkIds: current.retrievedChunkIds,

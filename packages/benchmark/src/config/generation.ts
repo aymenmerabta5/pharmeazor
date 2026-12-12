@@ -40,6 +40,12 @@ export interface RateLimitConfig {
   max_tokens_per_day: number;
   /** Sliding-window length. Production: 60_000. Tests override to shorten. */
   window_ms: number;
+  /**
+   * Per-call token estimate ceiling used for quota admission and pacing
+   * estimates (`estimatePromptTokens` and the pacing estimate in
+   * `runner/chat.ts`). This is the single source for that ceiling; it is a
+   * per-call bound, so `scaleRateLimits` deliberately does not multiply it.
+   */
   target_max_tokens_per_call: number;
   min_interval_between_calls_ms: number;
   /**

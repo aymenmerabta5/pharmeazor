@@ -237,7 +237,7 @@ describe("chunk identity", () => {
     expect(chunk?.legacyChunkId).toBe(chunk?.chunkId);
     expect(chunk?.chunkUid).toMatch(/^[0-9a-f]{64}$/);
     expect(chunk?.documentUid).toMatch(/^[0-9a-f]{64}$/);
-    expect(chunk?.identityVersion).toBe("chunk-identity-v2");
+    expect(chunk?.identityVersion).toBe("chunk-identity-v3");
   });
 
   it("is stable when a chunk only moves inside the document", () => {
@@ -272,16 +272,65 @@ describe("chunk identity", () => {
     expect(dosageAfter?.chunkUid).not.toBe(dosageBefore?.chunkUid);
   });
 
-  it("separates documents that share a document id but differ by part or revision", () => {
+  it("separates documents that share a document id but differ by part", () => {
     const base = chunkMarkdownDocument(DOCUMENT, MARKDOWN);
     const otherPart = chunkMarkdownDocument({ ...DOCUMENT, partId: "notice" }, MARKDOWN);
-    const otherRevision = chunkMarkdownDocument(
-      { ...DOCUMENT, contentSha256: "f".repeat(64) },
-      MARKDOWN,
-    );
     expect(otherPart[0]?.documentUid).not.toBe(base[0]?.documentUid);
-    expect(otherRevision[0]?.documentUid).not.toBe(base[0]?.documentUid);
     expect(otherPart[0]?.chunkUid).not.toBe(base[0]?.chunkUid);
+  });
+
+  it("keeps identity stable when a revision lands elsewhere in the document", () => {
+    // chunk-identity-v3: the whole-document hash is snapshot provenance,
+    // not identity. Editing another section (and updating contentSha256,
+    // as ingest does from the verified cleaned text) must not mint new
+    // identities for unchanged chunks.
+    const before = chunkMarkdownDocument({ ...DOCUMENT, contentSha256: "a".repeat(64) }, MARKDOWN);
+    const after = chunkMarkdownDocument(
+      { ...DOCUMENT, contentSha256: "b".repeat(64) },
+      MARKDOWN.replace("Insuffisance hépatocellulaire sévère.", "Insuffisance hépatique modérée."),
+    );
+    const dosageBefore = before.find((chunk) => chunk.sectionCode === "dosage");
+    const dosageAfter = after.find((chunk) => chunk.sectionCode === "dosage");
+    expect(dosageAfter?.documentUid).toBe(dosageBefore?.documentUid);
+    expect(dosageAfter?.chunkUid).toBe(dosageBefore?.chunkUid);
+    expect(dosageAfter?.chunkId).toBe(dosageBefore?.chunkId);
+    // The snapshot hash still records which revision each chunk came from.
+    expect(dosageBefore?.documentContentSha256).toBe("a".repeat(64));
+    expect(dosageAfter?.documentContentSha256).toBe("b".repeat(64));
+  });
+
+  it("estimates tokens over the contextualized text and reserves note budget", () => {
+    const paragraph = "La dose maximale est de 3 g par jour chez l'adulte. ".repeat(40);
+    const chunks = chunkMarkdownDocument(DOCUMENT, `## Posologie\n\n${paragraph}`, {
+      targetTokens: 120,
+      maxTokens: 160,
+      overlapTokens: 20,
+    });
+    for (const chunk of chunks) {
+      expect(chunk.tokenEstimate).toBe(estimateTokens(chunk.contextualizedContent));
+      expect(chunk.tokenEstimate).toBeLessThanOrEqual(160);
+    }
+    // A long model note on the first part shrinks its content on re-split:
+    // the reserve is re-estimated from the actual note, not just fallback.
+    // (Budgets here stay well above the splitter's 200-char floor, where a
+    // tiny budget could not shrink a part any further.)
+    const bigParagraph = "La dose maximale est de 3 g par jour chez l'adulte. ".repeat(120);
+    const bigMarkdown = `## Posologie\n\n${bigParagraph}`;
+    const bigBase = chunkMarkdownDocument(DOCUMENT, bigMarkdown, {
+      targetTokens: 600,
+      maxTokens: 800,
+      overlapTokens: 60,
+    });
+    const longNote = `Note de contexte détaillée pour la posologie du paracétamol. `.repeat(10);
+    const withLongNote = chunkMarkdownDocument(DOCUMENT, bigMarkdown, {
+      targetTokens: 600,
+      maxTokens: 800,
+      overlapTokens: 60,
+      contextNotes: new Map([[bigBase[0]!.contextKey, longNote]]),
+    });
+    expect(withLongNote.length).toBeGreaterThan(1);
+    expect(withLongNote.every((chunk) => chunk.tokenEstimate <= 800)).toBe(true);
+    expect(withLongNote[0]!.content.length).toBeLessThan(bigBase[0]!.content.length);
   });
 
   it("gives two identical passages in one section distinct identities", () => {

@@ -10,6 +10,7 @@ import { AgentMedicineIdentity } from "./agent-medicine-identity";
 import { AgentSourceConflictList } from "./agent-source-conflict-list";
 import { AgentSourceGapNotice } from "./agent-source-gap-notice";
 import { AgentSourceList } from "./agent-source-list";
+import { AgentWithheldNotice } from "./agent-withheld-notice";
 
 /**
  * The web renderers for the shared answer catalog.
@@ -23,6 +24,7 @@ export const agentAnswerRegistry = defineRegistry(agentAnswerCatalog, {
     AnswerStack: AgentAnswerStack,
     AnswerSection: AgentAnswerSection,
     GroundingAlert: AgentGroundingAlert,
+    WithheldNotice: AgentWithheldNotice,
     InteractionAlert: AgentInteractionAlert,
     InteractionAbsence: AgentInteractionAbsence,
     MedicineIdentity: AgentMedicineIdentity,

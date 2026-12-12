@@ -6,6 +6,7 @@ import type { ChatMessage } from "../model";
 import type { ScrollToEndHandler } from "../use-scroll-to-end";
 import type { NamespaceTranslate } from "@/lib/i18n";
 import { AssistantBubble } from "./assistant-bubble";
+import { AgentUserBubble } from "./agent-user-bubble";
 
 /**
  * The running conversation.
@@ -55,7 +56,7 @@ export function AgentConversation({
   const renderMessage = React.useCallback(
     ({ item, index }: ListRenderItemInfo<ChatMessage>) =>
       item.role === "user" ? (
-        <UserBubble message={item} />
+        <AgentUserBubble message={item} />
       ) : (
         <AssistantBubble
           message={item}
@@ -114,18 +115,6 @@ export function AgentConversation({
 function messageKey(message: ChatMessage): string {
   return String(message.id);
 }
-
-const UserBubble = React.memo(function UserBubble({
-  message,
-}: {
-  message: ChatMessage;
-}): React.JSX.Element {
-  return (
-    <View className="max-w-[85%] self-end rounded-xl bg-muted px-5 py-3.5">
-      <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
-    </View>
-  );
-});
 
 function TypingBubble({ label }: { label: string }): React.JSX.Element {
   const indicatorColor = useResolveClassNames("text-muted-foreground").color;

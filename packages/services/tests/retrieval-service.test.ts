@@ -1,7 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import { retrieval } from "@repo/services";
 
-const { authorityDescriptor, createRetrievalService, isRetrievalError } = retrieval;
+const {
+  CONTEXT_TOKEN_CHARS_PER_TOKEN,
+  DEFAULT_CONTEXT_TOKEN_BUDGET,
+  authorityDescriptor,
+  createRetrievalService,
+  estimateChunkTokens,
+  isRetrievalError,
+  resolveContextTokenBudget,
+} = retrieval;
 type EmbeddingPort = retrieval.EmbeddingPort;
 type RankedCandidate = retrieval.RankedCandidate;
 type RerankPort = retrieval.RerankPort;
@@ -498,5 +506,143 @@ describe("retrieval service", () => {
     const result = await service.search(PRINCIPAL, { query: "unindexed" });
     expect(result.chunks).toEqual([]);
     expect(result.diagnostics.fusedCandidates).toBe(0);
+    expect(result.diagnostics.estimatedContextTokens).toBe(0);
+    expect(result.diagnostics.contextTokenBudget).toBe(DEFAULT_CONTEXT_TOKEN_BUDGET);
+  });
+
+  it("keeps the benchmark chunk limit at 12 while bounding composed tokens separately", () => {
+    expect(retrieval.RETRIEVAL_LIMITS.maxLimit).toBe(12);
+    expect(DEFAULT_CONTEXT_TOKEN_BUDGET).toBe(4000);
+    expect(retrieval.RETRIEVAL_LIMITS.contextTokenBudget).toBe(4000);
+    expect(estimateChunkTokens("x".repeat(240))).toBe(100);
+    expect(estimateChunkTokens("")).toBe(0);
+    expect(resolveContextTokenBudget(undefined)).toBe(4000);
+    expect(resolveContextTokenBudget(null)).toBeNull();
+    expect(resolveContextTokenBudget(250.9)).toBe(250);
+    expect(CONTEXT_TOKEN_CHARS_PER_TOKEN).toBe(2.4);
+  });
+
+  it("enforces the token budget after ordering and reports drops in diagnostics", async () => {
+    // Each chunk estimates to 100 tokens (240 chars / 2.4).
+    const candidates = [
+      candidate("a", { content: "a".repeat(240) }),
+      candidate("b", { content: "b".repeat(240) }),
+      candidate("c", { content: "c".repeat(240) }),
+    ];
+    const service = createRetrievalService({
+      index: index(candidates),
+      embedding: embedding(),
+      contextTokenBudget: 250,
+    });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol", limit: 12 });
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["a", "b"]);
+    expect(result.diagnostics.estimatedContextTokens).toBe(200);
+    expect(result.diagnostics.contextTokenBudget).toBe(250);
+    expect(result.diagnostics.droppedForTokenBudget).toBe(1);
+    expect(result.chunks[0]?.scores.estimatedTokens).toBe(100);
+  });
+
+  it("always keeps the top-1 chunk even when it alone exceeds the token budget", async () => {
+    const candidates = [
+      candidate("big", { content: "x".repeat(2400) }),
+      candidate("small", { content: "y".repeat(24) }),
+    ];
+    const service = createRetrievalService({
+      index: index(candidates),
+      embedding: embedding(),
+      contextTokenBudget: 10,
+    });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol", limit: 12 });
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["big"]);
+    expect(result.diagnostics.estimatedContextTokens).toBe(1000);
+    expect(result.diagnostics.droppedForTokenBudget).toBe(1);
+  });
+
+  it("passes over an over-budget chunk so a smaller later chunk can still fit", async () => {
+    const candidates = [
+      candidate("a", { content: "a".repeat(240) }),
+      candidate("huge", { content: "h".repeat(2400) }),
+      candidate("c", { content: "c".repeat(240) }),
+    ];
+    const service = createRetrievalService({
+      index: index(candidates),
+      embedding: embedding(),
+      contextTokenBudget: 250,
+    });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol", limit: 12 });
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["a", "c"]);
+    expect(result.diagnostics.droppedForTokenBudget).toBe(1);
+    expect(result.diagnostics.estimatedContextTokens).toBe(200);
+  });
+
+  it("disables the token cap when the budget is null (offline evaluation mode)", async () => {
+    // Distinct texts avoid dedupe collapsing the identical-length fixtures.
+    const candidates = Array.from({ length: 4 }, (_, position) =>
+      candidate(`chunk_${position}`, { content: String(position + 1).repeat(2400) }),
+    );
+    const service = createRetrievalService({
+      index: index(candidates),
+      embedding: embedding(),
+      contextTokenBudget: null,
+    });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol", limit: 12 });
+    expect(result.chunks).toHaveLength(4);
+    expect(result.diagnostics.contextTokenBudget).toBeNull();
+    expect(result.diagnostics.droppedForTokenBudget).toBe(0);
+    expect(result.diagnostics.estimatedContextTokens).toBe(4000);
+  });
+
+  it("fails closed at construction when reranking is required but missing", () => {
+    let caught: unknown;
+    try {
+      createRetrievalService({
+        index: index([candidate("a")]),
+        embedding: embedding(),
+        requireRerank: true,
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(isRetrievalError(caught)).toBe(true);
+    expect((caught as { code: string }).code).toBe("RETRIEVAL_NOT_CONFIGURED");
+    expect((caught as Error).message).toContain("requireRerank=true");
+  });
+
+  it("keeps fusion order with rerank disabled when reranking is not required", async () => {
+    const service = createRetrievalService({
+      index: index([candidate("a"), candidate("b")]),
+      embedding: embedding(),
+      requireRerank: false,
+    });
+    const result = await service.search(PRINCIPAL, { query: "paracetamol" });
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["a", "b"]);
+    expect(result.diagnostics.rerank).toBe("disabled");
+    expect(result.diagnostics.rerankerModel).toBeNull();
+  });
+
+  it("computes authority overlaps over the reranked pool, not only selected chunks", async () => {
+    const candidates = [
+      candidate("anpp", {
+        sourceId: "ANPP_RCP",
+        sourceName: "ANPP",
+        authorityLevel: 1,
+        authorityTier: "official_algerian_smpc",
+      }),
+      candidate("bdpm", {
+        sourceId: "BDPM_FR",
+        sourceName: "BDPM",
+        authorityLevel: 3,
+        authorityTier: "foreign_institutional",
+      }),
+    ];
+    const service = createRetrievalService({ index: index(candidates), embedding: embedding() });
+    // limit=1 truncates bdpm out of the selection, but the pool overlap remains.
+    const result = await service.search(PRINCIPAL, { query: "paracetamol dose", limit: 1 });
+    expect(result.chunks.map((chunk) => chunk.chunkId)).toEqual(["anpp"]);
+    expect(result.authorityOverlaps).toHaveLength(1);
+    expect(result.authorityOverlaps[0]?.preferredChunkId).toBe("anpp");
+    expect(result.diagnostics.authorityOverlapTotal).toBe(1);
+    expect(result.diagnostics.authorityOverlapTruncated).toBe(false);
+    expect(result.diagnostics.authorityOverlapPoolSize).toBe(2);
   });
 });

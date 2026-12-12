@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { Leaf } from "lucide-react";
-import { useSurfaceTranslations } from "@/lib/translations";
+import { answerWithheldCopy } from "@/features/agent/answer-withheld-copy";
+import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
 import type { SharedConversation } from "../model";
 
 /** The immutable snapshot. No tools, files, reasoning, or owner metadata. */
@@ -11,6 +12,7 @@ export function SharedTranscript({
   conversation: SharedConversation;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
+  const locale = useSurfaceLocale();
   return (
     <ol className="flex flex-col gap-8" aria-label={t("conversationLabel")}>
       {conversation.transcript.map((entry, index) =>
@@ -34,7 +36,7 @@ export function SharedTranscript({
             </div>
             <p className="whitespace-pre-wrap break-words text-[0.95rem] leading-7 text-foreground/90">
               <span className="sr-only">{t("pharmeazor")}: </span>
-              {entry.text}
+              {entry.blocked === true ? answerWithheldCopy(locale) : entry.text}
             </p>
           </li>
         ),

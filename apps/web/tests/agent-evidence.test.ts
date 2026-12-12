@@ -73,7 +73,21 @@ describe("agent evidence projection", () => {
 
     expect(evidence?.unknownCitations).toEqual([invented]);
     expect(evidence?.searchCount).toBe(0);
-    expect(evidence?.unsupportedNumbers).toEqual([]);
+    // The numeric check is always on: with no search, no question number and
+    // no deterministic result, the invented dose is unsupported too.
+    expect(evidence?.unsupportedNumbers).toEqual(["270"]);
+  });
+
+  it("flags a cited chunk whose stamp the answer did not reproduce", () => {
+    const answer = `Donner 270 mg. [${CHUNK_ID}]`;
+    const evidence = messageEvidence(
+      conversation("Quelle dose ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.missingStamps).toEqual([CHUNK_ID]);
+    expect(evidenceHasBlock(evidence)).toBe(true);
   });
 
   it("keeps the exact passage, authority, dates and cited state", () => {
@@ -173,6 +187,18 @@ describe("agent evidence projection", () => {
   });
 
   it("grounds a number the user's question stated", () => {
+    const answer = "Pour 12 mg, la dose serait de 12 mg.";
+    const evidence = messageEvidence(
+      conversation("Et pour 12 mg ?", answer, searchPart([chunk()])),
+      "a1",
+      answer,
+    );
+
+    expect(evidence?.unsupportedNumbers).toEqual([]);
+  });
+
+  it("does not let a question number change unit in the answer", () => {
+    // The question stated 12 kg; restating it as 12 mg changes the quantity.
     const answer = "Pour 12 kg, la dose serait de 12 mg.";
     const evidence = messageEvidence(
       conversation("Et pour 12 kg ?", answer, searchPart([chunk()])),
@@ -180,7 +206,7 @@ describe("agent evidence projection", () => {
       answer,
     );
 
-    expect(evidence?.unsupportedNumbers).toEqual([]);
+    expect(evidence?.unsupportedNumbers).toEqual(["12"]);
   });
 
   it("still flags a number that neither the question nor the passage states", () => {

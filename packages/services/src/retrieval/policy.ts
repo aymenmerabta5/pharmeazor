@@ -15,11 +15,51 @@ import { RetrievalError } from "./errors";
  * put the correct French chunk at fused position 33 of 50; the reranker scored
  * it 0.99, but a 30-candidate window never showed it to the reranker.
  */
+/**
+ * Default token budget for the composed context returned to a model.
+ *
+ * Anthropic's contextual-retrieval guidance keeps the passages actually sent
+ * to the model small and ranked (rerank a wide pool, pass a handful on), and
+ * RAG context-window guidance commonly allocates roughly 2,000-8,000 tokens
+ * to retrieved knowledge out of a much larger window. 4,000 sits in that
+ * range and in this project's retrieval contract ("3-5 chunks,
+ * 2,000-4,000 tokens"). It bounds composed tokens, not the requested chunk
+ * count: `maxLimit` stays 12 so small chunks (or an offline `limit=12`
+ * benchmark request) are still honoured when they fit.
+ */
+export const DEFAULT_CONTEXT_TOKEN_BUDGET = 4000;
+
+/**
+ * Conservative characters-per-token estimate. English/French prose is usually
+ * closer to 4 chars/token; 2.4 deliberately over-estimates tokens (especially
+ * for Arabic and digit-heavy clinical text) so the budget fails safe.
+ */
+export const CONTEXT_TOKEN_CHARS_PER_TOKEN = 2.4;
+
+export function estimateChunkTokens(text: string): number {
+  if (!text) return 0;
+  return Math.ceil(text.length / CONTEXT_TOKEN_CHARS_PER_TOKEN);
+}
+
+/**
+ * Resolve a caller budget: `null` disables the cap, `undefined` selects the
+ * default, a positive finite number is floored, anything else falls back to
+ * the default rather than silently disabling the bound.
+ */
+export function resolveContextTokenBudget(value?: number | null): number | null {
+  if (value === null) return null;
+  if (value === undefined) return DEFAULT_CONTEXT_TOKEN_BUDGET;
+  if (!Number.isFinite(value) || value <= 0) return DEFAULT_CONTEXT_TOKEN_BUDGET;
+  return Math.max(1, Math.floor(value));
+}
+
 export const RETRIEVAL_LIMITS = {
   minQueryChars: 2,
   maxQueryChars: 512,
   defaultLimit: 6,
   maxLimit: 12,
+  contextTokenBudget: DEFAULT_CONTEXT_TOKEN_BUDGET,
+  contextTokenCharsPerToken: CONTEXT_TOKEN_CHARS_PER_TOKEN,
   denseCandidates: 50,
   lexicalCandidates: 50,
   /**

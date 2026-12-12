@@ -118,6 +118,56 @@ NOMEGESTROL 5 mg
     );
   });
 
+  it("never returns the full pasted line in a mention", () => {
+    const parsed = parsePrescription(
+      "DOLIPRANE 500 mg, 1 comprimé 3x/jour - confidential trailing note\n",
+    );
+
+    expect(parsed.ok).toBe(true);
+    expect(parsed.mentions[0]?.raw).toBe("1 comprimé 3x/jour");
+    expect(parsed.mentions[0]?.dosage).toBe("1 comprimé 3x/jour");
+    expect(JSON.stringify(parsed)).not.toContain("confidential trailing note");
+  });
+
+  it.each([
+    ["email", "DOLIPRANE 500 mg patient@example.com"],
+    ["phone-like digit run", "DOLIPRANE 500 mg 0555 00 00 00"],
+    ["date", "DOLIPRANE 500 mg le 12/03/2026"],
+  ])("rejects a medicine line carrying an apparent identifier (%s)", (_label, line) => {
+    const parsed = parsePrescription(`${line}\nWARFARINE 5 mg\n`);
+
+    expect(parsed.ok).toBe(false);
+    expect(parsed.issues).toContainEqual(
+      expect.objectContaining({ code: "identifier_in_line", limit: null }),
+    );
+    expect(parsed.mentions.map((mention) => mention.name)).toEqual(["WARFARINE 5 mg"]);
+    expect(JSON.stringify(parsed)).not.toContain("patient@example.com");
+    expect(JSON.stringify(parsed)).not.toContain("0555 00 00 00");
+  });
+
+  it("rejects a medicine line carrying an Arabic-Indic digit run as an identifier", () => {
+    // ٠٥٥٥ ٠٠ ٠٠ ٠٠ — the ASCII phone-like run above, in Arabic-Indic digits.
+    const arabicIndicRun = "٠٥٥٥ ٠٠ ٠٠ ٠٠";
+    const parsed = parsePrescription(`DOLIPRANE 500 mg ${arabicIndicRun}\nWARFARINE 5 mg\n`);
+
+    expect(parsed.ok).toBe(false);
+    expect(parsed.issues).toContainEqual(
+      expect.objectContaining({ code: "identifier_in_line", limit: null }),
+    );
+    expect(parsed.mentions.map((mention) => mention.name)).toEqual(["WARFARINE 5 mg"]);
+    expect(JSON.stringify(parsed)).not.toContain(arabicIndicRun);
+  });
+
+  it("still drops header dates and phone lines without rejecting the review", () => {
+    const parsed = parsePrescription(
+      "Ordonnance du 12/03/2026\nTel : 0555 00 00 00\nDOLIPRANE 500 mg\n",
+    );
+
+    expect(parsed.ok).toBe(true);
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.mentions.map((mention) => mention.name)).toEqual(["DOLIPRANE 500 mg"]);
+  });
+
   it("rejects more medicine lines than the review can check", () => {
     const text = Array.from(
       { length: PRESCRIPTION_LIMITS.maxMedicines + 1 },

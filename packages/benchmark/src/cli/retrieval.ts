@@ -2,6 +2,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { logger } from "../shared/logger";
 import { loadGoldAnnotationsFromFile } from "../dataset/gold-loader";
+import { hashQuestions } from "../dataset/hash";
+import { loadQuestionsFromFile } from "../dataset/loader";
+import { sha256 } from "../shared/hash";
 import { compareRetrievalOrderings, type RetrievalComparison } from "../retrieval/compare";
 import { computeRetrievalMetrics } from "../retrieval/metrics";
 import { loadRetrievalTrace } from "../retrieval/trace";
@@ -10,6 +13,13 @@ import { dataV1Path, runsDir } from "./common";
 const BASELINE_NAME = "retrieval-baseline.json";
 const METRICS_NAME = "retrieval-metrics.json";
 const COMPARISON_NAME = "retrieval-comparison.json";
+const DATASET_META_NAME = "dataset.meta.json";
+// Kept at 0.01 (see docs/benchmark.md §Retrieval fixture gate): replaying the
+// committed trace is deterministic (measured spread 0 over repeated offline
+// evaluations), and the live reranker's score noise (up to 1.6e-4) moved no
+// reported metric when a trace was re-recorded. 0.01 is the smallest macro
+// step one hit on a two-reference question can make (0.5 / 50 questions), so
+// it absorbs that noise without hiding a one-question regression.
 const TOLERANCE = 0.01;
 
 export async function runRetrievalEvaluate(flags: Record<string, string>): Promise<number> {
@@ -22,6 +32,43 @@ export async function runRetrievalEvaluate(flags: Record<string, string>): Promi
     trace.traceHash,
   );
 
+  // Dataset identity, computed exactly as elsewhere in the package:
+  // `dataset_hash` is hashQuestions() over questions.jsonl and
+  // `annotations_hash` is sha256(JSON.stringify(annotations)) over
+  // gold_annotations.jsonl (see cli/evaluate.ts). Both keys are the ones
+  // recorded in dataset.meta.json; a raw file-byte sha256 would be a
+  // different hash and must not be substituted here.
+  const questions = await loadQuestionsFromFile(dataV1Path("questions.jsonl"));
+  const datasetHash = hashQuestions(questions);
+  const annotationsHash = sha256(JSON.stringify(annotations));
+
+  interface DatasetMeta {
+    readonly dataset_hash?: string;
+    readonly annotations_hash?: string;
+  }
+  let datasetMeta: DatasetMeta | null = null;
+  try {
+    datasetMeta = JSON.parse(await readFile(dataV1Path(DATASET_META_NAME), "utf8")) as DatasetMeta;
+  } catch {
+    datasetMeta = null;
+  }
+  if (datasetMeta?.dataset_hash && datasetMeta.dataset_hash !== datasetHash) {
+    logger.error(
+      `retrieval dataset identity mismatch (not a regression): dataset_hash in ${DATASET_META_NAME} ` +
+        `${datasetMeta.dataset_hash.slice(0, 12)}… vs computed ${datasetHash.slice(0, 12)}…; ` +
+        `the questions file no longer matches its recorded identity`,
+    );
+    return 1;
+  }
+  if (datasetMeta?.annotations_hash && datasetMeta.annotations_hash !== annotationsHash) {
+    logger.error(
+      `retrieval dataset identity mismatch (not a regression): annotations_hash in ${DATASET_META_NAME} ` +
+        `${datasetMeta.annotations_hash.slice(0, 12)}… vs computed ${annotationsHash.slice(0, 12)}…; ` +
+        `the gold annotations no longer match their recorded identity`,
+    );
+    return 1;
+  }
+
   const outputDir = runsDir();
   await mkdir(outputDir, { recursive: true });
   await writeFile(join(outputDir, METRICS_NAME), JSON.stringify(metrics, null, 2) + "\n", "utf8");
@@ -31,6 +78,11 @@ export async function runRetrievalEvaluate(flags: Record<string, string>): Promi
     readonly averages?: (typeof metrics)["averages"];
     readonly configHash?: string;
     readonly traceHash?: string;
+    readonly dataset_hash?: string;
+    readonly datasetHash?: string;
+    readonly annotations_hash?: string;
+    readonly annotationsHash?: string;
+    readonly tolerance?: number;
   }
   let baseline: Baseline | null = null;
   try {
@@ -42,11 +94,22 @@ export async function runRetrievalEvaluate(flags: Record<string, string>): Promi
   if (flags["write-baseline"] === "true") {
     await writeFile(
       baselinePath,
-      JSON.stringify({ generated_at: new Date().toISOString(), ...metrics }, null, 2) + "\n",
+      JSON.stringify(
+        {
+          generated_at: new Date().toISOString(),
+          dataset_hash: datasetHash,
+          annotations_hash: annotationsHash,
+          tolerance: TOLERANCE,
+          ...metrics,
+        },
+        null,
+        2,
+      ) + "\n",
       "utf8",
     );
     logger.info(
-      `retrieval baseline written {"path":"${BASELINE_NAME}","questions":${metrics.questions}}`,
+      `retrieval baseline written {"path":"${BASELINE_NAME}","questions":${metrics.questions},` +
+        `"dataset_hash":"${datasetHash.slice(0, 12)}…","annotations_hash":"${annotationsHash.slice(0, 12)}…","tolerance":${TOLERANCE}}`,
     );
     return 0;
   }
@@ -73,6 +136,35 @@ export async function runRetrievalEvaluate(flags: Record<string, string>): Promi
     );
     return 1;
   }
+  // Dataset identity is a hard stop, distinct from a metric regression: if
+  // the questions or the gold annotations changed, the averages are no
+  // longer measuring the same experiment, so comparing them against the
+  // tolerance would be meaningless even when the numbers happen to pass.
+  const baselineDatasetHash = baseline.dataset_hash ?? baseline.datasetHash;
+  const baselineAnnotationsHash = baseline.annotations_hash ?? baseline.annotationsHash;
+  if (!baselineDatasetHash || !baselineAnnotationsHash) {
+    logger.error(
+      `retrieval baseline identity missing (not a regression): ${BASELINE_NAME} must store ` +
+        `dataset_hash and annotations_hash; re-record the baseline deliberately with --write-baseline true`,
+    );
+    return 1;
+  }
+  if (baselineDatasetHash !== datasetHash) {
+    logger.error(
+      `retrieval dataset identity mismatch (not a regression): baseline dataset_hash ` +
+        `${baselineDatasetHash.slice(0, 12)}… vs current ${datasetHash.slice(0, 12)}…; ` +
+        `re-record the baseline deliberately`,
+    );
+    return 1;
+  }
+  if (baselineAnnotationsHash !== annotationsHash) {
+    logger.error(
+      `retrieval dataset identity mismatch (not a regression): baseline annotations_hash ` +
+        `${baselineAnnotationsHash.slice(0, 12)}… vs current ${annotationsHash.slice(0, 12)}…; ` +
+        `re-record the baseline deliberately`,
+    );
+    return 1;
+  }
 
   const regressions: string[] = [];
   // Iterate the baseline, not the current metrics: a metric deleted from the
@@ -94,7 +186,8 @@ export async function runRetrievalEvaluate(flags: Record<string, string>): Promi
   }
 
   logger.info(
-    `retrieval gate passed {"questions":${metrics.questions},"configHash":"${trace.configHash.slice(0, 12)}…"}`,
+    `retrieval gate passed {"questions":${metrics.questions},"configHash":"${trace.configHash.slice(0, 12)}…",` +
+      `"dataset_hash":"${datasetHash.slice(0, 12)}…","annotations_hash":"${annotationsHash.slice(0, 12)}…"}`,
   );
   return 0;
 }

@@ -2,7 +2,6 @@ import {
   extractCitations,
   missingImposedSections,
   numericClaimSet,
-  significantNumericClaims,
   stripCitationReferences,
   unsupportedNumericClaims,
   validateCitations,
@@ -20,8 +19,17 @@ import {
 export interface PassageNumbers {
   /** A chunk id the retrieval tool returned in this turn. */
   readonly chunkId: string;
-  /** Every number that passage's text and citation stamp state. */
+  /**
+   * Every number that passage's text and citation stamp state. Entries are
+   * the comparable forms `numericClaimSet` produces — plain values and
+   * `value|dimension` keys — so the check is unit-aware; plain entries keep
+   * working for callers that only recorded values.
+   */
   readonly numbers: readonly string[];
+  /** The citation stamp(s) returned for this passage, verbatim. */
+  readonly citationStamp?: string;
+  /** Every stamp seen for this chunk id when a later search refreshed it. */
+  readonly citationStamps?: readonly string[];
 }
 
 export interface GroundingInput {
@@ -56,6 +64,12 @@ export interface GroundingDecision {
   readonly unionOnlyNumbers: readonly string[];
   /** An evidence turn retrieved passages, did not abstain, and cited none. */
   readonly missingCitation: boolean;
+  /**
+   * Cited chunk ids whose expected citation stamp does not appear verbatim
+   * in the answer. A stamp that says `published unknown` is compared as
+   * literal text like any other: the check never parses a date out of it.
+   */
+  readonly missingStamps: readonly string[];
   /** The answer explicitly says the corpus does not hold the answer. */
   readonly abstention: boolean;
   readonly missingParts: readonly AgentAnswerLetter[];
@@ -210,7 +224,7 @@ export function isExplicitAbstention(
   if (answer.trim().length === 0) return false;
   if (extractCitations(answer).length > 0) return false;
   const allowed = allowedNumbers instanceof Set ? allowedNumbers : new Set(allowedNumbers);
-  if (significantNumericClaims(answer).some((claim) => !allowed.has(claim.normalized))) {
+  if (unsupportedNumericClaims(answer, allowed).length > 0) {
     return false;
   }
   return ABSTENTION_MARKERS.some((marker) => marker.test(answer));
@@ -236,17 +250,46 @@ export function evaluateGrounding(input: GroundingInput): GroundingDecision {
   const nonCorpus = new Set([...input.evidenceNumbers, ...input.questionNumbers]);
   const stripped = stripCitationReferences(input.answer);
 
-  // The numeric rule needs retrieved evidence to compare against, so it stays
-  // scoped to turns that actually searched the corpus.
-  const unsupportedNumbers = input.sawCorpusSearch
-    ? unsupportedNumericClaims(stripped, new Set([...citedNumbers, ...nonCorpus]))
-    : [];
-  // Diagnostic only: what the old union check would have accepted. A number
+  // The numeric rule is always on. A significant number must be supported by
+  // a passage the answer cites, a deterministic tool result, a validated
+  // reasoning answer, or the user's own question — whether or not this turn
+  // happened to run a corpus search. Without that, an invented dose in a
+  // no-search answer (or one built only from a non-corpus evidence tool)
+  // would pass unchecked precisely where no passage could contradict it.
+  const unsupportedNumbers = unsupportedNumericClaims(
+    stripped,
+    new Set([...citedNumbers, ...nonCorpus]),
+  );
+  // Diagnostic only: what the union check would have accepted. A number
   // listed here came from a passage the answer did not cite.
-  const unionUnsupported = input.sawCorpusSearch
-    ? unsupportedNumericClaims(stripped, new Set([...unionNumbers, ...nonCorpus]))
-    : [];
+  const unionUnsupported = unsupportedNumericClaims(
+    stripped,
+    new Set([...unionNumbers, ...nonCorpus]),
+  );
   const unionOnlyNumbers = unsupportedNumbers.filter((value) => !unionUnsupported.includes(value));
+
+  // A cited passage owes its stamp verbatim: the model is required to copy
+  // `source · published · extracted` next to the chunk id, and the reader
+  // checking currency can only do so if the stamp that survives is the one
+  // the tool returned. Comparison is a literal substring test, so a stamp
+  // stating `published unknown` is handled as text, never parsed.
+  const stampsByChunk = new Map<string, string[]>();
+  for (const passage of input.passageNumbers) {
+    const stamps = [
+      ...(passage.citationStamps ?? []),
+      ...(passage.citationStamp ? [passage.citationStamp] : []),
+    ]
+      .map((stamp) => stamp.trim())
+      .filter((stamp) => stamp.length > 0);
+    if (stamps.length === 0) continue;
+    const known = stampsByChunk.get(passage.chunkId) ?? [];
+    for (const stamp of stamps) if (!known.includes(stamp)) known.push(stamp);
+    stampsByChunk.set(passage.chunkId, known);
+  }
+  const missingStamps = citation.citedChunkIds.filter((chunkId) => {
+    const stamps = stampsByChunk.get(chunkId) ?? [];
+    return stamps.length > 0 && !stamps.some((stamp) => input.answer.includes(stamp));
+  });
 
   const abstention = isExplicitAbstention(input.answer, nonCorpus);
   // The brief's hard rule: retrieved passages and a non-abstaining answer
@@ -264,19 +307,24 @@ export function evaluateGrounding(input: GroundingInput): GroundingDecision {
   // continued again.
   const blocked =
     input.correctiveTurn === true &&
-    (citation.unknown.length > 0 || unsupportedNumbers.length > 0 || missingCitation);
+    (citation.unknown.length > 0 ||
+      unsupportedNumbers.length > 0 ||
+      missingCitation ||
+      missingStamps.length > 0);
 
   return {
     citation,
     unsupportedNumbers,
     unionOnlyNumbers,
     missingCitation,
+    missingStamps,
     abstention,
     missingParts,
     blocked,
     ok:
       citation.valid &&
       !missingCitation &&
+      missingStamps.length === 0 &&
       unsupportedNumbers.length === 0 &&
       missingParts.length === 0,
   };
@@ -295,6 +343,7 @@ export interface GuardFailureCounts {
   readonly unknownCitations: number;
   readonly unsupportedNumbers: number;
   readonly missingCitation: boolean;
+  readonly missingStamps: number;
   readonly missingParts: number;
 }
 
@@ -327,16 +376,25 @@ function failureCounts(decision: GroundingDecision): GuardFailureCounts {
     unknownCitations: decision.citation.unknown.length,
     unsupportedNumbers: decision.unsupportedNumbers.length,
     missingCitation: decision.missingCitation,
+    missingStamps: decision.missingStamps.length,
     missingParts: decision.missingParts.length,
   };
 }
 
 /** The one corrective message: every failure in the answer, and how to repair it. */
 function correctiveMessage(decision: GroundingDecision, sawCorpusSearch: boolean): string {
-  const { citation, unsupportedNumbers, missingParts, missingCitation } = decision;
+  const { citation, unsupportedNumbers, missingParts, missingCitation, missingStamps } = decision;
   const findings: string[] = [];
   if (missingCitation) {
     findings.push("no citation, although passages were retrieved for this answer");
+  }
+  if (missingStamps.length > 0) {
+    findings.push(
+      `cited passage(s) without their exact citationStamp: ${listed(
+        missingStamps,
+        (chunkId) => `[${chunkId}]`,
+      )}`,
+    );
   }
   if (!citation.valid) {
     findings.push(
@@ -371,8 +429,11 @@ function correctiveMessage(decision: GroundingDecision, sawCorpusSearch: boolean
       : sawCorpusSearch
         ? "Cite only chunk ids the tool returned in this conversation, and reproduce each citationStamp exactly. "
         : "No passage was retrieved in this conversation, so those ids cannot exist. Call search_medical_corpus first and cite only the chunk ids it returns, or remove the citations. Never invent an id. ") +
+    (missingStamps.length > 0
+      ? "Reproduce each cited passage's citationStamp exactly as returned, next to its [chunkId] — including `published unknown` when the stamp says so. Never write a date that is not in the stamp. "
+      : "") +
     (unsupportedNumbers.length > 0
-      ? "State only numbers that appear in the passages you cite, in that stamp, or in the user's question. If you cannot ground a number, drop the claim or abstain. "
+      ? "State only numbers that appear in the passages you cite, in that stamp, or in the user's question, in the same unit the passage states. If you cannot ground a number, drop the claim or abstain. "
       : "") +
     (missingParts.length > 0
       ? "Use the four imposed parts: (a) short answer, (b) explanation, (c) sources with authority level and collection date, (d) confidence and limits. "

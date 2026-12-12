@@ -6,8 +6,9 @@ import { createReasoningServiceFromEnv } from "../src/composition/reasoning";
 
 /**
  * The reasoning composition follows the retrieval adapter's graph switch:
- * `false` disables, an unset flag enables only with a real URL, and an explicit
- * `true` fails closed instead of silently serving no graph evidence.
+ * `false` disables, an unset flag enables only with a real URL plus user and
+ * password (otherwise the arm stays disabled), and an explicit `true` fails
+ * closed instead of silently serving no graph evidence.
  */
 
 const NEO4J_ENV: Record<string, string | undefined> = {

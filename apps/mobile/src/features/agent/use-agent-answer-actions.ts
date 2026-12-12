@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useCopy } from "@/hooks/use-copy";
+import { evidenceHasBlock } from "./evidence";
 import { lastUserText, type ChatMessage } from "./model";
 import type { AgentSend } from "./use-agent-conversation";
 
@@ -27,7 +28,9 @@ export function useAgentAnswerActions(input: {
   const copyAnswer = useCallback(
     async (message: ChatMessage): Promise<void> => {
       const text = message.text.trim();
-      if (!text) return;
+      // A blocked answer is withheld: its hidden text must never reach the
+      // clipboard through a stale control or a future caller.
+      if (!text || evidenceHasBlock(message.evidence ?? null)) return;
       const done = await copy(text);
       setCopiedId(done ? message.id : null);
       setFailedId(done ? null : message.id);

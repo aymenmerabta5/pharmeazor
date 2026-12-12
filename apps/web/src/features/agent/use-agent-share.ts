@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { toast } from "sonner";
-import { useSurfaceTranslations } from "@/lib/translations";
+import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
 import {
   AgentShareRequestError,
   createAgentConversationShare,
@@ -27,7 +27,21 @@ function absoluteShareUrl(share: AgentShareSummary): string {
   }
 }
 
-function shareFailureKey(error: unknown): "requestError" | "shareFailed" {
+const SHARE_SANITIZATION_UNAVAILABLE_CODES = new Set([
+  "share_sanitization_unavailable",
+  "sanitization_unavailable",
+  "fork_sanitization_unavailable",
+]);
+
+function shareFailureKey(
+  error: unknown,
+): "requestError" | "shareFailed" | "shareSanitizationUnavailable" {
+  if (
+    error instanceof AgentShareRequestError &&
+    SHARE_SANITIZATION_UNAVAILABLE_CODES.has(error.code)
+  ) {
+    return "shareSanitizationUnavailable";
+  }
   return error instanceof AgentShareRequestError && error.status < 500
     ? "requestError"
     : "shareFailed";
@@ -38,18 +52,24 @@ function shareFailureKey(error: unknown): "requestError" | "shareFailed" {
  * manager, revocation, and clipboard feedback.
  *
  * The transcript is built from what the transcript already renders, so the
- * public page cannot show a message the owner never saw.
+ * public page cannot show a message the owner never saw. A blocked answer is
+ * withheld in the chat, so its share entry carries the withheld placeholder
+ * instead of the raw answer text.
  */
 export function useAgentShare(input: {
   readonly eveSessionId: string | null;
   readonly messages: readonly AgentMessageLike[];
 }) {
   const t = useSurfaceTranslations("agent");
+  const locale = useSurfaceLocale();
   const [open, setOpen] = React.useState(false);
   const [sharing, setSharing] = React.useState(false);
   // A snapshot is the only thing a link can carry, so the button stays disabled
   // while the conversation has nothing shareable to send.
-  const transcript = React.useMemo(() => shareTranscript(input.messages), [input.messages]);
+  const transcript = React.useMemo(
+    () => shareTranscript(input.messages, locale),
+    [input.messages, locale],
+  );
   const [shares, setShares] = React.useState<readonly AgentShareSummary[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);

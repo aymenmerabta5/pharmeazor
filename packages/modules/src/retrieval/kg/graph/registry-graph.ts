@@ -141,10 +141,9 @@ export function deriveProductMedicineMemberships(
   }
 
   return new Map(
-    [...memberships.entries()].map(([registrationNumber, ids]) => [
-      registrationNumber,
-      [...ids].sort(),
-    ]),
+    [...memberships.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([registrationNumber, ids]) => [registrationNumber, [...ids].sort()]),
   );
 }
 
@@ -215,6 +214,39 @@ function withOptional(
   base[key] = value;
 }
 
+function sortedUniqueStrings(values: readonly string[]): string[] {
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((left, right) =>
+    left.localeCompare(right),
+  );
+}
+
+function stringValues(value: GraphPropertyValue | undefined): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+}
+
+/**
+ * Deterministic merge winner, independent of input row order: for scalars
+ * the lexicographically smallest JSON-stringified value wins; string arrays
+ * are unioned and sorted so no element is lost to a first-writer race.
+ */
+function mergePropertyValue(
+  existing: GraphPropertyValue | undefined,
+  candidate: GraphPropertyValue,
+): GraphPropertyValue {
+  if (existing === undefined) return candidate;
+  if (
+    Array.isArray(existing) &&
+    Array.isArray(candidate) &&
+    existing.every((entry) => typeof entry === "string") &&
+    candidate.every((entry) => typeof entry === "string")
+  ) {
+    return sortedUniqueStrings([...stringValues(existing), ...stringValues(candidate)]);
+  }
+  return JSON.stringify(candidate) < JSON.stringify(existing) ? candidate : existing;
+}
+
 function addNode(
   nodes: Map<string, GraphNode>,
   label: GraphNodeLabel,
@@ -223,29 +255,32 @@ function addNode(
   aliases: readonly string[],
   properties: Record<string, GraphPropertyValue>,
 ): void {
+  const candidateAliases = sortedUniqueStrings([...aliases, ...stringValues(properties.aliases)]);
+  const candidate: Record<string, GraphPropertyValue> = {
+    ...graphCommonProperties(id, labelText, aliases),
+    ...properties,
+    aliases: candidateAliases,
+  };
   const existing = nodes.get(id);
   if (!existing) {
-    nodes.set(id, {
-      id,
-      label,
-      properties: { ...graphCommonProperties(id, labelText, aliases), ...properties },
-    });
+    nodes.set(id, { id, label, properties: candidate });
     return;
   }
   if (existing.label !== label) return;
   // Reference nodes (a substance, an organization) are shared by many rows.
-  // Merge aliases and missing properties instead of replacing the first
-  // spelling.
+  // Merge aliases and conflicting scalars with the deterministic rule above
+  // instead of keeping whichever spelling the input happened to visit first.
   const merged: Record<string, GraphPropertyValue> = { ...existing.properties };
-  for (const [key, value] of Object.entries(properties)) {
-    if (merged[key] === undefined) merged[key] = value;
+  for (const [key, value] of Object.entries(candidate)) {
+    if (key === "aliases") {
+      merged.aliases = sortedUniqueStrings([
+        ...stringValues(merged.aliases),
+        ...stringValues(value),
+      ]);
+      continue;
+    }
+    merged[key] = mergePropertyValue(merged[key], value);
   }
-  const currentAliases = Array.isArray(merged.aliases)
-    ? merged.aliases.filter((alias): alias is string => typeof alias === "string")
-    : [];
-  merged.aliases = [
-    ...new Set([...currentAliases, ...aliases.map((alias) => alias.trim())]),
-  ].filter(Boolean);
   nodes.set(id, { id, label, properties: merged });
 }
 
@@ -262,7 +297,7 @@ function addEdge(edges: Map<string, GraphEdge>, candidate: GraphEdge): void {
   }
   const merged: Record<string, GraphPropertyValue> = { ...existing.properties };
   for (const [name, value] of Object.entries(edge.properties)) {
-    if (merged[name] === undefined) merged[name] = value;
+    merged[name] = mergePropertyValue(merged[name], value);
   }
   edges.set(key, { ...existing, properties: merged });
 }
@@ -314,7 +349,12 @@ export function deriveRegistryMedicines(
     let best: string | null = null;
     let bestCount = 0;
     for (const [value, count] of map) {
-      if (count > bestCount) {
+      // Highest count wins; ties break lexicographically so the winner does
+      // not depend on the order the name-map rows were visited in.
+      if (
+        count > bestCount ||
+        (count === bestCount && (best === null || value.localeCompare(best) < 0))
+      ) {
         best = value;
         bestCount = count;
       }
@@ -361,9 +401,16 @@ export function buildRegistryGraph(input: RegistryGraphInput): RegistryGraphResu
   const edges = new Map<string, GraphEdge>();
   const warnings = collector();
 
+  // Duplicate ids resolve to the smallest JSON-stringified row, so a
+  // permuted input cannot change which duplicate the builder sees.
+  const keepSmallestRow = <T>(map: Map<string, T>, key: string, row: T): void => {
+    const existing = map.get(key);
+    if (!existing || JSON.stringify(row) < JSON.stringify(existing)) map.set(key, row);
+  };
+
   const sourceById = new Map<string, RegistrySourceInput>();
   for (const source of input.sources) {
-    sourceById.set(source.sourceId, source);
+    keepSmallestRow(sourceById, source.sourceId, source);
     const properties: Record<string, GraphPropertyValue> = {
       sourceId: source.sourceId,
       name: source.name,
@@ -382,7 +429,7 @@ export function buildRegistryGraph(input: RegistryGraphInput): RegistryGraphResu
 
   const medicineById = new Map<string, RegistryMedicineInput>();
   for (const medicine of input.medicines) {
-    medicineById.set(medicine.medicineId, medicine);
+    keepSmallestRow(medicineById, medicine.medicineId, medicine);
     if (medicine.atcConflict) {
       warnings.add(
         "medicine-atc-conflict",
@@ -719,10 +766,18 @@ export function buildRegistryGraph(input: RegistryGraphInput): RegistryGraphResu
   }
 
   for (const [documentId, parts] of documentsById) {
-    const first = parts[0]!;
-    const sourceIds = [...new Set(parts.map((part) => part.sourceId))].sort();
-    const artifactIds = [...new Set(parts.map((part) => part.artifactId))].sort();
-    const medicineIds = [...new Set(parts.flatMap((part) => part.medicineIds))].sort();
+    // Sorted here, not by the caller: the part that supplies the scalar
+    // properties below is the smallest artifactId regardless of input order.
+    const sortedParts = [...parts].sort(
+      (left, right) =>
+        left.artifactId.localeCompare(right.artifactId) ||
+        left.sourceId.localeCompare(right.sourceId) ||
+        left.title.localeCompare(right.title),
+    );
+    const first = sortedParts[0]!;
+    const sourceIds = [...new Set(sortedParts.map((part) => part.sourceId))].sort();
+    const artifactIds = [...new Set(sortedParts.map((part) => part.artifactId))].sort();
+    const medicineIds = [...new Set(sortedParts.flatMap((part) => part.medicineIds))].sort();
     const knownSources: RegistrySourceInput[] = [];
     for (const sourceId of sourceIds) {
       const source = sourceById.get(sourceId);
@@ -737,8 +792,8 @@ export function buildRegistryGraph(input: RegistryGraphInput): RegistryGraphResu
       }
     }
     // Parts of one document legitimately carry different titles ("RCP",
-    // "Notice"). The first part in artifact order supplies the node title; that
-    // is stable because the worker orders documents by artifact id.
+    // "Notice"). The smallest-artifactId part (sorted above) supplies the
+    // node title and optional scalars.
     const documentProperties: Record<string, GraphPropertyValue> = {
       documentId,
       sourceId: first.sourceId,

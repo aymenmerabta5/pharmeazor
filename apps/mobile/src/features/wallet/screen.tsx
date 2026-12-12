@@ -90,7 +90,9 @@ export function WalletScreen(): React.JSX.Element {
         snapshot.isRefreshing || payments.summary.isFetching || payments.history.isFetching
       }
       onRefresh={refresh}
-      onManagePlan={() => router.push("/billing")}
+      onManagePlan={() =>
+        router.push(plan ? { pathname: "/checkout", params: { plan: plan.id } } : "/billing")
+      }
       t={t}
     />
   );

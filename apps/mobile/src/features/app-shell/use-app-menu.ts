@@ -33,6 +33,7 @@ export function useAppMenu() {
   const { pending, signOut } = useSignOut();
   const header = useTranslations("header");
   const tabs = useTranslations("tabs");
+  const pricing = useTranslations("pricing");
   const [open, setOpen] = React.useState(false);
   const signedIn = Boolean(user);
   const role = application.data?.user?.role;
@@ -44,13 +45,16 @@ export function useAppMenu() {
     current: isCurrent(pathname, String(href)),
   });
 
+  // Pricing needs no account, so it sits with the primary destinations for
+  // everyone, as it does in the web menu; the workspace rows stay account-only.
   const primary = signedIn
     ? [
         link("/home", tabs("home")),
         link("/assistant", tabs("assistant")),
         link("/billing", header("billing")),
+        link("/pricing", pricing("eyebrow")),
       ]
-    : [link("/", tabs("home"))];
+    : [link("/", tabs("home")), link("/pricing", pricing("eyebrow"))];
 
   const workspace = signedIn
     ? [

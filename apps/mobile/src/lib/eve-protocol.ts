@@ -45,6 +45,31 @@ export interface EveInvokeResult extends EveTurnSnapshot {
   readonly status: "completed" | "waiting";
 }
 
+/** Text a person sends, as one part of a multi-part Eve message. */
+export interface EveMessageTextPart {
+  readonly type: "text";
+  readonly text: string;
+}
+
+/**
+ * A file a person sends. `data` is the file inline, as a `data:` URL or base64.
+ *
+ * This mirrors Eve's `MessageFilePart` and the web composer's staging hook: the
+ * facade refuses anything that is not inline bytes it can verify before the
+ * file is staged in the sandbox.
+ */
+export interface EveMessageFilePart {
+  readonly type: "file";
+  readonly mediaType: string;
+  readonly filename?: string;
+  readonly data: string;
+}
+
+export type EveMessagePart = EveMessageTextPart | EveMessageFilePart;
+
+/** What a person sends: plain text, or text and file parts. */
+export type EveMessageContent = string | readonly EveMessagePart[];
+
 export interface EveTransportRequest {
   readonly body?: string;
   readonly method: "GET" | "POST";
@@ -322,17 +347,47 @@ function traceError(value: unknown): string | null {
   return text(value);
 }
 
+/**
+ * The wire form of a message. A plain string keeps the historic
+ * `{ message: "text" }` body; parts travel as an array, exactly like the web
+ * surface sends them through the Eve facade.
+ */
+function normalizeMessage(message: EveMessageContent): string | EveMessagePart[] {
+  if (typeof message === "string") {
+    const normalized = message.trim();
+    if (!normalized) throw new EveClientError("Enter a message for Eve.");
+    if (normalized.length > MAX_MESSAGE_LENGTH)
+      throw new EveClientError("The Eve message is too large.");
+    return normalized;
+  }
+  const parts: EveMessagePart[] = [];
+  let textLength = 0;
+  for (const part of message) {
+    if (part.type === "text") {
+      const text = part.text.trim();
+      if (!text) continue;
+      textLength += text.length;
+      parts.push({ type: "text", text });
+      continue;
+    }
+    if (!part.mediaType.trim() || !part.data) {
+      throw new EveClientError("Each file part needs a media type and inline data.");
+    }
+    parts.push(part);
+  }
+  if (parts.length === 0) throw new EveClientError("Enter a message for Eve.");
+  if (textLength > MAX_MESSAGE_LENGTH) throw new EveClientError("The Eve message is too large.");
+  return parts;
+}
+
 export function createEveClient(transport: EveTransport) {
   return {
     async invoke(
-      message: string,
+      message: EveMessageContent,
       previous: EveSessionCursor | null = null,
       options: EveInvokeOptions = {},
     ): Promise<EveInvokeResult> {
-      const normalized = message.trim();
-      if (!normalized) throw new EveClientError("Enter a message for Eve.");
-      if (normalized.length > MAX_MESSAGE_LENGTH)
-        throw new EveClientError("The Eve message is too large.");
+      const normalized = normalizeMessage(message);
       if (previous && !SESSION_ID_PATTERN.test(previous.sessionId)) {
         throw new EveClientError("The saved Eve session id is invalid.");
       }

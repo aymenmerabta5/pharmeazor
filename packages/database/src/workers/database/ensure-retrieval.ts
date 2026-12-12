@@ -296,8 +296,13 @@ CREATE TABLE IF NOT EXISTS retrieval_products (
   medicine_ids         text[] NOT NULL DEFAULT '{}',
   sources              text[] NOT NULL DEFAULT '{}',
   source_sheet         text,
+  source_dates         jsonb,
   updated_at           timestamptz NOT NULL DEFAULT now()
 );
+
+-- Existing databases predate the per-source provenance dates column.
+ALTER TABLE retrieval_products
+  ADD COLUMN IF NOT EXISTS source_dates jsonb;
 
 CREATE INDEX IF NOT EXISTS retrieval_products_registration_norm_idx
   ON retrieval_products (registration_norm);

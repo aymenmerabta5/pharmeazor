@@ -12,6 +12,7 @@
     "./identity": "./src/identity/index.ts",
     "./retrieval": "./src/retrieval/index.ts",
     "./retrieval/authority": "./src/retrieval/authority.ts",
+    "./retrieval/interactions": "./src/retrieval/interactions.ts",
     "./retrieval/tokenize": "./src/retrieval/tokenize.ts",
     "./storage": "./src/storage/index.ts"
   },

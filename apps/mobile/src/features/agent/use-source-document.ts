@@ -1,18 +1,30 @@
 import * as React from "react";
-import { downloadSourceDocument } from "./source-document";
+import type { SourceServedAs } from "./document-viewer";
 import {
-  SourceDocumentRequestError,
-  readDocumentVersions,
-  readSourceDocument,
-  type MobileSourceDocumentView,
-} from "./queries";
-import type { DocumentVersionsView, SourceServedAs } from "./document-viewer";
+  useSourceDocumentDownload,
+  type SourceDocumentNotice,
+} from "./use-source-document-download";
+import {
+  useSourceDocumentReads,
+  type DocumentVersionsState,
+  type SourceDocumentReadState,
+} from "./use-source-document-reads";
+import { useSourceDocumentPdf } from "./use-source-document-pdf";
+import {
+  useSourceDocumentAnnotations,
+  type SourceDocumentAnnotations,
+} from "./use-source-document-annotations";
+import { readExtractedSourceDocument } from "./queries";
 
-/** A document action that ended without a share sheet. */
-export interface SourceDocumentNotice {
-  readonly chunkId: string;
-  readonly kind: "failed" | "sharing_unavailable";
-}
+export type { SourceDocumentNotice } from "./use-source-document-download";
+export type { DocumentVersionsState, SourceDocumentReadState } from "./use-source-document-reads";
+export type {
+  AnnotationEditorTarget,
+  AnnotationLoadState,
+  AnnotationSaveState,
+  SourceDocumentAnnotations,
+} from "./use-source-document-annotations";
+export type { MobileAnnotation } from "./document-viewer";
 
 /** The passage the reader opened the viewer from, with the evidence it came from. */
 export interface SourceDocumentOpenRequest {
@@ -26,18 +38,6 @@ export interface SourceDocumentOpenRequest {
   readonly collectedAt: string | null;
 }
 
-export type SourceDocumentReadState =
-  | { readonly status: "loading" }
-  | { readonly status: "ready"; readonly document: MobileSourceDocumentView }
-  | { readonly status: "error"; readonly httpStatus: number | null };
-
-export interface DocumentVersionsState {
-  readonly state: "idle" | "loading" | "ready" | "error";
-  readonly versions: DocumentVersionsView | null;
-  readonly httpStatus: number | null;
-  readonly retry: () => void;
-}
-
 export interface SourceDocumentState {
   readonly downloadingChunkId: string | null;
   readonly notice: SourceDocumentNotice | null;
@@ -46,21 +46,21 @@ export interface SourceDocumentState {
   readonly openRequest: SourceDocumentOpenRequest | null;
   readonly documentState: SourceDocumentReadState | null;
   readonly versions: DocumentVersionsState;
+  /** The URI the inline PDF surface renders, once resolved for the open PDF. */
+  readonly pdfUri: string | null;
+  readonly pdfState: "idle" | "loading" | "ready" | "error";
+  /** The extracted text, for the platform whose WebView cannot render a PDF. */
+  readonly extractedText: string | null;
+  readonly extractedState: "idle" | "loading" | "ready" | "error";
+  readonly annotations: SourceDocumentAnnotations;
+  /** Show the extracted text of an inline PDF instead of the PDF surface. */
+  readonly preferExtractedText: boolean;
+  readonly extractedOverrideText: string | null;
+  readonly extractedOverrideState: "idle" | "loading" | "ready" | "error";
+  readonly showExtractedText: () => void;
   readonly open: (request: SourceDocumentOpenRequest) => void;
   readonly close: () => void;
   readonly retryDocument: () => void;
-}
-
-interface Read {
-  readonly chunkId: string;
-  readonly state: SourceDocumentReadState;
-}
-
-interface VersionsRead {
-  readonly chunkId: string;
-  readonly state: Exclude<DocumentVersionsState["state"], "idle">;
-  readonly versions: DocumentVersionsView | null;
-  readonly httpStatus: number | null;
 }
 
 /**
@@ -70,140 +70,101 @@ interface VersionsRead {
  * One chunk at a time. Every read is aborted when the viewer closes or another
  * passage opens, and every result is keyed by the chunk it was requested for,
  * so a slow response can never describe a document the reader left. The remote
- * calls themselves live in `queries.ts` and `source-document.ts`.
+ * calls themselves live in `queries.ts` and `source-document.ts`; the reads,
+ * the PDF surface, the annotations and the download each own their lifecycle
+ * in a composed sub-hook, and opening a passage resets them all.
  */
 export function useSourceDocument(): SourceDocumentState {
-  const [downloadingChunkId, setDownloadingChunkId] = React.useState<string | null>(null);
-  const [notice, setNotice] = React.useState<SourceDocumentNotice | null>(null);
   const [openRequest, setOpenRequest] = React.useState<SourceDocumentOpenRequest | null>(null);
-  const [read, setRead] = React.useState<Read | null>(null);
-  const [versionsRead, setVersionsRead] = React.useState<VersionsRead | null>(null);
-  const [documentAttempt, setDocumentAttempt] = React.useState(0);
-  const [versionsAttempt, setVersionsAttempt] = React.useState(0);
-  const busy = React.useRef(false);
-  const mounted = React.useRef(true);
   const openChunkId = openRequest?.chunkId ?? null;
 
-  React.useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const reads = useSourceDocumentReads(openChunkId);
+  const readyPdfChunkId =
+    openChunkId !== null &&
+    reads.documentState?.status === "ready" &&
+    reads.documentState.document.kind === "pdf"
+      ? openChunkId
+      : null;
+  const pdf = useSourceDocumentPdf({ openChunkId, readyPdfChunkId });
+  const annotationsWorkflow = useSourceDocumentAnnotations({ openChunkId });
+  const transfer = useSourceDocumentDownload();
+
+  // The extracted-text override: on the inline PDF surface (iOS/web) the
+  // reader can switch to the text variant so quote-anchored annotations stay
+  // reachable and editable. Loaded only on request, keyed by chunk like
+  // every other read, and reset whenever a document opens or closes.
+  const [preferExtractedText, setPreferExtractedText] = React.useState(false);
+  const [overrideRead, setOverrideRead] = React.useState<{
+    readonly chunkId: string;
+    readonly text: string | null;
+    readonly state: "ready" | "error";
+  } | null>(null);
 
   React.useEffect(() => {
-    if (!openChunkId) return;
-    const requested = openChunkId;
+    if (!preferExtractedText || !readyPdfChunkId) return;
+    const requested = readyPdfChunkId;
     const controller = new AbortController();
-    void readSourceDocument(requested, controller.signal)
-      .then((document) => {
+    void readExtractedSourceDocument(requested, controller.signal)
+      .then((text) => {
         if (!controller.signal.aborted) {
-          setRead({ chunkId: requested, state: { status: "ready", document } });
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setRead({
-          chunkId: requested,
-          state: {
-            status: "error",
-            httpStatus: error instanceof SourceDocumentRequestError ? error.httpStatus : null,
-          },
-        });
-      });
-    return () => controller.abort();
-  }, [openChunkId, documentAttempt]);
-
-  React.useEffect(() => {
-    if (!openChunkId) return;
-    const requested = openChunkId;
-    const controller = new AbortController();
-    void readDocumentVersions(requested, controller.signal)
-      .then((versions) => {
-        if (!controller.signal.aborted) {
-          setVersionsRead({ chunkId: requested, state: "ready", versions, httpStatus: null });
-        }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setVersionsRead({
-          chunkId: requested,
-          state: "error",
-          versions: null,
-          httpStatus: error instanceof SourceDocumentRequestError ? error.httpStatus : null,
-        });
-      });
-    return () => controller.abort();
-  }, [openChunkId, versionsAttempt]);
-
-  const download = React.useCallback((chunkId: string, variant?: SourceServedAs): void => {
-    if (busy.current) return;
-    busy.current = true;
-    setDownloadingChunkId(chunkId);
-    setNotice(null);
-    void downloadSourceDocument(chunkId, variant)
-      .then((outcome) => {
-        if (outcome === "sharing_unavailable" && mounted.current) {
-          setNotice({ chunkId, kind: "sharing_unavailable" });
+          setOverrideRead({ chunkId: requested, text, state: "ready" });
         }
       })
       .catch(() => {
-        if (mounted.current) setNotice({ chunkId, kind: "failed" });
-      })
-      .finally(() => {
-        busy.current = false;
-        if (mounted.current) setDownloadingChunkId(null);
+        if (!controller.signal.aborted) {
+          setOverrideRead({ chunkId: requested, text: null, state: "error" });
+        }
       });
+    return () => controller.abort();
+  }, [preferExtractedText, readyPdfChunkId]);
+
+  const showExtractedText = React.useCallback((): void => {
+    setPreferExtractedText(true);
   }, []);
 
-  const open = React.useCallback((request: SourceDocumentOpenRequest): void => {
-    setRead(null);
-    setVersionsRead(null);
-    setOpenRequest(request);
-  }, []);
+  const open = React.useCallback(
+    (request: SourceDocumentOpenRequest): void => {
+      reads.resetReads();
+      pdf.resetPdf();
+      annotationsWorkflow.resetAnnotations();
+      setPreferExtractedText(false);
+      setOverrideRead(null);
+      setOpenRequest(request);
+    },
+    [reads.resetReads, pdf.resetPdf, annotationsWorkflow.resetAnnotations],
+  );
   const close = React.useCallback((): void => {
+    setPreferExtractedText(false);
+    setOverrideRead(null);
     setOpenRequest(null);
   }, []);
-  const retryDocument = React.useCallback((): void => {
-    setRead(null);
-    setDocumentAttempt((value) => value + 1);
-  }, []);
-  const retryVersions = React.useCallback((): void => {
-    setVersionsRead(null);
-    setVersionsAttempt((value) => value + 1);
-  }, []);
-
-  const documentState: SourceDocumentReadState | null = !openChunkId
-    ? null
-    : read?.chunkId === openChunkId
-      ? read.state
-      : { status: "loading" };
-  const versions: DocumentVersionsState = {
-    state: !openChunkId
-      ? "idle"
-      : versionsRead?.chunkId === openChunkId
-        ? versionsRead.state
-        : "loading",
-    versions:
-      versionsRead?.chunkId === openChunkId && versionsRead.state === "ready"
-        ? versionsRead.versions
-        : null,
-    httpStatus:
-      versionsRead?.chunkId === openChunkId && versionsRead.state === "error"
-        ? versionsRead.httpStatus
-        : null,
-    retry: retryVersions,
-  };
 
   return {
-    downloadingChunkId,
-    notice,
-    download,
+    downloadingChunkId: transfer.downloadingChunkId,
+    notice: transfer.notice,
+    download: transfer.download,
     openRequest,
-    documentState,
-    versions,
+    documentState: reads.documentState,
+    versions: reads.versions,
+    pdfUri: pdf.pdfUri,
+    pdfState: pdf.pdfState,
+    extractedText: pdf.extractedText,
+    extractedState: pdf.extractedState,
+    annotations: annotationsWorkflow.annotations,
+    preferExtractedText,
+    extractedOverrideText:
+      overrideRead?.chunkId === openChunkId && overrideRead.state === "ready"
+        ? overrideRead.text
+        : null,
+    extractedOverrideState:
+      !preferExtractedText || !readyPdfChunkId
+        ? "idle"
+        : overrideRead?.chunkId === openChunkId
+          ? overrideRead.state
+          : "loading",
+    showExtractedText,
     open,
     close,
-    retryDocument,
+    retryDocument: reads.retryDocument,
   };
 }

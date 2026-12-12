@@ -12,8 +12,9 @@ import type { NamespaceTranslate } from "@/lib/i18n";
  * retrieved, and the reasoning path refuses numbers its evidence lacks. This
  * banner is the same rule for the corpus answer a reader is looking at: when a
  * citation is unknown or a number appears in no retrieved passage, the answer
- * is not presented as verified. It never silently drops the finding, because a
- * reader who cannot see the defect cannot judge the answer.
+ * is not presented as verified - the caller withholds its body entirely. It
+ * never silently drops the finding, because a reader who cannot see the defect
+ * cannot judge why the answer was withheld.
  */
 export function AgentGroundingBanner({
   evidence,

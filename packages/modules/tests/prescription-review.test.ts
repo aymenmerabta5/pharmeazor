@@ -358,6 +358,18 @@ describe("reviewPrescription", () => {
     expect(review.pairs.some((pair) => pair.truncated)).toBe(true);
   });
 
+  it("never carries the full pasted line into the review result", async () => {
+    const review = await reviewPrescription(
+      "DOLIPRANE 500 mg, 1 comprimé 3x/jour - confidential trailing note\nWARFARINE 5 mg\n",
+      { resolve: () => resolutionSource(), interactions: interactions() },
+    );
+
+    expect(review.ok).toBe(true);
+    if (!review.ok) return;
+    expect(review.mentions[0]?.raw).toBe("1 comprimé 3x/jour");
+    expect(JSON.stringify(review)).not.toContain("confidential trailing note");
+  });
+
   it("rejects out-of-scope text without resolving or checking anything", async () => {
     let resolved = 0;
     const thesaurus = interactions();

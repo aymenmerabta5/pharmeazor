@@ -10,15 +10,23 @@ import type { EveLanguageModel } from "eve";
  * deployment between them is an `.env.local` change:
  *
  *   AGENT_MODEL_PROVIDER=openrouter
- *   AGENT_MODEL_ID=openrouter/free
+ *   AGENT_MODEL_ID=google/gemma-4-31b-it:free
  *   OPENROUTER_API_KEY=...
  *
- * OpenRouter is the default when no provider is set. Set
- * `AGENT_MODEL_PROVIDER=groq` to run Groq `openai/gpt-oss-120b`; that branch is
- * maintained alongside OpenRouter, not replaced by it. The credential is
+ * OpenRouter is the default when no provider is set, pinned to the named
+ * free model `google/gemma-4-31b-it:free` (262,144-token context, tool
+ * calling confirmed on its live OpenRouter endpoint, multilingual support
+ * across 140+ languages including French and Arabic) instead of the rotating
+ * `openrouter/free` router. Set `AGENT_MODEL_PROVIDER=groq` to run Groq
+ * `openai/gpt-oss-120b`; that branch is maintained alongside OpenRouter, not
+ * replaced by it, and stays the benchmark's measured model. The credential is
  * validated lazily, on the first model call, so a build with a placeholder key
  * still compiles; `instrumentation/startup.ts` also checks it when the server
  * starts.
+ *
+ * Model ids are allowlisted per provider: an explicit `AGENT_MODEL_ID`
+ * outside the selected provider's list is rejected rather than silently
+ * passed through, so a typo cannot route the agent to an unintended model.
  */
 
 export const AGENT_MODEL_PROVIDERS = ["groq", "openrouter"] as const;
@@ -30,21 +38,55 @@ interface ProviderDefaults {
   readonly apiKeyVariable: string;
 }
 
+export const GROQ_AGENT_MODEL_ID = "openai/gpt-oss-120b" as const;
+export const OPENROUTER_AGENT_MODEL_ID = "google/gemma-4-31b-it:free" as const;
+
+/**
+ * Researched OpenRouter alternative: 1M context and tool calling with
+ * structured outputs; French is a documented supported language, Arabic
+ * appears only in pretraining data, so it stays an explicit opt-in rather
+ * than the default.
+ */
+export const OPENROUTER_AGENT_MODEL_ALTERNATIVE_ID = "nvidia/nemotron-3.5-super-vl:free" as const;
+
+// Sync obligation: keep pinned model ids in parity across every allowlist site; guarded by apps/harness/tests/model-allowlist-parity.test.ts.
+/** Model ids accepted per provider. Anything else is rejected. */
+export const AGENT_MODEL_ALLOWLIST: Record<AgentModelProvider, readonly string[]> = {
+  groq: [GROQ_AGENT_MODEL_ID],
+  openrouter: [OPENROUTER_AGENT_MODEL_ID, OPENROUTER_AGENT_MODEL_ALTERNATIVE_ID],
+};
+
+/** Known context windows for allowlisted models, used when no override is set. */
+const MODEL_CONTEXT_WINDOWS: Readonly<Record<string, number>> = {
+  [GROQ_AGENT_MODEL_ID]: 131_072,
+  [OPENROUTER_AGENT_MODEL_ID]: 262_144,
+  [OPENROUTER_AGENT_MODEL_ALTERNATIVE_ID]: 1_000_000,
+};
+
 const PROVIDER_DEFAULTS: Record<AgentModelProvider, ProviderDefaults> = {
   groq: {
-    modelId: "openai/gpt-oss-120b",
+    modelId: GROQ_AGENT_MODEL_ID,
     contextWindowTokens: 131_072,
     apiKeyVariable: "GROQ_API_KEY",
   },
   openrouter: {
-    // OpenRouter's free router selects among the free models and filters for
-    // the requested capabilities. It supports tools and advertises a 200k
-    // context, so the agent's retrieval loop can fit on the free tier.
-    modelId: "openrouter/free",
-    contextWindowTokens: 200_000,
+    // Pinned named free model (see header): Gemma 4 31B on OpenRouter,
+    // 262,144-token context, native function calling, 140+ languages.
+    modelId: OPENROUTER_AGENT_MODEL_ID,
+    contextWindowTokens: 262_144,
     apiKeyVariable: "OPENROUTER_API_KEY",
   },
 };
+
+function assertModelAllowed(provider: AgentModelProvider, modelId: string): void {
+  const allowed = AGENT_MODEL_ALLOWLIST[provider];
+  if (!allowed.includes(modelId)) {
+    throw new Error(
+      `AGENT_MODEL_ID "${modelId}" is not allowlisted for AGENT_MODEL_PROVIDER=${provider}. ` +
+        `Allowed models: ${allowed.join(", ")}.`,
+    );
+  }
+}
 
 export interface AgentModelConfig {
   readonly provider: AgentModelProvider;
@@ -63,18 +105,19 @@ function parseProvider(raw: string | undefined): AgentModelProvider {
  * Resolve the selected provider and its model settings.
  *
  * The model id and context window have provider-specific defaults. An explicit
- * `AGENT_MODEL_ID` or `AGENT_MODEL_CONTEXT_WINDOW` overrides both, so a new
- * OpenRouter model can be tried without a code change.
+ * `AGENT_MODEL_ID` must be on the provider allowlist, and
+ * `AGENT_MODEL_CONTEXT_WINDOW` overrides the selected model's known window.
  */
 export function resolveAgentModelConfig(env: NodeJS.ProcessEnv = process.env): AgentModelConfig {
   const provider = parseProvider(env.AGENT_MODEL_PROVIDER);
   const defaults = PROVIDER_DEFAULTS[provider];
   const modelId = env.AGENT_MODEL_ID?.trim() || defaults.modelId;
+  assertModelAllowed(provider, modelId);
 
   const rawContextWindow = env.AGENT_MODEL_CONTEXT_WINDOW?.trim();
   const contextWindowTokens = rawContextWindow
     ? Number(rawContextWindow)
-    : defaults.contextWindowTokens;
+    : (MODEL_CONTEXT_WINDOWS[modelId] ?? defaults.contextWindowTokens);
   if (!Number.isInteger(contextWindowTokens) || contextWindowTokens <= 0) {
     throw new Error("AGENT_MODEL_CONTEXT_WINDOW must be a positive integer number of tokens.");
   }

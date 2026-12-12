@@ -7,10 +7,13 @@ numeric check. The domain rule is fixed: the system does not prescribe, does not
 diagnose, and never displays a medicine fact without a source.
 
 - **Stack:** Bun 1.4.5, TypeScript 7, Next.js 16.4.6, Expo, Eve 1.0.1.
-- **Model:** provider-selectable, server-side only. OpenRouter `openrouter/free`
-  is the default for now; `AGENT_MODEL_PROVIDER=groq` runs Groq
-  `openai/gpt-oss-120b`. `AGENT_MODEL_ID` and `AGENT_MODEL_CONTEXT_WINDOW`
-  override the model.
+- **Model:** provider-selectable, server-side only. OpenRouter
+  `google/gemma-4-31b-it:free` (pinned named model; allowlisted alternative
+  `nvidia/nemotron-3.5-super-vl:free`) is the default;
+  `AGENT_MODEL_PROVIDER=groq` runs Groq `openai/gpt-oss-120b`, which remains
+  the benchmark's measured model. `AGENT_MODEL_ID` (allowlisted per provider)
+  and `AGENT_MODEL_CONTEXT_WINDOW` override the model. See the deviation note
+  in `docs/SUBMISSION.md` §D.
 - **Retrieval:** PostgreSQL 18.7 + pgvector (dense), a BM25 postings index, RRF
   fusion, and a cross-encoder reranker. A deterministic Neo4j projection of the
   register supplies an optional graph arm.

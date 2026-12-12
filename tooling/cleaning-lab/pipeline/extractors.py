@@ -226,10 +226,24 @@ def _drop_noise_line(line: str) -> bool:
     return False
 
 
+def _join_wrapped(lines: list[str]) -> str:
+    """Join hard-wrapped lines, undoing end-of-line hyphenation.
+
+    ``prescrip-`` + ``tion`` must become ``prescription``, not
+    ``prescrip- tion``. ``dehyphenate_join`` only removes the hyphen when the
+    next line starts lowercase, so list markers, numbers and capitalised
+    continuations keep the plain space join.
+    """
+    joined = ""
+    for line in lines:
+        joined = dehyphenate_join(joined, line) if joined else clean_inline(line)
+    return joined
+
+
 def _flush_paragraph(buffer: list[str], blocks: list[Block]) -> None:
     if not buffer:
         return
-    text = clean_paragraph(" ".join(buffer))
+    text = clean_paragraph(_join_wrapped(buffer))
     if text:
         blocks.append(Block("para", text))
     buffer.clear()
@@ -392,7 +406,7 @@ def _pdf_blocks(pages: list[list[str]], source_id: str) -> tuple[list[Block], in
     def flush_bullet() -> None:
         nonlocal current_bullet
         if current_bullet:
-            text = strip_bullet(clean_inline(" ".join(current_bullet)))
+            text = strip_bullet(clean_inline(_join_wrapped(current_bullet)))
             if text:
                 blocks.append(Block("bullet", text))
         current_bullet = None

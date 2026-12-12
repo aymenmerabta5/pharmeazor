@@ -67,6 +67,115 @@ class TestScope:
         assert not _in_scope("https://anpp.dz/secret/", "anpp.dz", "/wpfd_file/")
 
 
+class _FakeGateRegistry:
+    """Offline SourceRegistry stand-in: cached checks + a stubbed evaluate()."""
+
+    def __init__(self, checks=None, decision="REVIEW_REQUIRED"):
+        import pandas as pd
+
+        self.checks = pd.DataFrame(
+            checks or [], columns=["check_id", "source_id", "decision"])
+        self._decision = decision
+        self.evaluated = []
+
+    def evaluate(self, source_id, target_url, reviewer="collector"):
+        from types import SimpleNamespace
+
+        self.evaluated.append((source_id, target_url))
+        return SimpleNamespace(
+            decision=self._decision, reason="stub decision",
+            check_id="CHK99999")
+
+    def get(self, source_id):
+        return {"base_domain": "example.test"}
+
+
+class TestPharmnetCatalogueGate:
+    def test_cached_automated_check_is_reused_without_evaluating(self):
+        import main
+
+        registry = _FakeGateRegistry(
+            [{"check_id": "CHK00007", "source_id": "PHARMNET_CATALOG",
+              "decision": "AUTOMATED"}],
+            decision="REVIEW_REQUIRED")
+        check_id, decision = main._pharmnet_catalogue_gate(registry)
+        assert check_id == "CHK00007"
+        assert decision["decision"] == "AUTOMATED"
+        assert registry.evaluated == []
+
+    def test_review_required_cache_is_not_reused_and_blocks(self):
+        import main
+
+        registry = _FakeGateRegistry(
+            [{"check_id": "CHK00003", "source_id": "PHARMNET_CATALOG",
+              "decision": "REVIEW_REQUIRED"}],
+            decision="REVIEW_REQUIRED")
+        check_id, decision = main._pharmnet_catalogue_gate(registry)
+        assert check_id is None
+        assert decision.decision == "REVIEW_REQUIRED"
+        assert registry.evaluated == [
+            ("PHARMNET_CATALOG", "https://pharmnet-dz.com/")]
+
+    def test_missing_check_evaluates_and_automated_passes(self):
+        import main
+
+        registry = _FakeGateRegistry(decision="AUTOMATED")
+        check_id, decision = main._pharmnet_catalogue_gate(registry)
+        assert check_id == "CHK99999"
+        assert decision.decision == "AUTOMATED"
+
+
+class TestDiscoverGate:
+    def _args(self):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(source="ANPP_RCP", limit=1, med="MED001")
+
+    def test_refused_gate_never_calls_discovery(self, monkeypatch, capsys):
+        import main
+        from src.discovery import registry as discovery_registry
+
+        calls = []
+        fake = _FakeGateRegistry(decision="REVIEW_REQUIRED")
+        monkeypatch.setattr(main, "SourceRegistry", lambda: fake)
+        monkeypatch.setattr(
+            main, "_medicines",
+            lambda _args: [{"medicine_id": "MED001", "inn": "paracetamol"}])
+        monkeypatch.setattr(
+            "src.collectors.http.build_session", lambda: object())
+        monkeypatch.setattr(
+            discovery_registry, "probe_url", lambda _sid: "https://example.test/")
+        monkeypatch.setattr(
+            discovery_registry, "discover", lambda *a, **k: calls.append(a))
+        assert main.cmd_discover(self._args()) == 1
+        assert calls == []
+        assert "REFUSED ANPP_RCP" in capsys.readouterr().out
+        assert fake.evaluated == [("ANPP_RCP", "https://example.test/")]
+
+    def test_automated_gate_allows_discovery(self, monkeypatch):
+        import main
+        from src.discovery import registry as discovery_registry
+
+        calls = []
+        fake = _FakeGateRegistry(decision="AUTOMATED")
+        monkeypatch.setattr(main, "SourceRegistry", lambda: fake)
+        monkeypatch.setattr(
+            main, "_medicines",
+            lambda _args: [{"medicine_id": "MED001", "inn": "paracetamol"}])
+        monkeypatch.setattr(
+            "src.collectors.http.build_session", lambda: object())
+        monkeypatch.setattr(
+            discovery_registry, "probe_url", lambda _sid: "https://example.test/")
+
+        def fake_discover(source_id, med, session, limiter, max_results=0):
+            calls.append(source_id)
+            return []
+
+        monkeypatch.setattr(discovery_registry, "discover", fake_discover)
+        assert main.cmd_discover(self._args()) is None
+        assert calls == ["ANPP_RCP"]
+
+
 class TestRobotsSummary:
     def test_empty_disallow_means_allow_all(self):
         rules = summarize_rules("User-agent: *\nDisallow:")

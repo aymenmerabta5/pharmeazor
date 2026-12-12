@@ -22,6 +22,7 @@ export const JUDGE_PROMPT_VERSION = "faithfulness-judge-v1" as const;
 export const JUDGE_TEMPERATURE = 0 as const;
 export const JUDGE_MAX_TOKENS = 4096;
 
+// Sync obligation: keep pinned model ids in parity across every allowlist site; guarded by apps/harness/tests/model-allowlist-parity.test.ts.
 /** The model the project imposes for generation and judging. */
 export const JUDGE_MODEL_ID = "openai/gpt-oss-120b";
 
@@ -280,6 +281,19 @@ export function resolveJudgeConfig(
   }
   const provider: JudgeProvider = configured === "groq" ? "groq" : "openrouter";
   const model = env.JUDGE_MODEL_ID?.trim() || JUDGE_MODEL_ID;
+  // Minimal override validation only: the default stays the imposed
+  // gpt-oss-120b on either provider, so committed cached runs are unaffected.
+  // An explicit JUDGE_MODEL_ID outside the provider's list fails closed here
+  // instead of as an opaque provider 404 mid-run.
+  const allowedJudgeModels =
+    provider === "groq"
+      ? [JUDGE_MODEL_ID]
+      : [JUDGE_MODEL_ID, "google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-super-vl:free"];
+  if (!allowedJudgeModels.includes(model)) {
+    throw new JudgeConfigError(
+      `JUDGE_MODEL_ID "${model}" is not allowlisted for JUDGE_PROVIDER=${provider}; allowed: ${allowedJudgeModels.join(", ")}`,
+    );
+  }
 
   if (provider === "openrouter") {
     const apiKey = env.OPENROUTER_API_KEY?.trim();

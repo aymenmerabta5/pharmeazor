@@ -138,3 +138,47 @@ dependency-lock-evidence.json
 /packages/benchmark/data/v2/experiments/variants-w03-graph-20261129.jsonl
 /packages/benchmark/data/v2/experiments/report-variants-w03-graph-20261129.json
 /packages/benchmark/data/v2/experiments/fate-variants-w03-graph-20261129.json
+
+# Traces referenced by committed report-*.json files (exact paths only).
+# These exceptions only un-ignore the named paths so a present trace shows as
+# untracked-ready in `git status`; they do not commit anything. Referenced
+# traces that are absent locally keep their exception so a regenerated copy
+# is committable. This block is last so it overrides the generic and specific
+# ignores above (including repro-control-2.jsonl); exploratory traces above
+# that no committed report references stay ignored.
+!/packages/benchmark/data/v2/experiments/arabic-multilingual/trace-ar.jsonl
+!/packages/benchmark/data/v2/experiments/arabic-multilingual/trace-combined-half.jsonl
+!/packages/benchmark/data/v2/experiments/arabic-multilingual/trace-combined.jsonl
+!/packages/benchmark/data/v2/experiments/arabic-multilingual/trace-en.jsonl
+!/packages/benchmark/data/v2/experiments/arabic-multilingual/trace-fr.jsonl
+!/packages/benchmark/data/v2/experiments/both.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v1-det.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v1-model.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-deep100.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-dense-only.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-det.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-graph.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-model.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-nodedupe.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-novariants.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-sparse-only.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-w12.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-w21-deep100.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-w21-k10.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-w21-k20.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-w21-k5.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-w21.jsonl
+!/packages/benchmark/data/v2/experiments/chunk-identity-v2/trace-v2-w31.jsonl
+!/packages/benchmark/data/v2/experiments/control-postfix-20261129.jsonl
+!/packages/benchmark/data/v2/experiments/control.jsonl
+!/packages/benchmark/data/v2/experiments/dedupe.jsonl
+!/packages/benchmark/data/v2/experiments/dense-only-20261130.jsonl
+!/packages/benchmark/data/v2/experiments/fusion-weights/trace-v1-dense-only.jsonl
+!/packages/benchmark/data/v2/experiments/fusion-weights/trace-v1-w21.jsonl
+!/packages/benchmark/data/v2/experiments/graph-baseline-20261129.jsonl
+!/packages/benchmark/data/v2/experiments/graph-control.jsonl
+!/packages/benchmark/data/v2/experiments/graph-dedupe.jsonl
+!/packages/benchmark/data/v2/experiments/repro-control-2.jsonl
+!/packages/benchmark/data/v2/experiments/sparse-only-20261130.jsonl
+!/packages/benchmark/data/v2/experiments/variants.jsonl
+!/packages/benchmark/data/v2/retrieval-trace.jsonl

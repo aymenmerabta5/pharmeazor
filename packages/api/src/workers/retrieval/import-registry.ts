@@ -65,6 +65,8 @@ interface RegisterRow {
   readonly medicineIds: string[];
   readonly sources: string[];
   readonly sourceSheet: string | null;
+  /** Per-source collected/verified ISO dates, keyed by source id; null when the catalogue carries no date. */
+  readonly sourceDates: Record<string, string> | null;
   /** Merge bookkeeping only; never written to the table. */
   readonly origin: "nomenclature" | "pharmnet";
 }
@@ -124,6 +126,41 @@ function normalizeProductType(value: string | undefined): string | null {
 
 function flag(value: string | undefined): boolean {
   return clean(value)?.toLowerCase() === "true";
+}
+
+/**
+ * An ISO date/timestamp carried by a catalogue row, kept verbatim (no
+ * timezone conversion: the source string is the provenance fact). Anything
+ * that is not date-shaped is dropped instead of guessed at.
+ */
+function isoSourceDate(value: string | undefined): string | null {
+  const raw = clean(value);
+  return raw && /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw : null;
+}
+
+function sourceDatesFor(
+  sourceId: string,
+  ...candidates: Array<string | undefined>
+): Record<string, string> | null {
+  for (const candidate of candidates) {
+    const date = isoSourceDate(candidate);
+    if (date) return { [sourceId]: date };
+  }
+  return null;
+}
+
+/** Union per-source dates; for one source key the later date wins. */
+function mergeSourceDates(
+  ...records: Array<Record<string, string> | null | undefined>
+): Record<string, string> | null {
+  const merged: Record<string, string> = {};
+  for (const record of records) {
+    if (!record) continue;
+    for (const [sourceId, date] of Object.entries(record)) {
+      if (!merged[sourceId] || date > merged[sourceId]) merged[sourceId] = date;
+    }
+  }
+  return Object.keys(merged).length > 0 ? merged : null;
 }
 
 function medicineIds(value: string | undefined): string[] {
@@ -276,6 +313,7 @@ function rowFromNomenclature(row: Record<string, string>, registrationNumber: st
     medicineIds: medicineIds(row.medicine_ids),
     sources: ["SANTE_MSP"],
     sourceSheet: clean(row.source_sheet),
+    sourceDates: sourceDatesFor("SANTE_MSP", row.collected_at),
     origin: "nomenclature",
   };
 }
@@ -306,6 +344,9 @@ function rowFromPharmnet(row: Record<string, string>, registrationNumber: string
     medicineIds: medicineIds(row.medicine_ids),
     sources: ["PHARMNET_CATALOG"],
     sourceSheet: null,
+    // The catalogue's own update stamp when the cleaned CSV carries it,
+    // otherwise the collection date the cleaning lab stamped on the rows.
+    sourceDates: sourceDatesFor("PHARMNET_CATALOG", row.source_updated_at, row.collected_at),
     origin: "pharmnet",
   };
 }
@@ -332,6 +373,7 @@ function mergeSameSource(existing: RegisterRow, candidate: RegisterRow): Registe
     inScope: existing.inScope || candidate.inScope,
     medicineIds: union(existing.medicineIds, candidate.medicineIds),
     sources: union(existing.sources, candidate.sources),
+    sourceDates: mergeSourceDates(existing.sourceDates, candidate.sourceDates),
   };
 }
 
@@ -450,6 +492,7 @@ function merge(
       inScope: existing.inScope || candidate.inScope,
       medicineIds: union(existing.medicineIds, candidate.medicineIds),
       sources: union(existing.sources, candidate.sources),
+      sourceDates: mergeSourceDates(existing.sourceDates, candidate.sourceDates),
     });
   }
 
@@ -558,6 +601,7 @@ async function main(): Promise<void> {
       medicine_ids: row.medicineIds,
       sources: row.sources,
       source_sheet: row.sourceSheet,
+      source_dates: row.sourceDates,
     })),
   );
 
@@ -590,19 +634,20 @@ async function main(): Promise<void> {
           in_scope boolean,
           medicine_ids text[],
           sources text[],
-          source_sheet text
+          source_sheet text,
+          source_dates jsonb
         )
       )
       INSERT INTO retrieval_products (
         product_key, registration_number, registration_norm, brand, brand_norm, dci, dci_norm,
         dci_code, form, dosage, pack, schedule, holder, holder_country, product_type,
         registration_status, withdrawal_date, withdrawal_reason, shelf_life, observation,
-        is_combination, in_scope, medicine_ids, sources, source_sheet, updated_at
+        is_combination, in_scope, medicine_ids, sources, source_sheet, source_dates, updated_at
       )
       SELECT product_key, registration_number, registration_norm, brand, brand_norm, dci, dci_norm,
              dci_code, form, dosage, pack, schedule, holder, holder_country, product_type,
              registration_status, withdrawal_date, withdrawal_reason, shelf_life, observation,
-             is_combination, in_scope, medicine_ids, sources, source_sheet, now()
+             is_combination, in_scope, medicine_ids, sources, source_sheet, source_dates, now()
       FROM incoming
       ON CONFLICT (product_key) DO UPDATE SET
         registration_number = EXCLUDED.registration_number,
@@ -629,6 +674,7 @@ async function main(): Promise<void> {
         medicine_ids = EXCLUDED.medicine_ids,
         sources = EXCLUDED.sources,
         source_sheet = EXCLUDED.source_sheet,
+        source_dates = EXCLUDED.source_dates,
         updated_at = now()
     `);
 

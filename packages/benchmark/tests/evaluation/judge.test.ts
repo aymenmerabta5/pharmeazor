@@ -184,6 +184,32 @@ describe("resolveJudgeConfig", () => {
   it("fails closed without a credential", () => {
     expect(() => resolveJudgeConfig({})).toThrow(JudgeConfigError);
   });
+
+  it("rejects a JUDGE_MODEL_ID that is not allowlisted for the provider", () => {
+    expect(() =>
+      resolveJudgeConfig({
+        JUDGE_PROVIDER: "groq",
+        JUDGE_MODEL_ID: "google/gemma-4-31b-it:free",
+        GROQ_API_KEYS: "k1",
+      }),
+    ).toThrow(/not allowlisted for JUDGE_PROVIDER=groq/);
+    expect(() =>
+      resolveJudgeConfig({
+        JUDGE_PROVIDER: "openrouter",
+        JUDGE_MODEL_ID: "some/unapproved-model",
+        OPENROUTER_API_KEY: "k",
+      }),
+    ).toThrow(/not allowlisted for JUDGE_PROVIDER=openrouter/);
+  });
+
+  it("accepts the pinned OpenRouter model as an explicit judge override", () => {
+    const config = resolveJudgeConfig({
+      JUDGE_PROVIDER: "openrouter",
+      JUDGE_MODEL_ID: "google/gemma-4-31b-it:free",
+      OPENROUTER_API_KEY: "k",
+    });
+    expect(config.model).toBe("google/gemma-4-31b-it:free");
+  });
 });
 
 describe("createPacedTransport", () => {

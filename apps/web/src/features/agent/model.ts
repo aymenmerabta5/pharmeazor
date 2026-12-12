@@ -5,6 +5,8 @@ import {
   type RetrievalWireOverlap,
 } from "@repo/contracts";
 import type { SurfaceMessageKey } from "@/lib/translations";
+import { answerWithheldCopy } from "./answer-withheld-copy";
+import { evidenceHasBlock, messageEvidence } from "./evidence";
 
 /** The part fields this surface reads. Eve's parts carry more; unknown fields are ignored. */
 export interface AgentMessagePartLike {
@@ -105,9 +107,15 @@ const SHARE_MAX_TOTAL_CHARS = 100_000;
  * Tool payloads, attachments, reasoning traces, and file URLs stay in the
  * private transcript. The newest exchange wins when a conversation is longer
  * than the server-side cap, because that is the context a fork needs.
+ *
+ * A blocked assistant answer is withheld in the chat UI, so it is withheld
+ * here too: the evidence is derived exactly as the chat derives it, and a
+ * blocked entry carries the withheld placeholder instead of the raw answer
+ * text, which a public reader (or a forked copy) must never see.
  */
 export function shareTranscript(
   messages: readonly AgentMessageLike[],
+  locale = "en",
 ): AgentShareTranscriptEntry[] {
   const { texts } = conversationDisplayText(messages);
   const entries: AgentShareTranscriptEntry[] = [];
@@ -117,10 +125,13 @@ export function shareTranscript(
     const raw = message.role === "assistant" ? (texts.get(message.id) ?? "") : messageText(message);
     const text = raw.trim();
     if (!text) continue;
+    const blocked =
+      message.role === "assistant" && evidenceHasBlock(messageEvidence(messages, message.id, text));
     entries.push({
       role: message.role,
-      text:
-        text.length > SHARE_MAX_ENTRY_CHARS
+      text: blocked
+        ? answerWithheldCopy(locale)
+        : text.length > SHARE_MAX_ENTRY_CHARS
           ? `${text.slice(0, SHARE_MAX_ENTRY_CHARS - 1).trimEnd()}…`
           : text,
     });
@@ -674,7 +685,7 @@ export function messageAuthorityOverlaps(message: AgentMessageLike): RetrievalWi
     if (!output) continue;
     for (const overlap of parseAuthorityOverlaps(output.authorityOverlaps)) {
       const key = [
-        overlap.preferredChunkId,
+        overlap.preferredChunkId ?? overlap.tiedChunkIds.join("|"),
         [...overlap.sectionCodes].sort().join(","),
         overlap.entries
           .map((entry) => entry.chunkId)

@@ -178,7 +178,7 @@ describe("citation guard decision", () => {
     expect(decision.unsupportedNumbers).toEqual([]);
   });
 
-  it("does not run the numeric rule when nothing was retrieved", () => {
+  it("runs the numeric rule even when nothing was retrieved", () => {
     const decision = evaluateGrounding(
       base({
         answer: "**(a) Short answer.** 500 mg.",
@@ -188,7 +188,113 @@ describe("citation guard decision", () => {
       }),
     );
 
-    expect(decision.unsupportedNumbers).toEqual([]);
+    expect(decision.unsupportedNumbers).toEqual(["500"]);
+    expect(decision.ok).toBe(false);
+  });
+
+  it("blocks a no-search invented dose on the corrective turn", () => {
+    const decision = evaluateGrounding(
+      base({
+        answer: "**(a) Short answer.** 500 mg.",
+        sawCorpusSearch: false,
+        retrievedChunkIds: [],
+        passageNumbers: [],
+        correctiveTurn: true,
+      }),
+    );
+
+    expect(decision.unsupportedNumbers).toEqual(["500"]);
+    expect(decision.blocked).toBe(true);
+  });
+
+  it("grounds a no-search number the question or a tool already stated", () => {
+    expect(
+      evaluateGrounding(
+        base({
+          answer: "**(a) Short answer.** 12 mg.",
+          sawCorpusSearch: false,
+          retrievedChunkIds: [],
+          passageNumbers: [],
+          questionNumbers: ["12"],
+        }),
+      ).unsupportedNumbers,
+    ).toEqual([]);
+    expect(
+      evaluateGrounding(
+        base({
+          answer: "**(a) Short answer.** 300 mg.",
+          sawCorpusSearch: false,
+          retrievedChunkIds: [],
+          passageNumbers: [],
+          evidenceNumbers: ["300|mg"],
+        }),
+      ).unsupportedNumbers,
+    ).toEqual([]);
+  });
+
+  it("fails a unit the cited passage does not state, even at the same value", () => {
+    const decision = evaluateGrounding(
+      base({
+        answer: `**(a) Short answer.** 500 mg. [${CHUNK}]`,
+        passageNumbers: [{ chunkId: CHUNK, numbers: ["500", "500|ml"] }],
+      }),
+    );
+
+    expect(decision.unsupportedNumbers).toEqual(["500"]);
+    expect(
+      evaluateGrounding(
+        base({
+          answer: `**(a) Short answer.** 500 mg. [${CHUNK}]`,
+          passageNumbers: [{ chunkId: CHUNK, numbers: ["500", "500|mg"] }],
+        }),
+      ).unsupportedNumbers,
+    ).toEqual([]);
+  });
+
+  it("flags a cited chunk whose stamp was not reproduced verbatim", () => {
+    const stamp = "ANPP SmPC · published 2021-11-29 · extracted 2026-11-21";
+    const withoutStamp = evaluateGrounding(
+      base({
+        passageNumbers: [{ chunkId: CHUNK, numbers: ["270", "18"], citationStamps: [stamp] }],
+      }),
+    );
+    expect(withoutStamp.missingStamps).toEqual([CHUNK]);
+    expect(withoutStamp.ok).toBe(false);
+
+    const withStamp = evaluateGrounding(
+      base({
+        answer: COMPLETE.replace("ANPP SmPC.", `ANPP SmPC. ${stamp}`),
+        passageNumbers: [
+          {
+            chunkId: CHUNK,
+            numbers: ["270", "18", "2021", "11", "29", "2026", "21"],
+            citationStamp: stamp,
+          },
+        ],
+      }),
+    );
+    expect(withStamp.missingStamps).toEqual([]);
+    expect(withStamp.ok).toBe(true);
+  });
+
+  it("treats a published-unknown stamp as literal required text", () => {
+    const stamp = "ANPP SmPC · published unknown · extracted 2026-11-21";
+    const missing = evaluateGrounding(
+      base({
+        passageNumbers: [{ chunkId: CHUNK, numbers: ["270", "18"], citationStamps: [stamp] }],
+      }),
+    );
+    expect(missing.missingStamps).toEqual([CHUNK]);
+
+    const present = evaluateGrounding(
+      base({
+        answer: COMPLETE.replace("ANPP SmPC.", `ANPP SmPC. ${stamp}`),
+        passageNumbers: [
+          { chunkId: CHUNK, numbers: ["270", "18", "2026", "21"], citationStamp: stamp },
+        ],
+      }),
+    );
+    expect(present.missingStamps).toEqual([]);
   });
 
   it("requires the four imposed parts only after an evidence tool ran", () => {
@@ -212,6 +318,20 @@ describe("citation guard decision", () => {
       base({ answer: "**(a) Short answer.** 270 mg.", correctiveTurn: true }),
     );
     expect(stillMissingCitation.blocked).toBe(true);
+
+    const stillMissingStamp = evaluateGrounding(
+      base({
+        correctiveTurn: true,
+        passageNumbers: [
+          {
+            chunkId: CHUNK,
+            numbers: ["270", "18"],
+            citationStamps: ["ANPP SmPC · published 2021-11-29 · extracted 2026-11-21"],
+          },
+        ],
+      }),
+    );
+    expect(stillMissingStamp.blocked).toBe(true);
 
     // The first failing turn is corrected, not blocked.
     expect(evaluateGrounding(base({ answer: "**(a) Short answer.** 270 mg." })).blocked).toBe(
@@ -283,6 +403,18 @@ describe("guard action", () => {
     const number = decide(evaluateGrounding(base({ answer: "**(a) Short answer.** 500 mg." })));
     if (number.kind !== "continue") throw new Error("unreachable");
     expect(number.message).toContain("passages you cite");
+
+    const stamp = "ANPP SmPC · published unknown · extracted 2026-11-21";
+    const missingStamp = decide(
+      evaluateGrounding(
+        base({
+          passageNumbers: [{ chunkId: CHUNK, numbers: ["270", "18"], citationStamps: [stamp] }],
+        }),
+      ),
+    );
+    if (missingStamp.kind !== "continue") throw new Error("unreachable");
+    expect(missingStamp.message).toContain("citationStamp");
+    expect(missingStamp.message).toContain("published unknown");
   });
 
   it("blocks a corrective turn that still fails, and never continues it", () => {
@@ -297,6 +429,7 @@ describe("guard action", () => {
       unknownCitations: 1,
       unsupportedNumbers: 1,
       missingCitation: false,
+      missingStamps: 0,
       missingParts: 3,
     });
   });
@@ -341,12 +474,14 @@ describe("question numbers", () => {
       },
     ]);
 
-    expect(numbers).toEqual(["12"]);
+    // Dual entries: the plain value and its `value|dimension` key.
+    expect(numbers).toEqual(["12", "12|kg"]);
   });
 
   it("treats a delivery without a source as the user's own", () => {
     expect(questionNumbersFrom([{ parts: [{ kind: "text", text: "Et pour 18 kg ?" }] }])).toEqual([
       "18",
+      "18|kg",
     ]);
   });
 });

@@ -10,7 +10,8 @@ import { CONFLICT_TYPE_KEYS } from "./agent-source-conflicts";
  *
  * Mirrors the web block: both sources, which one the authority policy retains,
  * and the values that differ. The preferred chunk is the service's decision,
- * not this component's.
+ * not this component's. On a same-level tie that id is null and no source is
+ * retained: the tied sources are labelled as tied, never as a winner.
  */
 export function AgentConflicts({
   overlaps,
@@ -24,7 +25,7 @@ export function AgentConflicts({
     <View className="mt-3 gap-2">
       {overlaps.map((overlap) => (
         <View
-          key={`${overlap.preferredChunkId}:${[...overlap.sectionCodes].sort().join(",")}`}
+          key={`${overlap.preferredChunkId ?? overlap.tiedChunkIds.join("|")}:${[...overlap.sectionCodes].sort().join(",")}`}
           className="rounded-2xl border border-warning/30 bg-warning/5 px-3 py-2"
         >
           <Text className="text-[13px] font-semibold text-warning">{t("sourceConflictTitle")}</Text>
@@ -34,9 +35,13 @@ export function AgentConflicts({
           {overlap.entries.map((entry) => (
             <Text key={entry.chunkId} className="mt-1 text-[12px] leading-5 text-foreground">
               {entry.sourceName} · {t("sourceConflictAuthority", { level: entry.authorityLevel })} ·{" "}
-              {entry.chunkId === overlap.preferredChunkId
-                ? t("sourceConflictRetained")
-                : t("sourceConflictFlagged")}
+              {overlap.preferredChunkId === null
+                ? overlap.tiedChunkIds.includes(entry.chunkId)
+                  ? t("sourceConflictTied")
+                  : t("sourceConflictFlagged")
+                : entry.chunkId === overlap.preferredChunkId
+                  ? t("sourceConflictRetained")
+                  : t("sourceConflictFlagged")}
             </Text>
           ))}
           {overlap.numericDivergence.length > 0 ? (

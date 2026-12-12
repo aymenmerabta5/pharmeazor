@@ -78,8 +78,17 @@ export interface AgentEvidenceConflict {
   readonly sectionCodes: readonly string[];
   readonly conflictType: AgentConflictType;
   readonly entries: readonly AgentEvidenceConflictEntry[];
-  readonly preferredChunkId: string;
-  readonly preferredSourceName: string;
+  /**
+   * The chunk the precedence rule retains, or null for a same-level tie:
+   * no chunk is preferred and no winner may be invented downstream.
+   */
+  readonly preferredChunkId: string | null;
+  /** Source of the preferred chunk; null exactly when `preferredChunkId` is. */
+  readonly preferredSourceName: string | null;
+  /** True when the lowest authority level is tied across different sources. */
+  readonly sameLevelTie: boolean;
+  /** Chunk ids sharing the lowest authority level in a tie; empty when none. */
+  readonly tiedChunkIds: readonly string[];
   readonly preferredAuthorityLevel: number;
   readonly numericDivergence: readonly string[];
   readonly numbersCompared: boolean;
@@ -185,6 +194,12 @@ export interface AgentEvidence {
   readonly unknownCitations: readonly string[];
   /** Numbers in the answer that no retrieved passage states. */
   readonly unsupportedNumbers: readonly string[];
+  /**
+   * Cited chunk ids whose expected citation stamp does not appear verbatim
+   * in the answer. Stamps stating `published unknown` are compared as
+   * literal text. Optional so older projections stay valid.
+   */
+  readonly missingStamps?: readonly string[];
   /** Deterministic register lookups this answer used. */
   readonly registryLookups: readonly AgentEvidenceRegistryLookup[];
   /** Deterministic ANSM interaction lookups this answer used. */
@@ -312,9 +327,21 @@ function parseConflicts(value: unknown): AgentEvidenceConflict[] {
         });
       }
     }
-    const preferredChunkId = text(overlap.preferredChunkId);
-    if (!preferredChunkId || entries.length < 2) continue;
-    const preferred = entries.find((item) => item.chunkId === preferredChunkId) ?? entries[0]!;
+    const tiedChunkIds = stringList(overlap.tiedChunkIds);
+    const preferredText = text(overlap.preferredChunkId);
+    // A null preferred chunk is a same-level tie, not a missing field: the
+    // overlap is kept and no winner is substituted for it. A preferred chunk
+    // that is absent entirely (neither a string nor an explicit null) stays
+    // a half-parsed overlap and is skipped, as before.
+    const isTie =
+      overlap.preferredChunkId === null ||
+      overlap.sameLevelTie === true ||
+      (preferredText === null && tiedChunkIds.length > 0);
+    if (entries.length < 2 || (!preferredText && !isTie)) continue;
+    const preferredChunkId = preferredText;
+    const preferred = preferredChunkId
+      ? (entries.find((item) => item.chunkId === preferredChunkId) ?? entries[0]!)
+      : null;
     const rawType = text(overlap.conflictType) ?? "authority";
     conflicts.push({
       key: entries
@@ -326,8 +353,13 @@ function parseConflicts(value: unknown): AgentEvidenceConflict[] {
       conflictType: isRetrievalConflictType(rawType) ? rawType : "authority",
       entries,
       preferredChunkId,
-      preferredSourceName: preferred.sourceName,
-      preferredAuthorityLevel: level(overlap.preferredAuthorityLevel) ?? preferred.authorityLevel,
+      preferredSourceName: preferred ? preferred.sourceName : null,
+      sameLevelTie: preferredChunkId === null,
+      tiedChunkIds,
+      preferredAuthorityLevel:
+        level(overlap.preferredAuthorityLevel) ??
+        preferred?.authorityLevel ??
+        entries[0]!.authorityLevel,
       numericDivergence: stringList(overlap.numericDivergence),
       numbersCompared: overlap.numbersCompared === true,
     });
@@ -545,12 +577,19 @@ function relationsFromInteractions(
   return relations;
 }
 
-/** One relation from each flagged passage to the source retained for the overlap. */
+/**
+ * One relation from each flagged passage to the source retained for the overlap.
+ *
+ * A same-level tie retains no source, so it contributes no relation: pointing
+ * every tied passage at one of them would invent the winner the precedence
+ * rule deliberately did not choose.
+ */
 function relationsFromConflicts(
   conflicts: readonly AgentEvidenceConflict[],
 ): AgentEvidenceRelation[] {
   const relations: AgentEvidenceRelation[] = [];
   for (const conflict of conflicts) {
+    if (conflict.preferredChunkId === null) continue;
     const preferred =
       conflict.entries.find((entry) => entry.chunkId === conflict.preferredChunkId) ??
       conflict.entries[0];
@@ -610,6 +649,7 @@ function allowedNumbers(
   question: string | null,
   registries: readonly AgentEvidenceRegistryLookup[],
   interactions: readonly AgentEvidenceInteractionLookup[],
+  reasoningTexts: readonly string[] = [],
 ): Set<string> {
   const texts: string[] = [];
   for (const chunk of chunks) {
@@ -662,8 +702,54 @@ function allowedNumbers(
       );
     }
   }
+  // A validated reasoning answer already passed its own numeric check
+  // against the graph bundle, so the numbers it states are deterministic
+  // evidence here too — the same allowance the harness guard makes.
+  texts.push(...reasoningTexts);
   if (question) texts.push(question);
   return numericClaimSet(texts);
+}
+
+/** The numbers-bearing text of validated reasoning outputs. */
+function reasoningTextsFrom(outputs: readonly Record<string, unknown>[]): string[] {
+  const texts: string[] = [];
+  for (const output of outputs) {
+    const answer = text(output.answer);
+    if (answer) texts.push(answer);
+    const explanation = text(output.explanation);
+    if (explanation) texts.push(explanation);
+    texts.push(...stringList(output.limitations), ...stringList(output.sourceUrls));
+    if (Array.isArray(output.citations)) {
+      for (const entry of output.citations) {
+        const label = text(asRecord(entry)?.label);
+        if (label) texts.push(label);
+      }
+    }
+  }
+  return texts;
+}
+
+/**
+ * Cited chunks whose stamp the answer did not reproduce verbatim. The stamp
+ * is required literal text next to the citation, `published unknown`
+ * included; a stamp the wire never stated (the source-name fallback in
+ * `parseChunk`) is still the stamp the reader was shown for that passage.
+ */
+function missingStampsFor(
+  answerText: string,
+  chunks: readonly ParsedChunk[],
+  cited: ReadonlySet<string>,
+): string[] {
+  const missing: string[] = [];
+  for (const chunk of chunks) {
+    if (!cited.has(chunk.chunkId)) continue;
+    const stamp = chunk.citationStamp.trim();
+    if (stamp.length === 0) continue;
+    if (!answerText.includes(stamp) && !missing.includes(chunk.chunkId)) {
+      missing.push(chunk.chunkId);
+    }
+  }
+  return missing;
 }
 
 /** The non-search tool outputs of one turn, already validated by their adapters. */
@@ -723,7 +809,21 @@ export function agentEvidenceFromOutputs(
     // corpus search ran, so it keeps the trace's relation list alive.
     const orphaned = validateCitations(answerText, []);
     const relations = mergeRelations(reasoningRelations);
-    if (orphaned.unknown.length === 0 && relations.length === 0) return null;
+    // The numeric check is always on, here as in the harness guard: with no
+    // retrieved passage, only the question and a validated reasoning answer
+    // can ground a significant number. An invented dose in a no-search
+    // answer is therefore reported, not silently passed with an empty list.
+    const unsupportedNumbers = unsupportedNumericClaims(
+      stripCitationReferences(answerText),
+      numericClaimSet([question ?? "", ...reasoningTextsFrom(tools.reasoning ?? [])]),
+    );
+    if (
+      orphaned.unknown.length === 0 &&
+      relations.length === 0 &&
+      unsupportedNumbers.length === 0
+    ) {
+      return null;
+    }
     return {
       searchCount: 0,
       graphBuildId: null,
@@ -732,7 +832,8 @@ export function agentEvidenceFromOutputs(
       conflicts: [],
       citedChunkIds: [],
       unknownCitations: orphaned.unknown,
-      unsupportedNumbers: [],
+      unsupportedNumbers,
+      missingStamps: [],
       registryLookups: [],
       interactionLookups: [],
       relations,
@@ -825,8 +926,16 @@ export function agentEvidenceFromOutputs(
     unknownCitations: validation.unknown,
     unsupportedNumbers: unsupportedNumericClaims(
       stripCitationReferences(answerText),
-      allowedNumbers(chunks, cited, question, registries, interactionLookups),
+      allowedNumbers(
+        chunks,
+        cited,
+        question,
+        registries,
+        interactionLookups,
+        reasoningTextsFrom(tools.reasoning ?? []),
+      ),
     ),
+    missingStamps: missingStampsFor(answerText, chunks, cited),
     registryLookups: registries,
     interactionLookups,
     relations: mergeRelations(
@@ -846,6 +955,145 @@ export function agentEvidenceConflicts(value: unknown): AgentEvidenceConflict[] 
 export function evidenceHasBlock(evidence: AgentEvidence | null): boolean {
   return (
     evidence !== null &&
-    (evidence.unknownCitations.length > 0 || evidence.unsupportedNumbers.length > 0)
+    (evidence.unknownCitations.length > 0 ||
+      evidence.unsupportedNumbers.length > 0 ||
+      (evidence.missingStamps?.length ?? 0) > 0)
+  );
+}
+
+/**
+ * The withheld-answer placeholder copy, shared by every surface that must
+ * replace a blocked answer body with a notice (chat, share snapshots, forks).
+ *
+ * The web and mobile apps keep their own feature-local tables (`answer-
+ * withheld-copy.ts` in each app, pre-existing duplication); this contracts
+ * copy exists so the server can mint the same placeholder without importing
+ * an app. The strings must stay identical to the app tables.
+ */
+export const ANSWER_WITHHELD_COPY: Readonly<Record<"en" | "fr" | "ar", string>> = {
+  en: "This answer is withheld because it is not grounded in the retrieved evidence. Its text is not shown.",
+  fr: "Cette réponse est retenue car elle ne s'appuie pas sur les preuves récupérées. Son texte n'est pas affiché.",
+  ar: "تم حجب هذه الإجابة لأنها غير مسندة بالأدلة المسترجعة. لا يُعرض نصها.",
+};
+
+/** The copy for a locale such as `fr`, `fr-FR` or `ar-EG`; English is the fallback. */
+export function answerWithheldCopy(locale: string): string {
+  const language = locale.slice(0, 2).toLowerCase();
+  return language === "fr" || language === "ar"
+    ? ANSWER_WITHHELD_COPY[language]
+    : ANSWER_WITHHELD_COPY.en;
+}
+
+function prescriptionRankOf(row: Record<string, unknown>): number {
+  return typeof row.severityRank === "number" ? row.severityRank : 5;
+}
+
+/**
+ * Project prescription-review outputs onto the interaction-lookup shape the
+ * shared evidence model reads. This is the same projection the web and
+ * mobile evidence adapters apply before calling `agentEvidenceFromOutputs`;
+ * it lives here so a server-side derivation (for example share creation)
+ * reaches the same block verdict without importing an app.
+ */
+export function prescriptionInteractionOutputs(
+  outputs: readonly Record<string, unknown>[],
+): Record<string, unknown>[] {
+  const lookups: Record<string, unknown>[] = [];
+  for (const output of outputs) {
+    if (output.ok !== true) continue;
+    const disclaimer = text(output.disclaimer) ?? "";
+    const absenceNotice = text(output.absenceNotice) ?? "";
+
+    const alertsByPair = new Map<number, Record<string, unknown>[]>();
+    for (const raw of Array.isArray(output.alerts) ? output.alerts : []) {
+      const alert = agentToolOutput(raw);
+      if (!alert || typeof alert.pairIndex !== "number") continue;
+      const row = {
+        pairKey: text(alert.pairKey),
+        a: text(alert.aLabel),
+        b: text(alert.bLabel),
+        severity: text(alert.severity),
+        severityRank: alert.severityRank,
+        severityLabels: Array.isArray(alert.severityLabels)
+          ? alert.severityLabels.filter((value): value is string => typeof value === "string")
+          : [],
+        riskText: text(alert.passage),
+        sourcePages: pageList(alert.sourcePages),
+        sourceId: text(alert.sourceId),
+        sourceUrl: text(alert.sourceUrl),
+        edition: text(alert.edition),
+      };
+      const rows = alertsByPair.get(alert.pairIndex) ?? [];
+      rows.push(row);
+      alertsByPair.set(alert.pairIndex, rows);
+    }
+
+    for (const raw of Array.isArray(output.pairs) ? output.pairs : []) {
+      const pair = agentToolOutput(raw);
+      if (!pair) continue;
+      const index = typeof pair.index === "number" ? pair.index : -1;
+      const a = text(pair.thesaurusA);
+      const b = text(pair.thesaurusB);
+      if (!a || !b) continue;
+      const rows = (alertsByPair.get(index) ?? []).sort(
+        (left, right) => prescriptionRankOf(left) - prescriptionRankOf(right),
+      );
+      const noListedInteraction = pair.noListedInteraction === true;
+      if (rows.length === 0 && !noListedInteraction) continue;
+      lookups.push({
+        a,
+        b,
+        interactions: rows.slice(0, 8),
+        total: typeof pair.total === "number" ? pair.total : rows.length,
+        truncated: pair.truncated === true,
+        disclaimer,
+        absenceNotice,
+        noListedInteraction: rows.length === 0,
+      });
+    }
+  }
+  return lookups.sort(
+    (left, right) =>
+      Number((left.interactions as unknown[]).length === 0) -
+      Number((right.interactions as unknown[]).length === 0),
+  );
+}
+
+/** The completed tool outputs of one turn, grouped the way the surfaces group them. */
+export interface AgentTurnEvidenceOutputs {
+  readonly searchOutputs?: readonly Record<string, unknown>[];
+  readonly registryOutputs?: readonly Record<string, unknown>[];
+  readonly interactionOutputs?: readonly Record<string, unknown>[];
+  readonly prescriptionOutputs?: readonly Record<string, unknown>[];
+  readonly reasoningOutputs?: readonly Record<string, unknown>[];
+}
+
+/**
+ * True when one answer is blocked by its turn's evidence, derived exactly as
+ * the chat surfaces derive it (`agentEvidenceFromOutputs` + `evidenceHasBlock`,
+ * prescription reviews projected first). Server callers (share creation,
+ * forks, legacy-share reads) use this so their verdict cannot drift from the
+ * answer the owner saw.
+ */
+export function agentEvidenceHasBlock(input: {
+  readonly outputs: AgentTurnEvidenceOutputs;
+  readonly answerText: string;
+  readonly question?: string | null;
+}): boolean {
+  const { outputs } = input;
+  return evidenceHasBlock(
+    agentEvidenceFromOutputs(
+      outputs.searchOutputs ?? [],
+      input.answerText,
+      input.question ?? null,
+      {
+        registries: outputs.registryOutputs ?? [],
+        interactions: [
+          ...(outputs.interactionOutputs ?? []),
+          ...prescriptionInteractionOutputs(outputs.prescriptionOutputs ?? []),
+        ],
+        reasoning: outputs.reasoningOutputs ?? [],
+      },
+    ),
   );
 }

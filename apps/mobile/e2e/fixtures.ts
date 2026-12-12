@@ -40,14 +40,21 @@ export function storageStatePath(role: DemoRole): string {
 /** The Next.js application origin that also serves the API the app calls. */
 export const API_ORIGIN = "http://localhost:3000";
 
+/** The Expo web origin the specs drive (the Playwright `baseURL`). */
+export const EXPO_WEB_ORIGIN = "http://localhost:19000";
+
 /**
  * Relay API calls through Playwright with the API's own origin metadata.
  *
  * The Expo web bundle is served from :19000 while the API answers on :3000.
  * The development API trusts only its configured origin (and rejects
  * cross-origin browser mutations), so each API request is replayed with
- * same-origin headers. Playwright fulfills the response itself, which keeps the
- * browser's CORS policy out of the way without weakening the browser.
+ * same-origin headers. Because the replayed request carries the API origin,
+ * the server answers with `Access-Control-Allow-Origin: <API origin>`, which
+ * the browser then refuses to expose to the :19000 page — fulfilling the
+ * response through Playwright does not bypass that check. The relay rewrites
+ * the response's allow-origin back to the page origin so the browser accepts
+ * the (real, server-produced) response for the origin it actually served.
  *
  * A request cancelled by a navigation is aborted silently: the page has moved
  * on and there is nobody left to receive the response.
@@ -64,7 +71,16 @@ export async function relayApiRequests(page: Page): Promise<void> {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const response = await route.fetch({ headers });
-        await route.fulfill({ response });
+        await route.fulfill({
+          response,
+          headers: {
+            "access-control-allow-origin": EXPO_WEB_ORIGIN,
+            // The auth client fetches with credentials included, so the
+            // browser also requires this header to read the response. The
+            // relayed response arrives without it, so set it explicitly.
+            "access-control-allow-credentials": "true",
+          },
+        });
         return;
       } catch {
         if (attempt === 1) await route.abort().catch(() => undefined);

@@ -227,17 +227,18 @@ at the strongest score and are capped at `RETRIEVAL_GRAPH_CANDIDATE_LIMIT`
 
 ### Default
 
-The arm is **on by default whenever Neo4j is configured**:
+The arm is **on by default only when Neo4j is fully configured** (URL, user and password):
 
-| `RETRIEVAL_GRAPH_ENABLED` | `NEO4J_HTTP_URL` present and real | Result                                       |
-| ------------------------- | --------------------------------- | -------------------------------------------- |
-| unset                     | yes                               | enabled                                      |
-| unset                     | no / placeholder                  | disabled                                     |
-| `true`                    | any                               | enabled, and missing credentials fail closed |
-| `false`                   | any                               | disabled                                     |
+| `RETRIEVAL_GRAPH_ENABLED` | `NEO4J_HTTP_URL` + `NEO4J_USER` + `NEO4J_PASSWORD` present, real, http(s) | Result                                       |
+| ------------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
+| unset                     | yes                                                                       | enabled                                      |
+| unset                     | no / placeholder / partial                                                | disabled (no throw)                          |
+| `true`                    | any                                                                       | enabled, and missing credentials fail closed |
+| `false`                   | any                                                                       | disabled                                     |
 
 A placeholder such as `REPLACE_WITH_...` in a fresh `.env.local` must not take
-retrieval down, so the default only turns on for a real URL. An explicit `true`
+retrieval down, so the default only turns on when all three Neo4j variables are
+present and real. An explicit `true`
 validates every Neo4j variable and fails loudly; that is the mode to use in a
 deployment that must not silently lose the arm.
 

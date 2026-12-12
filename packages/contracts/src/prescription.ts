@@ -49,7 +49,8 @@ export type PrescriptionIssueCode =
   | "too_long"
   | "too_many_lines"
   | "too_many_medicines"
-  | "no_medicines";
+  | "no_medicines"
+  | "identifier_in_line";
 
 /** Why a pasted text was not reviewed at all. */
 export interface PrescriptionIssue {

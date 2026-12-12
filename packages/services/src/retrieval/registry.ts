@@ -14,8 +14,13 @@
  * agent cannot present a register row as a dosing recommendation.
  */
 
-import type { RegistryLookupInput, RegistryProduct, RegistryQueryKind } from "./contracts";
-import type { RegistryPort } from "./ports";
+import type { RegistryProduct, RegistryQueryKind } from "./contracts";
+import type {
+  RegistryLookupPageInput,
+  RegistryNameIndexEntry,
+  RegistryNameIndexInput,
+  RegistryPort,
+} from "./ports";
 
 export const REGISTRY_DISCLAIMER =
   "Register facts only: registration status, dispensing schedule, holder, pack and withdrawal. " +
@@ -26,7 +31,17 @@ export const REGISTRY_LIMITS = {
   minQueryChars: 2,
   defaultLimit: 10,
   maxLimit: 25,
+  maxOffset: 10_000,
 } as const;
+
+/**
+ * Row cap for the slim name index, mirroring the graph path's bounded entity
+ * name index (`MAX_ENTITY_NAME_INDEX`). The register is ~9.5k rows today, so
+ * the cap admits the whole register while keeping candidate generation
+ * bounded; when the register outgrows it, `truncated` says so instead of
+ * silently resolving against a partial index.
+ */
+export const REGISTRY_NAME_INDEX_LIMIT = 10_000;
 
 /**
  * Fold a register value for matching: strip accents, uppercase, collapse
@@ -57,6 +72,8 @@ export interface RegistryLookupRequest {
   /** Defaults to `auto`, which searches brand and substance together. */
   readonly kind?: RegistryQueryKind;
   readonly limit?: number;
+  /** Zero-based row offset for paging a lookup past one server page. */
+  readonly offset?: number;
   /**
    * Withdrawn products are returned by default. A withdrawal is a safety fact,
    * not noise: hiding it would let a delisted brand read as available.
@@ -70,7 +87,29 @@ export interface RegistryLookupResult {
   readonly products: readonly RegistryProduct[];
   /** Rows matching the query, before the page limit. */
   readonly total: number;
-  /** True when the register held more rows than the limit returned. */
+  /** True when the register held more rows than offset + the returned page. */
+  readonly truncated: boolean;
+  /** The normalized offset this page was read at. */
+  readonly offset: number;
+  readonly includeWithdrawn: boolean;
+  readonly disclaimer: string;
+}
+
+export interface RegistryNameIndexRequest {
+  /**
+   * Withdrawn products are indexed by default, matching the lookup default:
+   * resolution must be able to surface a withdrawn brand and its status.
+   */
+  readonly includeWithdrawn?: boolean;
+  /** Row cap for the index read. Defaults to (and is capped at) the name-index limit. */
+  readonly limit?: number;
+}
+
+export interface RegistryNameIndexResult {
+  readonly entries: readonly RegistryNameIndexEntry[];
+  /** Index rows before the cap, when the adapter can count them. */
+  readonly total: number;
+  /** True when the register held more index rows than the cap returned. */
   readonly truncated: boolean;
   readonly includeWithdrawn: boolean;
   readonly disclaimer: string;
@@ -78,6 +117,13 @@ export interface RegistryLookupResult {
 
 export interface RegistryService {
   lookup(request: RegistryLookupRequest): Promise<RegistryLookupResult>;
+  /**
+   * List the bounded slim name index used for candidate generation. This is
+   * candidate generation only: no ranking, no similarity scoring. Callers
+   * resolve over the full list with the staged name resolver, then load full
+   * rows by the resolved registration numbers.
+   */
+  listNameIndex(request: RegistryNameIndexRequest): Promise<RegistryNameIndexResult>;
 }
 
 export interface RegistryServiceDependencies {
@@ -143,15 +189,47 @@ function normalizeLimit(value: number | undefined): number {
   return value;
 }
 
-export function normalizeRegistryRequest(request: RegistryLookupRequest): RegistryLookupInput {
+function normalizeOffset(value: number | undefined): number {
+  if (value === undefined) return 0;
+  if (!Number.isInteger(value) || value < 0 || value > REGISTRY_LIMITS.maxOffset) {
+    throw new RegistryError(
+      "REGISTRY_INVALID_REQUEST",
+      `offset must be an integer between 0 and ${REGISTRY_LIMITS.maxOffset}`,
+    );
+  }
+  return value;
+}
+
+function normalizeNameIndexLimit(value: number | undefined): number {
+  if (value === undefined) return REGISTRY_NAME_INDEX_LIMIT;
+  if (!Number.isInteger(value) || value < 1 || value > REGISTRY_NAME_INDEX_LIMIT) {
+    throw new RegistryError(
+      "REGISTRY_INVALID_REQUEST",
+      `name index limit must be an integer between 1 and ${REGISTRY_NAME_INDEX_LIMIT}`,
+    );
+  }
+  return value;
+}
+
+export function normalizeRegistryRequest(request: RegistryLookupRequest): RegistryLookupPageInput {
   const query = normalizeQuery(request.query);
   const kind = normalizeKind(request.kind);
   return {
     query,
     kind,
     limit: normalizeLimit(request.limit),
+    offset: normalizeOffset(request.offset),
     includeWithdrawn: request.includeWithdrawn !== false,
     registrationShaped: REGISTRATION_PATTERN.test(foldRegistryText(query)),
+  };
+}
+
+export function normalizeRegistryNameIndexRequest(
+  request: RegistryNameIndexRequest,
+): RegistryNameIndexInput {
+  return {
+    includeWithdrawn: request.includeWithdrawn !== false,
+    limit: normalizeNameIndexLimit(request.limit),
   };
 }
 
@@ -179,6 +257,34 @@ export function createRegistryService(dependencies: RegistryServiceDependencies)
         query: input.query,
         kind: input.kind,
         products,
+        total,
+        truncated,
+        offset: input.offset,
+        includeWithdrawn: input.includeWithdrawn,
+        disclaimer: REGISTRY_DISCLAIMER,
+      };
+    },
+
+    async listNameIndex(request) {
+      const input = normalizeRegistryNameIndexRequest(request);
+      let entries: readonly RegistryNameIndexEntry[];
+      let total: number;
+      let truncated: boolean;
+      try {
+        const page = await dependencies.registry.listNameIndex(input);
+        entries = page.entries;
+        total = page.total;
+        truncated = page.truncated;
+      } catch (cause) {
+        if (isRegistryError(cause)) throw cause;
+        dependencies.warn?.("Registry name index failed", cause);
+        throw new RegistryError(
+          "REGISTRY_UNAVAILABLE",
+          "The product register is unavailable. Do not answer from memory.",
+        );
+      }
+      return {
+        entries,
         total,
         truncated,
         includeWithdrawn: input.includeWithdrawn,

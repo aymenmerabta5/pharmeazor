@@ -219,6 +219,27 @@ const authNetworkSecurity = resolveAuthNetworkSecurity(env.BETTER_AUTH_URL, env.
 const developmentTrustedOrigins =
   env.NODE_ENV === "production" ? [] : ["http://localhost:*", "http://127.0.0.1:*"];
 
+// Native passkeys: the plugin's real options are `rpID` and `origin`
+// (`@better-auth/passkey` PasskeyOptions — there is no plugin-level
+// `trustedOrigins`). `rpID` is the BETTER_AUTH_URL hostname. When the
+// operator supplies PASSKEY_NATIVE_ORIGINS (the real
+// `android:apk-key-hash:<hash>` of the shipped signing certificate, plus any
+// iOS origins), the plugin verifies native ceremonies against the baseURL
+// origin plus those origins; unset, `origin` stays undefined and the plugin
+// default (baseURL origin + exactly-trusted reported origins) keeps web
+// ceremonies working exactly as before. A localhost dev host cannot complete
+// Android attestation — native verification needs the production origin and
+// the real fingerprint in `/.well-known/assetlinks.json`.
+const passkeyRpID = requireCanonicalAuthOrigin(env.BETTER_AUTH_URL).hostname;
+const passkeyNativeOrigins = (env.PASSKEY_NATIVE_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter((origin) => origin.length > 0 && !origin.startsWith("REPLACE_WITH"));
+const passkeyExpectedOrigins =
+  passkeyNativeOrigins.length > 0
+    ? [new URL(env.BETTER_AUTH_URL).origin, ...passkeyNativeOrigins]
+    : undefined;
+
 function profileUpdateValidation(): BetterAuthPlugin {
   return {
     id: "ghostinit-profile-update-validation",
@@ -395,7 +416,10 @@ const configuredAuth = betterAuth({
         );
       },
     }),
-    passkey(),
+    passkey({
+      rpID: passkeyRpID,
+      ...(passkeyExpectedOrigins ? { origin: passkeyExpectedOrigins } : {}),
+    }),
     organization({
       allowUserToCreateOrganization: false,
       disableOrganizationDeletion: true,
@@ -404,7 +428,12 @@ const configuredAuth = betterAuth({
     }),
     nextCookies(),
   ],
-  trustedOrigins: [env.BETTER_AUTH_URL, "pharmeazor://", ...developmentTrustedOrigins],
+  trustedOrigins: [
+    env.BETTER_AUTH_URL,
+    "pharmeazor://",
+    ...passkeyNativeOrigins,
+    ...developmentTrustedOrigins,
+  ],
 });
 
 export const auth: Auth = configuredAuth;

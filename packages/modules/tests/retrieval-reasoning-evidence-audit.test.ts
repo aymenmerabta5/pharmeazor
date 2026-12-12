@@ -594,6 +594,9 @@ describe("auditReasoningEvidenceClaims — conflicting evidence (R-12)", () => {
     expect(conflict?.values).toEqual(["registered", "withdrawn"]);
     expect(conflict?.winner).toBeNull();
     expect(conflict?.resolution).toBeNull();
+    expect(conflict?.preferredByPolicy).toBe(
+      fixture.claims.find((claim) => claim.authority_level === 1)?.claim_id ?? null,
+    );
     expect(conflict?.claims.map((claim) => claim.claimId)).toEqual(
       fixture.claims.map((claim) => claim.claim_id),
     );
@@ -626,8 +629,11 @@ describe("auditReasoningEvidenceClaims — conflicting evidence (R-12)", () => {
     expect(pharmnet?.source?.rowId).toBe("row:pharmnet-c8d20660");
     expect(pharmnet?.value).toBe("withdrawn");
 
-    // No source-precedence rule was applied and no winner was chosen.
-    expect(JSON.stringify(result)).not.toContain("preferred_by_policy");
+    // preferredByPolicy names the policy preference only: the verdict stays
+    // V-07, no winner was chosen, and both claims remain reported.
+    expect(conflict?.preferredByPolicy).toBe("claim:rs-05-sanmsp");
+    expect(conflict?.winner).toBeNull();
+    expect(conflict?.resolution).toBeNull();
     expect(result.claims[0]?.verdict).toBe("conflict");
     expect(result.claims[1]?.verdict).toBe("conflict");
     expect(result.claims[0]?.conflictIds).toEqual([conflict?.conflictId]);
@@ -646,6 +652,8 @@ describe("auditReasoningEvidenceClaims — conflicting evidence (R-12)", () => {
     expect(
       result.conflicts[0]?.claims.every((entry) => entry.source?.sourceId === "SANTE_MSP"),
     ).toBe(true);
+    // Same level on both sides: precedence ranks nothing.
+    expect(result.conflicts[0]?.preferredByPolicy).toBeNull();
   });
 
   it("does not report a conflict when the values agree", () => {
@@ -719,6 +727,7 @@ describe("auditReasoningEvidenceClaims — conflicting evidence (R-12)", () => {
     expect(review?.verdict).toBeNull();
     expect(review?.winner).toBeNull();
     expect(review?.resolution).toBeNull();
+    expect(review?.preferredByPolicy).toBeNull();
     expect(review?.values).toEqual(["registered", "withdrawn"]);
     expect(review?.claims).toHaveLength(2);
     expect(review?.blockers.some((blocker) => blocker.code === "missing_source_row")).toBe(true);

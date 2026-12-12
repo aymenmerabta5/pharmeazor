@@ -68,6 +68,9 @@ test.use({ storageState: storageStatePath("admin") });
 The Expo web bundle is served from `:19000` while the API answers on `:3000`.
 The development API trusts only its configured origin and rejects cross-origin
 browser mutations, so the shared `page` fixture relays API requests with the
-API's own origin metadata. Playwright fulfills the responses itself, so the
-browser's CORS policy is not weakened. The request goes to the real server and
-the response is the real one.
+API's own origin metadata. The replayed request makes the server answer with
+`Access-Control-Allow-Origin: http://localhost:3000`, which the browser refuses
+to expose to the `:19000` page, so the relay rewrites that response header
+back to the page origin (and sets `Access-Control-Allow-Credentials: true`,
+which the credentialed auth fetch also requires) when it fulfills the response.
+The request goes to the real server and the response is the real one.

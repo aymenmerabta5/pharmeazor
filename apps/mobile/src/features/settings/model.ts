@@ -36,6 +36,20 @@ export type PasskeyInput =
   | { kind: "register"; name?: string }
   | { kind: "rename"; id: string; name: string }
   | { kind: "delete"; id: string };
+export type PasskeyDeviceLabelKey = "backedUp" | "deviceBound" | "backupEligible" | "unknownDevice";
+/** The device badge a passkey row shows, mirroring the web row's precedence. */
+export function passkeyDeviceLabelKey(
+  passkey: Pick<PasskeySummary, "backedUp" | "deviceType">,
+): PasskeyDeviceLabelKey {
+  if (passkey.backedUp) return "backedUp";
+  if (passkey.deviceType === "singleDevice") return "deviceBound";
+  if (passkey.deviceType === "multiDevice") return "backupEligible";
+  return "unknownDevice";
+}
+/** The name a passkey row shows; a blank server name reads as unnamed. */
+export function passkeyDisplayName(passkey: Pick<PasskeySummary, "name">, unnamed: string): string {
+  return passkey.name?.trim() ? passkey.name : unnamed;
+}
 export function identityFailure(error: unknown): Error {
   return new Error("Identity operation failed", { cause: error });
 }
