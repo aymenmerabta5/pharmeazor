@@ -3,6 +3,7 @@ import {
   agentConversationSnapshotFor,
   agentConversationStorageKey,
   clearAgentConversationFor,
+  hydrateAgentConversationFor,
   parseAgentConversationSnapshot,
   saveAgentConversationFor,
   type AgentConversationSnapshot,
@@ -53,6 +54,14 @@ describe("agent conversation snapshots per conversation", () => {
   test("isolates windows across auth scopes", () => {
     saveAgentConversationFor("history-store-scope-one", CONV_A, snapshot(CONV_A, "one"));
     expect(agentConversationSnapshotFor("history-store-scope-two", CONV_A).messages).toEqual([]);
+  });
+
+  test("a save made before hydration wins over the slower stored read", async () => {
+    const scope = "history-store-scope-dirty";
+    saveAgentConversationFor(scope, CONV_A, snapshot(CONV_A, "in-flight"));
+    const restored = await hydrateAgentConversationFor(scope, CONV_A);
+    expect(restored.messages[0]?.text).toBe("in-flight");
+    expect(restored.session?.sessionId).toBe(CONV_A);
   });
 
   test("clearing a conversation forgets it and the legacy mirror, keeping the others", () => {

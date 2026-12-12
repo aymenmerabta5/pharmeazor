@@ -82,6 +82,14 @@ function highestMessageId(messages: readonly ChatMessage[]): number {
  * starts the next turn in a fresh Eve session. Staged attachments belong to
  * the composer, so they clear on either switch. Running a turn itself —
  * streaming, publishing and settling — belongs to `use-agent-turn`.
+ *
+ * Persistence happens at the action sites, not in a state-syncing effect:
+ * every dispatch goes through `dispatchConversation`, which applies the
+ * reducer to the mirrored state, dispatches, and records the resulting
+ * snapshot in the store (mirroring `applyItems` in `use-document-annotations`).
+ * The store's identity check makes a save that changes nothing — a restore
+ * of the window already held — a no-op, and its dirty flag keeps a save made
+ * before hydration finished from being rolled back by the slower read.
  */
 export function useAgentConversation(
   scope: string,
@@ -99,6 +107,20 @@ export function useAgentConversation(
   );
   const sequence = useRef(highestMessageId(state.messages));
   const session = useRef<EveSessionCursor | null>(state.session);
+  // Mirror of the reducer state, kept current by `dispatchConversation` so a
+  // dispatch can persist the snapshot it produces without waiting for a render.
+  const stateRef = useRef(state);
+  const dispatchConversation = useCallback((action: ConversationAction): void => {
+    const current = stateRef.current;
+    const next = conversationStateReducer(current, action);
+    if (next === current) return;
+    stateRef.current = next;
+    dispatch(action);
+    saveAgentConversationFor(next.scope, next.session?.sessionId ?? null, {
+      session: next.session,
+      messages: next.messages,
+    });
+  }, []);
   // A turn that starts before the stored window finishes loading must win over
   // that slower read.
   const touched = useRef(false);
@@ -107,7 +129,7 @@ export function useAgentConversation(
   const attachments = useAgentAttachments();
   const history = useAgentHistory(historyEnabled);
   const turn = useAgentTurn({
-    dispatch,
+    dispatch: dispatchConversation,
     sequence,
     session,
     touched,
@@ -122,19 +144,16 @@ export function useAgentConversation(
       if (!active || touched.current) return;
       sequence.current = Math.max(sequence.current, highestMessageId(restored.snapshot.messages));
       session.current = restored.snapshot.session;
-      dispatch({ kind: "restore", scope: restored.scope, snapshot: restored.snapshot });
+      dispatchConversation({
+        kind: "restore",
+        scope: restored.scope,
+        snapshot: restored.snapshot,
+      });
     });
     return () => {
       active = false;
     };
-  }, [scope]);
-  useEffect(() => {
-    if (state.scope !== scope) return;
-    saveAgentConversationFor(scope, state.session?.sessionId ?? null, {
-      session: state.session,
-      messages: state.messages,
-    });
-  }, [scope, state]);
+  }, [scope, dispatchConversation]);
 
   const newChat = useCallback((): void => {
     touched.current = true;
@@ -144,8 +163,8 @@ export function useAgentConversation(
     clearAgentConversationFor(scope, session.current?.sessionId ?? null);
     session.current = null;
     sequence.current = 0;
-    dispatch({ kind: "newChat", scope });
-  }, [attachments, scope, turn.abortTurn]);
+    dispatchConversation({ kind: "newChat", scope });
+  }, [attachments, dispatchConversation, scope, turn.abortTurn]);
 
   const resumeConversation = useCallback(
     async (conversationId: string): Promise<void> => {
@@ -161,14 +180,14 @@ export function useAgentConversation(
           : { sessionId: conversationId, nextIndex: 0 };
       sequence.current = Math.max(sequence.current, highestMessageId(snapshot.messages));
       session.current = cursor;
-      dispatch({
+      dispatchConversation({
         kind: "switch",
         scope,
         snapshot: { session: cursor, messages: snapshot.messages },
         activeId: conversationId,
       });
     },
-    [attachments, scope, turn.abortTurn],
+    [attachments, dispatchConversation, scope, turn.abortTurn],
   );
 
   return {

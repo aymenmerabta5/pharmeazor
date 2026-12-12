@@ -6,8 +6,9 @@ import type { ExpoConfig } from "expo/config";
  *
  * Native passkeys need the iOS `webcredentials` associated domain for the
  * deployed origin. The host depends on the build environment, so it is read
- * here from EXPO_PUBLIC_APP_URL (falling back to EXPO_PUBLIC_API_URL, then
- * BETTER_AUTH_URL) and omitted entirely for missing/loopback hosts — a
+ * here from EXPO_PUBLIC_APP_URL (falling back to EXPO_PUBLIC_API_URL) — the
+ * same client-visible variables the runtime origin resolution uses, never a
+ * server-only key — and omitted entirely for missing/loopback hosts — a
  * localhost build cannot complete Android/iOS attestation and must not claim
  * an associated domain. The operator must still supply the real
  * PASSKEY_IOS_APP_ID (Team ID + bundle id) served at
@@ -19,11 +20,7 @@ import type { ExpoConfig } from "expo/config";
  * prebuild derives the iOS entitlement from `associatedDomains` below.
  */
 function passkeyAssociatedDomains(): string[] | undefined {
-  for (const candidate of [
-    process.env.EXPO_PUBLIC_APP_URL,
-    process.env.EXPO_PUBLIC_API_URL,
-    process.env.BETTER_AUTH_URL,
-  ]) {
+  for (const candidate of [process.env.EXPO_PUBLIC_APP_URL, process.env.EXPO_PUBLIC_API_URL]) {
     if (!candidate) continue;
     let hostname: string;
     try {

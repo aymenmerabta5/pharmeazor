@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { answerWithheldCopy } from "@repo/contracts";
 import {
   fetchEveSessionTurns,
+  getAgentConversationShare,
   normalizeShareTranscript,
   parseEveSessionTurns,
+  resolveAgentConversationShareForFork,
   sanitizeShareTranscript,
 } from "../src/harness/shares";
 import { forkHistory } from "../src/harness/shares-http";
@@ -212,6 +214,24 @@ describe("forkHistory", () => {
       { role: "assistant", text: answerWithheldCopy("ar-EG"), blocked: true },
     ]);
     expect(history[1]?.text).toBe(answerWithheldCopy("ar"));
+  });
+});
+
+describe("invalid share tokens", () => {
+  // Malformed tokens must resolve null from the pattern guard alone, before
+  // any database read or Eve replay, so unknown tokens answer 404 upstream.
+  const malformed = ["not-a-real-token", "", "short", "!".repeat(40), "a".repeat(65)];
+
+  it("getAgentConversationShare returns null without touching storage", async () => {
+    for (const token of malformed) {
+      await expect(getAgentConversationShare(token)).resolves.toBeNull();
+    }
+  });
+
+  it("resolveAgentConversationShareForFork returns null without touching storage", async () => {
+    for (const token of malformed) {
+      await expect(resolveAgentConversationShareForFork(token)).resolves.toBeNull();
+    }
   });
 });
 

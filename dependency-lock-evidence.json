@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "registry": "https://registry.npmjs.org",
   "minimumReleaseAgeSeconds": 604800,
-  "auditedAt": "2026-12-12T10:59:05.558Z",
-  "lockSha256": "6caa3fa4741dc89cb816a6d405125893e7cbb29b6fbce087f7df19b55793b8c3",
+  "auditedAt": "2026-12-12T13:59:55.059Z",
+  "lockSha256": "43b34cbe6da7dcb85da78ef0c4c72af491692a55e3aa4da5f398baa5095cc6c7",
   "releases": [
     {
       "package": "@ai-sdk/gateway",
@@ -5112,6 +5112,12 @@
       "integrity": "sha512-KtJ4vCz0h5BbrC3vt4Qfi4VNvzjjWzvT4Hufo+hmOtW3VHHU0Bp1Jj7PRhVAhgFhKmry5QuzZ80ocInhoJB8hQ=="
     },
     {
+      "package": "expo-document-picker",
+      "version": "57.0.3",
+      "publishedAt": "2026-09-29T10:55:45.784Z",
+      "integrity": "sha512-XlxdZ0zzv44JRD8O15DISgIO8FTaZ581oc4kQp6MJoR7vdahjcY+2qCuDt5k1J8/lc0YR+bXon/v81norciuxw=="
+    },
+    {
       "package": "expo-file-system",
       "version": "57.0.7",
       "publishedAt": "2026-09-11T11:32:30.252Z",
@@ -5128,6 +5134,18 @@
       "version": "57.0.5",
       "publishedAt": "2026-11-05T09:32:41.950Z",
       "integrity": "sha512-eVKCW0l+RmkyVMoeSd46NR1KWIE9FL/h91tO10Qvd4RLIpK1FgLpH65z3AWPrDLjssDt3mJEBNde31HznJnf0A=="
+    },
+    {
+      "package": "expo-image-loader",
+      "version": "57.0.1",
+      "publishedAt": "2026-07-15T09:59:04.969Z",
+      "integrity": "sha512-uhrZKLT/cTl2mXyR28kPpVkS5O+PK9N1QA/07IFM4f5T4g0lTW1JHT3NEWwEEsGFldPmVX4j7LwUVVZxE+woug=="
+    },
+    {
+      "package": "expo-image-picker",
+      "version": "57.0.22",
+      "publishedAt": "2026-11-23T13:11:33.352Z",
+      "integrity": "sha512-MSc6fK3V+1JXyricu/bbd5yfydiV8KApP1Zn2XUI+OqbPp28l9DNkqcrNkmD78ZmFBSQcCU0nPh8hqpcVOUgRQ=="
     },
     {
       "package": "expo-keep-awake",
@@ -7762,6 +7780,12 @@
       "version": "1.3.1",
       "publishedAt": "2026-03-03T09:20:32.103Z",
       "integrity": "sha512-NIXU/iT5+ORyCc7p0z2nnlkouYKX425vuU1OEm6bMMtWWR9yvb+Xg5AZmImTKoF9abxCPqrKC3rOZsKzUYgYZA=="
+    },
+    {
+      "package": "react-native-passkey",
+      "version": "3.7.1",
+      "publishedAt": "2026-12-04T11:10:41.572Z",
+      "integrity": "sha512-eJLEwC1ZgElkOSkMBfu5CWDxQVeMxM+s+4cQiKp8wtH/qxwFZBCCHrFxYk7i9R4V1iLKWRTtwDp5Ewxw94sDiA=="
     },
     {
       "package": "react-native-reanimated",

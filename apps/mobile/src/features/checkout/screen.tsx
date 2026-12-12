@@ -1,20 +1,19 @@
 import * as React from "react";
-import { ScrollView, View } from "react-native";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import { Check } from "lucide-react-native";
-import { useResolveClassNames } from "uniwind";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import { parseCheckoutReturn } from "./model";
 import { useCheckoutData, useCheckoutIdentity } from "./queries";
 import { useCheckout } from "./use-checkout";
 import { useCheckoutReturnRefresh } from "./use-checkout-return";
+import { CheckoutIncluded } from "./components/checkout-included";
 import { CheckoutOrderSummary } from "./components/order-summary";
 import { CheckoutPaymentOptions } from "./components/payment-options";
+import { CheckoutPrompt } from "./components/checkout-prompt";
 import { CheckoutReturnView } from "./components/return-view";
+import { CheckoutShell } from "./components/checkout-shell";
 import { CheckoutSkeleton } from "./components/skeletons";
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -45,7 +44,6 @@ export function CheckoutScreen(): React.JSX.Element {
   const router = useRouter();
   const identity = useCheckoutIdentity();
   const data = useCheckoutData(planId);
-  const checkColor = useResolveClassNames("text-primary").color;
 
   const refreshOnSettled = useCheckoutReturnRefresh(data.refresh, outcome);
 
@@ -64,11 +62,9 @@ export function CheckoutScreen(): React.JSX.Element {
 
   if (outcome) {
     return (
-      <ScrollView className="flex-1 bg-background" keyboardShouldPersistTaps="handled">
-        <View className="w-full max-w-[960px] self-center gap-6 p-5">
-          <CheckoutReturnView outcome={outcome} />
-        </View>
-      </ScrollView>
+      <CheckoutShell showHeader={false}>
+        <CheckoutReturnView outcome={outcome} />
+      </CheckoutShell>
     );
   }
 
@@ -78,128 +74,67 @@ export function CheckoutScreen(): React.JSX.Element {
 
   if (!identity.isAuthenticated) {
     return (
-      <ScrollView className="flex-1 bg-background" keyboardShouldPersistTaps="handled">
-        <View className="w-full max-w-[960px] self-center gap-6 p-5">
-          <CheckoutHeader />
-          <Card>
-            <CardHeader>
-              <CardTitle>{bt("signInRequired")}</CardTitle>
-              <CardDescription>{bt("signInDescription")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Link href="/auth/sign-in" asChild>
-                <Button>
-                  <Text>{wt("signIn")}</Text>
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        </View>
-      </ScrollView>
+      <CheckoutShell>
+        <CheckoutPrompt
+          title={bt("signInRequired")}
+          description={bt("signInDescription")}
+          href="/auth/sign-in"
+          label={wt("signIn")}
+        />
+      </CheckoutShell>
     );
   }
 
   if (identity.isUnverified) {
     return (
-      <ScrollView className="flex-1 bg-background" keyboardShouldPersistTaps="handled">
-        <View className="w-full max-w-[960px] self-center gap-6 p-5">
-          <CheckoutHeader />
-          <Card>
-            <CardHeader>
-              <CardTitle>{at("emailFlow.verifyEmail.title")}</CardTitle>
-              <CardDescription>{at("emailFlow.verifyEmail.description")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Link href="/auth/verify-email" asChild>
-                <Button>
-                  <Text>{at("signIn.verifyEmail")}</Text>
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        </View>
-      </ScrollView>
+      <CheckoutShell>
+        <CheckoutPrompt
+          title={at("emailFlow.verifyEmail.title")}
+          description={at("emailFlow.verifyEmail.description")}
+          href="/auth/verify-email"
+          label={at("signIn.verifyEmail")}
+        />
+      </CheckoutShell>
     );
   }
 
   if (data.readError) {
     return (
-      <ScrollView className="flex-1 bg-background" keyboardShouldPersistTaps="handled">
-        <View className="w-full max-w-[960px] self-center gap-6 p-5">
-          <CheckoutHeader />
-          <Alert variant="destructive" accessibilityRole="alert">
-            <AlertDescription>{bt("dataUnavailable")}</AlertDescription>
-          </Alert>
-          <Button variant="outline" onPress={() => data.refresh()}>
-            <Text>{bt("refresh")}</Text>
-          </Button>
-        </View>
-      </ScrollView>
+      <CheckoutShell>
+        <Alert variant="destructive" accessibilityRole="alert">
+          <AlertDescription>{bt("dataUnavailable")}</AlertDescription>
+        </Alert>
+        <Button variant="outline" onPress={() => data.refresh()}>
+          <Text>{bt("refresh")}</Text>
+        </Button>
+      </CheckoutShell>
     );
   }
 
   if (!data.plan || !data.order) {
     return (
-      <ScrollView className="flex-1 bg-background" keyboardShouldPersistTaps="handled">
-        <View className="w-full max-w-[960px] self-center gap-6 p-5">
-          <CheckoutHeader />
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("title")}</CardTitle>
-              <CardDescription>{t("description")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Link href="/pricing" asChild>
-                <Button variant="outline">
-                  <Text>{t("backToPricing")}</Text>
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        </View>
-      </ScrollView>
+      <CheckoutShell>
+        <CheckoutPrompt
+          title={t("title")}
+          description={t("description")}
+          href="/pricing"
+          label={t("backToPricing")}
+          outline
+        />
+      </CheckoutShell>
     );
   }
 
   return (
-    <ScrollView className="flex-1 bg-background" keyboardShouldPersistTaps="handled">
-      <View className="w-full max-w-[960px] self-center gap-8 px-5 py-8">
-        <CheckoutHeader />
-        <CheckoutPaymentOptions order={data.order} state={state} />
-        <CheckoutOrderSummary order={data.order} planName={data.plan.name} />
-        <View className="gap-2 rounded-lg border border-border bg-card p-5">
-          <View className="flex-row items-start gap-2">
-            <Check size={16} strokeWidth={2} color={checkColor} />
-            <Text className="text-sm">{t("includedAssistant")}</Text>
-          </View>
-          <View className="flex-row items-start gap-2">
-            <Check size={16} strokeWidth={2} color={checkColor} />
-            <Text className="text-sm">{t("includedCancel")}</Text>
-          </View>
-        </View>
-        <Link href="/pricing" asChild>
-          <Button variant="link" className="self-start px-0">
-            <Text>{t("backToPricing")}</Text>
-          </Button>
-        </Link>
-      </View>
-    </ScrollView>
-  );
-}
-
-function CheckoutHeader(): React.JSX.Element {
-  const t = useTranslations("checkout");
-  return (
-    <View className="gap-2">
-      <Text className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-        {t("eyebrow")}
-      </Text>
-      <Text accessibilityRole="header" className="text-2xl font-semibold tracking-tight">
-        {t("title")}
-      </Text>
-      <Text className="max-w-[65ch] text-sm leading-6 text-muted-foreground">
-        {t("description")}
-      </Text>
-    </View>
+    <CheckoutShell spacious>
+      <CheckoutPaymentOptions order={data.order} state={state} />
+      <CheckoutOrderSummary order={data.order} planName={data.plan.name} />
+      <CheckoutIncluded />
+      <Link href="/pricing" asChild>
+        <Button variant="link" className="self-start px-0">
+          <Text>{t("backToPricing")}</Text>
+        </Button>
+      </Link>
+    </CheckoutShell>
   );
 }

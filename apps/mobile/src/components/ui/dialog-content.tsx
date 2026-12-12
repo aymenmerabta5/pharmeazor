@@ -52,6 +52,18 @@ export function DialogContent({
     return () => subscription.remove();
   }, [close, open]);
 
+  // On web, `onAccessibilityEscape` only fires while the content (or a
+  // descendant) holds focus, which opening the dialog does not guarantee.
+  // Listen at the document instead so Escape always closes an open dialog.
+  React.useEffect(() => {
+    if (!open || Platform.OS !== "web" || typeof document === "undefined") return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [close, open]);
+
   const focusContent = React.useCallback(() => {
     const content = contentRef.current;
     // `sendAccessibilityEvent` is a native-only API: react-native-web does not

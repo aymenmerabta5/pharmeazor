@@ -58,7 +58,8 @@ test.describe("manual top-up as subscriber", () => {
 
     const amount = page.getByLabel("Amount paid (DZD)");
     const pendingNotice = page.getByText(/Pending review/);
-    await expect(amount.or(pendingNotice)).toBeVisible({ timeout: 60_000 });
+    const unavailable = page.getByText(MANUAL_UNAVAILABLE);
+    await expect(amount.or(pendingNotice).or(unavailable)).toBeVisible({ timeout: 60_000 });
     if (!(await pendingNotice.isVisible())) {
       test.skip(true, "This account has no top-up waiting for review.");
     }
@@ -74,9 +75,11 @@ test.describe("manual review queue as admin", () => {
   test("the administration screen opens the native queue", async ({ page }) => {
     await page.goto("/admin");
 
+    // The review queue is a native mobile screen: the button stays in the
+    // app and lands on /admin-payments.
     await page.getByRole("button", { name: "Payment review" }).click();
     await expect(page).toHaveURL(/\/admin-payments$/);
-    await expect(page.getByText("Payment review")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Payment review" })).toBeVisible();
   });
 
   test("renders the queue, its search filter or its empty state", async ({ page }) => {

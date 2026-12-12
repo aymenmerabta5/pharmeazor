@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Link } from "expo-router";
 import { ScrollView, View, type TextInput } from "react-native";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ function formatCount(
 export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Element {
   const t = useTranslations("adminUsers");
   const billing = useSurfaceTranslations("billing");
-  const { identity, users, operations, paymentsHandoff } = state;
+  const { identity, users, operations } = state;
   const createNameInput = React.useRef<TextInput>(null);
   const { sessionPending, hasSession, applicationPending, isAdmin } = identity;
   const { error } = operations;
@@ -85,19 +86,11 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
               : null}
           </Text>
           <View className="flex-row flex-wrap items-center gap-2 pt-1">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={paymentsHandoff.pending}
-              onPress={paymentsHandoff.open}
-            >
-              <Text>{billing("manualQueue")}</Text>
-            </Button>
-            {paymentsHandoff.error ? (
-              <Text accessibilityRole="alert" className="text-xs text-destructive">
-                {billing("manualWebUnavailable")}
-              </Text>
-            ) : null}
+            <Link href="/admin-payments" asChild>
+              <Button variant="outline" size="sm">
+                <Text>{billing("manualQueue")}</Text>
+              </Button>
+            </Link>
           </View>
         </View>
         {updateError ? (
