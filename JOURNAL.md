@@ -454,3 +454,44 @@ happened.
   browser screenshots. Docker/Postgres/Neo4j are unavailable in this
   environment; the acceptance matrix marks those checks as owner actions or
   not run rather than claiming them.
+
+## 2026-12-12 – local stack runs end to end; Thesaurus and schema restored
+
+- `bun run dev` failed on this machine with `Eve process did not listen on
+  127.0.0.1:4274`. Eve's development build needs about 45 s to bind its port
+  here, while the supervisor aborted at 30 s. The readiness budget is now 120 s
+  (`apps/web/scripts/start-development.mjs`), with
+  `GHOSTINIT_STARTUP_TIMEOUT_MS` still overriding it per machine. `bun run dev`
+  reaches `[ghostinit] development processes ready`; `/api/health` returns 200
+  and the Playwright smoke suite passes 5/5.
+- Two Docker volumes still carried the passwords from an earlier `.env.local`.
+  The Postgres role password was aligned in place and Neo4j's was reset on the
+  existing volume; neither volume was recreated. The database still holds 7,245
+  chunks, and `retrieval:graph:verify` reports the same deterministic projection
+  (3,156 nodes, 12,676 edges, `RouteOfAdministration` 0, 0 lifecycle
+  violations).
+- The `retrieval_interactions` table and the other retrieval tables outside the
+  Drizzle registry were absent on this database. `bun run
+  retrieval:ensure-schema` added them, then the ANSM Thesaurus was re-parsed
+  from the three official PDFs (referential SHA-256 `0db64c85…`,
+  `thesaurus-parser-v1`) and imported with `--prune`: 1,697 pairs, 2,086 class
+  memberships, 18 medicines matched, 2 entries skipped for an unreadable level.
+  `bun run retrieval:demo-tools` now returns the `ANTIVITAMINES K|PARACETAMOL`
+  precaution (rank 3) instead of the empty-table absence path.
+- A live hybrid call for `AUGMENTIN contre-indications` returned 50 dense, 50
+  lexical and 30 graph candidates, fused to 50 and cut to 5 cited chunks with
+  graph build `ea87ae00…`. The CPU reranker is stopped, so `rerank` is `failed`
+  and the pipeline kept fusion order; the top chunks were dosage rather than
+  contraindication sections. The call is recorded as observed, not as a
+  relevance pass.
+- Host limits, not code: CPU TEI needs 17–32 s per query embedding and the graph
+  arm 6–27 s while Metro and Neo4j compete for the 7 GB VM. The committed trace
+  and baseline remain the quality gate.
+- Open item: the Neo4j instance still holds the 2026-12-05 extracted-candidate
+  population (23,444 evidence rows, 1,746 nodes) imported under an approval that
+  `tooling/rules/approvals/graph-population/approval.json` now marks
+  `superseded`; the imported approval hash `17a15863…` matches neither the
+  artifact copy nor the committed copy. The registry projection is unaffected,
+  but the graph arm can still serve those historical evidence rows, so the owner
+  must either re-approve the exact current artifacts or remove the population
+  before the demo.

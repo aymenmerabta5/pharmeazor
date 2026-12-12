@@ -199,9 +199,11 @@ output for the checkpoint:
       `ANTIVITAMINES K|PARACETAMOL`, précaution d'emploi (rank 3), edition
       `2023-09`, with the absence notice (CHK-142, `bun run retrieval:demo-tools`).
 - [ ] `search_medical_corpus("AUGMENTIN contre-indications")` - returns cited
-      SmPC chunks. The index is populated (7,245 chunks) and the embedding and
-      reranking servers answer on `127.0.0.1:8081`/`8082` (user-started
-      containers), but no corpus-search query has been recorded yet.
+      corpus chunks but does not yet pass the section check. On 2026-12-12 the
+      live service returned 5 cited chunks (DailyMed label, BDPM notice) from
+      50 dense / 50 lexical / 30 graph candidates and graph build `ea87ae00…`;
+      the CPU reranker was stopped, so fusion order stood and the top chunks
+      were dosage, not contraindications. Recorded as observed, not as a pass.
 
 Commands:
 
