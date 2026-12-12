@@ -95,7 +95,17 @@ setup.describe("warm the signed-in routes", () => {
     ];
     for (const route of routes) {
       await page.goto(route.path);
-      await expect(page.getByRole("heading", { name: route.heading })).toBeVisible();
+      // A warm-up is a compile-cost optimisation, not an assertion: stop at
+      // the first route that does not render instead of burning the whole
+      // timeout, because its spec still checks the real behaviour.
+      const rendered = await page
+        .getByRole("heading", { name: route.heading })
+        .isVisible({ timeout: 15_000 })
+        .catch(() => false);
+      if (!rendered) {
+        console.warn(`warm-up: ${route.path} did not render "${route.heading}"`);
+        break;
+      }
     }
   });
 });
