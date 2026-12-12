@@ -41,6 +41,14 @@ export const checkouts = pgTable(
      * period for one payment.
      */
     subscriptionGrantedAt: timestamp("subscription_granted_at"),
+    /**
+     * Set once this checkout's plan period was granted.
+     *
+     * `subscriptionGrantedAt` is a lease that a retry may take over after it
+     * expires; this marker is terminal, so a redelivery can never buy a second
+     * period for the same payment.
+     */
+    subscriptionGrantCompletedAt: timestamp("subscription_grant_completed_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

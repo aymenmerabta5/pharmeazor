@@ -106,6 +106,7 @@ const STATEMENTS: readonly string[] = [
      BEGIN
        IF to_regclass('public.checkouts') IS NOT NULL THEN
          ALTER TABLE checkouts ADD COLUMN IF NOT EXISTS subscription_granted_at timestamp;
+         ALTER TABLE checkouts ADD COLUMN IF NOT EXISTS subscription_grant_completed_at timestamp;
        END IF;
      END $$`,
 
