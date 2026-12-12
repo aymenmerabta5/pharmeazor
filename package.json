@@ -32,6 +32,7 @@
     "db:migrate:billing": "bun --env-file=.env.local packages/database/src/workers/database/migrate-billing-subscriptions.ts --ghostinit-billing-migration",
     "db:verify": "bun --env-file=.env.local packages/database/src/workers/database/verify.ts",
     "db:sync": "bun scripts/db-sync.ts",
+    "db:backup": "bun scripts/db-backup.ts",
     "billing:provision": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/billing/provision-prices.ts",
     "retrieval:ensure-schema": "bun --conditions=react-server --env-file=.env.local packages/database/src/workers/database/ensure-retrieval.ts --retrieval-schema",
     "retrieval:backfill-provenance": "bun --conditions=react-server --env-file=.env.local packages/api/src/workers/retrieval/backfill-provenance.ts",
@@ -148,7 +149,6 @@
   },
   "packageManager": "bun@1.4.5",
   "patchedDependencies": {
-    "image-size@1.2.1": "patches/image-size@1.2.1.patch",
     "braces@3.0.3": "patches/braces@3.0.3.patch"
   }
 }

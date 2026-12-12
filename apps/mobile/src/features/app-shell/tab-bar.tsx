@@ -6,13 +6,17 @@ import { cn } from "@/lib/utils";
 import { TabIcon, type TabIconName } from "./tab-icon";
 import { useTranslations } from "@/lib/i18n";
 
-const TABS: readonly { href: "/home" | "/assistant" | "/wallet" | "/profile"; key: TabIconName }[] =
-  [
-    { href: "/home", key: "home" },
-    { href: "/assistant", key: "assistant" },
-    { href: "/wallet", key: "wallet" },
-    { href: "/profile", key: "profile" },
-  ];
+// The wallet tab now opens the single billing destination: the Wallet icon
+// and label stay mobile-native, only the divergent wallet screen is gone.
+const TABS: readonly {
+  href: "/home" | "/assistant" | "/billing" | "/profile";
+  key: TabIconName;
+}[] = [
+  { href: "/home", key: "home" },
+  { href: "/assistant", key: "assistant" },
+  { href: "/billing", key: "wallet" },
+  { href: "/profile", key: "profile" },
+];
 
 /**
  * The custom bottom tab bar.

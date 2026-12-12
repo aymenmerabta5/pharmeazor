@@ -31,7 +31,12 @@ export const AgentUserBubble = React.memo(function AgentUserBubble({
         </View>
       ) : null}
       {message.text ? (
-        <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
+        <Text
+          style={{ writingDirection: "auto" }}
+          className="text-[15px] leading-6 text-foreground"
+        >
+          {message.text}
+        </Text>
       ) : null}
     </View>
   );

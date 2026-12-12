@@ -221,6 +221,54 @@ export function normalizeBillingSubscriptions(value: unknown): BillingSubscripti
 }
 
 /**
+ * One issued invoice, as the subscriptions payload carries it.
+ *
+ * The amount stays in the rail's minor units; the money formatter owns the
+ * exponent, so a card never divides by a guessed power of ten.
+ */
+export interface BillingInvoice {
+  id: string;
+  provider: BillingRail;
+  amount: number;
+  currency: string | null;
+  status: string;
+  paid: boolean;
+}
+
+function toBillingInvoice(value: unknown): BillingInvoice | null {
+  if (!isRecord(value)) return null;
+  const id =
+    typeof value.id === "string" ? value.id : typeof value._id === "string" ? value._id : null;
+  const provider = railName(value.provider);
+  if (
+    !id ||
+    !provider ||
+    typeof value.amount !== "number" ||
+    !Number.isSafeInteger(value.amount) ||
+    typeof value.status !== "string" ||
+    typeof value.paid !== "boolean"
+  )
+    return null;
+  return {
+    id,
+    provider,
+    amount: value.amount,
+    currency: stringOrNull(value.currency),
+    status: value.status,
+    paid: value.paid,
+  };
+}
+
+/** Read the issued invoices, dropping rows a card cannot render. */
+export function normalizeBillingInvoices(value: unknown): BillingInvoice[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const invoice = toBillingInvoice(entry);
+    return invoice ? [invoice] : [];
+  });
+}
+
+/**
  * The status a subscription shows today.
  *
  * The stored status is written when a payment lands and is not rewritten when

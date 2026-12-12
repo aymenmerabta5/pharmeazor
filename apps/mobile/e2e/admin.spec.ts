@@ -19,17 +19,19 @@ test.describe("as admin", () => {
     ).toBeVisible();
 
     await expect(page.getByRole("heading", { name: "Create a user" })).toBeVisible();
-    await expect(page.getByPlaceholder("Full name")).toBeVisible();
-    await expect(page.getByPlaceholder("Temporary password")).toBeVisible();
-    const userRole = page.getByRole("tab", { name: "User" });
-    const adminRole = page.getByRole("tab", { name: "Administrator" });
-    await expect(userRole).toHaveClass(/ui-selected/);
-    await expect(adminRole).toBeVisible();
-    await adminRole.click();
-    await expect(adminRole).toHaveClass(/ui-selected/);
-    await expect(userRole).not.toHaveClass(/ui-selected/);
-    await userRole.click();
-    await expect(userRole).toHaveClass(/ui-selected/);
+    await expect(page.getByLabel("Full name")).toBeVisible();
+    await expect(page.getByLabel("Temporary password")).toBeVisible();
+    // The initial role is a combobox (modal list-picker on mobile), defaulting
+    // to User; choosing Administrator in the list updates the trigger.
+    const roleSelect = page.getByRole("combobox", { name: "Initial role" });
+    await expect(roleSelect).toBeVisible();
+    await expect(roleSelect).toContainText("User");
+    await roleSelect.click();
+    await page.getByRole("radio", { name: "Administrator" }).click();
+    await expect(roleSelect).toContainText("Administrator");
+    await roleSelect.click();
+    await page.getByRole("radio", { name: "User" }).click();
+    await expect(roleSelect).toContainText("User");
     await expect(page.getByRole("button", { name: "Create user" })).toBeDisabled();
 
     await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();

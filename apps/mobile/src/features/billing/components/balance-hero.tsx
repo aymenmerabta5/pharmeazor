@@ -11,8 +11,12 @@ import { Text } from "@/components/ui/text";
  * sit right below it. The panel keeps the web balance hero's language: a
  * primary-tinted card with one eyebrow badge, a large tabular amount, and one
  * line of context - no second bold surface on the tab.
+ *
+ * This is the former wallet hero, kept mobile-native in the consolidated
+ * billing screen: stacked cards, scrolling to the top-up and plan sections
+ * instead of opening another screen.
  */
-export function WalletHero({
+export function BalanceHero({
   balanceLabel,
   amount,
   pending,

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { AuthFrame } from "./auth-frame";
 import { AuthBackLink } from "./auth-links";
-import { NativeFormField as AuthTextField } from "@/components/form-fields/native-field";
+import { PasswordField } from "@/components/form-fields/password-field";
 import type { ResetPasswordFormState } from "../types";
 
 export function ResetPasswordForm({ state }: { state: ResetPasswordFormState }): React.JSX.Element {
@@ -36,28 +36,26 @@ export function ResetPasswordForm({ state }: { state: ResetPasswordFormState }):
               <View className="gap-4">
                 <form.Field name="newPassword">
                   {(field) => (
-                    <AuthTextField
+                    <PasswordField
                       label={t("resetPassword.newPasswordLabel")}
                       value={field.state.value}
                       onChange={field.handleChange}
                       onBlur={field.handleBlur}
                       errors={field.state.meta.errors}
                       disabled={pending}
-                      secureTextEntry
                       maxLength={64}
                     />
                   )}
                 </form.Field>
                 <form.Field name="confirmPassword">
                   {(field) => (
-                    <AuthTextField
+                    <PasswordField
                       label={t("resetPassword.confirmPasswordLabel")}
                       value={field.state.value}
                       onChange={field.handleChange}
                       onBlur={field.handleBlur}
                       errors={field.state.meta.errors}
                       disabled={pending}
-                      secureTextEntry
                       maxLength={64}
                     />
                   )}

@@ -8,6 +8,7 @@ import {
 import {
   billingTierOfferings,
   headlinePrice,
+  normalizeBillingInvoices,
   normalizeBillingPlans,
   normalizeBillingSubscriptions,
   subscriptionStatus,
@@ -106,6 +107,54 @@ describe("subscription status", () => {
   it("has no plan view without a live subscription", () => {
     const snapshot = accountBillingSnapshot({ plans: catalog, subscriptions: [] });
     expect(accountPlanView(snapshot)).toBeNull();
+  });
+});
+
+describe("invoices", () => {
+  it("keeps shaped rows and drops the rest", () => {
+    const invoices = normalizeBillingInvoices([
+      {
+        id: "in_1",
+        provider: "stripe",
+        amount: 600_000,
+        currency: "dzd",
+        status: "paid",
+        paid: true,
+      },
+      { _id: "in_2", provider: "chargily", amount: 200_000, status: "open", paid: false },
+      { id: "broken", provider: "stripe", amount: "6000", status: "paid", paid: true },
+      { id: "no-rail", provider: "cash", amount: 1, status: "paid", paid: true },
+      null,
+    ]);
+    expect(invoices).toHaveLength(2);
+    expect(invoices[0]).toEqual({
+      id: "in_1",
+      provider: "stripe",
+      amount: 600_000,
+      currency: "dzd",
+      status: "paid",
+      paid: true,
+    });
+    expect(invoices[1]?.currency).toBeNull();
+  });
+
+  it("carries invoices on the account snapshot", () => {
+    const snapshot = accountBillingSnapshot({
+      plans: catalog,
+      subscriptions: [],
+      invoices: [
+        {
+          id: "in_1",
+          provider: "stripe",
+          amount: 100,
+          currency: "USD",
+          status: "open",
+          paid: false,
+        },
+      ],
+    });
+    expect(snapshot.invoices).toHaveLength(1);
+    expect(accountBillingSnapshot({}).invoices).toEqual([]);
   });
 });
 

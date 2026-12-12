@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useCopy } from "@/hooks/use-copy";
+import { useTranslations } from "@/lib/i18n";
 import { evidenceHasBlock } from "./evidence";
 import { lastUserText, type ChatMessage } from "./model";
 import type { AgentSend } from "./use-agent-conversation";
@@ -17,7 +18,11 @@ export function useAgentAnswerActions(input: {
   readonly pending: boolean;
   readonly send: AgentSend;
 }) {
-  const { copy, copied, error } = useCopy();
+  const t = useTranslations("agent");
+  const { copy, copied, error } = useCopy({
+    successMessage: t("answerCopied"),
+    errorMessage: t("copyFailed"),
+  });
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [failedId, setFailedId] = useState<number | null>(null);
   // Retry is passed down to memoized bubbles; reading the latest turn through a

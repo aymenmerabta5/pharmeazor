@@ -9,7 +9,7 @@ import { usePlatformI18n, useTranslations } from "@/lib/i18n";
 /**
  * The transfer top-up panel.
  *
- * On the wallet the balance is already the hero, so the embedded panel hides
+ * On billing the balance is already the hero, so the embedded panel hides
  * its own copy of the same number and keeps the instructions, the top-up
  * form, and the payment history.
  */

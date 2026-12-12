@@ -7,10 +7,10 @@ import { verifyAuthChallenge } from "./mutations";
 import { useAuthIntent } from "./use-auth-intent";
 import { useAuthNavigation } from "./use-auth-navigation";
 
-export function useTwoFactorForm() {
+export function useTwoFactorForm(redirect?: string | string[] | null) {
   const t = useSurfaceTranslations("auth");
   const intent = useAuthIntent();
-  const navigation = useAuthNavigation();
+  const navigation = useAuthNavigation(redirect);
   const [error, setError] = useState<string | null>(null);
   const [useBackupCode, setUseBackupCode] = useState(false);
   const form = useForm({
@@ -28,14 +28,14 @@ export function useTwoFactorForm() {
       try {
         const result = await verifyAuthChallenge(useBackupCode ? "backup" : "authenticator", {
           code: value.code.trim(),
-          trustDevice: false,
+          trustDevice: value.trustDevice,
         });
         if (!ticket.isCurrent()) return;
         if (result.error) {
           setError(t("twoFactor.genericError"));
           return;
         }
-        await navigation.landing();
+        await navigation.afterTwoFactor();
       } catch {
         if (ticket.isCurrent()) setError(t("twoFactor.genericError"));
       } finally {

@@ -332,6 +332,87 @@ jobs:
         run: docker compose --env-file .env.local down -v
 
   # ---------------------------------------------------------------------
+  # Stage 4c — mobile end-to-end. Playwright drives the Expo web target
+  # (apps/mobile/playwright.config.ts: setup + chromium + phone projects,
+  # Metro on :19000) against the same seeded Next.js API on :3000 the web
+  # suite uses. The mobile config starts Expo itself; this job starts the
+  # web app beside it with the repository's server-only dev command. The
+  # run command is the same one developers use locally from apps/mobile.
+  # ---------------------------------------------------------------------
+  mobile-e2e:
+    name: End-to-end (mobile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile
+      - name: Prepare the CI environment
+        run: bun scripts/prepare-ci-env.mjs
+      - name: Start the database and cache
+        run: |
+          # Docker Hub's token endpoint intermittently answers 5xx; retry the pull.
+          for attempt in 1 2 3 4; do
+            if docker compose --env-file .env.local up -d --build postgres redis serverless-redis-http; then
+              exit 0
+            fi
+            echo "compose up failed (attempt $attempt), retrying..." >&2
+            docker compose --env-file .env.local down -v || true
+            sleep $((attempt * 10))
+          done
+          exit 1
+      - name: Wait for the database
+        run: |
+          for attempt in $(seq 1 60); do
+            if docker compose --env-file .env.local exec -T postgres \
+              sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose --env-file .env.local logs postgres
+          exit 1
+      - name: Apply the database schema
+        run: |
+          bun run db:ensure-extensions
+          bun run db:push
+      - name: Seed the demo accounts
+        run: bun run seed:rbac-demo
+      - name: Install the Playwright browser
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+      - name: Start the web application
+        run: |
+          nohup bun --env-file=.env.local run --cwd apps/web dev:web \
+            > "$RUNNER_TEMP/web.log" 2>&1 &
+          for attempt in $(seq 1 90); do
+            if curl -fsS http://localhost:3000/api/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/web.log"
+          exit 1
+      - name: Run the mobile end-to-end suite
+        run: bun run --cwd apps/mobile e2e
+      - name: Print the failure report
+        if: failure()
+        run: |
+          if [ -f apps/mobile/e2e/artifacts/junit.xml ]; then
+            cat apps/mobile/e2e/artifacts/junit.xml
+          fi
+          find apps/mobile/e2e/artifacts/test-results -name 'error-context.md' -print -exec cat {} \; || true
+          cat "$RUNNER_TEMP/web.log" || true
+      - name: Stop the services
+        if: always()
+        run: docker compose --env-file .env.local down -v
+
+  # ---------------------------------------------------------------------
   # Stage 5 — build. The build must not leave the working tree dirty, which
   # catches generators that rewrite tracked files.
   # ---------------------------------------------------------------------
@@ -392,6 +473,8 @@ jobs:
           docker run --rm --entrypoint sh "$POSTGRES_IMAGE" -c '
             postgres --version
             test -f /usr/share/postgresql/18/extension/vector.control
+            test "$(pgbackrest version)" = "pgBackRest 2.60.1"
+            test "$(age --version)" = "1.2.1"
           '
       - name: Start the database and verify the vector extension
         run: |
@@ -542,3 +625,17 @@ jobs:
           docker tag pharmeazor:ci "$image_name:latest"
           docker push "$image_name:${GITHUB_SHA}"
           docker push "$image_name:latest"
+          # The production Postgres image (pgBackRest PITR, docs/BACKUP.md)
+          # publishes beside the app image so CD pulls both immutably and
+          # the host never builds. The Database stage above already builds
+          # and asserts this Dockerfile on every run, including pull requests.
+          postgres_name="${image_name}-postgres"
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --file docker/postgres/Dockerfile \
+            --tag "$postgres_name:${GITHUB_SHA}" \
+            --tag "$postgres_name:latest" \
+            docker/postgres
+          docker push "$postgres_name:${GITHUB_SHA}"
+          docker push "$postgres_name:latest"

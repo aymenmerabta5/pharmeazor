@@ -63,13 +63,6 @@ export function ProfileScreen(): React.JSX.Element {
       href: "/billing",
     },
     {
-      key: "wallet",
-      label: t("wallet"),
-      description: t("walletDescription"),
-      monogram: "W",
-      href: "/wallet",
-    },
-    {
       key: "settings",
       label: t("settings"),
       description: t("settingsDescription"),

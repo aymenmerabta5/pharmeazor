@@ -8,6 +8,7 @@ import { AuthFrame } from "./auth-frame";
 import { AuthTextLink } from "./auth-links";
 import { AuthCaptchaField } from "./auth-captcha-field";
 import { NativeFormField as AuthTextField } from "@/components/form-fields/native-field";
+import { PasswordField } from "@/components/form-fields/password-field";
 import type { SignUpFormState } from "../types";
 
 export function SignUpForm({ state }: { state: SignUpFormState }): React.JSX.Element {
@@ -107,14 +108,13 @@ export function SignUpForm({ state }: { state: SignUpFormState }): React.JSX.Ele
               </form.Field>
               <form.Field name="password">
                 {(input) => (
-                  <AuthTextField
+                  <PasswordField
                     label={t("signUp.passwordLabel")}
                     value={input.state.value}
                     onChange={input.handleChange}
                     onBlur={input.handleBlur}
                     errors={input.state.meta.errors}
                     disabled={pending || methods.pending}
-                    secureTextEntry
                     maxLength={64}
                   />
                 )}

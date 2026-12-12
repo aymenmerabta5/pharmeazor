@@ -1,14 +1,16 @@
 import * as React from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { AuthFrame } from "./auth-frame";
 import { AuthBackLink } from "./auth-links";
 import { NativeFormField as AuthTextField } from "@/components/form-fields/native-field";
+import { OtpField } from "@/components/form-fields/otp-field";
 import type { TwoFactorFormState } from "../types";
 
 export function TwoFactorForm({
@@ -68,24 +70,50 @@ export function TwoFactorForm({
         {(pending) => (
           <View className="gap-5">
             <form.Field name="code">
+              {(field) =>
+                state.useBackupCode ? (
+                  <AuthTextField
+                    label={t("twoFactor.backupCodeLabel")}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    onBlur={field.handleBlur}
+                    errors={field.state.meta.errors}
+                    disabled={pending}
+                    autoCapitalize="none"
+                  />
+                ) : (
+                  <OtpField
+                    label={t("twoFactor.codeLabel")}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    onBlur={field.handleBlur}
+                    errors={field.state.meta.errors}
+                    disabled={pending}
+                    length={6}
+                  />
+                )
+              }
+            </form.Field>
+            <form.Field name="trustDevice">
               {(field) => (
-                <AuthTextField
-                  label={t(
-                    state.useBackupCode ? "twoFactor.backupCodeLabel" : "twoFactor.codeLabel",
-                  )}
-                  value={field.state.value}
-                  onChange={(value) =>
-                    field.handleChange(
-                      state.useBackupCode ? value : value.replace(/[^0-9]/g, "").slice(0, 6),
-                    )
-                  }
-                  onBlur={field.handleBlur}
-                  errors={field.state.meta.errors}
-                  disabled={pending}
-                  keyboardType={state.useBackupCode ? "default" : "number-pad"}
-                  maxLength={state.useBackupCode ? undefined : 6}
-                  autoCapitalize="none"
-                />
+                <View className="flex-row items-start gap-3">
+                  <Checkbox
+                    checked={field.state.value}
+                    disabled={pending}
+                    accessibilityLabel={t("twoFactor.trustDeviceLabel")}
+                    onCheckedChange={(checked) => field.handleChange(checked)}
+                  />
+                  <Pressable
+                    className="flex-1 gap-1"
+                    disabled={pending}
+                    onPress={() => field.handleChange(!field.state.value)}
+                  >
+                    <Text className="text-sm font-medium">{t("twoFactor.trustDeviceLabel")}</Text>
+                    <Text className="text-xs leading-5 text-muted-foreground">
+                      {t("twoFactor.trustDeviceDescription")}
+                    </Text>
+                  </Pressable>
+                </View>
               )}
             </form.Field>
             <Button

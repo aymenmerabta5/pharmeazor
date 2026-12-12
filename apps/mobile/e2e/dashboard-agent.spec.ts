@@ -75,15 +75,9 @@ test.describe("assistant as guest", () => {
   test("shows the plan boundary instead of the composer", async ({ page }) => {
     await page.goto("/agent");
 
-    await expect(
-      page.getByRole("heading", { name: "The assistant is part of every plan" }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        "Your account has no active subscription. Choose a plan to ask questions and keep the sources beside every answer.",
-      ),
-    ).toBeVisible();
-    await expect(page.getByText("No active plan")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Upgrade to Pro" })).toBeVisible();
+    await expect(page.getByText("More questions, full source history and exports.")).toBeVisible();
+    await expect(page.getByText("Free plan")).toBeVisible();
     await expect(page.getByLabel("Ask Pharmeazor")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Send" })).toHaveCount(0);
 
@@ -103,9 +97,7 @@ test.describe("assistant as subscriber", () => {
     await expect(page.getByText("Pro plan")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Pharmeazor assistant" })).toBeVisible();
     await expect(
-      page.getByText(
-        "Ask about a drug, an interaction, or a registered equivalent. If the sources do not cover it, the assistant says so instead of guessing.",
-      ),
+      page.getByText("Ask about a drug, an interaction, or a registered equivalent."),
     ).toBeVisible();
     await expect(page.getByText("Try asking")).toBeVisible();
     await expect(page.getByText("Interactions", { exact: true })).toBeVisible();

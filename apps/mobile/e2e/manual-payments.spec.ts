@@ -75,9 +75,9 @@ test.describe("manual review queue as admin", () => {
   test("the administration screen opens the native queue", async ({ page }) => {
     await page.goto("/admin");
 
-    // The review queue is a native mobile screen: the button stays in the
+    // The review queue is a native mobile screen: the link stays in the
     // app and lands on /admin-payments.
-    await page.getByRole("button", { name: "Payment review" }).click();
+    await page.getByRole("link", { name: "Payment review" }).click();
     await expect(page).toHaveURL(/\/admin-payments$/);
     await expect(page.getByRole("heading", { name: "Payment review" })).toBeVisible();
   });

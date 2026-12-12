@@ -2,6 +2,7 @@ import type * as React from "react";
 import { View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SelectField } from "@/components/form-fields/select-field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
@@ -18,6 +19,13 @@ export function TeamsCard({
 }): React.JSX.Element {
   const t = useTranslations("workspace");
   const { form, memberForm } = model;
+  const memberItems = model.access.availableTeamMembers.map((member) => ({
+    value: member.userId,
+    label:
+      member.userId === model.currentUser?.id
+        ? model.currentUser?.name?.trim() || t("you")
+        : t("memberLabel") + " " + compactIdentityId(member.userId),
+  }));
   return (
     <Card>
       <CardHeader>
@@ -80,33 +88,29 @@ export function TeamsCard({
             <Text>{t("setActiveTeam")}</Text>
           </Button>
         ) : null}
-        {model.teamId && model.access.canWriteTeams && model.membersReady ? (
-          <>
-            <memberForm.Field name="userId">
-              {(field) => (
-                <View className="gap-2">
-                  <Text>{t("memberUserId")}</Text>
-                  {model.access.availableTeamMembers.map((member) => (
-                    <Button
-                      key={member.userId}
-                      variant={field.state.value === member.userId ? "default" : "outline"}
-                      disabled={model.pending}
-                      onPress={() => field.handleChange(member.userId)}
-                    >
-                      <Text>
-                        {member.userId === model.currentUser?.id
-                          ? model.currentUser?.name || compactIdentityId(member.userId)
-                          : compactIdentityId(member.userId)}
-                      </Text>
-                    </Button>
-                  ))}
-                </View>
-              )}
-            </memberForm.Field>
-            <Button disabled={model.pending} onPress={() => void memberForm.handleSubmit()}>
-              <Text>{t("add")}</Text>
-            </Button>
-          </>
+        {model.access.canWriteTeams && model.teamId ? (
+          memberItems.length > 0 ? (
+            <>
+              <memberForm.Field name="userId">
+                {(field) => (
+                  <SelectField
+                    label={t("selectMember")}
+                    options={memberItems}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    onBlur={field.handleBlur}
+                    errors={field.state.meta.errors}
+                    disabled={model.pending}
+                  />
+                )}
+              </memberForm.Field>
+              <Button disabled={model.pending} onPress={() => void memberForm.handleSubmit()}>
+                <Text>{t("addMember")}</Text>
+              </Button>
+            </>
+          ) : model.membersReady ? (
+            <Text className="text-sm text-muted-foreground">{t("noEligibleMembers")}</Text>
+          ) : null
         ) : null}
         {model.teamMembers.map((member) => (
           <View

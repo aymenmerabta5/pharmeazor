@@ -76,6 +76,7 @@ export function AgentPromptView({
                   <Paperclip size={20} color={attachColor} />
                 </Button>
                 <Input
+                  style={{ writingDirection: "auto" }}
                   accessibilityLabel={label}
                   value={field.state.value}
                   onChangeText={field.handleChange}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Pharmeazor pgBackRest repository verify (docs/BACKUP.md)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=__DEPLOY_PATH__
+Environment=DEPLOY_PATH=__DEPLOY_PATH__
+ExecStart=/bin/bash __DEPLOY_PATH__/docker/backup/run-backup.sh verify
+TimeoutStartSec=4h

@@ -4,17 +4,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { SubscriptionView } from "../model";
+import type { PlanView, SubscriptionView } from "../model";
 import { formatBillingSubscriptionStatus } from "../status-labels";
 
 import type { NamespaceTranslate } from "@/lib/i18n";
 export function SubscriptionsCard({
   subscriptions,
+  plans = [],
   isPending,
   readError,
   t,
 }: {
   subscriptions: readonly SubscriptionView[];
+  plans?: readonly PlanView[];
   isPending: boolean;
   readError: Error | null;
   t: NamespaceTranslate<"billing">;
@@ -61,8 +63,13 @@ export function SubscriptionsCard({
               >
                 <View className="min-w-0 flex-1 gap-0.5">
                   <Text className="text-sm font-medium" numberOfLines={1}>
-                    {item.provider}
+                    {plans.find((plan) => plan.id === item.planId)?.name ?? item.provider}
                   </Text>
+                  {plans.some((plan) => plan.id === item.planId) ? (
+                    <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                      {item.provider}
+                    </Text>
+                  ) : null}
                   {item.currentPeriodEnd ? (
                     <Text className="text-xs text-muted-foreground">
                       {t("renews", { date: item.currentPeriodEnd })}

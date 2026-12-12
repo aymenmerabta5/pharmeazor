@@ -56,12 +56,13 @@ export function useAppMenu() {
       ]
     : [link("/", tabs("home")), link("/pricing", pricing("eyebrow"))];
 
+  // Billing is the one destination for balance, plan, and payments; the
+  // former wallet row duplicated the primary billing link above.
   const workspace = signedIn
     ? [
         link("/dashboard", header("dashboard")),
         link("/agent", header("agent")),
         link("/workspace", header("workspace")),
-        link("/wallet", tabs("wallet")),
         ...(isAdmin ? [link("/admin", header("admin"))] : []),
       ]
     : [];

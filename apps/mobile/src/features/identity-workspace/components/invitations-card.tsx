@@ -1,8 +1,9 @@
 import type * as React from "react";
 import { View } from "react-native";
+import { NativeFormField } from "@/components/form-fields/native-field";
+import { SelectField } from "@/components/form-fields/select-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import type { WorkspaceInvitations } from "../use-workspace-invitations";
@@ -17,9 +18,11 @@ export function InvitationsCard({
 }): React.JSX.Element {
   const t = useTranslations("workspace");
   const { form } = model;
-  const roles = model.permissions.isOwner
-    ? (["owner", "admin", "member"] as const)
-    : (["admin", "member"] as const);
+  // Same options the web invite form offers: admin or member, never owner.
+  const roleItems = [
+    { label: t("roles.admin"), value: "admin" },
+    { label: t("roles.member"), value: "member" },
+  ] as const;
   const roleLabel = (role: string) =>
     role === "owner" ? t("roles.owner") : role === "admin" ? t("roles.admin") : t("roles.member");
   return (
@@ -43,33 +46,30 @@ export function InvitationsCard({
           <>
             <form.Field name="email">
               {(field) => (
-                <View className="gap-1">
-                  <Text>{t("inviteEmail")}</Text>
-                  <Input
-                    accessibilityLabel={t("inviteEmail")}
-                    value={field.state.value}
-                    onChangeText={field.handleChange}
-                    onBlur={field.handleBlur}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                  />
-                </View>
+                <NativeFormField
+                  label={t("inviteEmail")}
+                  placeholder={t("inviteEmailPlaceholder")}
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                  onBlur={field.handleBlur}
+                  errors={field.state.meta.errors}
+                  disabled={model.pending}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
               )}
             </form.Field>
             <form.Field name="role">
               {(field) => (
-                <View className="flex-row flex-wrap gap-2">
-                  {roles.map((role) => (
-                    <Button
-                      key={role}
-                      variant={role === field.state.value ? "default" : "outline"}
-                      disabled={model.pending}
-                      onPress={() => field.handleChange(role)}
-                    >
-                      <Text>{roleLabel(role)}</Text>
-                    </Button>
-                  ))}
-                </View>
+                <SelectField
+                  label={t("roleLabel")}
+                  options={roleItems}
+                  value={field.state.value}
+                  onChange={(value) => field.handleChange(value as typeof field.state.value)}
+                  onBlur={field.handleBlur}
+                  errors={field.state.meta.errors}
+                  disabled={model.pending}
+                />
               )}
             </form.Field>
             <form.Subscribe selector={(state) => state.errors.length}>

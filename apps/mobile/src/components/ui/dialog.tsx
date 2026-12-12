@@ -1,6 +1,7 @@
 import * as React from "react";
 import { AccessibilityInfo, Platform, Pressable, View } from "react-native";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/lib/i18n";
 import { Text } from "./text";
 import { DialogContext, useDialogContext } from "./dialog-context";
 export { DialogContent, type DialogContentProps } from "./dialog-content";
@@ -57,7 +58,9 @@ export function DialogTrigger({
   ...props
 }: DialogTriggerProps): React.JSX.Element {
   const context = useDialogContext();
-  const label = accessibilityLabel ?? (typeof children === "string" ? children : "Open dialog");
+  const common = useTranslations("common");
+  const label =
+    accessibilityLabel ?? (typeof children === "string" ? children : common("openDialog"));
   return (
     <Pressable
       {...props}

@@ -52,6 +52,13 @@ export function SignInForm({
       {error ? (
         <Alert accessibilityRole="alert" variant="destructive">
           <AlertDescription>{error}</AlertDescription>
+          {state.needsVerification ? (
+            <AuthTextLink
+              href="/auth/verify-email"
+              label={t("signIn.verifyEmail")}
+              tone="primary"
+            />
+          ) : null}
         </Alert>
       ) : null}
       <form.Subscribe selector={(value) => value.isSubmitting}>

@@ -67,23 +67,20 @@ test.describe("tab screens", () => {
     await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
     await expect(profileTab).toHaveClass(ACTIVE_TAB);
 
+    // The wallet tab is the single billing destination: billing lives on the
+    // stack route, so the tab shell unmounts and there is no active tab to
+    // assert there. The balance and plan surfaces are covered by the billing
+    // and settings specs.
     await walletTab.click();
-    await expect(page).toHaveURL(/\/wallet$/);
-    await expect(walletTab).toHaveClass(ACTIVE_TAB);
-    // WalletView only attaches its RefreshControl on native (it guards
-    // Platform.OS === "web"), so the web target renders the scroll body. The
-    // route, the shell, the page header and the active tab are verified here;
-    // the balance and plan surfaces are covered by the billing and settings
-    // specs.
-    await expect(page.getByRole("heading", { name: "Wallet" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "pharmeazor home" })).toBeVisible();
+    await expect(page).toHaveURL(/\/billing$/);
+    await expect(page.getByRole("heading", { name: "Billing" }).first()).toBeVisible();
 
-    await homeTab.click();
+    await page.goto("/home");
     await expect(page).toHaveURL(/\/home$/);
     await expect(homeTab).toHaveClass(ACTIVE_TAB);
   });
 
-  test("the home tool pills open the assistant and the wallet", async ({ page }) => {
+  test("the home tool pills open the assistant and billing", async ({ page }) => {
     await page.goto("/home");
 
     await page.getByRole("link", { name: "Assistant" }).click();
@@ -92,7 +89,7 @@ test.describe("tab screens", () => {
 
     await page.getByRole("tab", { name: "Home" }).click();
     await page.getByRole("link", { name: "Wallet" }).click();
-    await expect(page).toHaveURL(/\/wallet$/);
+    await expect(page).toHaveURL(/\/billing$/);
   });
 
   test("the profile tab lists the account quick links and the language choice", async ({
@@ -101,7 +98,11 @@ test.describe("tab screens", () => {
     await page.goto("/profile");
 
     await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
-    await expect(page.getByText("Your identity, security, and workspace.")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Your identity, your workspace, and the settings that keep your account secure.",
+      ),
+    ).toBeVisible();
     await expect(page.getByText("subscriber@pharmeazor.local").first()).toBeVisible();
     await expect(page.getByText("Quick links")).toBeVisible();
     await expect(page.getByText("Organizations & teams")).toBeVisible();

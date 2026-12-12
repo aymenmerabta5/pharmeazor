@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Text } from "@/components/ui/text";
-import { NativeFormField } from "@/components/form-fields/native-field";
+import { PasswordField } from "@/components/form-fields/password-field";
 import { useSurfaceTranslations } from "@/lib/translations";
 
 import type { AccountDeletion } from "../use-account-deletion";
@@ -43,7 +43,7 @@ export function DangerZoneView({ model }: { model: AccountDeletion }): React.JSX
             ) : null}
             <form.Field name="password">
               {(field) => (
-                <NativeFormField
+                <PasswordField
                   label={t("danger.passwordLabel")}
                   description={t("danger.passwordDescription")}
                   placeholder={t("danger.passwordPlaceholder")}
@@ -51,8 +51,6 @@ export function DangerZoneView({ model }: { model: AccountDeletion }): React.JSX
                   onChange={field.handleChange}
                   onBlur={field.handleBlur}
                   errors={field.state.meta.errors}
-                  secureTextEntry
-                  autoCapitalize="none"
                   disabled={pending}
                 />
               )}

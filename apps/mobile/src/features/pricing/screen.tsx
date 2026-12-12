@@ -48,7 +48,9 @@ export function PricingScreen(): React.JSX.Element {
       >
         <Link href="/" asChild>
           <Pressable className="min-h-11 flex-row items-center gap-2 self-start active:opacity-60">
-            <ArrowLeft size={16} strokeWidth={2} color={mutedColor} />
+            <View accessible={false} className="size-4 items-center justify-center rtl:rotate-180">
+              <ArrowLeft size={16} strokeWidth={2} color={mutedColor} />
+            </View>
             <Text className="text-sm font-medium text-muted-foreground">
               {pricing("backToChat")}
             </Text>

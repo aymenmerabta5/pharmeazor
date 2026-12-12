@@ -33,6 +33,11 @@ const BILLING_ZERO_DECIMAL_CURRENCIES = new Set([
   "XPF",
 ]);
 
+/** The spendable manual balance, settled in DZD minor units. */
+export function formatBillingBalanceAmount(minor: number, locale = "en"): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency: "DZD" }).format(minor / 100);
+}
+
 export function formatBillingInvoiceAmount(
   invoice: { provider: string; amount: number; currency?: string },
   locale = "en",

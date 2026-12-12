@@ -15,9 +15,8 @@ import type { NamespaceTranslate } from "@/lib/i18n";
 /**
  * The hosted checkout rails.
  *
- * Billing and wallet show the same provider cards; keeping the composition in
- * one section means a new rail, plan rule, or admin payment link reaches both
- * screens without being copied.
+ * Keeping the composition in one section means a new rail, plan rule, or
+ * admin payment link reaches the billing screen without being copied.
  */
 export function ProviderSection({
   snapshot,

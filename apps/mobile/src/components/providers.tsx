@@ -19,6 +19,7 @@ import { useCanonicalQueryAuthScope } from "@/lib/query-auth-scope";
 import { orpcClient } from "@/lib/orpc";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { ToastProvider } from "@/components/ui/toast";
 import { useAuthenticatedLanding } from "@/features/app-shell/use-authenticated-landing";
 import { RouteSkeleton } from "@/features/system/route-skeleton";
 
@@ -95,28 +96,30 @@ function AppNavigation() {
         <RouteSkeleton />
       ) : (
         <ThemeProvider value={navigationTheme}>
-          <Stack screenOptions={{ header: () => <Header /> }}>
-            <Stack.Screen name="index" options={{ headerShown: false }} />
-            <Stack.Screen name="2fa" options={{ title: t("twoFactor") }} />
-            <Stack.Screen name="auth" options={{ headerShown: false }} />
-            <Stack.Screen name="pricing" options={{ headerShown: false }} />
-            <Stack.Screen name="checkout" options={{ headerShown: false }} />
-            <Stack.Screen name="share/[token]" options={{ headerShown: false }} />
-            <Stack.Screen name="maintenance" options={{ headerShown: false }} />
-            <Stack.Screen name="forbidden" options={{ headerShown: false }} />
-            <Stack.Screen name="unauthorized" options={{ headerShown: false }} />
-            <Stack.Protected guard={isAuthenticated}>
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="dashboard" options={{ title: t("dashboard") }} />
-              <Stack.Screen name="settings" options={{ title: t("settings") }} />
-              <Stack.Screen name="workspace" options={{ title: t("workspace") }} />
-              <Stack.Screen name="admin" options={{ title: t("admin") }} />
+          <ToastProvider>
+            <Stack screenOptions={{ header: () => <Header /> }}>
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="2fa" options={{ title: t("twoFactor") }} />
+              <Stack.Screen name="auth" options={{ headerShown: false }} />
+              <Stack.Screen name="pricing" options={{ headerShown: false }} />
+              <Stack.Screen name="checkout" options={{ headerShown: false }} />
+              <Stack.Screen name="share/[token]" options={{ headerShown: false }} />
+              <Stack.Screen name="maintenance" options={{ headerShown: false }} />
+              <Stack.Screen name="forbidden" options={{ headerShown: false }} />
+              <Stack.Screen name="unauthorized" options={{ headerShown: false }} />
+              <Stack.Protected guard={isAuthenticated}>
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="dashboard" options={{ title: t("dashboard") }} />
+                <Stack.Screen name="settings" options={{ title: t("settings") }} />
+                <Stack.Screen name="workspace" options={{ title: t("workspace") }} />
+                <Stack.Screen name="admin" options={{ title: t("admin") }} />
 
-              <Stack.Screen name="billing" options={{ title: t("billing") }} />
-              <Stack.Screen name="agent" options={{ title: t("agent") }} />
-              <Stack.Screen name="admin-payments" options={{ title: billingT("manualQueue") }} />
-            </Stack.Protected>
-          </Stack>
+                <Stack.Screen name="billing" options={{ title: t("billing") }} />
+                <Stack.Screen name="agent" options={{ title: t("agent") }} />
+                <Stack.Screen name="admin-payments" options={{ title: billingT("manualQueue") }} />
+              </Stack.Protected>
+            </Stack>
+          </ToastProvider>
         </ThemeProvider>
       )}
 

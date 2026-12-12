@@ -508,3 +508,44 @@ happened.
   but the graph arm can still serve those historical evidence rows, so the owner
   must either re-approve the exact current artifacts or remove the population
   before the demo.
+
+## 2026-12-12 – production backups: pgBackRest PITR + weekly logical/Eve sets
+
+- Decision (owner-approved): PostgreSQL runs in-stack in
+  `compose.production.yml` (new `postgres` service) with pgBackRest 2.60.1
+  PITR to the existing R2 bucket under `prod/` (~28-day window, RPO about a
+  minute of WAL), plus weekly age-encrypted logical `pg_dump` exports and
+  Eve workflow-volume snapshots tied together by backup-set manifests
+  (`scripts/db-backup.ts`, `bun run db:backup`). Neo4j stays external: the
+  registry projection is rebuilt from PostgreSQL on restore; only the
+  candidate layer is archived (`prod/graph-artifacts/`). Redis, Caddy
+  certificates, and uploads (already R2) are excluded deliberately.
+- Image and pipeline: `docker/postgres/Dockerfile` pins
+  `pgbackrest=2.60.1-1.pgdg13+1` and `age=1.2.1-1+b5` beside pgvector 0.8.7;
+  the archive wrapper skips cleanly until the operator creates
+  `pgbackrest.conf`. CI asserts the pins and publishes
+  `ghcr.io/<owner>/<repository>-postgres:<sha>` beside the app image; CD
+  pulls it and runs a fail-closed pre-deploy backup via
+  `docker/backup/run-backup.sh` (systemd timers for full/diff/check/verify/
+  weekly/drill). Runbook: `docs/BACKUP.md`.
+- Rehearsals (local Docker + mock S3): PITR lab restored a row deleted
+  after the target time (post-delete row absent, promoted, vector 0.8.7);
+  `db:backup put/set/list` and `verify-logical` passed (vector present,
+  6 tables, repo `db:verify` passed, ~5.1 s on the lab database); wrapper
+  skip without config verified (`failed_count=0`, loud log line).
+- Open items: production is not hosted yet, so the one-time operator setup
+  in `docs/BACKUP.md` (7-day bucket lock, lifecycle backstops, age/cipher
+  escrow, `pgbackrest.conf`, timers) is still pending. The full
+  `run-backup.sh` mode rehearsal (weekly Eve pause, drill, in-place
+  `restore-pitr`) did not complete. The attempts were still useful: they
+  reached stanza-create and exposed two real bugs, both fixed — Compose
+  `-c"wal_level=replica"` items passed literal quotes to Postgres
+  (`FATAL: unrecognized parameter ""wal_level"`, verified fixed in the
+  parsed command list), and pgBackRest requires `repo1-path` to begin
+  with `/`. Later attempts were blocked by local Docker Desktop
+  instability under host disk pressure (C: fell to 0.2 GB free; daemon
+  networking flakes, engine deaths, a stale fallback lockdir from killed
+  runs); shell syntax is checked (`bash -n`) — re-run the lab3 rehearsal
+  on a healthy Docker host before trusting the timers unattended. Residual risk recorded in
+  `docs/BACKUP.md`: the reused bucket's static R2 token scopes to the
+  bucket, not the `prod/` prefix.

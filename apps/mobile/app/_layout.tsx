@@ -1,6 +1,7 @@
 import { designSystemContract } from "@repo/ui/contract";
 import "../global.css";
 export { ExpoRootLayout as default } from "@/components/providers";
+export { RootErrorBoundary as ErrorBoundary } from "@/features/system/error-boundary";
 
 const configuredDesignSystemApp = designSystemContract.apps.find(
   (candidate) => candidate.id === "mobile",

@@ -4,6 +4,7 @@ import { useSurfaceTranslations } from "@/lib/translations";
 import { accountPlanView, type AccountBillingSnapshot } from "./model";
 import { useAccountPortal } from "./use-account-portal";
 import { BalanceHero } from "./components/balance-hero";
+import { InvoicesCard } from "./components/invoices-card";
 import { SubscriptionCard } from "./components/subscription-card";
 import { TopupHistory } from "./components/topup-history";
 import { TopupSection } from "./components/topup-section";
@@ -42,6 +43,7 @@ export function AccountBillingScreen({
         <TopupSection />
       </div>
       <TopupHistory />
+      <InvoicesCard invoices={snapshot.invoices} />
     </div>
   );
 }

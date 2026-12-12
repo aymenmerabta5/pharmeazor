@@ -6,7 +6,9 @@ import { AppShellSkeleton } from "@/features/app-shell/components/app-shell-skel
 import { AdminSkeleton } from "@/features/admin-users/components/admin-skeleton";
 import { useRequestedPathname } from "./use-requested-pathname";
 
-const TAB_ROUTES = new Set(["/home", "/assistant", "/wallet", "/profile"]);
+// Billing lives on the stack route, not in the tab shell, so it uses the
+// generic stack skeleton; /wallet remains only as a redirect alias there.
+const TAB_ROUTES = new Set(["/home", "/assistant", "/profile"]);
 
 /**
  * A generic page shape for the native auth boundary.

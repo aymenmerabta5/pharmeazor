@@ -23,10 +23,15 @@
 # callbacks to the application image. The image itself runs the Next.js server
 # and the private loopback Eve harness under one supervisor.
 #
-# The database and Neo4j stay external: point DATABASE_URL and NEO4J_HTTP_URL
-# at managed instances, or at containers built from docker/postgres/Dockerfile
-# and the pinned Neo4j image. `docker-compose.yml` is the development
-# infrastructure file; this is the only production Compose file.
+# PostgreSQL runs in this stack as the `postgres` service (built from
+# docker/postgres/Dockerfile, unpublished port, internal `data` network) so
+# pgBackRest PITR backups to R2 are part of the deployment contract; see
+# docs/BACKUP.md. Point DATABASE_URL at it
+# (postgresql://<user>:<password>@postgres:5432/<db>) or override it for an
+# externally managed PostgreSQL 18.7 instance with pgvector 0.8.7. Neo4j
+# stays external: point NEO4J_HTTP_URL at a managed instance or a container
+# from the pinned image in docker-compose.yml. `docker-compose.yml` is the
+# development infrastructure file; this is the only production Compose file.
 #
 # `docker-compose.yml` and `compose.production.yml` are generator-owned. A
 # `ghostinit sync` may rewrite them; re-apply this file from version control
@@ -71,6 +76,63 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - edge
+      - data
+
+  postgres:
+    # PostgreSQL 18.7 with pgvector 0.8.7 and pgBackRest 2.60.1 (PITR to R2,
+    # docs/BACKUP.md). Same pinned build as development; the pgBackRest and
+    # age binaries ride along unused by the dev stack.
+    build:
+      context: docker/postgres
+      dockerfile: Dockerfile
+    image: "${POSTGRES_IMAGE:-pharmeazor/postgres-pgbackrest:18.7-0.8.7-pgbr2.60.1}"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?POSTGRES_USER is required}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
+      POSTGRES_DB: "${POSTGRES_DB:?POSTGRES_DB is required}"
+      # pgBackRest reads its secrets from the environment so the mounted
+      # pgbackrest.conf carries no credentials. See docs/BACKUP.md.
+      PGBACKREST_REPO1_CIPHER_PASS: "${BACKUP_PGBACKREST_CIPHER_PASS:?BACKUP_PGBACKREST_CIPHER_PASS is required, see docs/BACKUP.md}"
+      PGBACKREST_REPO1_S3_KEY: "${BACKUP_S3_ACCESS_KEY_ID:-${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID or BACKUP_S3_ACCESS_KEY_ID is required}}"
+      PGBACKREST_REPO1_S3_KEY_SECRET: "${BACKUP_S3_SECRET_ACCESS_KEY:-${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY or BACKUP_S3_SECRET_ACCESS_KEY is required}}"
+    # WAL archiving is on from first boot; pgbackrest-archive-push skips
+    # cleanly until the operator creates pgbackrest.conf (docs/BACKUP.md).
+    # archive_timeout bounds the PITR gap to about a minute of WAL.
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest-archive-push %p
+      - -c
+      - archive_timeout=60
+      - -c
+      - max_wal_senders=3
+    # Not published on the host: only the app reaches it, over `data`.
+    expose:
+      - "5432"
+    volumes:
+      # Postgres 18 stores versioned data below /var/lib/postgresql/18/docker.
+      - postgres_data:/var/lib/postgresql
+      - pgbackrest_spool:/var/spool/pgbackrest
+      # Operator-owned files in the deploy directory (created once by hand,
+      # never synced by CD): the pgBackRest config (no secrets inside) and
+      # the age public key used by the weekly logical/Eve snapshots.
+      - ./pgbackrest.conf:/etc/pgbackrest/pgbackrest.conf:ro
+      - ./age-recipient.txt:/etc/age-recipient.txt:ro
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - data
 
   caddy:
     # Caddy 2.11.9, pinned by digest. It obtains and renews certificates for
@@ -105,8 +167,21 @@ services:
 networks:
   edge:
     driver: bridge
+  data:
+    # App <-> Postgres only. Not `internal`: pgBackRest inside the postgres
+    # container must reach Cloudflare R2 over egress. Safety comes from the
+    # unpublished port, not from blocking egress.
+    driver: bridge
 
 volumes:
+  postgres_data:
+    # The production database. `docker compose down` preserves it; pgBackRest
+    # PITR (docs/BACKUP.md) is the recovery path if it is ever lost.
+    name: "${COMPOSE_PROJECT_NAME:-pharmeazor}_postgres_data"
+  pgbackrest_spool:
+    # Async WAL archive spool. Transient by design; a full spool means R2
+    # was unreachable — see docs/BACKUP.md failure responses.
+    name: "${COMPOSE_PROJECT_NAME:-pharmeazor}_pgbackrest_spool"
   eve_workflow_data:
     # Stable across container replacement; do not remove it with compose down -v.
     name: "${COMPOSE_PROJECT_NAME:-pharmeazor}_eve_workflow_data"

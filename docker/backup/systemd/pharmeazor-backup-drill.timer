@@ -1,0 +1,10 @@
+[Unit]
+Description=Monthly PITR restore drill (1st, 04:30)
+
+[Timer]
+OnCalendar=*-*-01 04:30:00
+Persistent=true
+Unit=pharmeazor-backup-drill.service
+
+[Install]
+WantedBy=timers.target

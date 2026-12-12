@@ -39,6 +39,7 @@ async function BillingData(): Promise<React.JSX.Element> {
         snapshot={accountBillingSnapshot({
           subscriptions: snapshot?.subscriptions ?? [],
           plans: snapshot?.plans ?? catalog.plans,
+          invoices: snapshot?.invoices ?? [],
         })}
         balanceMinor={summary.balanceMinor}
       />

@@ -8,9 +8,11 @@
  */
 import {
   isLiveSubscription,
+  normalizeBillingInvoices,
   normalizeBillingPlans,
   normalizeBillingSubscriptions,
   subscriptionStatus,
+  type BillingInvoice,
   type BillingPlan,
   type BillingSubscription,
   type SubscriptionStatus,
@@ -20,16 +22,19 @@ import type { SurfaceMessageKey } from "@/lib/translations";
 export interface AccountBillingSnapshot {
   subscriptions: BillingSubscription[];
   plans: BillingPlan[];
+  invoices: BillingInvoice[];
 }
 
 /** Read the server snapshot, dropping rows a card cannot render. */
 export function accountBillingSnapshot(value: {
   subscriptions?: unknown;
   plans?: unknown;
+  invoices?: unknown;
 }): AccountBillingSnapshot {
   return {
     subscriptions: normalizeBillingSubscriptions(value.subscriptions),
     plans: normalizeBillingPlans(value.plans),
+    invoices: normalizeBillingInvoices(value.invoices),
   };
 }
 
@@ -109,6 +114,29 @@ export function subscriptionPeriodKey(plan: BillingPlan | null): "periodMonthly"
 /** Only Stripe runs a customer portal; the other rails return to checkout. */
 export function canOpenCustomerPortal(subscription: BillingSubscription): boolean {
   return subscription.provider === "stripe";
+}
+
+/** The badge variant an invoice row shows: settled reads quiet, open reads loud. */
+export function invoiceBadgeVariant(invoice: BillingInvoice): "secondary" | "destructive" {
+  return invoice.paid ? "secondary" : "destructive";
+}
+
+/** The badge label for an invoice status, in the `billing` surface's words. */
+export function invoiceStatusKey(status: string): SurfaceMessageKey<"billing"> {
+  switch (status) {
+    case "draft":
+      return "invoiceStatusDraft";
+    case "open":
+      return "invoiceStatusOpen";
+    case "paid":
+      return "invoiceStatusPaid";
+    case "void":
+      return "invoiceStatusVoid";
+    case "uncollectible":
+      return "invoiceStatusUncollectible";
+    default:
+      return "invoiceStatusUnknown";
+  }
 }
 
 /** A date the customer can read, or null when the row carries no usable date. */

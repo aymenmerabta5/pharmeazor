@@ -89,7 +89,7 @@ setup.describe("warm the signed-in routes", () => {
     const routes: readonly { path: string; heading: string }[] = [
       { path: "/home", heading: "What would you like to verify today?" },
       { path: "/assistant", heading: "Pharmeazor assistant" },
-      { path: "/wallet", heading: "Wallet" },
+      { path: "/billing", heading: "Billing" },
       { path: "/profile", heading: "Profile" },
       { path: "/agent", heading: "Pharmeazor assistant" },
     ];

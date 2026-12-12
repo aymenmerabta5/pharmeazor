@@ -349,8 +349,9 @@ manages remote snapshots.
 - Every download is verified against the manifest SHA-256 before it is used.
 - Never use `docker compose down -v` in a sync workflow. It deletes both
   `postgres_data` and `neo4j_data`.
-- A snapshot is not a production backup. Production has its own managed
-  database, retention, and restore process.
+- A snapshot is not a production backup. Production backups are pgBackRest
+  PITR plus weekly logical/Eve backup sets under the `prod/` prefix; see
+  `docs/BACKUP.md`. This tool remains developer-only.
 
 ## Recovery
 

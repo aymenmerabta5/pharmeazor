@@ -2,6 +2,7 @@ import type * as React from "react";
 import { View } from "react-native";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { NativeFormField as AuthTextField } from "@/components/form-fields/native-field";
+import { PasswordField } from "@/components/form-fields/password-field";
 import type { SignInFormState } from "../types";
 
 /** The email and password credential fields, under the provider buttons. */
@@ -31,14 +32,13 @@ export function SignInFields({
       </form.Field>
       <form.Field name="password">
         {(input) => (
-          <AuthTextField
+          <PasswordField
             label={t("signIn.passwordLabel")}
             value={input.state.value}
             onChange={input.handleChange}
             onBlur={input.handleBlur}
             errors={input.state.meta.errors}
             disabled={disabled}
-            secureTextEntry
             maxLength={64}
           />
         )}

@@ -43,10 +43,11 @@ operator log.
    deletion). Everything without a cascade — runtime events/sessions, AI
    usage rows and the Eve workflow volume — must be cleaned up explicitly
    using the checklist below.
-5. **Backups** keep deleted rows until the operator's backup rotation
-   expires them. Deletion from live tables is immediate; deletion from
-   backups follows the existing backup retention, which this document does
-   not change.
+5. **Backups** keep deleted rows until the backup rotation expires them.
+   Deletion from live tables is immediate; deletion from backups follows
+   the rotation in `docs/BACKUP.md`: pgBackRest PITR keeps ~28 days of
+   chains/WAL, weekly logical dumps expire after 90 days, and Eve workflow
+   snapshots expire after 35 days.
 
 ## Manual procedure: purge retired conversations older than 90 days
 

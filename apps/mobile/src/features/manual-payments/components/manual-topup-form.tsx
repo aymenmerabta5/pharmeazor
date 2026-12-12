@@ -3,8 +3,8 @@ import { View } from "react-native";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SelectField } from "@/components/form-fields/select-field";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import type { ManualPaymentCopy, ManualPaymentFormState } from "../types";
 import { TopupAmountField } from "./topup-amount-field";
@@ -37,26 +37,15 @@ export function ManualTopupForm({
             {methods.length > 0 ? (
               <form.Field name="method">
                 {(field) => (
-                  <View className="gap-2">
-                    <Label>{copy.method}</Label>
-                    <Tabs
-                      value={field.state.value}
-                      onValueChange={(value) => field.handleChange(value)}
-                    >
-                      <TabsList className="flex-wrap justify-start self-start">
-                        {methods.map((method) => (
-                          <TabsTrigger
-                            key={method}
-                            value={method}
-                            disabled={pending}
-                            accessibilityLabel={method}
-                          >
-                            {method}
-                          </TabsTrigger>
-                        ))}
-                      </TabsList>
-                    </Tabs>
-                  </View>
+                  <SelectField
+                    label={copy.method}
+                    options={methods.map((method) => ({ label: method, value: method }))}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    onBlur={field.handleBlur}
+                    errors={field.state.meta.errors}
+                    disabled={pending}
+                  />
                 )}
               </form.Field>
             ) : null}

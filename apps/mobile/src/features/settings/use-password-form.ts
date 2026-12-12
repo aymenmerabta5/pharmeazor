@@ -1,6 +1,7 @@
 "use client";
 import { useForm as useAppForm } from "@tanstack/react-form";
 import { createChangePasswordSchema } from "@/lib/auth-validation";
+import { toast } from "@/lib/toast";
 import { useSurfaceTranslations } from "@/lib/translations";
 
 import { useChangePasswordMutation } from "./mutations";
@@ -22,6 +23,7 @@ export function usePasswordForm() {
       const result = await mutation.run(value);
       if (result.status !== "success" || !result.isCurrent()) return;
       form.reset();
+      toast.success(t("password.successTitle"), { description: t("password.successMessage") });
     },
   });
   return {

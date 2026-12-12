@@ -63,6 +63,7 @@ jobs:
             exit 1
           fi
           echo "ref=ghcr.io/${GITHUB_REPOSITORY,,}:${revision}" >> "$GITHUB_OUTPUT"
+          echo "postgres_ref=ghcr.io/${GITHUB_REPOSITORY,,}-postgres:${revision}" >> "$GITHUB_OUTPUT"
       - name: Check deployment configuration
         id: config
         env:
@@ -118,9 +119,14 @@ jobs:
           DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
         run: |
           ssh_opts=(-i "$HOME/.ssh/id_ed25519" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
-          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH/docker/caddy'"
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH/docker/caddy' '$DEPLOY_PATH/docker/backup' '$DEPLOY_PATH/docker/postgres/init'"
           ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/compose.production.yml'" < compose.production.yml
           ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/docker/caddy/Caddyfile'" < docker/caddy/Caddyfile
+          # Backup runner + Postgres init SQL ride along with the Compose
+          # contract; pgbackrest.conf and age-recipient.txt are operator-owned
+          # host files and are deliberately never synced (docs/BACKUP.md).
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/docker/backup/run-backup.sh'" < docker/backup/run-backup.sh
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "cat > '$DEPLOY_PATH/docker/postgres/init/01-extensions.sql'" < docker/postgres/init/01-extensions.sql
       - name: Log in to GitHub Container Registry on the host
         if: steps.config.outputs.configured == 'true'
         env:
@@ -143,9 +149,10 @@ jobs:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
           IMAGE_REF: ${{ steps.image.outputs.ref }}
+          POSTGRES_IMAGE_REF: ${{ steps.image.outputs.postgres_ref }}
         run: |
           ssh_opts=(-i "$HOME/.ssh/id_ed25519" -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
-          remote_env="APP_IMAGE=$(printf '%q' "$IMAGE_REF") DEPLOY_PATH=$(printf '%q' "$DEPLOY_PATH")"
+          remote_env="APP_IMAGE=$(printf '%q' "$IMAGE_REF") POSTGRES_IMAGE=$(printf '%q' "$POSTGRES_IMAGE_REF") DEPLOY_PATH=$(printf '%q' "$DEPLOY_PATH")"
           ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "$remote_env bash -s" <<'REMOTE'
           set -euo pipefail
           cd "$DEPLOY_PATH"
@@ -155,6 +162,13 @@ jobs:
           fi
           export APP_ENV_FILE=.env.production
           docker compose --env-file .env.production -f compose.production.yml config --quiet
+          # Pre-deploy PITR backup (docs/BACKUP.md), fail-closed: a failed
+          # backup aborts the deploy before anything is recreated. Skipped
+          # only when this Compose contract predates the postgres service.
+          if docker compose --env-file .env.production -f compose.production.yml config --services | grep -qx postgres; then
+            docker compose --env-file .env.production -f compose.production.yml pull postgres
+            bash docker/backup/run-backup.sh predeploy
+          fi
           docker compose --env-file .env.production -f compose.production.yml pull app
           # Eve prepares its sandbox template on the build daemon and never
           # rebuilds it at runtime. Load the packaged template into this host's

@@ -1,23 +1,33 @@
 import * as React from "react";
+import { useRef } from "react";
 import { ScrollView, View } from "react-native";
-import { Link } from "expo-router";
 import { Text } from "@/components/ui/text";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { BalanceHero } from "./balance-hero";
+import { BillingHeader } from "./billing-header";
 import { SubscriptionsCard } from "./subscriptions-card";
 import { InvoicesCard } from "./invoices-card";
-import type { InvoiceView, SubscriptionView } from "../model";
+import type { InvoiceView, PlanView, SubscriptionView } from "../model";
 import type { NamespaceTranslate } from "@/lib/i18n";
 export interface BillingViewProps {
   readonly subscriptions: readonly SubscriptionView[];
   readonly invoices: readonly InvoiceView[];
+  readonly plans: readonly PlanView[];
   readonly locale: string;
   readonly isAuthenticated: boolean;
   readonly isPending: boolean;
   readonly isRefreshing: boolean;
   readonly readError: Error | null;
   readonly actionError: string | null;
+  readonly balanceAmount: string | null;
+  readonly balancePending: boolean;
+  readonly balanceError: boolean;
+  readonly balanceLabel: string;
+  readonly balanceDescription: string;
+  readonly balanceUnavailable: string;
+  readonly topUpLabel: string;
+  readonly browsePlansLabel: string;
   readonly onRefresh: () => void;
   readonly providerControls: React.ReactNode;
   readonly manualPayments: React.ReactNode;
@@ -26,45 +36,42 @@ export interface BillingViewProps {
 export function BillingView({
   subscriptions,
   invoices,
+  plans,
   locale,
   isAuthenticated,
   isPending,
   isRefreshing,
   readError,
   actionError,
+  balanceAmount,
+  balancePending,
+  balanceError,
+  balanceLabel,
+  balanceDescription,
+  balanceUnavailable,
+  topUpLabel,
+  browsePlansLabel,
   onRefresh,
   providerControls,
   manualPayments,
   t,
 }: BillingViewProps): React.JSX.Element {
+  const scrollRef = useRef<ScrollView | null>(null);
+  const topUpOffset = useRef(0);
+  const plansOffset = useRef(0);
+
+  function scrollTo(offset: number): void {
+    scrollRef.current?.scrollTo({ y: offset, animated: true });
+  }
+
   return (
-    <ScrollView className="flex-1 bg-background" keyboardShouldPersistTaps="handled">
+    <ScrollView
+      ref={scrollRef}
+      className="flex-1 bg-background"
+      keyboardShouldPersistTaps="handled"
+    >
       <View className="w-full max-w-[960px] self-center gap-6 p-5">
-        <View className="flex-row items-start justify-between gap-3">
-          <View className="min-w-0 flex-1 gap-2">
-            <Text accessibilityRole="header" className="text-2xl font-semibold tracking-tight">
-              {t("title")}
-            </Text>
-            <Text className="max-w-[65ch] text-sm leading-6 text-muted-foreground">
-              {t("mobileDescription")}
-            </Text>
-          </View>
-          <Link href="/dashboard" asChild>
-            <Button variant="outline" size="sm">
-              <Text>{t("dashboard")}</Text>
-            </Button>
-          </Link>
-        </View>
-        {actionError ? (
-          <Alert variant="destructive" accessibilityRole="alert">
-            <AlertDescription>{actionError}</AlertDescription>
-          </Alert>
-        ) : null}
-        {readError ? (
-          <Alert variant="destructive" accessibilityRole="alert">
-            <AlertDescription>{t("dataUnavailable")}</AlertDescription>
-          </Alert>
-        ) : null}
+        <BillingHeader t={t} actionError={actionError} hasReadError={readError !== null} />
         {!isAuthenticated ? (
           <Card>
             <CardHeader>
@@ -72,11 +79,38 @@ export function BillingView({
               <CardDescription>{t("signInDescription")}</CardDescription>
             </CardHeader>
           </Card>
-        ) : null}
-        {manualPayments}
-        <View className="gap-3">{providerControls}</View>
+        ) : (
+          <BalanceHero
+            balanceLabel={balanceLabel}
+            amount={balanceAmount}
+            pending={balancePending}
+            unavailable={balanceUnavailable}
+            error={balanceError}
+            description={balanceDescription}
+            topUpLabel={topUpLabel}
+            browsePlansLabel={browsePlansLabel}
+            onTopUp={() => scrollTo(topUpOffset.current)}
+            onBrowsePlans={() => scrollTo(plansOffset.current)}
+          />
+        )}
+        <View
+          onLayout={(event) => {
+            topUpOffset.current = event.nativeEvent.layout.y;
+          }}
+        >
+          {manualPayments}
+        </View>
+        <View
+          className="gap-3"
+          onLayout={(event) => {
+            plansOffset.current = event.nativeEvent.layout.y;
+          }}
+        >
+          {providerControls}
+        </View>
         <SubscriptionsCard
           subscriptions={subscriptions}
+          plans={plans}
           isPending={isPending}
           readError={readError}
           t={t}

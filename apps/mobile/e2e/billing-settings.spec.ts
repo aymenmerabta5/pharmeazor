@@ -48,19 +48,15 @@ test.describe("billing as subscriber", () => {
         "Pay for a plan by bank transfer or BaridiMob. Submit a receipt for review after you pay.",
       ),
     ).toBeVisible();
-    await expect(page.getByText("Paid by transfer")).toBeVisible();
-    await expect(
-      page.getByText(
-        "Only approved transfers count. This is the record of what you paid by bank transfer.",
-      ),
-    ).toBeVisible();
+    // The balance lives in the hero now; the manual panel no longer repeats it.
+    await expect(page.getByText("Available balance")).toBeVisible();
     await expect(page.getByText("Your payments")).toBeVisible();
   });
 
   test("the native top-up form is offered when the manual rail is enabled", async ({ page }) => {
     await page.goto("/billing");
 
-    const amountField = page.getByLabel("Amount paid (DZD)");
+    const amountField = page.getByLabel("Amount transferred (DZD)");
     const submit = page.getByRole("button", { name: "Submit receipt" });
     const unavailable = page.getByText(
       "Manual payments are not ready. Ask the account administrator for payment instructions before sending money.",

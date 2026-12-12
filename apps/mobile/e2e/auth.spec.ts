@@ -26,7 +26,7 @@ test.describe("sign in", () => {
 
     await expect(page.getByRole("link", { name: "Forgot password?" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Magic link" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Verify email" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Resend verification email" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Back to home" })).toBeVisible();
   });
 
@@ -69,7 +69,7 @@ test.describe("sign in", () => {
 
   test("the verify-email link opens email verification", async ({ page }) => {
     await page.goto("/auth/sign-in");
-    await page.getByRole("link", { name: "Verify email" }).click();
+    await page.getByRole("link", { name: "Resend verification email" }).click();
     await expect(page).toHaveURL(/\/auth\/verify-email$/);
     await expect(page.getByRole("heading", { name: "Verify email" })).toBeVisible();
   });

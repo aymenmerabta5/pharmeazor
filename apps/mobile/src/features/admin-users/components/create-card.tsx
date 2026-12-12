@@ -1,12 +1,13 @@
 import type * as React from "react";
-import { View } from "react-native";
+import { NativeFormField } from "@/components/form-fields/native-field";
+import { PasswordField } from "@/components/form-fields/password-field";
+import { SelectField } from "@/components/form-fields/select-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
-import { canCreateAdminUser, type AdminRole } from "../model";
+import { canCreateAdminUser } from "../model";
 import type { AdminScreenState } from "../screen";
 import { useTranslations } from "@/lib/i18n";
 
@@ -18,16 +19,17 @@ export function AdminCreateCard({
   nameInputRef?: React.RefObject<React.ComponentRef<typeof Input> | null>;
 }): React.JSX.Element {
   const t = useTranslations("adminUsers");
-  function roleLabel(value: string): string {
-    if (value === "admin" || value === "superAdmin") return t("roles.admin");
-    if (value === "user") return t("roles.user");
-    return value;
-  }
   const {
     create,
     operations: { error, pending, createPending },
   } = state;
   const createError = error?.source === "create" ? error : null;
+  // Same role options the web create form offers; the form's role type
+  // already restricts values to this set.
+  const roleOptions = [
+    { label: t("roles.user"), value: "user" },
+    { label: t("roles.admin"), value: "admin" },
+  ] as const;
   return (
     <Card>
       <CardHeader>
@@ -43,77 +45,63 @@ export function AdminCreateCard({
         ) : null}
         <create.Field name="name">
           {(field) => (
-            <View className="gap-1.5">
-              <Input
-                ref={nameInputRef}
-                value={field.state.value}
-                onChangeText={field.handleChange}
-                onBlur={field.handleBlur}
-                placeholder={t("create.nameLabel")}
-                accessibilityLabel={t("create.nameLabel")}
-                autoComplete="name"
-                editable={!pending}
-              />
-              <Text className="text-xs text-muted-foreground">{t("create.nameDescription")}</Text>
-            </View>
+            <NativeFormField
+              inputRef={nameInputRef}
+              label={t("create.nameLabel")}
+              description={t("create.nameDescription")}
+              placeholder={t("create.namePlaceholder")}
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              errors={field.state.meta.errors}
+              disabled={pending}
+              autoComplete="name"
+            />
           )}
         </create.Field>
         <create.Field name="email">
           {(field) => (
-            <View className="gap-1.5">
-              <Input
-                value={field.state.value}
-                onChangeText={field.handleChange}
-                onBlur={field.handleBlur}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                placeholder={t("create.emailLabel")}
-                accessibilityLabel={t("create.emailLabel")}
-                editable={!pending}
-              />
-              <Text className="text-xs text-muted-foreground">{t("create.emailDescription")}</Text>
-            </View>
+            <NativeFormField
+              label={t("create.emailLabel")}
+              description={t("create.emailDescription")}
+              placeholder={t("create.emailPlaceholder")}
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              errors={field.state.meta.errors}
+              disabled={pending}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+            />
           )}
         </create.Field>
         <create.Field name="password">
           {(field) => (
-            <View className="gap-1.5">
-              <Input
-                value={field.state.value}
-                onChangeText={field.handleChange}
-                onBlur={field.handleBlur}
-                secureTextEntry
-                autoComplete="new-password"
-                placeholder={t("create.passwordLabel")}
-                accessibilityLabel={t("create.passwordLabel")}
-                editable={!pending}
-              />
-              <Text className="text-xs text-muted-foreground">
-                {t("create.passwordDescription")}
-              </Text>
-            </View>
+            <PasswordField
+              label={t("create.passwordLabel")}
+              description={t("create.passwordDescription")}
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              errors={field.state.meta.errors}
+              disabled={pending}
+              autoComplete="new-password"
+            />
           )}
         </create.Field>
         <create.Field name="role">
           {(field) => (
-            <View className="gap-2">
-              <Text className="text-sm font-medium">{t("create.roleLabel")}</Text>
-              <Tabs
-                value={field.state.value}
-                onValueChange={(value) => field.handleChange(value as AdminRole)}
-              >
-                <TabsList className="self-start">
-                  <TabsTrigger value="user" disabled={pending}>
-                    {roleLabel("user")}
-                  </TabsTrigger>
-                  <TabsTrigger value="admin" disabled={pending}>
-                    {roleLabel("admin")}
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-              <Text className="text-xs text-muted-foreground">{t("create.roleDescription")}</Text>
-            </View>
+            <SelectField
+              label={t("create.roleLabel")}
+              description={t("create.roleDescription")}
+              options={roleOptions}
+              value={field.state.value}
+              onChange={(value) => field.handleChange(value as typeof field.state.value)}
+              onBlur={field.handleBlur}
+              errors={field.state.meta.errors}
+              disabled={pending}
+            />
           )}
         </create.Field>
         <create.Subscribe selector={(form) => form.values}>

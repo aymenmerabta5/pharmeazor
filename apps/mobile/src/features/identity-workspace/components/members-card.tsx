@@ -1,11 +1,13 @@
 import type * as React from "react";
 import { View } from "react-native";
+import { SelectField } from "@/components/form-fields/select-field";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { compactIdentityId } from "../access";
+import { organizationRole } from "../types";
 import type { WorkspaceMembers } from "../use-workspace-members";
 import { useTranslations } from "@/lib/i18n";
 
@@ -52,18 +54,21 @@ export function MembersCard({
             </Text>
             <Text className="text-sm text-muted-foreground">{roleLabel(member.role)}</Text>
             {model.access.canManageMember(member) ? (
-              <View className="flex-row flex-wrap gap-2">
-                {model.access.rolesForMember(member).map((role) => (
-                  <Button
-                    key={role}
-                    size="sm"
-                    variant={role === member.role ? "default" : "outline"}
-                    disabled={model.pending || role === member.role}
-                    onPress={() => model.changeRole(member, role)}
-                  >
-                    <Text>{roleLabel(role)}</Text>
-                  </Button>
-                ))}
+              <View className="flex-row flex-wrap items-end gap-2">
+                <View className="min-w-40 flex-1">
+                  <SelectField
+                    accessibilityLabel={t("memberRole")}
+                    options={model.access.rolesForMember(member).map((role) => ({
+                      value: role,
+                      label: roleLabel(role),
+                    }))}
+                    value={member.role}
+                    onChange={(role) => {
+                      if (role !== member.role) model.changeRole(member, organizationRole(role));
+                    }}
+                    disabled={model.pending}
+                  />
+                </View>
                 <Button
                   size="sm"
                   variant="destructive"

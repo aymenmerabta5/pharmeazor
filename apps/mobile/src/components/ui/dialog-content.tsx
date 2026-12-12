@@ -15,7 +15,7 @@ export interface DialogContentProps extends React.ComponentProps<typeof View> {
 }
 
 export function DialogContent({
-  accessibilityLabel = "Dialog",
+  accessibilityLabel,
   closeLabel,
   className,
   children,
@@ -26,6 +26,7 @@ export function DialogContent({
   const { direction } = usePlatformI18n();
   const common = useTranslations("common");
   const resolvedCloseLabel = closeLabel ?? common("close");
+  const resolvedAccessibilityLabel = accessibilityLabel ?? common("dialog");
   const [reduceMotion, setReduceMotion] = React.useState(false);
   const contentRef = React.useRef<View | null>(null);
   const closeIconColor = useResolveClassNames("text-muted-foreground").color;
@@ -93,7 +94,7 @@ export function DialogContent({
           {...props}
           ref={contentRef}
           role="dialog"
-          accessibilityLabel={accessibilityLabel}
+          accessibilityLabel={resolvedAccessibilityLabel}
           accessibilityViewIsModal
           onAccessibilityEscape={close}
           className={cn(

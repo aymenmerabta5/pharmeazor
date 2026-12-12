@@ -33,10 +33,17 @@ export function OverviewBarChart({
   const first = points[0];
   const last = points[points.length - 1];
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={ariaLabel} className="gap-2">
+    <View accessibilityRole="image" accessibilityLabel={ariaLabel} className="gap-2">
       <View className="h-28 flex-row items-end gap-[2px]">
         {points.map((point) => (
-          <View key={point.date} className="flex-1 items-center justify-end">
+          <View
+            key={point.date}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={`${point.label}: ${point.value}`}
+            accessibilityValue={{ text: `${point.value}` }}
+            className="flex-1 items-center justify-end"
+          >
             <View
               className="w-full rounded-t"
               style={{

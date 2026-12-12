@@ -15,7 +15,7 @@ import { useHomePrompt } from "./use-home-prompt";
 const SUGGESTION_KEYS = ["interactions", "equivalents", "dosage", "safety"] as const;
 
 const TOOL_KEYS = [
-  { key: "wallet", label: "openWallet", href: "/wallet" },
+  { key: "wallet", label: "openWallet", href: "/billing" },
   { key: "assistant", label: "openAssistant", href: "/assistant" },
 ] as const;
 

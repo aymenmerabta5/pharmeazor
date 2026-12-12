@@ -104,9 +104,11 @@ application replica until a shared transactional adapter is configured.
 ## Database
 
 The application expects PostgreSQL 18.7 with the pgvector 0.8.7 extension. The
-production Compose file does not run a database; point `DATABASE_URL` at a
-managed instance that already has the extension, or at a container built from
-`docker/postgres/Dockerfile`.
+production Compose file runs PostgreSQL in-stack as the `postgres` service
+(same pinned build from `docker/postgres/Dockerfile`, plus pgBackRest 2.60.1
+for PITR backups to R2 — see `docs/BACKUP.md`); point `DATABASE_URL` at that
+service (`postgresql://<user>:<password>@postgres:5432/<db>`), or override it
+for an externally managed instance that already has the extension.
 
 The development database is started with:
 
@@ -211,21 +213,32 @@ sandbox template; use an amd64 host, or add a buildx multi-platform job before
 targeting arm64.
 
 Create a deploy directory, for example `/srv/pharmeazor`, owned by the deploy
-user. The CD workflow syncs `compose.production.yml` and
-`docker/caddy/Caddyfile` into it. Keep the runtime environment file there as
-`.env.production`; it is never committed and the workflow does not copy it.
-Restrict it to the deploy user with `chmod 600 .env.production`.
+user. The CD workflow syncs `compose.production.yml`,
+`docker/caddy/Caddyfile`, `docker/backup/run-backup.sh`, and
+`docker/postgres/init/01-extensions.sql` into it. Keep the runtime
+environment file there as `.env.production`; it is never committed and the
+workflow does not copy it. Restrict it to the deploy user with
+`chmod 600 .env.production`. Two more host files are operator-owned and never
+synced: `pgbackrest.conf` (no secrets inside) and `age-recipient.txt` (age
+public key only). See `docs/BACKUP.md` for their setup.
 
 ```text
 /srv/pharmeazor/
   compose.production.yml
   docker/caddy/Caddyfile
+  docker/backup/run-backup.sh
+  docker/postgres/init/01-extensions.sql
+  pgbackrest.conf          # operator-owned, chmod 600
+  age-recipient.txt        # operator-owned, public key only
   .env.production
 ```
 
 `.env.production` carries the runtime values, including `APP_DOMAIN`,
 `ACME_EMAIL`, `DATABASE_URL`, `NEO4J_HTTP_URL`, `BETTER_AUTH_SECRET`,
-`BETTER_AUTH_URL`, storage and model credentials, and `DOCKER_GID`. It must
+`BETTER_AUTH_URL`, storage and model credentials, `DOCKER_GID`, the
+`POSTGRES_*` values, and the backup credentials (`BACKUP_S3_*`,
+`BACKUP_PGBACKREST_CIPHER_PASS`, `BACKUP_AGE_RECIPIENT`; see
+`docs/BACKUP.md`). It must
 contain `APP_DOMAIN` and the Caddy settings because the CD command passes it to
 Compose with `--env-file`. It does not need `APP_IMAGE`; the CD command sets the
 immutable image tag.
@@ -243,6 +256,11 @@ The host needs:
 - A deploy user that can run `docker compose` and write the deploy directory.
 - A GHCR read token with `read:packages` for the deploy user. The CD workflow
   logs in with `GHCR_READ_TOKEN` on every deploy.
+- The backup host files (`pgbackrest.conf`, `age-recipient.txt`) and the
+  `pharmeazor-backup-*` systemd timers from `docker/backup/install-timers.sh`;
+  see `docs/BACKUP.md`. CD runs a fail-closed pre-deploy PITR backup, so the
+  backup variables in `.env.production` must be set before the first deploy
+  that carries the `postgres` service.
 
 ### First production start
 
@@ -311,11 +329,15 @@ dispatch for a rollback. It:
 1. Checks out the exact commit CI validated.
 2. Resolves the immutable image tag
    `ghcr.io/<owner>/<repository>:<commit-sha>`.
-3. Syncs `compose.production.yml` and `docker/caddy/Caddyfile` to the host.
+3. Syncs `compose.production.yml`, `docker/caddy/Caddyfile`,
+   `docker/backup/run-backup.sh`, and `docker/postgres/init/01-extensions.sql`
+   to the host. `pgbackrest.conf` and `age-recipient.txt` are operator-owned
+   and never synced (see `docs/BACKUP.md`).
 4. Logs in to GHCR on the host with `GHCR_READ_TOKEN`.
 5. Validates the synced Compose contract against the host environment.
-6. Pulls the app image and loads its packaged sandbox templates into the host
-   daemon.
+6. Pulls the Postgres image, runs the fail-closed pre-deploy PITR backup
+   (`run-backup.sh predeploy`; a failed backup aborts the deploy), pulls the
+   app image, and loads its packaged sandbox templates into the host daemon.
 7. Recreates the stack and restarts Caddy so it reads the synced Caddyfile.
 8. Verifies `PRODUCTION_URL/api/health` from the runner.
 

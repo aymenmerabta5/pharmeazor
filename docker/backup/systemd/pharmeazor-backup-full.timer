@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly pgBackRest full backup (Sundays 00:00)
+
+[Timer]
+OnCalendar=Sun *-*-* 00:00:00
+Persistent=true
+Unit=pharmeazor-backup-full.service
+
+[Install]
+WantedBy=timers.target

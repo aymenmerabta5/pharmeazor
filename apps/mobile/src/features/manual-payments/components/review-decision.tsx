@@ -1,9 +1,8 @@
 import * as React from "react";
 import { View } from "react-native";
+import { TextAreaField } from "@/components/form-fields/text-area-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import type { PaymentReviewState } from "../types";
@@ -26,23 +25,15 @@ export function ManualReviewDecision({
       </Text>
       <form.Field name="reason">
         {(field) => (
-          <View className="gap-2">
-            <Label>{reasonLabel}</Label>
-            <Input
-              value={field.state.value}
-              onChangeText={field.handleChange}
-              onBlur={field.handleBlur}
-              multiline
-              maxLength={500}
-              editable={!pending}
-              accessibilityLabel={reasonLabel}
-            />
-            {field.state.meta.errors.length > 0 ? (
-              <Text accessibilityRole="alert" className="text-sm text-destructive">
-                {t("manualReasonRequired")}
-              </Text>
-            ) : null}
-          </View>
+          <TextAreaField
+            label={reasonLabel}
+            value={field.state.value}
+            onChange={field.handleChange}
+            onBlur={field.handleBlur}
+            errors={field.state.meta.errors}
+            disabled={pending}
+            maxLength={500}
+          />
         )}
       </form.Field>
       {error ? (

@@ -2,6 +2,7 @@
 import { useForm as useAppForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { isIdentityRecentAuthenticationError } from "@/lib/auth-model";
+import { toast } from "@/lib/toast";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { usePasskeyListQuery } from "./queries";
 import { passkeyRegistrationSupported, usePasskeyMutation } from "./mutations";
@@ -24,6 +25,7 @@ export function usePasskeyManagement() {
       const result = await mutation.run({ kind: "register", name: value.name.trim() || undefined });
       if (result.status !== "success" || !result.isCurrent()) return;
       form.reset();
+      toast.success(t("passkeys.registered"));
     },
   });
   const error = query.error ?? mutation.error;
@@ -60,11 +62,17 @@ export function usePasskeyEditor(passkey: PasskeySummary) {
       }),
     },
     onSubmit: async ({ value }) => {
-      await mutation.run({ kind: "rename", id: passkey.id, name: value.name.trim() });
+      const result = await mutation.run({
+        kind: "rename",
+        id: passkey.id,
+        name: value.name.trim(),
+      });
+      if (result.status === "success" && result.isCurrent()) toast.success(t("passkeys.renamed"));
     },
   });
   async function remove(): Promise<void> {
-    await mutation.run({ kind: "delete", id: passkey.id });
+    const result = await mutation.run({ kind: "delete", id: passkey.id });
+    if (result.status === "success" && result.isCurrent()) toast.success(t("passkeys.deleted"));
   }
   return {
     form,

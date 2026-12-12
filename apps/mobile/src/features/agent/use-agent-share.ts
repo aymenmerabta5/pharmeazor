@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useCopy } from "@/hooks/use-copy";
+import { toast } from "@/lib/toast";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
 import {
   absoluteShareUrl,
@@ -46,7 +47,8 @@ export function useAgentShare(input: {
 }) {
   const t = useSurfaceTranslations("agent");
   const locale = useSurfaceLocale();
-  const { copy } = useCopy();
+  // This hook toasts its own outcome-specific messages below.
+  const { copy } = useCopy({ successMessage: null, errorMessage: null });
   const [open, setOpen] = React.useState(false);
   const [sharing, setSharing] = React.useState(false);
   // A public link is created only after the person reviews this snapshot, so
@@ -100,6 +102,8 @@ export function useAgentShare(input: {
   const copyShare = React.useCallback(
     async (share: AgentShareSummary) => {
       const copied = await copy(absoluteShareUrl(share));
+      if (copied) toast.success(t("sharedLinkCopied"));
+      else toast.error(t("sharedLinkCopyFailed"));
       setNotice({
         kind: copied ? "success" : "error",
         message: copied ? t("sharedLinkCopied") : t("sharedLinkCopyFailed"),
@@ -113,6 +117,7 @@ export function useAgentShare(input: {
     if (!input.eveSessionId || sharing) return;
     const transcript = shareTranscript(messages.current, locale);
     if (transcript.length === 0) {
+      toast.error(t("shareFailed"));
       setNotice({ kind: "error", message: t("shareFailed") });
       return;
     }
@@ -136,20 +141,22 @@ export function useAgentShare(input: {
       // the clipboard is unavailable, so failure never hides the share.
       await copy(absoluteShareUrl(created));
       setPreview(null);
+      toast.success(t("shareCreated"), {
+        action: { label: t("manageLinks"), onPress: openManager },
+      });
       setNotice({ kind: "success", message: t("shareCreated") });
     } catch (shareError) {
-      setNotice({
-        kind: "error",
-        message: isShareSanitizationUnavailable(shareError)
-          ? t("shareSanitizationUnavailable")
-          : shareError instanceof AgentShareRequestError && shareError.status === 401
-            ? t("signInDescription")
-            : t("shareFailed"),
-      });
+      const message = isShareSanitizationUnavailable(shareError)
+        ? t("shareSanitizationUnavailable")
+        : shareError instanceof AgentShareRequestError && shareError.status === 401
+          ? t("signInDescription")
+          : t("shareFailed");
+      toast.error(message);
+      setNotice({ kind: "error", message });
     } finally {
       setSharing(false);
     }
-  }, [copy, input.eveSessionId, preview, sharing, t]);
+  }, [copy, input.eveSessionId, openManager, preview, sharing, t]);
 
   const deleteShare = React.useCallback(
     async (shareId: string) => {

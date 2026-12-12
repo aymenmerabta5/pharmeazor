@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { NativeFormField } from "@/components/form-fields/native-field";
+import { PasswordField } from "@/components/form-fields/password-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 interface FieldState {
   state: { value: string; meta: { errors: readonly unknown[] } };
@@ -21,6 +22,22 @@ export function SettingsField({
   maxLength?: number;
   disabled?: boolean;
 }): React.JSX.Element {
+  // Web settings screens use PasswordField for every password input, so a
+  // secure settings field renders the toggle field instead of a plain one.
+  if (secureTextEntry) {
+    return (
+      <PasswordField
+        value={field.state.value}
+        label={label}
+        onChange={field.handleChange}
+        onBlur={field.handleBlur}
+        errors={field.state.meta.errors}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        disabled={disabled}
+      />
+    );
+  }
   return (
     <NativeFormField
       value={field.state.value}
@@ -28,8 +45,7 @@ export function SettingsField({
       onChange={field.handleChange}
       onBlur={field.handleBlur}
       errors={field.state.meta.errors}
-      secureTextEntry={secureTextEntry}
-      autoCapitalize={secureTextEntry ? "none" : "sentences"}
+      autoCapitalize="sentences"
       placeholder={placeholder}
       maxLength={maxLength}
       disabled={disabled}
