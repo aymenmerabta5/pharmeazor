@@ -100,6 +100,17 @@ export interface SubscriptionRepositoryPort {
   ): Promise<
     (SubscriptionClaim & { userId: string; planId: string; status: SubscriptionStatus }) | null
   >;
+  /**
+   * The user's other live subscription rails.
+   *
+   * There is one row per (user, plan), so each plan can track its own provider
+   * subscription. Buying a new plan must stop the old rail too, not only a
+   * previous subscription of the same plan.
+   */
+  listOtherLiveRails?(
+    input: { userId: string; planId: string; providerSubscriptionId: string },
+    options?: { executor?: BillingExecutor },
+  ): Promise<readonly { provider: BillingProviderName; providerSubscriptionId: string }[]>;
 }
 
 export type SubscriptionApplyOutcome =
@@ -267,6 +278,49 @@ export function createSubscriptionLifecycle(deps: {
     }
   }
 
+  /**
+   * Stop the rails of the customer's other plans.
+   *
+   * There is one subscription row per (user, plan), so moving to a new plan
+   * leaves the old plan's provider subscription charging unless it is
+   * cancelled explicitly. Cancellation is best effort and never undoes the
+   * grant that was just written.
+   */
+  async function cancelOtherPlanRails(
+    input: { userId: string; planId: string; providerSubscriptionId: string },
+    executor?: BillingExecutor,
+  ): Promise<void> {
+    if (!deps.canceller || !deps.repository.listOtherLiveRails) return;
+    let rails: readonly { provider: BillingProviderName; providerSubscriptionId: string }[];
+    try {
+      rails = await deps.repository.listOtherLiveRails(input, { executor });
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          scope: "billing-subscription",
+          event: "other-plan-list-failed",
+          userId: input.userId,
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return;
+    }
+    for (const rail of rails) {
+      try {
+        await deps.canceller.cancel(rail);
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            scope: "billing-subscription",
+            event: "other-plan-cancel-failed",
+            provider: rail.provider,
+            reason: error instanceof Error ? error.message : String(error),
+          }),
+        );
+      }
+    }
+  }
+
   return {
     async claim(input, options) {
       return await deps.repository.claim(input, options);
@@ -357,6 +411,22 @@ export function createSubscriptionLifecycle(deps: {
       if (!written) return { outcome: "superseded" };
       if (takesTheRail) {
         await cancelPreviousRail(claim, input.state);
+        const live =
+          input.state.status === "active" ||
+          input.state.status === "trialing" ||
+          input.state.status === "on_trial";
+        const newRail =
+          claim === null || claim.providerSubscriptionId !== input.state.providerSubscriptionId;
+        if (live && newRail) {
+          await cancelOtherPlanRails(
+            {
+              userId: input.state.userId,
+              planId: input.state.planId,
+              providerSubscriptionId: input.state.providerSubscriptionId,
+            },
+            input.executor,
+          );
+        }
       } else {
         console.error(
           JSON.stringify({
@@ -435,6 +505,14 @@ export function createSubscriptionLifecycle(deps: {
       if (!written) return { outcome: "superseded" };
       if (takesTheRail) {
         await cancelPreviousRail(claim, input);
+        await cancelOtherPlanRails(
+          {
+            userId: input.userId,
+            planId: input.planId,
+            providerSubscriptionId: input.providerSubscriptionId,
+          },
+          input.executor,
+        );
       } else {
         console.error(
           JSON.stringify({
