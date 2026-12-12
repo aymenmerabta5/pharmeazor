@@ -1,5 +1,5 @@
 import * as React from "react";
-import { AccessibilityInfo, BackHandler, Modal, Pressable, View } from "react-native";
+import { AccessibilityInfo, BackHandler, Modal, Platform, Pressable, View } from "react-native";
 import { X } from "lucide-react-native";
 import { useResolveClassNames } from "uniwind";
 import { cn } from "@/lib/utils";
@@ -54,7 +54,11 @@ export function DialogContent({
 
   const focusContent = React.useCallback(() => {
     const content = contentRef.current;
-    if (content) AccessibilityInfo.sendAccessibilityEvent(content, "focus");
+    // `sendAccessibilityEvent` is a native-only API: react-native-web does not
+    // implement it, and the web dialog is already an aria-modal surface.
+    if (content && Platform.OS !== "web") {
+      AccessibilityInfo.sendAccessibilityEvent(content, "focus");
+    }
   }, []);
 
   if (!open) return null;
