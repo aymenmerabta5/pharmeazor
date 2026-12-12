@@ -145,19 +145,11 @@ const STATEMENTS: readonly string[] = [
      END $$`,
   `DO $$
      BEGIN
-       IF to_regclass('public.manual_payments') IS NOT NULL THEN
-         IF EXISTS (
-           SELECT 1 FROM information_schema.columns
-            WHERE table_schema = 'public'
-              AND table_name = 'manual_payments'
-              AND column_name = 'kind'
-         ) THEN
-           -- A wallet top-up deliberately has no plan; only plan purchases are backfilled.
-           UPDATE manual_payments SET plan_id = 'pro'
-            WHERE (plan_id IS NULL OR plan_id = '') AND kind IS DISTINCT FROM 'topup';
-         ELSE
-           UPDATE manual_payments SET plan_id = 'pro' WHERE plan_id IS NULL OR plan_id = '';
-         END IF;
+       -- A wallet top-up deliberately has no plan. Once the wallet ledger
+       -- exists, a null plan_id is meaningful and must not be backfilled.
+       IF to_regclass('public.manual_payments') IS NOT NULL
+          AND to_regclass('public.manual_credit_ledger') IS NULL THEN
+         UPDATE manual_payments SET plan_id = 'pro' WHERE plan_id IS NULL OR plan_id = '';
        END IF;
      END $$`,
 
@@ -253,6 +245,7 @@ const STATEMENTS: readonly string[] = [
   `DO $$
      BEGIN
        IF to_regclass('public.manual_payments') IS NOT NULL
+          AND to_regclass('public.manual_credit_ledger') IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM pg_constraint WHERE conname = 'manual_payments_plan_id_fkey'
           ) THEN
@@ -331,9 +324,14 @@ const STATEMENTS: readonly string[] = [
  * The statements are idempotent, so running the script twice is safe.
  */
 export async function migrateBillingSubscriptions(): Promise<void> {
-  for (const statement of STATEMENTS) {
-    await db.execute(sql.raw(statement));
-  }
+  // One transaction: a statement that fails (for example the enum rebuild on
+  // an object it cannot capture) rolls the whole migration back instead of
+  // leaving the database half migrated. PostgreSQL DDL is transactional.
+  await db.transaction(async (transaction) => {
+    for (const statement of STATEMENTS) {
+      await transaction.execute(sql.raw(statement));
+    }
+  });
 }
 
 function isDirectExecution(): boolean {
