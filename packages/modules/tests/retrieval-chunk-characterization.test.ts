@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { chunkMarkdownDocument, type ChunkSourceDocument } from "@repo/modules/retrieval";
 
 /**
- * These tests characterize the `chunk-identity-v2` production chunker: one
+ * These tests characterize the `chunk-identity-v3` production chunker: one
  * canonical section per chunk, parts bounded by the token budget, table headers
  * repeated, and positional ids that still renumber when an earlier section is
  * inserted. They assert the contract retrieval now depends on; changing an
@@ -45,7 +45,7 @@ function numberedSentences(count: number): string {
   ).join(" ");
 }
 
-describe("chunker v2: overlap", () => {
+describe("chunker v3: overlap", () => {
   it("repeats the tail of the previous part at a word boundary", () => {
     const chunks = chunkMarkdownDocument(DOCUMENT, numberedSentences(14), {
       targetTokens: 100,
@@ -62,7 +62,7 @@ describe("chunker v2: overlap", () => {
   });
 });
 
-describe("chunker v2: sections", () => {
+describe("chunker v3: sections", () => {
   it("emits one chunk per section and labels it with that section", () => {
     const chunks = chunkMarkdownDocument(DOCUMENT, PACKED_MARKDOWN);
 
@@ -88,7 +88,7 @@ describe("chunker v2: sections", () => {
   });
 });
 
-describe("chunker v2: tables and lists", () => {
+describe("chunker v3: tables and lists", () => {
   it("repeats the Markdown table header on every part and loses no row", () => {
     const header = "| Substance | Dose | Population | Voie |";
     const separator = "| --- | --- | --- | --- |";
@@ -132,7 +132,7 @@ describe("chunker v2: tables and lists", () => {
   });
 });
 
-describe("chunker v2: identity", () => {
+describe("chunker v3: identity", () => {
   it("renumbers later positional ids when an earlier section is inserted", () => {
     const before = chunkMarkdownDocument(
       DOCUMENT,

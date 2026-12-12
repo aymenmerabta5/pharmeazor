@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "bun:test";
 import {
   GRAPH_EDGE_ENDPOINTS,
@@ -5,6 +6,7 @@ import {
   GRAPH_NODE_LABELS,
   GRAPH_SCHEMA_VERSION,
   buildRegistryGraph,
+  computeBuildId,
   deriveProductMedicineMemberships,
   deriveRegistryMedicines,
   graphDocumentId,
@@ -125,6 +127,29 @@ describe("graph schema", () => {
     expect(graphDocumentId("MED001__SRC")).toBe("doc:MED001__SRC");
     expect(() => graphMedicineId("  ")).toThrow();
   });
+
+  it("computeBuildId is the sha256 of {schemaVersion, nodes, edges}", () => {
+    const batch = buildRegistryGraph(input());
+    const expected = createHash("sha256")
+      .update(
+        JSON.stringify({
+          schemaVersion: GRAPH_SCHEMA_VERSION,
+          nodes: batch.nodes,
+          edges: batch.edges,
+        }),
+        "utf8",
+      )
+      .digest("hex");
+    expect(computeBuildId(batch)).toBe(expected);
+    expect(computeBuildId({ nodes: [], edges: [] })).toBe(
+      createHash("sha256")
+        .update(
+          JSON.stringify({ schemaVersion: GRAPH_SCHEMA_VERSION, nodes: [], edges: [] }),
+          "utf8",
+        )
+        .digest("hex"),
+    );
+  });
 });
 
 describe("graph validation", () => {
@@ -226,6 +251,69 @@ describe("graph validation", () => {
     expect(result.ok).toBe(false);
     expect(result.errors.some((error) => error.code === "missing-property")).toBe(true);
   });
+
+  it("accepts the registry batch in exact-lifecycle mode", () => {
+    const batch = buildRegistryGraph(input());
+    expect(validateGraphBatch(batch, { exactLifecycle: true }).ok).toBe(true);
+  });
+
+  it("rejects non-published lifecycle values only in exact mode", () => {
+    const built = buildRegistryGraph(input());
+    const [node] = built.nodes;
+    const batch: GraphBatch = {
+      nodes: built.nodes.map((entry, index) =>
+        index === 0
+          ? { ...entry, properties: { ...entry.properties, publicationState: "unpublished" } }
+          : entry,
+      ),
+      edges: built.edges,
+    };
+    expect(node).toBeDefined();
+    // Default mode is structural: a candidate-shaped lifecycle is not an
+    // error there (reasoning/candidate paths depend on that).
+    expect(validateGraphBatch(batch).ok).toBe(true);
+    const exact = validateGraphBatch(batch, { exactLifecycle: true });
+    expect(exact.ok).toBe(false);
+    expect(exact.errors.some((error) => error.code === "lifecycle-mismatch")).toBe(true);
+  });
+
+  it("rejects wrong method values and edge schema only in exact mode", () => {
+    const built = buildRegistryGraph(input());
+    const batch: GraphBatch = {
+      nodes: built.nodes.map((entry, index) =>
+        index === 0
+          ? { ...entry, properties: { ...entry.properties, reviewMethod: "manual" } }
+          : entry,
+      ),
+      edges: built.edges.map((entry, index) =>
+        index === 0
+          ? { ...entry, properties: { ...entry.properties, schemaVersion: "kg-v0" } }
+          : entry,
+      ),
+    };
+    expect(validateGraphBatch(batch).ok).toBe(true);
+    const exact = validateGraphBatch(batch, { exactLifecycle: true });
+    expect(exact.ok).toBe(false);
+    expect(exact.errors.some((error) => error.code === "review-method-mismatch")).toBe(true);
+    expect(exact.errors.some((error) => error.code === "schema-version-mismatch")).toBe(true);
+  });
+
+  it("requires node method properties only in exact mode", () => {
+    const built = buildRegistryGraph(input());
+    const batch: GraphBatch = {
+      nodes: built.nodes.map((entry, index) => {
+        if (index !== 0) return entry;
+        const properties = { ...entry.properties };
+        delete properties.reviewMethod;
+        delete properties.publicationMethod;
+        return { ...entry, properties };
+      }),
+      edges: built.edges,
+    };
+    expect(validateGraphBatch(batch).ok).toBe(true);
+    const exact = validateGraphBatch(batch, { exactLifecycle: true });
+    expect(exact.errors.filter((error) => error.code === "missing-property")).toHaveLength(2);
+  });
 });
 
 describe("registry graph builder", () => {
@@ -280,6 +368,61 @@ describe("registry graph builder", () => {
 
   it("is deterministic", () => {
     expect(buildRegistryGraph(input())).toEqual(buildRegistryGraph(input()));
+  });
+
+  it("is invariant under product, document-part and medicine permutation", () => {
+    const base = input();
+    // Both holders fold to the same organization key with different
+    // spellings, and the document parts carry different titles, so a
+    // first-writer-wins or parts[0]-in-input-order builder would differ.
+    const products = base.products.map((entry, index) => ({
+      ...entry,
+      holder: index === 0 ? "AFROPHARM SPA" : "afropharm spa",
+    }));
+    const documents: RegistryGraphInput["documents"] = [
+      {
+        artifactId: "MED001__B",
+        documentId: "MED001",
+        sourceId: "SANTE_MSP",
+        title: "B title",
+        language: "ar",
+        documentType: "notice",
+        publicationDate: "2026-08-02",
+        medicineIds: ["MED001"],
+      },
+      {
+        artifactId: "MED001__A",
+        documentId: "MED001",
+        sourceId: "SANTE_MSP",
+        title: "A title",
+        language: "fr",
+        documentType: "nomenclature",
+        publicationDate: "2026-08-01",
+        medicineIds: ["MED001"],
+      },
+    ];
+    const forward: RegistryGraphInput = {
+      ...base,
+      products,
+      documents,
+      medicines: [...base.medicines, ...base.medicines],
+    };
+    const permuted: RegistryGraphInput = {
+      ...forward,
+      products: [...forward.products].reverse(),
+      documents: [...forward.documents].reverse(),
+      medicines: [...forward.medicines].reverse(),
+      sources: [...forward.sources].reverse(),
+    };
+    const left = buildRegistryGraph(forward);
+    const right = buildRegistryGraph(permuted);
+    expect(right.nodes).toEqual(left.nodes);
+    expect(right.edges).toEqual(left.edges);
+    expect(computeBuildId(right)).toBe(computeBuildId(left));
+    // The smallest artifactId part supplies the document scalars.
+    const document = left.nodes.find((node) => node.label === "Document");
+    expect(document?.properties.title).toBe("A title");
+    expect(document?.properties.language).toBe("fr");
   });
 
   it("carries dossier ids so the graph arm can expand a query to documents", () => {
@@ -362,6 +505,22 @@ describe("medicine map derivation", () => {
       medicineId: "MED002",
       atcCode: "M01AE01",
       atcConflict: true,
+    });
+  });
+
+  it("breaks mode ties lexicographically regardless of row order", () => {
+    const header = ["medicine_id", "dci", "atc", "class"];
+    const rows = [
+      ["MED001", "zeta-dci", "Z01", "Zeta"],
+      ["MED001", "alpha-dci", "A01", "Alpha"],
+    ];
+    const forward = deriveRegistryMedicines(header, rows);
+    const reversed = deriveRegistryMedicines(header, [...rows].reverse());
+    expect(reversed).toEqual(forward);
+    expect(forward[0]).toMatchObject({
+      dci: "alpha-dci",
+      atcCode: "A01",
+      therapeuticClass: "Alpha",
     });
   });
 });

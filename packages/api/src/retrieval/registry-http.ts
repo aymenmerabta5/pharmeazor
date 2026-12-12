@@ -1,8 +1,11 @@
 import "server-only";
+import { RETRIEVAL_WIRE_VERSION } from "@repo/contracts";
 import {
   REGISTRY_LIMITS,
   isRegistryError,
   type RegistryLookupRequest,
+  type RegistryNameIndexEntry,
+  type RegistryNameIndexRequest,
 } from "@repo/services/retrieval";
 import { createRegistryServiceFromEnv } from "../composition/retrieval";
 import { asObject, privateResponse, readSignedEnvelope, requirePrincipalId } from "./envelope";
@@ -24,11 +27,41 @@ import { toRegistryWireResponse } from "./wire";
 
 const MAX_QUERY_CHARS = REGISTRY_LIMITS.maxQueryChars;
 
-function parseEnvelope(value: Record<string, unknown>): RegistryLookupRequest {
+type ParsedRegistryEnvelope =
+  | { readonly mode: "lookup"; readonly input: RegistryLookupRequest }
+  | { readonly mode: "name_index"; readonly input: RegistryNameIndexRequest };
+
+function parseEnvelope(value: Record<string, unknown>): ParsedRegistryEnvelope {
   requirePrincipalId(value);
 
   const request = asObject(value.request);
   if (!request) throw new Error("request is required");
+
+  const includeWithdrawn = request.includeWithdrawn;
+  if (includeWithdrawn !== undefined && typeof includeWithdrawn !== "boolean") {
+    throw new Error("request.includeWithdrawn must be a boolean");
+  }
+
+  const limit = request.limit;
+  if (limit !== undefined && (typeof limit !== "number" || !Number.isInteger(limit))) {
+    throw new Error("request.limit must be an integer");
+  }
+
+  // Candidate-generation mode: the bounded slim name index, no query. The
+  // caller resolves over the full index locally; full rows are loaded by
+  // registration number through the ordinary lookup kinds below.
+  if (request.nameIndex === true) {
+    return {
+      mode: "name_index",
+      input: {
+        ...(includeWithdrawn === undefined ? {} : { includeWithdrawn }),
+        ...(limit === undefined ? {} : { limit }),
+      },
+    };
+  }
+  if (request.nameIndex !== undefined && request.nameIndex !== false) {
+    throw new Error("request.nameIndex must be a boolean");
+  }
 
   if (typeof request.query !== "string") throw new Error("request.query must be a string");
   const query = request.query.trim();
@@ -47,21 +80,48 @@ function parseEnvelope(value: Record<string, unknown>): RegistryLookupRequest {
     throw new Error("request.kind must be auto, brand, substance, or registration");
   }
 
-  const limit = request.limit;
-  if (limit !== undefined && (typeof limit !== "number" || !Number.isInteger(limit))) {
-    throw new Error("request.limit must be an integer");
-  }
-
-  const includeWithdrawn = request.includeWithdrawn;
-  if (includeWithdrawn !== undefined && typeof includeWithdrawn !== "boolean") {
-    throw new Error("request.includeWithdrawn must be a boolean");
+  const offset = request.offset;
+  if (offset !== undefined && (typeof offset !== "number" || !Number.isInteger(offset))) {
+    throw new Error("request.offset must be an integer");
   }
 
   return {
-    query,
-    ...(kind === undefined ? {} : { kind }),
-    ...(limit === undefined ? {} : { limit }),
-    ...(includeWithdrawn === undefined ? {} : { includeWithdrawn }),
+    mode: "lookup",
+    input: {
+      query,
+      ...(kind === undefined ? {} : { kind }),
+      ...(limit === undefined ? {} : { limit }),
+      ...(offset === undefined ? {} : { offset }),
+      ...(includeWithdrawn === undefined ? {} : { includeWithdrawn }),
+    },
+  };
+}
+
+/**
+ * Map one slim name-index entry onto the wire product shape. Full-row-only
+ * fields are null/empty: an index row is candidate-generation data and must
+ * never read as a full register row.
+ */
+function nameIndexWireProduct(entry: RegistryNameIndexEntry) {
+  return {
+    registrationNumber: entry.registrationNumber,
+    brand: entry.brand,
+    dci: entry.dci,
+    dciCode: entry.dciCode,
+    form: entry.form,
+    dosage: entry.dosage,
+    pack: null,
+    schedule: null,
+    holder: null,
+    holderCountry: null,
+    productType: null,
+    registrationStatus: entry.registrationStatus,
+    withdrawalDate: null,
+    withdrawalReason: null,
+    shelfLife: null,
+    isCombination: false,
+    inScope: false,
+    medicineIds: [],
   };
 }
 
@@ -74,9 +134,9 @@ export async function handleRegistryLookup(request: Request): Promise<Response> 
   const envelope = await readSignedEnvelope(request);
   if (!envelope.ok) return envelope.response;
 
-  let input: RegistryLookupRequest;
+  let parsed: ParsedRegistryEnvelope;
   try {
-    input = parseEnvelope(envelope.envelope);
+    parsed = parseEnvelope(envelope.envelope);
   } catch (error) {
     return privateResponse(
       400,
@@ -87,7 +147,24 @@ export async function handleRegistryLookup(request: Request): Promise<Response> 
 
   try {
     const service = createRegistryServiceFromEnv();
-    const result = await service.lookup(input);
+    if (parsed.mode === "name_index") {
+      const index = await service.listNameIndex(parsed.input);
+      return Response.json(
+        {
+          ok: true,
+          wireVersion: RETRIEVAL_WIRE_VERSION,
+          query: "",
+          kind: "name_index",
+          products: index.entries.map(nameIndexWireProduct),
+          total: index.total,
+          truncated: index.truncated,
+          includeWithdrawn: index.includeWithdrawn,
+          disclaimer: index.disclaimer,
+        },
+        { headers: { "Cache-Control": "private, no-store", Pragma: "no-cache" } },
+      );
+    }
+    const result = await service.lookup(parsed.input);
     return Response.json(toRegistryWireResponse(result), {
       headers: { "Cache-Control": "private, no-store", Pragma: "no-cache" },
     });

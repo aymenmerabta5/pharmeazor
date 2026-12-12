@@ -53,11 +53,14 @@ jobs:
         run: bun run audit:lock
 
   # ---------------------------------------------------------------------
-  # Stage 1b — retrieval gate. Deterministic metrics over the recorded trace;
-  # no generation, no judge, no TEI or database required.
+  # Stage 1b — retrieval fixture gate. Deterministic metrics over the
+  # committed recorded trace (a fixture), with dataset-identity checks
+  # (config/trace/dataset/annotations hashes) hard-failing before any
+  # tolerance comparison; no generation, no judge, no TEI or database, and
+  # no live pipeline required.
   # ---------------------------------------------------------------------
   retrieval-gate:
-    name: Retrieval gate
+    name: Retrieval fixture gate
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

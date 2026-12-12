@@ -1,43 +1,32 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import { useAuthOwnedMutation } from "@/hooks/use-auth-owned-mutation";
-import { invokeAgent, type EveSessionCursor } from "./mutations";
-import { evidenceFromTrace, type AgentEvidence } from "./evidence";
 import {
   agentConversationSnapshot,
+  clearAgentConversationFor,
   hydrateAgentConversation,
-  saveAgentConversation,
+  hydrateAgentConversationFor,
+  saveAgentConversationFor,
   type AgentConversationSnapshot,
 } from "./conversation-store";
-import {
-  agentDisplayText,
-  agentTrace,
-  conversationReducer,
-  type ChatMessage,
-  type ConversationEvent,
-  type AgentTraceStep,
-} from "./model";
+import type { EveSessionCursor } from "./mutations";
+import { conversationReducer, type ChatMessage, type ConversationEvent } from "./model";
+import { useAgentAttachments } from "./use-agent-attachments";
+import { useAgentHistory } from "./use-agent-history";
+import { useAgentTurn, type AgentSendOutcome } from "./use-agent-turn";
 
-/** A turn that settled, either because Eve finished it or because the person stopped it. */
-export interface AgentSendOutcome {
-  readonly stopped: boolean;
-}
-
-interface QueuedAssistantUpdate {
-  readonly id: number;
-  readonly text: string;
-  readonly trace: readonly AgentTraceStep[];
-  readonly evidence: AgentEvidence | null;
-}
+export type { AgentSendOutcome };
 
 interface ConversationState {
   readonly scope: string;
   readonly messages: readonly ChatMessage[];
   readonly session: EveSessionCursor | null;
+  readonly activeId: string | null;
 }
 
 type ConversationAction =
   | ConversationEvent
   | { kind: "restore"; scope: string; snapshot: AgentConversationSnapshot }
+  | { kind: "switch"; scope: string; snapshot: AgentConversationSnapshot; activeId: string }
+  | { kind: "newChat"; scope: string }
   | { kind: "session"; session: EveSessionCursor | null };
 
 function conversationStateReducer(
@@ -45,9 +34,31 @@ function conversationStateReducer(
   action: ConversationAction,
 ): ConversationState {
   if (action.kind === "restore") {
-    return action.scope === state.scope ? { scope: state.scope, ...action.snapshot } : state;
+    return action.scope === state.scope
+      ? {
+          scope: state.scope,
+          ...action.snapshot,
+          activeId: action.snapshot.session?.sessionId ?? null,
+        }
+      : state;
   }
-  if (action.kind === "session") return { ...state, session: action.session };
+  if (action.kind === "switch") {
+    return action.scope === state.scope
+      ? { scope: state.scope, ...action.snapshot, activeId: action.activeId }
+      : state;
+  }
+  if (action.kind === "newChat") {
+    return action.scope === state.scope
+      ? { scope: state.scope, messages: [], session: null, activeId: null }
+      : state;
+  }
+  if (action.kind === "session") {
+    return {
+      ...state,
+      session: action.session,
+      activeId: action.session?.sessionId ?? state.activeId,
+    };
+  }
   return { ...state, messages: conversationReducer(state.messages, action) };
 }
 
@@ -64,127 +75,140 @@ function highestMessageId(messages: readonly ChatMessage[]): number {
  * cursor live in `conversation-store` instead of only in this reducer: memory
  * covers the tab switch, AsyncStorage covers a relaunch. The route is keyed by
  * auth scope, so a different account starts from its own stored window.
+ *
+ * Each conversation keeps its own stored window on top of the legacy
+ * last-active one: resuming from history swaps in that conversation's
+ * snapshot and Eve cursor, and a new question clears the current window and
+ * starts the next turn in a fresh Eve session. Staged attachments belong to
+ * the composer, so they clear on either switch. Running a turn itself —
+ * streaming, publishing and settling — belongs to `use-agent-turn`.
+ *
+ * Persistence happens at the action sites, not in a state-syncing effect:
+ * every dispatch goes through `dispatchConversation`, which applies the
+ * reducer to the mirrored state, dispatches, and records the resulting
+ * snapshot in the store (mirroring `applyItems` in `use-document-annotations`).
+ * The store's identity check makes a save that changes nothing — a restore
+ * of the window already held — a no-op, and its dirty flag keeps a save made
+ * before hydration finished from being rolled back by the slower read.
  */
-export function useAgentConversation(scope: string, waitingMessage: string, errorMessage: string) {
+export function useAgentConversation(
+  scope: string,
+  waitingMessage: string,
+  errorMessage: string,
+  historyEnabled = true,
+) {
   const [state, dispatch] = useReducer(
     conversationStateReducer,
     scope,
-    (initialScope): ConversationState => ({
-      scope: initialScope,
-      ...agentConversationSnapshot(initialScope),
-    }),
+    (initialScope): ConversationState => {
+      const snapshot = agentConversationSnapshot(initialScope);
+      return { scope: initialScope, ...snapshot, activeId: snapshot.session?.sessionId ?? null };
+    },
   );
   const sequence = useRef(highestMessageId(state.messages));
   const session = useRef<EveSessionCursor | null>(state.session);
-  const controller = useRef<AbortController | null>(null);
+  // Mirror of the reducer state, kept current by `dispatchConversation` so a
+  // dispatch can persist the snapshot it produces without waiting for a render.
+  const stateRef = useRef(state);
+  const dispatchConversation = useCallback((action: ConversationAction): void => {
+    const current = stateRef.current;
+    const next = conversationStateReducer(current, action);
+    if (next === current) return;
+    stateRef.current = next;
+    dispatch(action);
+    saveAgentConversationFor(next.scope, next.session?.sessionId ?? null, {
+      session: next.session,
+      messages: next.messages,
+    });
+  }, []);
   // A turn that starts before the stored window finishes loading must win over
   // that slower read.
   const touched = useRef(false);
-  // Stream snapshots arrive faster than React can paint; keep only the newest
-  // one and publish it once per animation frame.
-  const queued = useRef<QueuedAssistantUpdate | null>(null);
-  const frame = useRef<number | null>(null);
-  const cancelQueued = useCallback(() => {
-    if (frame.current !== null) {
-      cancelAnimationFrame(frame.current);
-      frame.current = null;
-    }
-    queued.current = null;
-  }, []);
-  useEffect(
-    () => () => {
-      cancelQueued();
-      controller.current?.abort();
-    },
-    [cancelQueued],
-  );
+  // First prompt of the fresh conversation, used to label its history entry.
+  const firstPromptRef = useRef<string | null>(null);
+  const attachments = useAgentAttachments();
+  const history = useAgentHistory(historyEnabled);
+  const turn = useAgentTurn({
+    dispatch: dispatchConversation,
+    sequence,
+    session,
+    touched,
+    firstPrompt: firstPromptRef,
+    takeParts: attachments.takeParts,
+    waitingMessage,
+    noteFirstPrompt: history.noteFirstPrompt,
+  });
   useEffect(() => {
     let active = true;
-    void hydrateAgentConversation(scope).then((snapshot) => {
+    void hydrateAgentConversation(scope).then((restored) => {
       if (!active || touched.current) return;
-      sequence.current = Math.max(sequence.current, highestMessageId(snapshot.messages));
-      session.current = snapshot.session;
-      dispatch({ kind: "restore", scope, snapshot });
+      sequence.current = Math.max(sequence.current, highestMessageId(restored.snapshot.messages));
+      session.current = restored.snapshot.session;
+      dispatchConversation({
+        kind: "restore",
+        scope: restored.scope,
+        snapshot: restored.snapshot,
+      });
     });
     return () => {
       active = false;
     };
-  }, [scope]);
-  useEffect(() => {
-    if (state.scope !== scope) return;
-    saveAgentConversation(scope, { session: state.session, messages: state.messages });
-  }, [scope, state]);
-  const request = useAuthOwnedMutation(
-    async (message: string, isCurrent): Promise<AgentSendOutcome> => {
+  }, [scope, dispatchConversation]);
+
+  const newChat = useCallback((): void => {
+    touched.current = true;
+    turn.abortTurn();
+    attachments.clear();
+    firstPromptRef.current = null;
+    clearAgentConversationFor(scope, session.current?.sessionId ?? null);
+    session.current = null;
+    sequence.current = 0;
+    dispatchConversation({ kind: "newChat", scope });
+  }, [attachments, dispatchConversation, scope, turn.abortTurn]);
+
+  const resumeConversation = useCallback(
+    async (conversationId: string): Promise<void> => {
+      if (session.current?.sessionId === conversationId) return;
       touched.current = true;
-      const userId = ++sequence.current;
-      const assistantId = ++sequence.current;
-      dispatch({ kind: "user", id: userId, text: message });
-      const active = new AbortController();
-      controller.current = active;
-      const publish = (): void => {
-        frame.current = null;
-        const update = queued.current;
-        queued.current = null;
-        if (!update || !isCurrent() || active.signal.aborted) return;
-        dispatch({
-          kind: "assistant",
-          id: update.id,
-          text: update.text,
-          trace: update.trace,
-          evidence: update.evidence,
-        });
-      };
-      try {
-        const result = await invokeAgent(message, session.current, {
-          signal: active.signal,
-          onUpdate: (snapshot) => {
-            if (!isCurrent() || active.signal.aborted) return;
-            const text = agentDisplayText(snapshot.trace, snapshot.message);
-            queued.current = {
-              id: assistantId,
-              text,
-              trace: agentTrace(snapshot.trace),
-              evidence: evidenceFromTrace(snapshot.trace, text, message),
-            };
-            if (frame.current === null) frame.current = requestAnimationFrame(publish);
-          },
-        });
-        cancelQueued();
-        if (!isCurrent() || active.signal.aborted) return { stopped: active.signal.aborted };
-        session.current = result.session;
-        dispatch({ kind: "session", session: result.session });
-        // The final snapshot settles every step, even when the transport
-        // delivered the turn in one batch and no update was published.
-        const text = agentDisplayText(result.trace, result.message || waitingMessage);
-        dispatch({
-          kind: "assistant",
-          id: assistantId,
-          text,
-          trace: agentTrace(result.trace),
-          evidence: evidenceFromTrace(result.trace, text, message),
-        });
-        return { stopped: false };
-      } catch (error) {
-        // Stopping aborts the transport. That is a settled turn, not a failure,
-        // so the screen keeps the partial answer instead of showing an error.
-        if (active.signal.aborted) return { stopped: true };
-        throw error;
-      } finally {
-        cancelQueued();
-        if (controller.current === active) controller.current = null;
-      }
+      turn.abortTurn();
+      attachments.clear();
+      firstPromptRef.current = null;
+      const snapshot = await hydrateAgentConversationFor(scope, conversationId);
+      const cursor: EveSessionCursor =
+        snapshot.session?.sessionId === conversationId
+          ? snapshot.session
+          : { sessionId: conversationId, nextIndex: 0 };
+      sequence.current = Math.max(sequence.current, highestMessageId(snapshot.messages));
+      session.current = cursor;
+      dispatchConversation({
+        kind: "switch",
+        scope,
+        snapshot: { session: cursor, messages: snapshot.messages },
+        activeId: conversationId,
+      });
     },
+    [attachments, dispatchConversation, scope, turn.abortTurn],
   );
+
   return {
     messages: state.messages,
     sessionId: state.session?.sessionId ?? null,
-    send: request.run,
-    stop: () => {
-      controller.current?.abort();
+    send: turn.send,
+    stop: turn.stop,
+    pending: turn.pending,
+    error: turn.error ? errorMessage : null,
+    attachments,
+    newChat,
+    resumeConversation,
+    history: {
+      conversations: history.conversations,
+      groups: history.groups,
+      activeId: state.activeId,
+      loading: history.loading,
+      error: history.error,
+      refresh: history.refresh,
     },
-    pending: request.isPending,
-    error: request.error ? errorMessage : null,
   };
 }
 export type AgentSend = ReturnType<typeof useAgentConversation>["send"];
+export type AgentConversationController = ReturnType<typeof useAgentConversation>;

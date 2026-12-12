@@ -1,35 +1,30 @@
 import * as React from "react";
-import { Pressable, View } from "react-native";
-import { formatRetrievalDate } from "@repo/contracts";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Pressable } from "react-native";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Text } from "@/components/ui/text";
 import { usePlatformI18n, useTranslations } from "@/lib/i18n";
 import type { SourceServedAs } from "../document-viewer";
 import type {
   DocumentVersionsState,
+  SourceDocumentAnnotations,
   SourceDocumentNotice,
   SourceDocumentOpenRequest,
   SourceDocumentReadState,
 } from "../use-source-document";
 import { viewerCopy } from "../viewer-copy";
 import { AgentSourceDocumentBody } from "./agent-source-document-body";
+import { AgentSourceDocumentHeader } from "./agent-source-document-header";
 import { AgentVersionsPanel } from "./agent-versions-panel";
 
 /**
  * The one document viewer every mobile source row deep-links into.
  *
  * The header carries the evidence metadata and the served file's identity; the
- * body owns the read states, the document and its downloads. A PDF is not
- * buffered because the native surface has no PDF renderer, so it offers the
- * authenticated download instead. The archived versions sit below the
- * document. The dialog is a pure view: the workflow is in `use-source-document`.
+ * body owns the read states, the document and its downloads. A PDF renders
+ * inline on the surface the platform supports (see `agent-source-document-pdf`)
+ * with the authenticated download beside it. The archived versions sit below
+ * the document. The dialog is a pure view: the workflow is in
+ * `use-source-document`.
  */
 export function AgentSourceDocumentViewer({
   request,
@@ -37,18 +32,36 @@ export function AgentSourceDocumentViewer({
   versions,
   downloadingChunkId,
   notice,
+  pdfUri,
+  pdfState,
+  extractedText,
+  extractedState,
+  annotations,
+  preferExtractedText,
+  extractedOverrideText,
+  extractedOverrideState,
   onClose,
   onRetryDocument,
   onDownload,
+  onShowExtractedText,
 }: {
   request: SourceDocumentOpenRequest | null;
   documentState: SourceDocumentReadState | null;
   versions: DocumentVersionsState;
   downloadingChunkId: string | null;
   notice: SourceDocumentNotice | null;
+  pdfUri: string | null;
+  pdfState: "idle" | "loading" | "ready" | "error";
+  extractedText: string | null;
+  extractedState: "idle" | "loading" | "ready" | "error";
+  annotations: SourceDocumentAnnotations;
+  preferExtractedText: boolean;
+  extractedOverrideText: string | null;
+  extractedOverrideState: "idle" | "loading" | "ready" | "error";
   onClose: () => void;
   onRetryDocument: () => void;
   onDownload: (chunkId: string, variant?: SourceServedAs) => void;
+  onShowExtractedText: () => void;
 }): React.JSX.Element {
   const { locale } = usePlatformI18n();
   const t = useTranslations("agent");
@@ -67,57 +80,21 @@ export function AgentSourceDocumentViewer({
         accessibilityLabel={request?.sourceName || copy.document}
         className="max-h-[85%]"
       >
-        <DialogHeader>
-          <DialogTitle numberOfLines={2}>
-            {request?.title || request?.sourceName || copy.document}
-          </DialogTitle>
-          {request?.sourceName && request.title ? (
-            <DialogDescription numberOfLines={1}>{request.sourceName}</DialogDescription>
-          ) : null}
-          {request ? (
-            <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
-              <Text className="text-[11px] text-muted-foreground">
-                {t("sourceAuthority", {
-                  level: request.authorityLevel,
-                  label: request.authorityLabel,
-                })}
-              </Text>
-              {request.publicationDate ? (
-                <Text className="text-[11px] text-muted-foreground">
-                  {t("sourcePublished", { date: formatRetrievalDate(request.publicationDate) })}
-                </Text>
-              ) : null}
-              {request.collectedAt ? (
-                <Text className="text-[11px] text-muted-foreground">
-                  {t("sourceCollected", { date: formatRetrievalDate(request.collectedAt) })}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-          {document?.fileName ? (
-            <View className="flex-row flex-wrap items-center gap-2">
-              <Text
-                numberOfLines={1}
-                style={{ writingDirection: "auto" }}
-                className="shrink text-xs text-muted-foreground"
-              >
-                {document.fileName}
-              </Text>
-              <Text className="text-[11px] text-muted-foreground">
-                {document.servedAs === "extracted"
-                  ? copy.extractedLabel
-                  : document.servedAs === "unknown"
-                    ? copy.unknownLabel
-                    : copy.originalLabel}
-              </Text>
-            </View>
-          ) : null}
-        </DialogHeader>
+        <AgentSourceDocumentHeader request={request} document={document} copy={copy} t={t} />
         <AgentSourceDocumentBody
           request={request}
           documentState={documentState}
           downloadingChunkId={downloadingChunkId}
           notice={notice}
+          pdfUri={pdfUri}
+          pdfState={pdfState}
+          extractedText={extractedText}
+          extractedState={extractedState}
+          annotations={annotations}
+          preferExtractedText={preferExtractedText}
+          extractedOverrideText={extractedOverrideText}
+          extractedOverrideState={extractedOverrideState}
+          onShowExtractedText={onShowExtractedText}
           onRetryDocument={onRetryDocument}
           onDownload={onDownload}
         />

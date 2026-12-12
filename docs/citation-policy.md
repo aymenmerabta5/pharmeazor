@@ -73,6 +73,13 @@ missing citation. Both outcomes are asserted in
   digit against the passage, but it is not compared as the number 4000.
 - Abstention detection is textual and conservative, not a semantic judge. It
   never fires when the answer cites a chunk or states an ungrounded number.
+- A number stated bare in a cited passage can ground a unit-bearing answer
+  claim (bare-value laundering): the unit check is strict only when the
+  evidence itself carries dimensions.
+- The always-on numeric check may block a non-clinical year or date that
+  appears in neither the question nor the evidence, and the stamp check is an
+  exact-substring match, so formatting drift is repaired by the corrective
+  turn rather than accepted.
 - The hook validates the reply text; it does not rewrite it.
 - The reader projection in `apps/web/src/features/agent/evidence.ts` and its
   mobile twin see only the retrieval, register and interaction outputs, not

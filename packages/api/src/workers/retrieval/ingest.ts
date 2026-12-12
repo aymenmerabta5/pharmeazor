@@ -12,8 +12,11 @@
  * Required environment:
  *   RETRIEVAL_EMBEDDING_URL      BGE-M3 HTTP endpoint (TEI /embed by default)
  *   RETRIEVAL_EMBEDDING_MODEL    defaults to BAAI/bge-m3
- *   RETRIEVAL_EMBEDDING_REVISION optional operator assertion of the served
- *                               snapshot's revision; unset means "(no revision)"
+ *   RETRIEVAL_EMBEDDING_REVISION required for HTTP embedding ingest: the
+ *                               operator assertion of the served snapshot's
+ *                               revision. Missing fails closed here (the
+ *                               query path is unaffected; a precomputed
+ *                               artifact carries its own revision instead).
  *   RETRIEVAL_RERANKER_URL       optional BGE reranker endpoint (TEI /rerank)
  */
 import { readFile } from "node:fs/promises";
@@ -67,10 +70,12 @@ import {
 import {
   describeEmbeddingSpace,
   discardMismatchedEmbeddingSpaces,
+  exportMismatchedEmbeddingSpaces,
   planEmbeddingSpaceWrite,
   readEmbeddingSpaces,
   writeIndexMeta,
 } from "./embedding-space";
+import { CONTEXT_NOTE_V2_PROFILE, CONTEXT_SUMMARY_V1_PROFILE } from "./contextualize";
 import { positiveInteger, nonNegativeInteger, stringValue, stringArray } from "./json";
 
 interface ManifestRow {
@@ -140,12 +145,137 @@ interface IngestSummary {
   readonly vectorSource: "http" | "precomputed";
   readonly notesPath: string | null;
   readonly partialProvenanceDocuments: number;
+  /** Notes in the notes file with no provenance fields at all (legacy corpus). */
+  readonly legacyUnprovenancedNotes: number;
+  /** Whether this run prunes documents absent from the manifest. */
+  readonly prune: boolean;
+}
+
+/**
+ * One model-written note plus the provenance it arrived with, if any.
+ * `promptVersion` normalizes both `prompt_version` and `prompt_profile`.
+ */
+export interface ContextNoteRecord {
+  readonly note: string;
+  readonly model?: string;
+  readonly promptVersion?: string;
+  readonly promptSha256?: string;
+}
+
+export interface ContextNotesFile {
+  readonly textByKey: ReadonlyMap<string, string>;
+  readonly recordsByKey: ReadonlyMap<string, ContextNoteRecord>;
+  /** Final (last-wins) note records carrying none of the provenance fields. */
+  readonly legacyUnprovenancedNotes: number;
+}
+
+export function isLegacyUnprovenancedNote(record: ContextNoteRecord): boolean {
+  return !record.model?.trim() && !record.promptVersion?.trim() && !record.promptSha256?.trim();
+}
+
+export function hasValidNoteProvenance(record: ContextNoteRecord): boolean {
+  return Boolean(
+    record.model?.trim() &&
+    (record.promptVersion === CONTEXT_SUMMARY_V1_PROFILE ||
+      record.promptVersion === CONTEXT_NOTE_V2_PROFILE) &&
+    record.promptSha256 &&
+    /^[a-f0-9]{64}$/.test(record.promptSha256),
+  );
+}
+
+const NOTE_NUMBER_TOKEN = /\d+(?:[.,]\d+)*/g;
+const NOTE_ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+const NOTE_LATIN_SCRIPT = /[A-Za-zÀ-ÖØ-öø-ÿ]/g;
+
+function noteScriptOf(value: string): "ar" | "latin" | "other" {
+  const arabic = value.match(NOTE_ARABIC_SCRIPT)?.length ?? 0;
+  const latin = value.match(NOTE_LATIN_SCRIPT)?.length ?? 0;
+  if (arabic > 0 && arabic >= latin) return "ar";
+  if (latin > 0) return "latin";
+  return "other";
+}
+
+/**
+ * Validate a note that claims provenance (any provenance field present):
+ * well-formed model/profile/hash, script matching the document language,
+ * and every number in the note supported by the document. Legacy notes
+ * (no fields at all) return no errors here — ingest tolerates and counts
+ * them, and only `--require-context` rejects them. Length limits are
+ * deliberately NOT enforced here: v1 summaries are long by design, and
+ * the strict per-profile limits live in contextualize.ts `apply`.
+ */
+export function validateProvenancedNoteRecord(
+  record: ContextNoteRecord,
+  documentMarkdown: string,
+  language?: string | null,
+): readonly string[] {
+  if (isLegacyUnprovenancedNote(record)) return [];
+  const errors: string[] = [];
+  if (!record.model?.trim()) errors.push("note has no model provenance");
+  if (!record.promptVersion?.trim()) {
+    errors.push("note has no prompt_version/prompt_profile provenance");
+  } else if (
+    record.promptVersion !== CONTEXT_SUMMARY_V1_PROFILE &&
+    record.promptVersion !== CONTEXT_NOTE_V2_PROFILE
+  ) {
+    errors.push(
+      `note prompt_version ${record.promptVersion} is not ${CONTEXT_SUMMARY_V1_PROFILE} or ${CONTEXT_NOTE_V2_PROFILE}`,
+    );
+  }
+  if (!record.promptSha256 || !/^[a-f0-9]{64}$/.test(record.promptSha256)) {
+    errors.push("note has no valid prompt_sha256 provenance");
+  }
+  const expectedScript = language === "ar" ? "ar" : "latin";
+  if (language && noteScriptOf(record.note) !== expectedScript) {
+    errors.push(`note script ${noteScriptOf(record.note)} is not ${expectedScript}`);
+  }
+  const documentNumbers = new Set(
+    (documentMarkdown.match(NOTE_NUMBER_TOKEN) ?? []).map((value) => value.replace(",", ".")),
+  );
+  for (const number of record.note.match(NOTE_NUMBER_TOKEN) ?? []) {
+    if (!documentNumbers.has(number.replace(",", "."))) {
+      errors.push(`number "${number}" is absent from the document`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * HTTP embedding ingest must name the served snapshot's revision. The
+ * query path keeps tolerating an unasserted revision; only this writer
+ * fails closed, because it stamps the revision onto stored vectors.
+ */
+export function requireHttpEmbeddingRevision(revision: string | null): string {
+  const trimmed = revision?.trim();
+  if (!trimmed) {
+    throw new Error(
+      "HTTP embedding ingest requires RETRIEVAL_EMBEDDING_REVISION: set it to the served BGE-M3 snapshot revision (the query path is unaffected; use a precomputed --vectors artifact to ingest without one)",
+    );
+  }
+  return trimmed;
+}
+
+/**
+ * Resolve the revision stamped on ingested vectors. A precomputed artifact
+ * keeps its own revision, including null: the nullish coalescing form
+ * (`vectorSource?.revision ?? ...`) would fall through on a null artifact
+ * revision and wrongly demand the HTTP assertion. Only the HTTP path
+ * (no vector source) requires `RETRIEVAL_EMBEDDING_REVISION`.
+ */
+export function resolveIngestEmbeddingRevision(input: {
+  readonly vectorSource: { readonly revision: string | null } | null;
+  readonly httpRevision: string | null;
+}): string | null {
+  return input.vectorSource
+    ? input.vectorSource.revision
+    : requireHttpEmbeddingRevision(input.httpRevision);
 }
 
 async function main(): Promise<void> {
   const options = parseOptions(process.argv.slice(2));
   const startedAt = performance.now();
-  const notes = await readContextNotes(options.notes);
+  const notesFile = await readContextNotesFile(options.notes);
+  const notes = notesFile.textByKey;
   const rows = await readManifest(options);
   const vectorSource = options.vectors ? await openPrecomputedVectors(options.vectors) : null;
   let documents: LoadedDocument[];
@@ -163,8 +293,16 @@ async function main(): Promise<void> {
     ? validatePrecomputedCoverage(documents, vectorSource, options)
     : null;
 
+  // Notes that claim provenance are validated against their document
+  // (script + number support + well-formed provenance). Legacy notes with
+  // no provenance fields are tolerated on a normal ingest — the shipped
+  // corpus is exactly that — and counted in the summary instead.
+  if (!options.vectorsAsSource) {
+    validateAppliedProvenancedNotes(documents, notesFile.recordsByKey);
+  }
+
   if (options.dryRun) {
-    const summary = summarizeDryRun(documents, startedAt, options, notes);
+    const summary = summarizeDryRun(documents, startedAt, options, notesFile);
     const provenance = summarizeProvenance(documents, extractions);
     console.log(
       JSON.stringify(
@@ -192,6 +330,19 @@ async function main(): Promise<void> {
         `${missing.length} chunk(s) have no model-written context note; run retrieval:contextualize first or drop --require-context`,
       );
     }
+    // --require-context also requires provenance: a legacy unprovenanced
+    // note satisfies a plain ingest, but not an audited one.
+    const unprovenanced = documents.flatMap((document) =>
+      document.chunks.filter((chunk) => {
+        const record = notesFile.recordsByKey.get(chunk.contextKey);
+        return !record || !hasValidNoteProvenance(record);
+      }),
+    );
+    if (unprovenanced.length > 0) {
+      throw new Error(
+        `${unprovenanced.length} chunk(s) use a context note without valid provenance (model, prompt_version/prompt_profile, prompt_sha256); regenerate notes with provenance or drop --require-context`,
+      );
+    }
   }
 
   const httpEmbeddingConfig = vectorSource ? null : readRetrievalRuntimeConfig().embedding;
@@ -201,9 +352,13 @@ async function main(): Promise<void> {
   const embeddingModel = vectorSource?.model ?? httpEmbedding!.model;
   // The HTTP embedding response carries no revision, so the operator's
   // explicit RETRIEVAL_EMBEDDING_REVISION assertion is the only revision the
-  // served snapshot can record. Unasserted stays null and the embedding-space
-  // guard keeps failing closed against a pinned index.
-  const embeddingRevision = vectorSource?.revision ?? httpEmbeddingConfig?.revision ?? null;
+  // served snapshot can record — and HTTP ingest now requires it (see
+  // requireHttpEmbeddingRevision). The precomputed path keeps using the
+  // artifact's own revision, including null.
+  const embeddingRevision = resolveIngestEmbeddingRevision({
+    vectorSource,
+    httpRevision: httpEmbeddingConfig?.revision ?? null,
+  });
   const existingSpaces = await readEmbeddingSpaces();
   const discardedSpaces = planEmbeddingSpaceWrite(
     existingSpaces,
@@ -213,6 +368,15 @@ async function main(): Promise<void> {
   if (discardedSpaces.length > 0) {
     console.warn(
       `[retrieval] --rebuild discards ${discardedSpaces.map(describeEmbeddingSpace).join(", ")}`,
+    );
+    // Export before the destructive delete (see embedding-space.ts for the
+    // operator-run restore instructions and the no-blue/green limitation).
+    const backupPath = await exportMismatchedEmbeddingSpaces(
+      { model: embeddingModel, revision: embeddingRevision },
+      join(options.root, "backups"),
+    );
+    console.warn(
+      `[retrieval] rebuild backup written to ${backupPath} before discarding mismatched rows`,
     );
     await discardMismatchedEmbeddingSpaces({
       model: embeddingModel,
@@ -373,6 +537,13 @@ async function main(): Promise<void> {
           });
       }
 
+      // Backfill note (chunk-identity-v3): v2 rows embed the whole-document
+      // hash in documentUid, so the first v3 ingest rewrites chunkUid/
+      // documentUid for unchanged chunks and records legacy-id moves in the
+      // identity-history table above. A full ingest rewrites the whole map;
+      // after a partial v3 ingest, run `retrieval:identity:backfill` to
+      // refresh map rows this run did not touch. Legacy chunk_id is
+      // unchanged throughout, so citations keep resolving during transition.
       await transaction
         .insert(retrievalChunkIdMap)
         .values(
@@ -461,6 +632,8 @@ async function main(): Promise<void> {
     partialProvenanceDocuments: options.vectorsAsSource
       ? documents.filter((document) => document.row.partial_provenance === true).length
       : 0,
+    legacyUnprovenancedNotes: options.vectorsAsSource ? 0 : notesFile.legacyUnprovenancedNotes,
+    prune: options.prune,
   };
   console.log(
     JSON.stringify(
@@ -484,6 +657,7 @@ export function parseOptions(argv: readonly string[]): IngestOptions {
   let dryRun = false;
   let force = false;
   let prune = false;
+  let pruneDisabled = false;
   let rebuild = false;
   let targetTokens = 800;
   let maxTokens = 1_024;
@@ -560,6 +734,11 @@ export function parseOptions(argv: readonly string[]): IngestOptions {
         break;
       case "--prune":
         prune = true;
+        pruneDisabled = false;
+        break;
+      case "--no-prune":
+        prune = false;
+        pruneDisabled = true;
         break;
       case "--rebuild":
         rebuild = true;
@@ -579,7 +758,7 @@ export function parseOptions(argv: readonly string[]): IngestOptions {
             "  --max-chars <n>     removed; use --target-tokens/--max-tokens",
             "  --notes <path>      model context notes (default tooling/cleaning-lab/output/context/notes.jsonl)",
             "  --no-notes          ignore model context notes and use the fallback note",
-            "  --require-context   fail when any selected chunk has no model-written note",
+            "  --require-context   fail when any selected chunk has no model-written note, or its note lacks valid provenance (model, prompt_version/prompt_profile, prompt_sha256)",
             "  --vectors <dir>     load vectors.npy + chunks.jsonl instead of an embedding server",
             "  --vectors-as-source treat the artifact chunks as the corpus snapshot (no re-chunk)",
             "  --extractions <csv> extraction report carrying status, review flag and timestamp",
@@ -587,7 +766,8 @@ export function parseOptions(argv: readonly string[]): IngestOptions {
             "  --no-provenance     index without extraction status or review flags",
             "  --dry-run           chunk and report without a database or embedding server",
             "  --force             re-embed every selected chunk",
-            "  --prune             delete documents absent from the manifest (full run only)",
+            "  --prune             delete documents absent from the manifest (default on full, unfiltered runs; not with --vectors-as-source)",
+            "  --no-prune          keep documents absent from the manifest",
             "  --rebuild           discard vectors from another model/revision and rebuild (full run only)",
           ].join("\n"),
         );
@@ -599,7 +779,16 @@ export function parseOptions(argv: readonly string[]): IngestOptions {
     cursor.advance();
   }
 
-  if (prune && (limit !== null || medicineIds.length > 0 || artifactId)) {
+  // Prune-by-default: a full, unfiltered run deletes documents absent from
+  // the manifest unless --no-prune was given. Filtered runs never prune
+  // (their manifest view is partial, so absence proves nothing), and
+  // --vectors-as-source runs do not prune by default either: their corpus
+  // is the artifact snapshot, not the manifest, so the manifest keep-list
+  // could delete artifact-only documents just inserted. Explicit --prune
+  // remains available for those runs.
+  const fullRun = limit === null && medicineIds.length === 0 && !artifactId;
+  if (!pruneDisabled && fullRun && !vectorsAsSource) prune = true;
+  if (prune && !fullRun) {
     throw new Error("--prune is only allowed on a full, unfiltered ingest");
   }
   if (rebuild && (limit !== null || medicineIds.length > 0 || artifactId)) {
@@ -892,21 +1081,51 @@ async function pruneDocuments(rows: readonly ManifestRow[]): Promise<number> {
   });
 }
 
+/**
+ * Validate every applied note that claims provenance against its document.
+ * Legacy unprovenanced notes are skipped here (tolerated + counted above).
+ */
+function validateAppliedProvenancedNotes(
+  documents: readonly LoadedDocument[],
+  recordsByKey: ReadonlyMap<string, ContextNoteRecord>,
+): void {
+  const failures: string[] = [];
+  for (const document of documents) {
+    for (const chunk of document.chunks) {
+      const record = recordsByKey.get(chunk.contextKey);
+      if (!record) continue;
+      const errors = validateProvenancedNoteRecord(
+        record,
+        document.markdown,
+        document.source.language,
+      );
+      if (errors.length > 0) failures.push(`${chunk.chunkId}: ${errors.join("; ")}`);
+    }
+  }
+  if (failures.length > 0) {
+    throw new Error(
+      `${failures.length} provenanced context note(s) failed validation:\n${failures.slice(0, 5).join("\n")}`,
+    );
+  }
+}
+
 function summarizeDryRun(
   documents: readonly LoadedDocument[],
   startedAt: number,
   options: IngestOptions,
-  notes: ReadonlyMap<string, string>,
+  notesFile: ContextNotesFile,
 ) {
   const chunks = documents.flatMap((document) => document.chunks);
   const contextualizedChunks = options.vectorsAsSource
     ? chunks.length
-    : chunks.filter((chunk) => notes.has(chunk.contextKey)).length;
+    : chunks.filter((chunk) => notesFile.textByKey.has(chunk.contextKey)).length;
   return {
     documents: documents.length,
     chunks: chunks.length,
     contextualizedChunks,
     fallbackChunks: chunks.length - contextualizedChunks,
+    legacyUnprovenancedNotes: options.vectorsAsSource ? 0 : notesFile.legacyUnprovenancedNotes,
+    prune: options.prune,
     notesPath: options.vectorsAsSource ? null : options.notes,
     partialProvenanceDocuments: options.vectorsAsSource
       ? documents.filter((document) => document.row.partial_provenance === true).length
@@ -956,18 +1175,23 @@ function summarizeProvenance(
 }
 
 /**
- * Read the model-written context notes. The file is append-only JSONL and the
- * last row for a key wins, so a re-contextualized chunk can be corrected
- * without rewriting the file.
+ * Read the model-written context notes with their provenance. The file is
+ * append-only JSONL and the last row for a key wins, so a re-contextualized
+ * chunk can be corrected without rewriting the file. Rows may carry
+ * `model`, `prompt_version` (or `prompt_profile`) and `prompt_sha256`;
+ * rows with none of those are the legacy shipped corpus — kept verbatim,
+ * counted as `legacyUnprovenancedNotes`, and tolerated on a normal ingest.
  */
-async function readContextNotes(path: string | null): Promise<Map<string, string>> {
-  const notes = new Map<string, string>();
-  if (!path) return notes;
+export async function readContextNotesFile(path: string | null): Promise<ContextNotesFile> {
+  const textByKey = new Map<string, string>();
+  const recordsByKey = new Map<string, ContextNoteRecord>();
+  const empty: ContextNotesFile = { textByKey, recordsByKey, legacyUnprovenancedNotes: 0 };
+  if (!path) return empty;
   let text: string;
   try {
     text = await readFile(path, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return notes;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return empty;
     throw error;
   }
   for (const [index, line] of text.split(/\r?\n/).entries()) {
@@ -979,12 +1203,35 @@ async function readContextNotes(path: string | null): Promise<Map<string, string
       throw new Error(`Context note line ${index + 1} is not valid JSON`, { cause });
     }
     if (!parsed || typeof parsed !== "object") continue;
-    const row = parsed as { context_key?: unknown; note?: unknown };
+    const row = parsed as {
+      context_key?: unknown;
+      note?: unknown;
+      model?: unknown;
+      prompt_version?: unknown;
+      prompt_profile?: unknown;
+      prompt_sha256?: unknown;
+    };
     if (typeof row.context_key !== "string" || typeof row.note !== "string") continue;
     const note = row.note.trim();
-    if (note) notes.set(row.context_key, note);
+    if (!note) continue;
+    textByKey.set(row.context_key, note);
+    recordsByKey.set(row.context_key, {
+      note,
+      ...(typeof row.model === "string" && row.model.trim() ? { model: row.model.trim() } : {}),
+      ...(typeof row.prompt_version === "string" && row.prompt_version.trim()
+        ? { promptVersion: row.prompt_version.trim() }
+        : typeof row.prompt_profile === "string" && row.prompt_profile.trim()
+          ? { promptVersion: row.prompt_profile.trim() }
+          : {}),
+      ...(typeof row.prompt_sha256 === "string" && row.prompt_sha256.trim()
+        ? { promptSha256: row.prompt_sha256.trim() }
+        : {}),
+    });
   }
-  return notes;
+  const legacyUnprovenancedNotes = [...recordsByKey.values()].filter(
+    isLegacyUnprovenancedNote,
+  ).length;
+  return { textByKey, recordsByKey, legacyUnprovenancedNotes };
 }
 
 function dateValue(value: unknown): Date | null {

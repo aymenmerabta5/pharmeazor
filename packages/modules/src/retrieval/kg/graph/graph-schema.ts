@@ -10,10 +10,15 @@
  * makes the producer deterministic and testable.
  */
 
+import { createHash } from "node:crypto";
 import { GRAPH_ENTITY_LABEL } from "../population/graph-population";
 import { GRAPH_PUBLISHED_RECORD } from "../population/graph-publication";
 
 export const GRAPH_SCHEMA_VERSION = "kg-v1" as const;
+
+/** Writer values the registry builder stamps on every node and edge. */
+export const GRAPH_REGISTRY_REVIEW_METHOD = "source_registry" as const;
+export const GRAPH_REGISTRY_PUBLICATION_METHOD = "registry_build" as const;
 
 /**
  * Nine labels. `MedicineGroup` is the corpus dossier (MED001..MED040); it is a
@@ -246,8 +251,8 @@ export function graphCommonProperties(
     publicationState: GRAPH_PUBLISHED_RECORD.publicationState,
     reviewState: GRAPH_PUBLISHED_RECORD.reviewState,
     observationState: GRAPH_PUBLISHED_RECORD.observationState,
-    reviewMethod: "source_registry",
-    publicationMethod: "registry_build",
+    reviewMethod: GRAPH_REGISTRY_REVIEW_METHOD,
+    publicationMethod: GRAPH_REGISTRY_PUBLICATION_METHOD,
     schemaVersion: GRAPH_SCHEMA_VERSION,
     entityLabel: GRAPH_ENTITY_LABEL,
   };
@@ -258,8 +263,8 @@ export function graphCommonEdgeProperties(): Record<string, GraphPropertyValue> 
     publicationState: GRAPH_PUBLISHED_RECORD.publicationState,
     reviewState: GRAPH_PUBLISHED_RECORD.reviewState,
     observationState: GRAPH_PUBLISHED_RECORD.observationState,
-    reviewMethod: "source_registry",
-    publicationMethod: "registry_build",
+    reviewMethod: GRAPH_REGISTRY_REVIEW_METHOD,
+    publicationMethod: GRAPH_REGISTRY_PUBLICATION_METHOD,
     schemaVersion: GRAPH_SCHEMA_VERSION,
   };
 }
@@ -286,12 +291,47 @@ export function countGraphBatch(batch: GraphBatch): GraphCounts {
 }
 
 /**
+ * Content-addressed build id: SHA-256 over `{schemaVersion, nodes, edges}`.
+ *
+ * This is the one formula the build, apply and verify workers share, so a
+ * recomputed id can be compared against both the artifact and its manifest.
+ * The JSON shape (key order, no canonicalisation) is frozen: it must keep
+ * reproducing the build id recorded on already-built artifacts, whose
+ * nodes/edges parse back in file order. Changing the serialisation is a
+ * rebuild of every artifact, not a refactor.
+ */
+export function computeBuildId(
+  batch: GraphBatch,
+  schemaVersion: string = GRAPH_SCHEMA_VERSION,
+): string {
+  return createHash("sha256")
+    .update(JSON.stringify({ schemaVersion, nodes: batch.nodes, edges: batch.edges }), "utf8")
+    .digest("hex");
+}
+
+export interface GraphValidationOptions {
+  /**
+   * Exact-value mode for registry build artifacts only: the lifecycle triple
+   * must equal `GRAPH_PUBLISHED_RECORD`, `reviewMethod`/`publicationMethod`
+   * must be present with the registry writer values, and edge
+   * `schemaVersion` must equal the current schema. The default (unset)
+   * preserves the structural checks the reasoning/candidate paths rely on,
+   * whose records legitimately carry other lifecycle values.
+   */
+  readonly exactLifecycle?: boolean;
+}
+
+/**
  * Validate a complete batch before it is written or hashed.
  *
  * Errors mean the batch is structurally impossible. Warnings mean the graph is
  * valid but incomplete, and the build report must show them.
  */
-export function validateGraphBatch(batch: GraphBatch): GraphValidationResult {
+export function validateGraphBatch(
+  batch: GraphBatch,
+  options: GraphValidationOptions = {},
+): GraphValidationResult {
+  const exactLifecycle = options.exactLifecycle === true;
   const errors: GraphValidationIssue[] = [];
   const warnings: GraphValidationIssue[] = [];
   const nodeById = new Map<string, GraphNode>();
@@ -323,7 +363,14 @@ export function validateGraphBatch(batch: GraphBatch): GraphValidationResult {
       continue;
     }
     nodeById.set(node.id, node);
-    for (const property of [...GRAPH_COMMON_PROPERTIES, ...GRAPH_REQUIRED_PROPERTIES[node.label]]) {
+    for (const property of [
+      ...GRAPH_COMMON_PROPERTIES,
+      // Exact mode only: builder output always carries the two method
+      // properties, so a registry artifact missing them is malformed here
+      // even though candidate/reasoning batches may omit them.
+      ...(exactLifecycle ? ["reviewMethod", "publicationMethod"] : []),
+      ...GRAPH_REQUIRED_PROPERTIES[node.label],
+    ]) {
       const value = node.properties[property];
       if (value === undefined || value === null || value === "") {
         errors.push({
@@ -346,6 +393,37 @@ export function validateGraphBatch(batch: GraphBatch): GraphValidationResult {
         message: `${node.label} ${node.id} must use its canonical id as candidateClusterId`,
         subject: node.id,
       });
+    }
+    if (exactLifecycle) {
+      for (const field of ["publicationState", "reviewState", "observationState"] as const) {
+        const value = node.properties[field];
+        if (value !== undefined && value !== GRAPH_PUBLISHED_RECORD[field]) {
+          errors.push({
+            code: "lifecycle-mismatch",
+            message: `${node.label} ${node.id} must carry ${field} ${GRAPH_PUBLISHED_RECORD[field]}`,
+            subject: node.id,
+          });
+        }
+      }
+      const reviewMethod = node.properties.reviewMethod;
+      if (reviewMethod !== undefined && reviewMethod !== GRAPH_REGISTRY_REVIEW_METHOD) {
+        errors.push({
+          code: "review-method-mismatch",
+          message: `${node.label} ${node.id} must carry reviewMethod ${GRAPH_REGISTRY_REVIEW_METHOD}`,
+          subject: node.id,
+        });
+      }
+      const publicationMethod = node.properties.publicationMethod;
+      if (
+        publicationMethod !== undefined &&
+        publicationMethod !== GRAPH_REGISTRY_PUBLICATION_METHOD
+      ) {
+        errors.push({
+          code: "publication-method-mismatch",
+          message: `${node.label} ${node.id} must carry publicationMethod ${GRAPH_REGISTRY_PUBLICATION_METHOD}`,
+          subject: node.id,
+        });
+      }
     }
     for (const property of GRAPH_RESERVED_PROPERTIES) {
       if (property in node.properties) {
@@ -406,6 +484,48 @@ export function validateGraphBatch(batch: GraphBatch): GraphValidationResult {
           code: "missing-edge-property",
           message: `Edge ${edge.type} ${edge.from} -> ${edge.to} is missing ${property}`,
           subject: `${edge.from}->${edge.to}`,
+        });
+      }
+    }
+    if (exactLifecycle) {
+      const subject = `${edge.from}->${edge.to}`;
+      for (const field of ["publicationState", "reviewState", "observationState"] as const) {
+        const value = edge.properties[field];
+        if (value !== undefined && value !== GRAPH_PUBLISHED_RECORD[field]) {
+          errors.push({
+            code: "lifecycle-mismatch",
+            message: `Edge ${edge.type} ${subject} must carry ${field} ${GRAPH_PUBLISHED_RECORD[field]}`,
+            subject,
+          });
+        }
+      }
+      if (
+        edge.properties.schemaVersion !== undefined &&
+        edge.properties.schemaVersion !== GRAPH_SCHEMA_VERSION
+      ) {
+        errors.push({
+          code: "schema-version-mismatch",
+          message: `Edge ${edge.type} ${subject} must use schemaVersion ${GRAPH_SCHEMA_VERSION}`,
+          subject,
+        });
+      }
+      const reviewMethod = edge.properties.reviewMethod;
+      if (reviewMethod !== undefined && reviewMethod !== GRAPH_REGISTRY_REVIEW_METHOD) {
+        errors.push({
+          code: "review-method-mismatch",
+          message: `Edge ${edge.type} ${subject} must carry reviewMethod ${GRAPH_REGISTRY_REVIEW_METHOD}`,
+          subject,
+        });
+      }
+      const publicationMethod = edge.properties.publicationMethod;
+      if (
+        publicationMethod !== undefined &&
+        publicationMethod !== GRAPH_REGISTRY_PUBLICATION_METHOD
+      ) {
+        errors.push({
+          code: "publication-method-mismatch",
+          message: `Edge ${edge.type} ${subject} must carry publicationMethod ${GRAPH_REGISTRY_PUBLICATION_METHOD}`,
+          subject,
         });
       }
     }

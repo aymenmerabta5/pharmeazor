@@ -1,17 +1,23 @@
 import "server-only";
 
 /**
- * Groq reasoning adapter.
+ * OpenAI-compatible reasoning adapter (Groq or OpenRouter).
  *
- * This is the same provider and model the Eve agent already uses
- * (`openai/gpt-oss-120b` with `GROQ_API_KEY`), but the reasoning path is
- * deliberately non-streaming: the complete structured answer must be validated
- * before the service returns it. There is no retry loop here; a failure is
- * handled by the deterministic fallback in the service.
+ * The Eve agent defaults to OpenRouter (`google/gemma-4-31b-it:free`) and can
+ * select Groq `openai/gpt-oss-120b`; this adapter follows the same selected
+ * provider so graph reasoning does not silently stay Groq-only while the
+ * agent runs elsewhere. The path is deliberately non-streaming: the complete
+ * structured answer must be validated before the service returns it. There is
+ * no retry loop here; a failure is handled by the deterministic fallback in
+ * the service.
  */
 
+// Sync obligation: keep pinned model ids in parity across every allowlist site; guarded by apps/harness/tests/model-allowlist-parity.test.ts.
 export const GROQ_REASONING_MODEL = "openai/gpt-oss-120b";
+export const OPENROUTER_REASONING_MODEL = "google/gemma-4-31b-it:free";
+export const OPENROUTER_REASONING_MODEL_ALTERNATIVE = "nvidia/nemotron-3.5-super-vl:free";
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_TIMEOUT_MS = 20_000;
 const MAX_OUTPUT_TOKENS = 1_800;
 
@@ -48,7 +54,18 @@ export interface GroqReasoningClientOptions {
   readonly endpoint?: string;
   readonly model?: string;
   readonly fetchImpl?: typeof fetch;
+  /** Label used in error messages; defaults to "Groq" for the Groq client. */
+  readonly providerLabel?: string;
+  /** Variable named when the key is missing; defaults to "GROQ_API_KEY". */
+  readonly apiKeyVariable?: string;
+  /**
+   * Groq/gpt-oss `reasoning_effort` value, or `null` to omit it. Defaults to
+   * `"low"` (the Groq client); OpenRouter models do not take this parameter.
+   */
+  readonly reasoningEffort?: "low" | "medium" | "high" | null;
 }
+
+export type OpenRouterReasoningClientOptions = GroqReasoningClientOptions;
 
 interface ChatCompletionBody {
   readonly choices?: readonly {
@@ -73,9 +90,13 @@ function isAbort(error: unknown): boolean {
 
 export function createGroqReasoningClient(options: GroqReasoningClientOptions): ReasoningModelPort {
   const apiKey = options.apiKey.trim();
-  if (!apiKey) throw new Error("GROQ_API_KEY is required for graph reasoning");
+  const providerLabel = options.providerLabel ?? "Groq";
+  if (!apiKey) {
+    throw new Error(`${options.apiKeyVariable ?? "GROQ_API_KEY"} is required for graph reasoning`);
+  }
   const endpoint = options.endpoint ?? GROQ_ENDPOINT;
   const model = options.model ?? GROQ_REASONING_MODEL;
+  const reasoningEffort = options.reasoningEffort === undefined ? "low" : options.reasoningEffort;
   const fetchImpl = options.fetchImpl ?? fetch;
 
   return {
@@ -99,7 +120,8 @@ export function createGroqReasoningClient(options: GroqReasoningClientOptions): 
             max_tokens: MAX_OUTPUT_TOKENS,
             // gpt-oss always reasons. A low budget keeps the completion from
             // being consumed by hidden reasoning and returning empty content.
-            reasoning_effort: "low",
+            // Only Groq takes this parameter; OpenRouter omits it.
+            ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
             response_format: { type: "json_object" },
             stream: false,
           }),
@@ -108,15 +130,15 @@ export function createGroqReasoningClient(options: GroqReasoningClientOptions): 
         });
       } catch (error) {
         if (isAbort(error)) {
-          throw new GroqReasoningError("timeout", "Groq reasoning request timed out");
+          throw new GroqReasoningError("timeout", `${providerLabel} reasoning request timed out`);
         }
-        throw new GroqReasoningError("network", "Groq reasoning request failed");
+        throw new GroqReasoningError("network", `${providerLabel} reasoning request failed`);
       }
 
       if (!response.ok) {
         throw new GroqReasoningError(
           "http",
-          `Groq reasoning request failed with status ${response.status}`,
+          `${providerLabel} reasoning request failed with status ${response.status}`,
           response.status,
         );
       }
@@ -124,13 +146,34 @@ export function createGroqReasoningClient(options: GroqReasoningClientOptions): 
       try {
         body = await response.json();
       } catch {
-        throw new GroqReasoningError("invalid_response", "Groq returned a non-JSON response");
+        throw new GroqReasoningError(
+          "invalid_response",
+          `${providerLabel} returned a non-JSON response`,
+        );
       }
       const text = contentFromBody(body);
       if (!text) {
-        throw new GroqReasoningError("empty", "Groq returned an empty completion");
+        throw new GroqReasoningError("empty", `${providerLabel} returned an empty completion`);
       }
       return { text, model };
     },
   };
+}
+
+/**
+ * OpenRouter variant of the same OpenAI-compatible client: pinned default
+ * model, OpenRouter chat-completions endpoint, and no Groq-only
+ * `reasoning_effort` parameter unless the caller explicitly sets one.
+ */
+export function createOpenRouterReasoningClient(
+  options: OpenRouterReasoningClientOptions,
+): ReasoningModelPort {
+  return createGroqReasoningClient({
+    ...options,
+    endpoint: options.endpoint ?? OPENROUTER_ENDPOINT,
+    model: options.model ?? OPENROUTER_REASONING_MODEL,
+    providerLabel: options.providerLabel ?? "OpenRouter",
+    apiKeyVariable: options.apiKeyVariable ?? "OPENROUTER_API_KEY",
+    reasoningEffort: options.reasoningEffort ?? null,
+  });
 }

@@ -57,7 +57,7 @@ test.describe("app menu", () => {
     await expect(menu.getByRole("link", { name: "Billing" })).toHaveCount(0);
     await expect(menu.getByRole("button", { name: "Appearance" })).toBeVisible();
     await expect(menu.getByRole("button", { name: "Language" })).toBeVisible();
-    await expect(menu.getByRole("button", { name: "Sign in" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
     await expect(menu.getByRole("button", { name: "Create account" })).toBeVisible();
 
     await menu.getByRole("button", { name: "Close" }).click();

@@ -236,15 +236,29 @@ export interface AuthorityOverlap {
   readonly sectionCodes: readonly string[];
   readonly claimScope: ClaimScope;
   readonly entries: readonly AuthorityOverlapEntry[];
-  readonly preferredChunkId: string;
+  /**
+   * The chunk the precedence rule prefers: the sole chunk at the lowest
+   * authority level. `null` when that lowest level is shared by chunks from
+   * different sources (`sameLevelTie`) — precedence cannot rank equals, so
+   * no chunk is preferred and every tied chunk is reported.
+   */
+  readonly preferredChunkId: string | null;
+  /** True when the lowest level is tied across different sources. */
+  readonly sameLevelTie: boolean;
+  /** Chunk ids sharing the lowest level in a tie; empty when there is none. */
+  readonly tiedChunkIds: readonly string[];
   readonly preferredAuthorityLevel: number;
   /** Difference between the lowest and highest authority level in the group. */
   readonly authorityGap: number;
   /**
    * Canonical numbers (`500 mg`, `2 fois`) that appear on one side and not the
-   * other, restricted to units both sides use. Empty with `numbersCompared`
-   * true means the passages agree on every comparable number; empty with it
-   * false means no comparison was possible or the scope is a register list.
+   * other. Compatible units are normalised before comparison (g/mg/mcg and
+   * l/ml/cl share a family base, so `1 g` agrees with `1000 mg` and diverges
+   * from `500 mg`); each reported token keeps the unit its passage used.
+   * Unknown or incompatible units are only compared within the same unit
+   * string. Empty with `numbersCompared` true means the passages agree on
+   * every comparable number; empty with it false means no comparison was
+   * possible or the scope is a register list.
    */
   readonly numericDivergence: readonly string[];
   /** True when at least two clinical passages carried comparable numbers. */
@@ -329,30 +343,66 @@ export function numericClaims(text: string | undefined): Set<string> {
   return claims;
 }
 
+/**
+ * Compatible unit families, expressed in a family base unit. Only these
+ * conversions are applied; every other unit forms its own family keyed by
+ * its exact (canonical) unit string, so unknown or incompatible units are
+ * compared only against the same unit string, never across units.
+ */
+const UNIT_FAMILIES: Readonly<
+  Record<string, { readonly family: string; readonly factor: number }>
+> = {
+  g: { family: "mass:mg", factor: 1_000 },
+  mg: { family: "mass:mg", factor: 1 },
+  µg: { family: "mass:mg", factor: 0.001 },
+  μg: { family: "mass:mg", factor: 0.001 },
+  mcg: { family: "mass:mg", factor: 0.001 },
+  l: { family: "volume:ml", factor: 1_000 },
+  ml: { family: "volume:ml", factor: 1 },
+  cl: { family: "volume:ml", factor: 10 },
+};
+
+function normalizedClaimKey(claim: string): { readonly family: string; readonly key: string } {
+  const separator = claim.indexOf(" ");
+  const valueText = separator < 0 ? claim : claim.slice(0, separator);
+  const unit = (separator < 0 ? "" : claim.slice(separator + 1)).trim().toLowerCase();
+  const known = UNIT_FAMILIES[unit];
+  const family = known?.family ?? `unit:${unit}`;
+  const numeric = Number(valueText);
+  if (!Number.isFinite(numeric)) return { family, key: valueText };
+  const normalized = numeric * (known?.factor ?? 1);
+  // Round away binary floating-point residue (0.01 l is 10 ml; 100 mcg is
+  // 0.1 mg) so equivalent quantities share one key.
+  return { family, key: String(Math.round(normalized * 1_000_000) / 1_000_000) };
+}
+
 function divergence(left: ReadonlySet<string>, right: ReadonlySet<string>): string[] {
-  const byUnit = (claims: ReadonlySet<string>) => {
-    const map = new Map<string, Set<string>>();
+  const byFamily = (claims: ReadonlySet<string>) => {
+    const families = new Map<string, Map<string, string[]>>();
     for (const claim of claims) {
-      const [value, unit] = claim.split(" ");
-      const values = map.get(unit) ?? new Set<string>();
-      values.add(value);
-      map.set(unit, values);
+      const { family, key } = normalizedClaimKey(claim);
+      const values = families.get(family) ?? new Map<string, string[]>();
+      const tokens = values.get(key) ?? [];
+      tokens.push(claim);
+      values.set(key, tokens);
+      families.set(family, values);
     }
-    return map;
+    return families;
   };
-  const leftUnits = byUnit(left);
-  const rightUnits = byUnit(right);
+  const leftFamilies = byFamily(left);
+  const rightFamilies = byFamily(right);
   const differing = new Set<string>();
-  for (const [unit, leftValues] of leftUnits) {
-    const rightValues = rightUnits.get(unit);
+  for (const [family, leftValues] of leftFamilies) {
+    const rightValues = rightFamilies.get(family);
     if (!rightValues) continue;
-    // Only values that appear on one side are divergent: a number both
-    // passages state is agreement, not a disagreement to report.
-    for (const value of leftValues) {
-      if (!rightValues.has(value)) differing.add(`${value} ${unit}`);
+    // Only quantities that appear on one side are divergent: a number both
+    // passages state (in any compatible unit) is agreement, not a
+    // disagreement to report. Reported tokens keep their original unit.
+    for (const [key, tokens] of leftValues) {
+      if (!rightValues.has(key)) for (const token of tokens) differing.add(token);
     }
-    for (const value of rightValues) {
-      if (!leftValues.has(value)) differing.add(`${value} ${unit}`);
+    for (const [key, tokens] of rightValues) {
+      if (!leftValues.has(key)) for (const token of tokens) differing.add(token);
     }
   }
   return [...differing].sort((a, b) => a.localeCompare(b));
@@ -364,16 +414,20 @@ function claimSections(sectionCodes: readonly string[]): string[] {
 
 /**
  * Report passages that make a comparable claim about the same medicine and
- * section from sources of different authority.
+ * section from different sources.
  *
  * Three conditions are required, because co-occurrence alone is not a
  * disagreement: the passages share a medicine, they share a section that is a
  * real claim (`other` excluded), and they speak in the same claim scope. The
- * numeric evidence is reported separately so the model can tell a measured
- * divergence from a wording difference, and it is only computed for clinical
- * prose: a register chunk lists many products, so its numbers are not one
- * claim. This is a deterministic hint, not a ranking change: the model sees
- * both passages and applies the precedence rule.
+ * group must also span either two authority levels or two sources at one
+ * level: equal-level sources (for example BDPM and DailyMed, both level 3)
+ * are reported as a tie with `preferredChunkId: null`, because precedence
+ * ranks levels, not equals. The numeric evidence is reported separately so
+ * the model can tell a measured divergence from a wording difference, and
+ * it is only computed for clinical prose: a register chunk lists many
+ * products, so its numbers are not one claim. This is a deterministic hint,
+ * not a ranking change: the model sees both passages and applies the
+ * precedence rule where one exists.
  *
  * The result is ordered (numeric divergences first, then the most authoritative
  * conflict). Use {@link findAuthorityOverlapReport} to see the total and whether
@@ -413,24 +467,43 @@ function collectAuthorityOverlaps(chunks: readonly AuthorityOverlapInput[]): Aut
     for (const [scope, scoped] of byScope) {
       if (scoped.length < 2) continue;
       const levels = new Set(scoped.map((entry) => entry.authorityLevel));
-      if (levels.size < 2) continue;
+      const scopedSourceIds = new Set(scoped.map((entry) => entry.sourceId));
+      // Cross-level groups are the original case; a single level is only
+      // reportable when different sources share it, so two chunks of one
+      // source at level 3 stay unreported while BDPM vs DailyMed (both 3)
+      // is a genuine tie the precedence rule cannot settle.
+      if (levels.size < 2 && scopedSourceIds.size < 2) continue;
 
-      const preferred = scoped.reduce((best, entry) =>
-        compareAuthority(entry.authorityLevel, best.authorityLevel) < 0 ? entry : best,
-      );
+      const lowestLevel = Math.min(...levels);
+      const preferredCandidates = scoped.filter((entry) => entry.authorityLevel === lowestLevel);
+      const preferred = preferredCandidates[0]!;
+      const sameLevelTie =
+        preferredCandidates.length > 1 &&
+        new Set(preferredCandidates.map((entry) => entry.sourceId)).size > 1;
+      const tiedChunkIds = sameLevelTie ? preferredCandidates.map((entry) => entry.chunkId) : [];
+      const preferredChunkId = sameLevelTie ? null : preferred.chunkId;
+
       const differing = new Set<string>();
       let numbersCompared = false;
       // A register chunk is a list of products, not one claim: comparing the
       // union of every strength in two lists says nothing about either row.
       // Register reconciliation compares names and statuses, not numbers.
       if (scope === "clinical") {
-        const preferredClaims = numericClaims(preferred.content);
+        // `preferred` is only the numeric anchor: in a tie it is the first
+        // lowest-level chunk, and if it carries no numbers the first tied
+        // chunk that does anchors the comparison instead.
+        let anchor = preferred;
+        if (sameLevelTie && numericClaims(anchor.content).size === 0) {
+          anchor =
+            preferredCandidates.find((entry) => numericClaims(entry.content).size > 0) ?? preferred;
+        }
+        const anchorClaims = numericClaims(anchor.content);
         for (const entry of scoped) {
-          if (entry.chunkId === preferred.chunkId) continue;
+          if (entry.chunkId === anchor.chunkId) continue;
           const claims = numericClaims(entry.content);
-          if (claims.size === 0 || preferredClaims.size === 0) continue;
+          if (claims.size === 0 || anchorClaims.size === 0) continue;
           numbersCompared = true;
-          for (const value of divergence(preferredClaims, claims)) differing.add(value);
+          for (const value of divergence(anchorClaims, claims)) differing.add(value);
         }
       }
 
@@ -444,15 +517,17 @@ function collectAuthorityOverlaps(chunks: readonly AuthorityOverlapInput[]): Aut
       const authorityGap = Math.max(...levels) - Math.min(...levels);
 
       if (existing) {
+        const mergedDivergence = [...new Set([...existing.numericDivergence, ...differing])].sort(
+          (a, b) => a.localeCompare(b),
+        );
         merged.set(signature, {
           ...existing,
           medicineIds: [...new Set([...existing.medicineIds, ...medicineIds])].sort(),
           sectionCodes: [...new Set([...existing.sectionCodes, ...sectionCodes])].sort(),
           authorityGap: Math.max(existing.authorityGap, authorityGap),
-          numericDivergence: [...new Set([...existing.numericDivergence, ...differing])].sort(
-            (a, b) => a.localeCompare(b),
-          ),
+          numericDivergence: mergedDivergence,
           numbersCompared: existing.numbersCompared || numbersCompared,
+          conflictType: mergedDivergence.length > 0 ? "numeric" : existing.conflictType,
         });
         continue;
       }
@@ -469,7 +544,9 @@ function collectAuthorityOverlaps(chunks: readonly AuthorityOverlapInput[]): Aut
           authorityLabel: authorityLabel(entry.authorityLevel),
           claimScope: scope,
         })),
-        preferredChunkId: preferred.chunkId,
+        preferredChunkId,
+        sameLevelTie,
+        tiedChunkIds,
         preferredAuthorityLevel: preferred.authorityLevel,
         authorityGap,
         numericDivergence: [...differing].sort((a, b) => a.localeCompare(b)),
@@ -489,7 +566,8 @@ function collectAuthorityOverlaps(chunks: readonly AuthorityOverlapInput[]): Aut
       left.preferredAuthorityLevel - right.preferredAuthorityLevel ||
       right.authorityGap - left.authorityGap ||
       right.entries.length - left.entries.length ||
-      left.preferredChunkId.localeCompare(right.preferredChunkId),
+      (left.preferredChunkId ?? "").localeCompare(right.preferredChunkId ?? "") ||
+      (left.tiedChunkIds[0] ?? "").localeCompare(right.tiedChunkIds[0] ?? ""),
   );
 }
 
@@ -517,7 +595,7 @@ export function findAuthorityOverlapReport(
 
 /**
  * Report passages that make a comparable claim about the same medicine and
- * section from sources of different authority, bounded by the default policy.
+ * section from different sources, bounded by the default policy.
  *
  * This is the array-only view used by the retrieval service; callers that need
  * to know whether groups were dropped use {@link findAuthorityOverlapReport}.

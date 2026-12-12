@@ -22,6 +22,7 @@ import { db } from "@repo/database";
 import {
   GRAPH_SCHEMA_VERSION,
   buildRegistryGraph,
+  computeBuildId,
   deriveProductMedicineMemberships,
   deriveRegistryMedicines,
   registrationLookupKey,
@@ -264,7 +265,7 @@ async function main(): Promise<void> {
     documents,
     generatedAt,
   });
-  const validation = validateGraphBatch(result);
+  const validation = validateGraphBatch(result, { exactLifecycle: true });
   const report = {
     ...result.report,
     productScope: options.allProducts ? "all" : "in_scope",
@@ -280,16 +281,7 @@ async function main(): Promise<void> {
     throw new Error(`Graph validation failed with ${validation.errors.length} error(s)`);
   }
 
-  const buildId = createHash("sha256")
-    .update(
-      JSON.stringify({
-        schemaVersion: GRAPH_SCHEMA_VERSION,
-        nodes: result.nodes,
-        edges: result.edges,
-      }),
-      "utf8",
-    )
-    .digest("hex");
+  const buildId = computeBuildId(result);
 
   if (options.dryRun) {
     console.log(JSON.stringify({ ...report, buildId, dryRun: true }, null, 2));

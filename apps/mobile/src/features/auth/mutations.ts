@@ -1,9 +1,30 @@
-import { identityClient } from "@/lib/auth-client";
+import { identityClient, identityPasskeyClient } from "@/lib/auth-client";
 import type { IdentityOAuthProvider } from "@/lib/auth-model";
 import { POST_AUTH_LANDING } from "./use-auth-navigation";
 
 export function signInWithOAuth(provider: IdentityOAuthProvider) {
   return identityClient.signInWithOAuth({ provider, callbackURL: POST_AUTH_LANDING });
+}
+
+export interface PasskeySignInResult {
+  data?: unknown;
+  error?: unknown;
+}
+
+/**
+ * Feature-detects the passkey client instead of assuming it. The exported
+ * Expo passkey surface is capability-only until a native/WebAuthn binding is
+ * installed, so `authenticate` may be absent; callers surface the passkey
+ * error in that case rather than crashing the email flow.
+ */
+export function signInWithPasskey(): Promise<PasskeySignInResult> {
+  const client = identityPasskeyClient as unknown as {
+    authenticate?: () => Promise<PasskeySignInResult>;
+  };
+  if (typeof client.authenticate !== "function") {
+    return Promise.resolve({ data: undefined, error: { message: "passkey-unsupported" } });
+  }
+  return client.authenticate();
 }
 
 export function signInWithEmail(input: { email: string; password: string; captchaToken?: string }) {

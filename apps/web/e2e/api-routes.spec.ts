@@ -289,9 +289,8 @@ test.describe("authenticated reads", () => {
       const response = await request.get("/api/agent/shares/not-a-real-token");
       expect(response.status()).toBe(404);
       expect(await response.json()).toEqual({
-        ok: false,
-        code: "not_found",
-        error: "Not found.",
+        code: "share_not_found",
+        error: "Shared conversation not found.",
       });
     });
 

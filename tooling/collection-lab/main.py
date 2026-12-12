@@ -294,6 +294,47 @@ def _medicines(args):
     return meds.to_dict("records")
 
 
+PHARMNET_CATALOG_URL = "https://pharmnet-dz.com/"
+
+
+def _gate_probe_url(registry, source_id: str, discovery_registry) -> str:
+    """The first URL a source would fetch, for the compliance gate."""
+    probe = discovery_registry.probe_url(source_id)
+    if probe:
+        return probe
+    base_domain = str((registry.get(source_id) or {}).get("base_domain", "") or "").strip()
+    return f"https://{base_domain}/" if base_domain else ""
+
+
+def _cached_automated_check(registry, source_id: str):
+    """The most recent cached AUTOMATED check row for a source, or None."""
+    checks = getattr(registry, "checks", None)
+    if checks is None or getattr(checks, "empty", True):
+        return None
+    automated = checks[(checks["source_id"] == source_id) & (checks["decision"] == AUTOMATED)]
+    if automated.empty:
+        return None
+    return automated.iloc[-1]
+
+
+def _pharmnet_catalogue_gate(registry):
+    """Compliance gate for import-pharmnet.
+
+    Returns ``(check_id, decision)``. A cached AUTOMATED check is reused
+    without a new evaluation; without one the gate is evaluated now. A
+    REVIEW_REQUIRED/MANUAL/EXCLUDED or missing decision is never turned into
+    a usable check id.
+    """
+    cached = _cached_automated_check(registry, "PHARMNET_CATALOG")
+    if cached is not None:
+        return str(cached["check_id"]), cached
+    decision = registry.evaluate(
+        "PHARMNET_CATALOG", PHARMNET_CATALOG_URL, reviewer="import-pharmnet")
+    if decision.decision != AUTOMATED:
+        return None, decision
+    return decision.check_id, decision
+
+
 def cmd_discover(args):
     from src.collectors import http as httpc
     from src.discovery import registry as discovery_registry
@@ -305,9 +346,24 @@ def cmd_discover(args):
     limiter = RateLimiter()
     registry = SourceRegistry()
     sources = _ordered_sources(registry, [args.source] if args.source else None)
+    # Compliance gate first (mirrors cmd_recon / collectors.pipeline): no
+    # discovery fetch for a source before evaluate() returns AUTOMATED.
+    gates = {}
+    for source_id in sources:
+        probe = _gate_probe_url(registry, source_id, discovery_registry)
+        decision = registry.evaluate(source_id, probe, reviewer="discover")
+        gates[source_id] = decision
+        if decision.decision != AUTOMATED:
+            print(f"REFUSED {source_id}: compliance gate says {decision.decision} - {decision.reason}")
+            print("Review the source (source-audit / approve) before running discovery.")
+    if args.source and gates.get(args.source) is not None \
+            and gates[args.source].decision != AUTOMATED:
+        return 1
     for med in meds:
         print(f"== {med['medicine_id']} {med['inn']}")
         for source_id in sources:
+            if gates[source_id].decision != AUTOMATED:
+                continue
             try:
                 candidates = discovery_registry.discover(source_id, med, session, limiter,
                                                          max_results=args.limit)
@@ -384,6 +440,18 @@ def cmd_import_pharmnet(args):
         component_forms, contains_token, dci_head, dci_required_components,
         normalize,
     )
+
+    # Compliance gate before any fetch (and before trusting a cached
+    # snapshot): reuse only a cached AUTOMATED check, otherwise evaluate
+    # PHARMNET_CATALOG now. A missing/REVIEW_REQUIRED check blocks the import.
+    gate_registry = SourceRegistry()
+    check_id, gate_decision = _pharmnet_catalogue_gate(gate_registry)
+    if not check_id or getattr(gate_decision, "decision", None) != AUTOMATED:
+        reason = getattr(gate_decision, "reason", "no automated compliance check for PHARMNET_CATALOG")
+        verdict = getattr(gate_decision, "decision", "REVIEW_REQUIRED")
+        print(f"REFUSED: compliance gate says {verdict} - {reason}")
+        print("Review the source (source-audit / approve) before importing the Pharm'Net catalogue.")
+        return 1
 
     snapshot_path = _Path(args.snapshot) if args.snapshot else (
         CACHE_DIR / "pharmnet" / "catalogue_snapshot.json")
@@ -506,11 +574,10 @@ def cmd_import_pharmnet(args):
                            "pharmnet.dz never answered (under maintenance).",
         )
         superseded += 1
-    checks = read_table(CHECKS_CSV, ["check_id", "source_id", "target_url", "checked_at",
-                                     "robots_status", "robots_can_fetch", "terms_conclusion",
-                                     "decision", "reason", "reviewer"])
-    source_checks = checks[checks["source_id"] == "PHARMNET_CATALOG"]
-    check_id = source_checks["check_id"].iloc[-1] if not source_checks.empty else ""
+    # The catalogue endpoint actually used for this snapshot (not the site
+    # homepage): fetch_catalogue() records the Supabase base it read from.
+    endpoint_base = str(snapshot.get("endpoint") or "").strip().rstrip("/")
+    catalogue_url = f"{endpoint_base}/rest/v1/produits" if endpoint_base else PHARMNET_CATALOG_URL
 
     written = 0
     for medicine in medicine_rows:
@@ -533,8 +600,8 @@ def cmd_import_pharmnet(args):
             "language": "fr",
             "country": "DZ",
             "source_id": "PHARMNET_CATALOG",
-            "source_url": "https://pharmnet-dz.com/",
-            "final_url": "https://pharmnet-dz.com/",
+            "source_url": catalogue_url,
+            "final_url": catalogue_url,
             "collection_method": "automated-api",
             "collected_at": collected_at,
             "publication_date": publication_date,
@@ -790,8 +857,10 @@ def cmd_import_nomenclature(args):
             "language": "fr",
             "country": "DZ",
             "source_id": "SANTE_MSP",
-            "source_url": path.name,
-            "final_url": path.name,
+            # The ministry page the workbook was downloaded from; the local
+            # filename stays in reviewer_notes/file_path provenance below.
+            "source_url": "https://sante.gov.dz/pharmacie-et-equipements-de-sante/",
+            "final_url": "https://sante.gov.dz/pharmacie-et-equipements-de-sante/",
             "collection_method": "manual-download",
             "collected_at": collected_at,
             "publication_date": "2026-08",
@@ -804,6 +873,7 @@ def cmd_import_nomenclature(args):
             "collection_status": "collected",
             "relevance_status": "verified",
             "reviewer_notes": (
+                f"source file: {path.name}; "
                 f"nomenclature officielle (Aout 2026): {summary['products']} produit(s) "
                 f"pour {med['inn']} ({summary['present']}); "
                 f"marques: {', '.join(summary['brands'][:6])}"

@@ -5,6 +5,7 @@ import { JSONUIProvider, Renderer } from "@json-render/react-native";
 import { Markdown } from "@/components/ui/markdown";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
+import { evidenceHasBlock } from "../evidence";
 import { agentAnswerRegistry } from "../generative/registry";
 import { agentAnswerSpec, agentSafetySpec } from "../generative/spec";
 import { traceAuthorityOverlaps, type ChatMessage } from "../model";
@@ -14,6 +15,7 @@ import { AgentFollowUps } from "./agent-follow-ups";
 import { AgentGroundingBanner } from "./agent-grounding-banner";
 import { AgentSources } from "./agent-sources";
 import { AgentTrace } from "./agent-trace";
+import { AgentWithheldNotice } from "./agent-withheld-notice";
 
 /**
  * One assistant reply: its live trace, then the answer.
@@ -52,7 +54,8 @@ export const AssistantBubble = React.memo(function AssistantBubble({
   );
   // The spec is a deterministic projection of the answer and its validated
   // evidence: the model never authors layout, and a spec that fails either
-  // validator falls back to the prose exactly as streamed.
+  // validator falls back to the prose exactly as streamed - except a blocked
+  // answer, whose body the fallback withholds below instead of resurrecting.
   const spec = React.useMemo(
     () =>
       agentAnswerSpec({
@@ -70,6 +73,9 @@ export const AssistantBubble = React.memo(function AssistantBubble({
     () => agentSafetySpec(message.evidence ?? null),
     [message.evidence],
   );
+  // A blocked answer is withheld, not annotated: neither the spec path nor
+  // the prose fallback may show its body, and there is nothing to copy.
+  const blocked = evidenceHasBlock(message.evidence ?? null);
 
   return (
     <View className="self-start">
@@ -97,27 +103,38 @@ export const AssistantBubble = React.memo(function AssistantBubble({
             ) : (
               <AgentGroundingBanner evidence={message.evidence ?? null} t={t} />
             )}
-            {message.text ? <Markdown text={message.text} /> : null}
-            {/* The evidence panel already lists its measured overlaps; use the
-                wire overlaps only when a turn has no evidence panel. */}
-            {message.evidence ? null : <AgentConflicts overlaps={overlaps} t={t} />}
-            <AgentSources
-              documents={message.evidence?.documents ?? []}
-              conflicts={message.evidence?.conflicts ?? []}
-              sources={extractAnswerLinks(message.text)}
-              graphBuildId={message.evidence?.graphBuildId ?? null}
-              thesaurusEdition={message.evidence?.thesaurusEdition ?? null}
-              t={t}
-            />
-            <Text className="mt-4 text-xs leading-5 text-muted-foreground">
-              {t("patientContextNote")}
-            </Text>
+            {blocked ? (
+              // The safety spec already carries the withheld placeholder; only
+              // a rejected safety spec needs the fallback one. The streamed
+              // prose, its extracted sources and the standing note stay hidden.
+              safetySpec ? null : (
+                <AgentWithheldNotice />
+              )
+            ) : (
+              <>
+                {message.text ? <Markdown text={message.text} /> : null}
+                {/* The evidence panel already lists its measured overlaps; use the
+                    wire overlaps only when a turn has no evidence panel. */}
+                {message.evidence ? null : <AgentConflicts overlaps={overlaps} t={t} />}
+                <AgentSources
+                  documents={message.evidence?.documents ?? []}
+                  conflicts={message.evidence?.conflicts ?? []}
+                  sources={extractAnswerLinks(message.text)}
+                  graphBuildId={message.evidence?.graphBuildId ?? null}
+                  thesaurusEdition={message.evidence?.thesaurusEdition ?? null}
+                  t={t}
+                />
+                <Text className="mt-4 text-xs leading-5 text-muted-foreground">
+                  {t("patientContextNote")}
+                </Text>
+              </>
+            )}
           </>
         )}
         <AgentAnswerControls
           copied={copied}
           copyFailed={copyFailed}
-          canCopy={message.text.trim().length > 0}
+          canCopy={message.text.trim().length > 0 && !blocked}
           canRetry={isLast && !busy}
           onCopy={() => void onCopy(message)}
           onRetry={onRetry}

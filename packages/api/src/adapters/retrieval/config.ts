@@ -329,18 +329,28 @@ export function readRetrievalRuntimeConfig(
 }
 
 /**
- * Graph retrieval is on by default whenever Neo4j is configured.
+ * Graph retrieval is on by default only when Neo4j is fully configured.
  *
  * `RETRIEVAL_GRAPH_ENABLED=false` is the explicit off switch. An explicit
- * `true` still validates every Neo4j variable and fails loudly, while the
- * default only turns on when a real URL is present: a placeholder in a fresh
- * `.env.local` must not take retrieval down.
+ * `true` still validates every Neo4j variable and fails loudly. When the
+ * flag is unset the arm turns on only when URL, user and password are all
+ * present, real (non-placeholder) and the URL is http(s); any missing or
+ * placeholder piece means "not configured" and disables the arm without
+ * throwing, so a partial or placeholder `.env.local` cannot take retrieval
+ * down. Explicit `true` is the operator saying the arm must be there.
  */
 export function graphEnabled(env: NodeJS.ProcessEnv): boolean {
   const flag = (trimmed(env.RETRIEVAL_GRAPH_ENABLED) ?? "").toLowerCase();
   if (flag === "false") return false;
   if (flag === "true") return true;
   const url = trimmed(env.NEO4J_HTTP_URL);
-  if (!url) return false;
-  return !/REPLACE_WITH|CHANGE_ME/iu.test(url);
+  const user = trimmed(env.NEO4J_USER);
+  const password = env.NEO4J_PASSWORD;
+  if (!url || !user || !password?.trim()) return false;
+  if (!/^https?:\/\//i.test(url)) return false;
+  return !(
+    /REPLACE_WITH|CHANGE_ME/iu.test(url) ||
+    /REPLACE_WITH|CHANGE_ME/iu.test(user) ||
+    /REPLACE_WITH|CHANGE_ME/iu.test(password)
+  );
 }

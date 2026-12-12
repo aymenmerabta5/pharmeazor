@@ -1,9 +1,19 @@
 #!/usr/bin/env python3
-"""Generate model-written context notes for the V2 chunk batches.
+"""Generate model-written context summaries for chunk batches.
 
-This is the Anthropic-style contextual-retrieval step: every V2 chunk gets a
-short factual note that situates it inside its whole source document. The note
-is prepended before embedding and before BM25 indexing.
+This is the Anthropic-style contextual-retrieval step: every chunk gets a
+factual note that situates it inside its whole source document. The note is
+prepended before embedding and before BM25 indexing.
+
+Profile honesty: the output uses the `context-summary-v1` profile — the
+longer summary-style notes that measured better than the short-note profile
+on this corpus (shipped summaries run to ~3,000 characters). That is NOT
+Anthropic's 50-100-token / 360-character `context-note-v2.1` budget; the
+360-char ceiling is only applied when `--prompt-version context-note-v2.1`
+is explicitly selected. Every row carries provenance (`model`,
+`prompt_version`/`prompt_profile`, `prompt_sha256`) end-to-end so ingest
+can validate and audit new notes instead of trusting anonymous text —
+legacy notes without those fields are counted at ingest, not rewritten.
 
 The note pipeline is resumable by design:
 
@@ -22,8 +32,8 @@ The runner only needs an OpenAI-compatible chat endpoint:
         --model openai/gpt-oss-120b \
         --concurrency 6
 
-It never edits the note text. It writes the model output plus nothing else;
-`finalize_notes.py` adds the provenance fields.
+It never edits the note text. It writes the model output plus its
+provenance fields in the same row.
 """
 
 from __future__ import annotations
@@ -43,6 +53,11 @@ from typing import Any
 
 ROOT_DEFAULT = "tooling/cleaning-lab/output/context/notes-v2"
 PROMPT_DEFAULT = "tooling/cleaning-lab/output/context/notes-v2/prompts/context-note-v2.1.md"
+# v1 summary profile (see module docstring); v2.1 remains selectable.
+PROMPT_PROFILE_DEFAULT = "context-summary-v1"
+LEGACY_V2_PROFILE = "context-note-v2.1"
+V1_MAX_NOTE_CHARS = 4096
+V2_MAX_NOTE_CHARS = 360
 
 ARABIC = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
 LATIN = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]")
@@ -112,8 +127,11 @@ def validate_note(
     chunk: dict[str, Any],
     known_numbers: set[str],
     language: str,
+    profile: str = PROMPT_PROFILE_DEFAULT,
 ) -> list[str]:
-    """Return the validation errors for one note. Mirrors validate_notes.py."""
+    """Return the validation errors for one note. Mirrors validate_notes.py,
+    except the length ceiling is per profile: 360 only for legacy v2.1
+    short notes; v1 summaries may be long (sanity ceiling only)."""
     if not isinstance(note, str):
         return ["note is not a string"]
     value = note.strip()
@@ -121,8 +139,9 @@ def validate_note(
     if len(value) < 80:
         # The source validator only warns, but a short note is weak context.
         errors.append(f"note too short ({len(value)} chars < 80)")
-    if len(value) > 360:
-        errors.append(f"note too long ({len(value)} chars > 360)")
+    max_chars = V2_MAX_NOTE_CHARS if profile == LEGACY_V2_PROFILE else V1_MAX_NOTE_CHARS
+    if len(value) > max_chars:
+        errors.append(f"note too long ({len(value)} chars > {max_chars})")
     if MARKDOWN.search(value):
         errors.append("note contains a newline or Markdown")
     lowered = value.lower()
@@ -264,12 +283,27 @@ def process_batch(
     document = (Path.cwd() / batch["document_path"]).read_text(encoding="utf-8")
     known = document_numbers(document)
 
+    profile = getattr(args, "prompt_version", PROMPT_PROFILE_DEFAULT)
+    prompt_sha256 = getattr(args, "prompt_sha256", "")
     if output.is_file() and not args.force:
-        existing = {row.get("context_key"): row.get("note") for row in read_jsonl(output)}
+        existing = {row.get("context_key"): row for row in read_jsonl(output)}
         complete = True
         for chunk in chunks:
-            note = existing.get(chunk["context_key"])
-            if note is None or validate_note(note, chunk, known, language):
+            row = existing.get(chunk["context_key"])
+            note = row.get("note") if row else None
+            # A legacy row without matching provenance is not complete under
+            # the current profile: regenerate so the file carries fields.
+            provenanced = bool(
+                row
+                and row.get("model") == args.model
+                and (row.get("prompt_version") or row.get("prompt_profile")) == profile
+                and row.get("prompt_sha256") == prompt_sha256
+            )
+            if (
+                note is None
+                or not provenanced
+                or validate_note(note, chunk, known, language, profile)
+            ):
                 complete = False
                 break
         if complete:
@@ -313,7 +347,7 @@ def process_batch(
             if row.get("chunk_id") is not None and row["chunk_id"] != chunk["chunk_id"]:
                 continue
             note = row.get("note")
-            note_errors = validate_note(note, chunk, known, language)
+            note_errors = validate_note(note, chunk, known, language, profile)
             if note_errors:
                 errors[key] = note_errors
                 continue
@@ -343,6 +377,10 @@ def process_batch(
                         "context_key": chunk["context_key"],
                         "chunk_id": chunk["chunk_id"],
                         "note": valid[chunk["context_key"]],
+                        "model": args.model,
+                        "prompt_version": profile,
+                        "prompt_profile": profile,
+                        "prompt_sha256": prompt_sha256,
                     },
                     ensure_ascii=False,
                 )
@@ -357,6 +395,11 @@ def main() -> None:
     parser.add_argument("--root", default=ROOT_DEFAULT)
     parser.add_argument("--prompt", default=PROMPT_DEFAULT)
     parser.add_argument("--model", default=os.environ.get("CONTEXT_NOTE_MODEL", "openai/gpt-oss-120b"))
+    parser.add_argument(
+        "--prompt-version",
+        default=PROMPT_PROFILE_DEFAULT,
+        help="prompt profile recorded on every note (default context-summary-v1)",
+    )
     parser.add_argument("--base-url", default=os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1"))
     parser.add_argument("--api-key", default=os.environ.get("GROQ_API_KEY", ""))
     parser.add_argument("--concurrency", type=int, default=4)
@@ -372,6 +415,7 @@ def main() -> None:
     root = Path.cwd() / args.root
     manifest = json.loads((root / "batch-manifest.json").read_text(encoding="utf-8"))
     prompt = (Path.cwd() / args.prompt).read_text(encoding="utf-8")
+    args.prompt_sha256 = sha256_text(prompt)
     selected = set(args.artifact)
     entries = [row for row in manifest if not selected or row["artifact_id"] in selected]
     if args.limit:
@@ -386,7 +430,9 @@ def main() -> None:
                     "batches": len(entries),
                     "chunks": total,
                     "missing_batches": len(missing),
-                    "prompt_sha256": sha256_text(prompt),
+                    "prompt_sha256": args.prompt_sha256,
+                    "prompt_version": args.prompt_version,
+                    "prompt_profile": args.prompt_version,
                     "model": args.model,
                     "base_url": args.base_url,
                     "concurrency": args.concurrency,

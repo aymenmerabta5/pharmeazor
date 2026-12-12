@@ -15,7 +15,6 @@ import re
 import shutil
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -202,6 +201,41 @@ def _latest_date(values: set[str]) -> str | None:
     return max(parsed) if parsed else None
 
 
+def deterministic_cleaned_at(values) -> str | None:
+    """The ``cleaned_at`` stamped on an artifact: derived, never wall-clock.
+
+    A rerun over the same inputs must produce byte-identical artifacts and
+    manifest rows, so the timestamp is the latest ``collected_at`` of the
+    source document(s) instead of ``datetime.now``. When no source carries a
+    collection date there is nothing honest to stamp, so callers omit the
+    field entirely rather than inventing one.
+    """
+    return _latest_date({str(value) for value in values if value})
+
+
+def deterministic_summary_generated_at(groups, artifacts=()) -> str | None:
+    """The ``generated_at`` stamped on ``summary.json``: derived, never wall-clock.
+
+    A rerun over the same inputs must produce a byte-identical summary, so
+    the timestamp is the latest ``collected_at`` across every input group
+    and clean artifact instead of ``datetime.now``. When no input carries a
+    collection date there is nothing honest to stamp, so callers omit the
+    field entirely rather than inventing one.
+    """
+    values = {
+        str(value)
+        for group in groups.values()
+        for value in group.get("collected_ats", ())
+        if value
+    }
+    values.update(
+        str(artifact["collected_at"])
+        for artifact in artifacts
+        if artifact.get("collected_at")
+    )
+    return deterministic_cleaned_at(values)
+
+
 def _revision_date(value: str | None) -> str | None:
     if not value:
         return None
@@ -292,6 +326,7 @@ def build_artifact(
     )
     warnings = sorted(set(part.warnings) | set(group.get("warnings", [])))
     collected_at = _latest_date(group["collected_ats"])
+    cleaned_at = deterministic_cleaned_at(group.get("collected_ats") or ())
     publication_date = _latest_date(group["publication_dates"])
     return {
         "schema_version": "1.0",
@@ -334,7 +369,7 @@ def build_artifact(
         "warnings": warnings,
         "method": part.method,
         "cleaner_version": CLEANER_VERSION,
-        "cleaned_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **({"cleaned_at": cleaned_at} if cleaned_at else {}),
         "body": body,
     }
 
@@ -358,6 +393,9 @@ def build_derived_artifact(
     body = body.strip() + "\n"
     present = sorted(
         {str(section["code"]) for section in sections if str(section["code"]) in KEY_CODES}
+    )
+    cleaned_at = deterministic_cleaned_at(
+        [document.get("collected_at"), *(group.get("collected_ats") or ())]
     )
     artifact = {
         "schema_version": "1.0",
@@ -404,7 +442,7 @@ def build_derived_artifact(
         "warnings": document.get("warnings", []),
         "method": document.get("method", "derived"),
         "cleaner_version": CLEANER_VERSION,
-        "cleaned_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **({"cleaned_at": cleaned_at} if cleaned_at else {}),
         "body": body,
     }
     return artifact
@@ -1050,9 +1088,10 @@ def run(
         ],
     )
 
+    summary_generated_at = deterministic_summary_generated_at(groups, clean_artifacts)
     summary = {
         "cleaner_version": CLEANER_VERSION,
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        **({"generated_at": summary_generated_at} if summary_generated_at else {}),
         "data_root": str(settings.data_root),
         "counts": {
             "raw_file_groups": len(groups),

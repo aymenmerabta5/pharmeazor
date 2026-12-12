@@ -1,7 +1,6 @@
 import type * as React from "react";
 import { View } from "react-native";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/text";
 import type { ManualSummary, ManualPaymentCopy } from "../types";
@@ -16,9 +15,6 @@ export function ManualSummaryCard({
   summaryPending,
   readError,
   showBalance,
-  opening,
-  openError,
-  onOpen,
 }: {
   readonly copy: ManualPaymentCopy;
   readonly locale: string;
@@ -26,9 +22,6 @@ export function ManualSummaryCard({
   readonly summaryPending: boolean;
   readonly readError: boolean;
   readonly showBalance: boolean;
-  readonly opening: boolean;
-  readonly openError: boolean;
-  readonly onOpen: () => Promise<void>;
 }): React.JSX.Element {
   return (
     <Card>
@@ -55,26 +48,15 @@ export function ManualSummaryCard({
               </View>
             ) : null}
             {summary.enabled ? (
-              <>
-                <Text className="rounded-lg bg-muted p-4 text-sm leading-6">
-                  {summary.receiverInstructions}
-                </Text>
-                <Text className="text-sm leading-6 text-muted-foreground">{copy.webHelp}</Text>
-                <Button disabled={opening} className="w-full" onPress={() => void onOpen()}>
-                  <Text>{copy.openWeb}</Text>
-                </Button>
-              </>
+              <Text className="rounded-lg bg-muted p-4 text-sm leading-6">
+                {summary.receiverInstructions}
+              </Text>
             ) : (
               <Alert>
                 <AlertDescription>{copy.unavailable}</AlertDescription>
               </Alert>
             )}
           </>
-        ) : null}
-        {openError ? (
-          <Alert variant="destructive" accessibilityRole="alert">
-            <AlertDescription>{copy.webUnavailable}</AlertDescription>
-          </Alert>
         ) : null}
       </CardContent>
     </Card>

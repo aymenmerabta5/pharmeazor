@@ -120,6 +120,8 @@ export interface RetrievalScores {
   readonly graphRank?: number;
   readonly rrf: number;
   readonly rerank?: number;
+  /** Conservative chars/2.4 token estimate for this chunk (provenance). */
+  readonly estimatedTokens?: number;
 }
 
 export interface RetrievalCitation {
@@ -197,6 +199,27 @@ export interface RetrievalDiagnostics {
   readonly rerankPool?: number;
   /** Per-stage wall-clock timings, in milliseconds. */
   readonly timings?: RetrievalTimings;
+  /**
+   * Sum of the conservative per-chunk token estimates (`chars / 2.4`) for the
+   * chunks actually returned. Optional so older diagnostics producers stay
+   * valid; the service always sets it.
+   */
+  readonly estimatedContextTokens?: number;
+  /** Token budget applied to final selection, or null when disabled. */
+  readonly contextTokenBudget?: number | null;
+  /** Candidates passed over because they would have exceeded the token budget. */
+  readonly droppedForTokenBudget?: number;
+  /**
+   * Authority-overlap report over the reranked pool (before limit / diversity /
+   * token-budget truncation): groups that existed before the report limit.
+   */
+  readonly authorityOverlapTotal?: number;
+  /** True when the overlap report limit cut the returned groups. */
+  readonly authorityOverlapTruncated?: boolean;
+  /** Resolved overlap-report limit; null means unbounded. */
+  readonly authorityOverlapLimit?: number | null;
+  /** Eligible (non-injection) reranked-pool chunks fed to the overlap report. */
+  readonly authorityOverlapPoolSize?: number;
 }
 
 /**

@@ -1,7 +1,8 @@
 "use client";
 import type * as React from "react";
 import { usePasskeyManagement, usePasskeyEditor } from "./use-passkey-management";
-import { PasskeyView, PasskeyRowView } from "./components/passkey-view";
+import { PasskeyView } from "./components/passkey-view";
+import { PasskeyRowView } from "./components/passkey-row-view";
 import type { PasskeySummary } from "./model";
 export function PasskeyCard(): React.JSX.Element {
   const model = usePasskeyManagement();

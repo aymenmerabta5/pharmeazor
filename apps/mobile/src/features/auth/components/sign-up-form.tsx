@@ -55,6 +55,15 @@ export function SignUpForm({ state }: { state: SignUpFormState }): React.JSX.Ele
                   className="h-11 flex-1 rounded-xl px-4"
                   textClassName="font-medium"
                   disabled={pending || methods.pending}
+                  onPress={() => void methods.onOAuth("apple")}
+                >
+                  <Text>{t("signUp.oauthApple")}</Text>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-11 flex-1 rounded-xl px-4"
+                  textClassName="font-medium"
+                  disabled={pending || methods.pending}
                   onPress={() => void methods.onOAuth("github")}
                 >
                   <Text>{t("signUp.oauthGitHub")}</Text>

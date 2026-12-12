@@ -86,6 +86,8 @@ export default defineTool({
     "Use it when the user pastes a prescription-like list and wants the medicines recognised and the " +
     "interactions between all of them reviewed. Never ask for or repeat patient identifiers: use fictional or " +
     "de-identified text only. " +
+    "Pasted text is processed by the configured model provider that runs this harness, so anything pasted " +
+    "here leaves this deployment for that provider; warn the user of that before they paste anything real. " +
     "It NEVER prescribes: it does not validate, correct, complete or re-write a prescription, does not choose a " +
     "dose or a treatment, and never says an ordonnance is safe. " +
     "If a medicine is ambiguous or not found, ask which product is meant; never pick one silently, and never " +
@@ -101,7 +103,7 @@ export default defineTool({
       .describe(
         "Pasted prescription text, one medicine per line. Header lines (doctor, patient, date) are ignored. " +
           `At most ${PRESCRIPTION_LIMITS.maxMedicines} medicine lines are reviewed. Use fictional or ` +
-          "de-identified text only.",
+          "de-identified text only: pasted text goes to the configured model provider.",
       ),
   }),
   async execute(input, ctx) {
@@ -174,7 +176,9 @@ export default defineTool({
         ...review,
         guidance:
           "The prescription was not reviewed: fix the named issue and paste a shorter, line-based list. " +
-          "Nothing was resolved and no interaction was checked, so nothing is cleared.",
+          "Nothing was resolved and no interaction was checked, so nothing is cleared. " +
+          "Remind the user that pasted text is processed by the configured model provider, so only " +
+          "fictional or de-identified text should ever be pasted.",
       };
     }
 
@@ -190,6 +194,8 @@ export default defineTool({
         "unknown, not clear. " +
         "This is a documentation aid, not a prescription: do not validate, correct or complete the " +
         "ordonnance, and do not choose doses or treatments. " +
+        "The pasted text was processed by the configured model provider; if the user mentions real " +
+        "identifiers, tell them to use fictional or de-identified text only. " +
         (review.truncated
           ? "The result is truncated: say the list or a lookup was bounded. "
           : "") +

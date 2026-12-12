@@ -51,10 +51,12 @@ export function AgentSourceConflicts({
             {" · "}
             {conflict.sectionCodes.join(", ")}
             {" · "}
-            {t("sourceConflictBody", {
-              source: conflict.preferredSourceName,
-              level: conflict.preferredAuthorityLevel,
-            })}
+            {conflict.preferredChunkId === null || conflict.preferredSourceName === null
+              ? t("sourceConflictTied")
+              : t("sourceConflictBody", {
+                  source: conflict.preferredSourceName,
+                  level: conflict.preferredAuthorityLevel,
+                })}
             {conflict.numericDivergence.length > 0 ? (
               <span className="block">({conflict.numericDivergence.join(", ")})</span>
             ) : null}

@@ -256,12 +256,143 @@ describe("authority policy", () => {
     expect(overlaps[0]?.medicineIds).toEqual(["MED031", "MED032"]);
   });
 
-  it("does not report an overlap for the same authority level", () => {
+  it("reports a same-level overlap as a tie with no preferred chunk", () => {
     const overlaps = findAuthorityOverlaps([
       chunk("bdpm-a", ["MED031"], 3, { sourceId: "BDPM_FR", sourceName: "BDPM" }),
       chunk("dailymed-a", ["MED031"], 3, { sourceId: "DAILYMED", sourceName: "DailyMed" }),
     ]);
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.preferredChunkId).toBeNull();
+    expect(overlaps[0]?.sameLevelTie).toBe(true);
+    expect(overlaps[0]?.tiedChunkIds).toEqual(["bdpm-a", "dailymed-a"]);
+    expect(overlaps[0]?.preferredAuthorityLevel).toBe(3);
+    expect(overlaps[0]?.authorityGap).toBe(0);
+    expect(overlaps[0]?.entries.map((entry) => entry.chunkId)).toEqual(["bdpm-a", "dailymed-a"]);
+  });
+
+  it("still does not report two chunks of one source at one level", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("bdpm-a", ["MED031"], 3, { sourceId: "BDPM_FR", sourceName: "BDPM" }),
+      chunk("bdpm-b", ["MED031"], 3, { sourceId: "BDPM_FR", sourceName: "BDPM" }),
+    ]);
     expect(overlaps).toEqual([]);
+  });
+
+  it("keeps a unique lowest level preferred when higher levels tie above it", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("bdpm-a", ["MED031"], 3, { sourceId: "BDPM_FR", sourceName: "BDPM" }),
+      chunk("anpp-a", ["MED031"], 1, { sourceId: "ANPP_RCP", sourceName: "ANPP" }),
+      chunk("dailymed-a", ["MED031"], 3, { sourceId: "DAILYMED", sourceName: "DailyMed" }),
+    ]);
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.preferredChunkId).toBe("anpp-a");
+    expect(overlaps[0]?.sameLevelTie).toBe(false);
+    expect(overlaps[0]?.tiedChunkIds).toEqual([]);
+  });
+
+  it("reports a tie at the lowest level even when a lower-precedence source is present", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("bdpm-a", ["MED031"], 3, { sourceId: "BDPM_FR", sourceName: "BDPM" }),
+      chunk("dailymed-a", ["MED031"], 3, { sourceId: "DAILYMED", sourceName: "DailyMed" }),
+      chunk("secondary-a", ["MED031"], 4, { sourceId: "OTHER_CLINICAL", sourceName: "Other" }),
+    ]);
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.preferredChunkId).toBeNull();
+    expect(overlaps[0]?.sameLevelTie).toBe(true);
+    expect(overlaps[0]?.tiedChunkIds).toEqual(["bdpm-a", "dailymed-a"]);
+    expect(overlaps[0]?.authorityGap).toBe(1);
+  });
+
+  it("counts same-level ties in the overlap report total and truncation", () => {
+    const report = findAuthorityOverlapReport(
+      [
+        chunk("bdpm-a", ["MED031"], 3, { sourceId: "BDPM_FR", sourceName: "BDPM" }),
+        chunk("dailymed-a", ["MED031"], 3, { sourceId: "DAILYMED", sourceName: "DailyMed" }),
+        chunk("anpp-b", ["MED032"], 1, { sourceId: "ANPP_RCP", sourceName: "ANPP" }),
+        chunk("bdpm-b", ["MED032"], 3, { sourceId: "BDPM_FR", sourceName: "BDPM" }),
+      ],
+      { limit: 1 },
+    );
+    expect(report.total).toBe(2);
+    expect(report.truncated).toBe(true);
+    expect(report.overlaps).toHaveLength(1);
+  });
+
+  it("diverges 1 g against 500 mg in a same-level tie, in the passages' own units", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("bdpm-dose", ["MED031"], 3, {
+        sourceId: "BDPM_FR",
+        sourceName: "BDPM",
+        content: "La dose maximale est de 1 g par prise.",
+      }),
+      chunk("dailymed-dose", ["MED031"], 3, {
+        sourceId: "DAILYMED",
+        sourceName: "DailyMed",
+        content: "The maximum dose is 500 mg per administration.",
+      }),
+    ]);
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.preferredChunkId).toBeNull();
+    expect(overlaps[0]?.sameLevelTie).toBe(true);
+    expect(overlaps[0]?.numbersCompared).toBe(true);
+    expect(overlaps[0]?.numericDivergence).toEqual(["1 g", "500 mg"]);
+    expect(overlaps[0]?.conflictType).toBe("numeric");
+  });
+
+  it("treats 1 g and 1000 mg as agreement after unit normalisation", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, {
+        sourceId: "ANPP_RCP",
+        content: "La dose est de 1 g par prise.",
+      }),
+      chunk("bdpm-dose", ["MED031"], 3, {
+        sourceId: "BDPM_FR",
+        content: "La dose est de 1000 mg par prise.",
+      }),
+    ]);
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.numbersCompared).toBe(true);
+    expect(overlaps[0]?.numericDivergence).toEqual([]);
+  });
+
+  it("normalises millilitres and litres before comparing", () => {
+    const agrees = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, { sourceId: "ANPP_RCP", content: "10 ml par prise." }),
+      chunk("bdpm-dose", ["MED031"], 3, { sourceId: "BDPM_FR", content: "0,01 l par prise." }),
+    ]);
+    expect(agrees[0]?.numbersCompared).toBe(true);
+    expect(agrees[0]?.numericDivergence).toEqual([]);
+
+    const diverges = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, { sourceId: "ANPP_RCP", content: "1 l par jour." }),
+      chunk("bdpm-dose", ["MED031"], 3, { sourceId: "BDPM_FR", content: "500 ml par jour." }),
+    ]);
+    expect(diverges[0]?.numericDivergence).toEqual(["1 l", "500 ml"]);
+  });
+
+  it("normalises micrograms and milligrams before comparing", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, {
+        sourceId: "ANPP_RCP",
+        content: "La dose est de 500 mcg par prise.",
+      }),
+      chunk("bdpm-dose", ["MED031"], 3, {
+        sourceId: "BDPM_FR",
+        content: "La dose est de 0,5 mg par prise.",
+      }),
+    ]);
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.numbersCompared).toBe(true);
+    expect(overlaps[0]?.numericDivergence).toEqual([]);
+  });
+
+  it("never compares numbers across incompatible units", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, { sourceId: "ANPP_RCP", content: "500 mg par prise." }),
+      chunk("bdpm-dose", ["MED031"], 3, { sourceId: "BDPM_FR", content: "500 ml par prise." }),
+    ]);
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.numericDivergence).toEqual([]);
   });
 
   it("does not report an overlap across different sections or medicines", () => {

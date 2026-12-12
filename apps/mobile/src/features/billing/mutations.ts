@@ -33,7 +33,7 @@ function billingReturnUrl(status: "success" | "cancel" | "return"): string {
   if (configured.username || configured.password)
     throw new Error("EXPO_PUBLIC_APP_URL must not contain credentials");
   if (configured.protocol === "https:" || configured.protocol === "http:") {
-    const result = new URL("/billing", configured);
+    const result = new URL("/checkout", configured);
     result.searchParams.set("checkout", status);
     return result.toString();
   }
@@ -42,8 +42,8 @@ function billingReturnUrl(status: "success" | "cancel" | "return"): string {
   const route = configured.hostname
     ? `/${configured.hostname}${configured.pathname}`
     : configured.pathname;
-  if (route.replace(/\/$/, "") !== "/billing")
-    throw new Error("The configured billing deep link must target /billing");
+  if (route.replace(/\/$/, "") !== "/checkout")
+    throw new Error("The configured billing deep link must target /checkout");
   configured.searchParams.set("checkout", status);
   return configured.toString();
 }

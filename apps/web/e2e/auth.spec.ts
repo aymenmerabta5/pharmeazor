@@ -41,7 +41,7 @@ async function signInGuest(page: Page): Promise<void> {
  * `main` to keep the locator unambiguous.
  */
 async function waitForForm(page: Page, submitName: string): Promise<Locator> {
-  const submit = page.getByRole("main").getByRole("button", { name: submitName });
+  const submit = page.getByRole("main").getByRole("button", { name: submitName, exact: true });
   await expect(submit).toBeEnabled({ timeout: 45_000 });
   return submit;
 }

@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { authClient } from "./auth-client";
-import { resolveMobileApiOrigin } from "./mobile-api-origin";
+import { resolveMobileApiOrigin } from "../adapters/mobile-api-origin";
 
 /**
  * The configured web origin, validated before it is used.

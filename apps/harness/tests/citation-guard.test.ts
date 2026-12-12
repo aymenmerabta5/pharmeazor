@@ -53,6 +53,7 @@ interface DecisionCase {
   readonly unsupported?: readonly string[];
   readonly missing?: readonly ("a" | "b" | "c" | "d")[];
   readonly missingCitation?: boolean;
+  readonly missingStamps?: readonly string[];
   readonly blocked?: boolean;
 }
 
@@ -118,7 +119,7 @@ const DECISION_CASES: readonly DecisionCase[] = [
     missing: ["b", "c", "d"],
   },
   {
-    name: "the numeric rule stays off when no corpus search ran",
+    name: "the numeric rule runs even when no corpus search ran",
     input: input({
       answer: "**(a) Short answer.** 500 mg.",
       sawCorpusSearch: false,
@@ -126,8 +127,55 @@ const DECISION_CASES: readonly DecisionCase[] = [
       passageNumbers: [],
     }),
     ok: false,
-    unsupported: [],
+    unsupported: ["500"],
     missing: ["b", "c", "d"],
+  },
+  {
+    name: "a no-search invented dose is blocked on the corrective turn",
+    input: input({
+      answer: "**(a) Short answer.** 500 mg.",
+      sawCorpusSearch: false,
+      retrievedChunkIds: [],
+      passageNumbers: [],
+      correctiveTurn: true,
+    }),
+    ok: false,
+    unsupported: ["500"],
+    blocked: true,
+  },
+  {
+    name: "a precautions citation is grounded without a separate corpus search",
+    input: input({
+      sawCorpusSearch: false,
+      passageNumbers: [{ chunkId: CHUNK, numbers: ["270", "270|mg", "18", "18|kg"] }],
+    }),
+    ok: true,
+    unknown: [],
+    unsupported: [],
+    missing: [],
+  },
+  {
+    name: "a unit the cited passage does not state fails at the same value",
+    input: input({
+      answer: `**(a) Short answer.** 500 mg. [${CHUNK}]`,
+      passageNumbers: [{ chunkId: CHUNK, numbers: ["500", "500|ml"] }],
+    }),
+    ok: false,
+    unsupported: ["500"],
+  },
+  {
+    name: "a cited chunk without its stamp reproduced verbatim fails",
+    input: input({
+      passageNumbers: [
+        {
+          chunkId: CHUNK,
+          numbers: ["270", "18"],
+          citationStamps: ["ANPP SmPC · published 2021-11-29 · extracted 2026-11-21"],
+        },
+      ],
+    }),
+    ok: false,
+    missingStamps: [CHUNK],
   },
   {
     name: "a missing imposed part after an evidence tool fails",
@@ -145,19 +193,20 @@ const DECISION_CASES: readonly DecisionCase[] = [
       passageNumbers: [],
     }),
     ok: false,
-    unsupported: [],
+    unsupported: ["270"],
     missing: ["b", "c", "d"],
   },
   {
     name: "without an evidence tool the format is not imposed",
     input: input({
-      answer: PARTIAL,
+      answer: "**(a) Short answer.** Oui.\n**(b) Explanation.** Child.",
       sawCorpusSearch: false,
       sawEvidenceTool: false,
       retrievedChunkIds: [],
       passageNumbers: [],
     }),
     ok: true,
+    unsupported: [],
     missing: [],
   },
   {
@@ -230,6 +279,9 @@ describe("citation guard grounding decisions", () => {
       if (testCase.missing) expect(decision.missingParts).toEqual(testCase.missing);
       if (testCase.missingCitation !== undefined) {
         expect(decision.missingCitation).toBe(testCase.missingCitation);
+      }
+      if (testCase.missingStamps) {
+        expect(decision.missingStamps).toEqual(testCase.missingStamps);
       }
       if (testCase.blocked !== undefined) expect(decision.blocked).toBe(testCase.blocked);
     });

@@ -7,8 +7,11 @@ export {
   GRAPH_NODE_DESCRIPTIONS,
   GRAPH_NODE_LABELS,
   GRAPH_REQUIRED_PROPERTIES,
+  GRAPH_REGISTRY_PUBLICATION_METHOD,
+  GRAPH_REGISTRY_REVIEW_METHOD,
   GRAPH_RESERVED_PROPERTIES,
   GRAPH_SCHEMA_VERSION,
+  computeBuildId,
   countGraphBatch,
   emptyGraphCounts,
   graphCommonEdgeProperties,
@@ -33,6 +36,7 @@ export {
   type GraphNodeLabel,
   type GraphPropertyValue,
   type GraphValidationIssue,
+  type GraphValidationOptions,
   type GraphValidationResult,
 } from "./graph-schema";
 export {

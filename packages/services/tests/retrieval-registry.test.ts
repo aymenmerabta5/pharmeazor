@@ -5,14 +5,17 @@ import { retrieval } from "@repo/services";
 const {
   REGISTRY_DISCLAIMER,
   REGISTRY_LIMITS,
+  REGISTRY_NAME_INDEX_LIMIT,
   RegistryError,
   compactRegistryText,
   createRegistryService,
   foldRegistryText,
+  normalizeRegistryNameIndexRequest,
   normalizeRegistryRequest,
 } = retrieval;
 
-type RegistryLookupInput = retrieval.RegistryLookupInput;
+type RegistryLookupPageInput = retrieval.RegistryLookupPageInput;
+type RegistryNameIndexInput = retrieval.RegistryNameIndexInput;
 type RegistryPage = retrieval.RegistryPage;
 type RegistryPort = retrieval.RegistryPort;
 type RegistryProduct = retrieval.RegistryProduct;
@@ -42,15 +45,38 @@ function product(overrides: Partial<RegistryProduct> = {}): RegistryProduct {
 }
 
 function port(page: Partial<RegistryPage> = {}): RegistryPort & {
-  readonly calls: RegistryLookupInput[];
+  readonly calls: RegistryLookupPageInput[];
+  readonly nameIndexCalls: RegistryNameIndexInput[];
 } {
-  const calls: RegistryLookupInput[] = [];
+  const calls: RegistryLookupPageInput[] = [];
+  const nameIndexCalls: RegistryNameIndexInput[] = [];
   return {
     calls,
+    nameIndexCalls,
     async lookupProducts(input) {
       calls.push(input);
       return {
         products: page.products ?? [product()],
+        total: page.total ?? 1,
+        truncated: page.truncated ?? false,
+      };
+    },
+    async listNameIndex(input) {
+      nameIndexCalls.push(input);
+      return {
+        entries: [
+          {
+            registrationNumber: "285/11 H 078/21",
+            brand: "YASMINE",
+            brandNorm: "YASMINE",
+            dci: "ETHINYLESTRADIOL + DROSPIRENONE",
+            dciNorm: "ETHINYLESTRADIOL + DROSPIRENONE",
+            dciCode: "G03AA12",
+            dosage: "3MG/0,03MG",
+            form: "COMPRIME PELLICULE",
+            registrationStatus: "registered",
+          },
+        ],
         total: page.total ?? 1,
         truncated: page.truncated ?? false,
       };
@@ -86,8 +112,18 @@ describe("registry request normalization", () => {
 
     expect(input.kind).toBe("auto");
     expect(input.limit).toBe(REGISTRY_LIMITS.defaultLimit);
+    expect(input.offset).toBe(0);
     expect(input.includeWithdrawn).toBe(true);
     expect(input.registrationShaped).toBe(false);
+  });
+
+  it("keeps a valid page offset and rejects an out-of-range one", () => {
+    expect(normalizeRegistryRequest({ query: "PARACETAMOL", offset: 50 }).offset).toBe(50);
+    expect(() => normalizeRegistryRequest({ query: "DOLKO", offset: -1 })).toThrow(RegistryError);
+    expect(() => normalizeRegistryRequest({ query: "DOLKO", offset: 1.5 })).toThrow(RegistryError);
+    expect(() =>
+      normalizeRegistryRequest({ query: "DOLKO", offset: REGISTRY_LIMITS.maxOffset + 1 }),
+    ).toThrow(RegistryError);
   });
 
   it("recognises a registration number", () => {
@@ -150,9 +186,22 @@ describe("registry service", () => {
       query: "DOLKO",
       kind: "auto",
       limit: REGISTRY_LIMITS.defaultLimit,
+      offset: 0,
       includeWithdrawn: false,
       registrationShaped: false,
     });
+  });
+
+  it("passes the normalized offset to the port and echoes it in the result", async () => {
+    const registry = port({ total: 60, truncated: true });
+    const service = createRegistryService({ registry });
+
+    const result = await service.lookup({ query: "PARACETAMOL", kind: "substance", offset: 25 });
+
+    expect(registry.calls[0]?.offset).toBe(25);
+    expect(result.offset).toBe(25);
+    expect(result.total).toBe(60);
+    expect(result.truncated).toBe(true);
   });
 
   it("reports an empty page as an empty answer, not an error", async () => {
@@ -173,6 +222,9 @@ describe("registry service", () => {
         async lookupProducts() {
           throw new Error("connection refused");
         },
+        async listNameIndex() {
+          throw new Error("connection refused");
+        },
       },
       warn: (message) => warnings.push(message),
     });
@@ -190,11 +242,72 @@ describe("registry service", () => {
         async lookupProducts() {
           throw new RegistryError("REGISTRY_INVALID_REQUEST", "bad query");
         },
+        async listNameIndex() {
+          throw new RegistryError("REGISTRY_INVALID_REQUEST", "bad query");
+        },
       },
     });
 
     await expect(service.lookup({ query: "DOLKO" })).rejects.toMatchObject({
       code: "REGISTRY_INVALID_REQUEST",
+    });
+  });
+});
+
+describe("registry name index service", () => {
+  it("defaults to the bounded cap and keeps withdrawn rows", async () => {
+    const registry = port({ total: 9500 });
+    const service = createRegistryService({ registry });
+
+    const result = await service.listNameIndex({});
+
+    expect(registry.nameIndexCalls[0]).toEqual({
+      includeWithdrawn: true,
+      limit: REGISTRY_NAME_INDEX_LIMIT,
+    });
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0]?.dciCode).toBe("G03AA12");
+    expect(result.total).toBe(9500);
+    expect(result.truncated).toBe(false);
+    expect(result.includeWithdrawn).toBe(true);
+    expect(result.disclaimer).toBe(REGISTRY_DISCLAIMER);
+  });
+
+  it("normalizes an explicit limit and rejects one past the cap", async () => {
+    expect(normalizeRegistryNameIndexRequest({ limit: 500, includeWithdrawn: false })).toEqual({
+      includeWithdrawn: false,
+      limit: 500,
+    });
+    expect(() =>
+      normalizeRegistryNameIndexRequest({ limit: REGISTRY_NAME_INDEX_LIMIT + 1 }),
+    ).toThrow(RegistryError);
+    expect(() => normalizeRegistryNameIndexRequest({ limit: 0 })).toThrow(RegistryError);
+  });
+
+  it("reports an over-cap index as truncated", async () => {
+    const registry = port({ total: REGISTRY_NAME_INDEX_LIMIT + 40, truncated: true });
+    const service = createRegistryService({ registry });
+
+    const result = await service.listNameIndex({ limit: 100 });
+
+    expect(result.truncated).toBe(true);
+    expect(result.total).toBe(REGISTRY_NAME_INDEX_LIMIT + 40);
+  });
+
+  it("turns a name-index port failure into a do-not-answer-from-memory error", async () => {
+    const service = createRegistryService({
+      registry: {
+        async lookupProducts() {
+          return { products: [], total: 0, truncated: false };
+        },
+        async listNameIndex() {
+          throw new Error("connection refused");
+        },
+      },
+    });
+
+    await expect(service.listNameIndex({})).rejects.toMatchObject({
+      code: "REGISTRY_UNAVAILABLE",
     });
   });
 });

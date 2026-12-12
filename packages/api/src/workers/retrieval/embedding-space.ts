@@ -5,8 +5,14 @@
  * id, so two embedding spaces cannot coexist for the same chunk. A model or
  * revision change must therefore never be applied in place silently: the
  * workers fail closed, and `retrieval:ingest --rebuild` is the explicit,
- * destructive way to discard the stored space first.
+ * destructive way to discard the stored space first. Before that delete,
+ * ingest exports the mismatched rows to a timestamped JSON backup under
+ * `<corpus-root>/backups/` — a minimal safety net, NOT a blue/green table
+ * swap (no second table, no alias cut-over, no dual-write; see the restore
+ * note on `exportMismatchedEmbeddingSpaces`).
  */
+import { mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import { sql } from "drizzle-orm";
 
 import { db } from "@repo/database";
@@ -75,6 +81,52 @@ export async function readEmbeddingSpaces(): Promise<EmbeddingSpace[]> {
     revision: row.embedding_revision,
     chunks: Number(row.chunks),
   }));
+}
+
+/** Timestamped backup file name for a destructive rebuild export. Pure, for tests. */
+export function rebuildBackupFileName(now: Date = new Date()): string {
+  return `rebuild-backup-${now.toISOString().replace(/[:.]/g, "-")}.json`;
+}
+
+/**
+ * Export every row the incoming space would discard, before any delete.
+ *
+ * The backup is one JSON object: the incoming space plus one entry per
+ * mismatched chunk (all columns via `to_jsonb`, with `embedding` carried as
+ * its text form so `halfvec` survives JSON). Callers must run this before
+ * `discardMismatchedEmbeddingSpaces` and log the returned path.
+ *
+ * Restore is deliberately operator-run and NOT automated here: either
+ * restore a full database dump taken before the rebuild, or re-ingest the
+ * corpus rows and then update each chunk's `embedding` from the backup text
+ * (`embedding = '<text>'::halfvec`) by `chunk_id` with a reviewed script.
+ * There is no tested one-command restore and no blue/green swap yet.
+ */
+export async function exportMismatchedEmbeddingSpaces(
+  incoming: { readonly model: string; readonly revision: string | null },
+  backupDir: string,
+): Promise<string> {
+  const result = await db.execute<{
+    row_json: Record<string, unknown>;
+    embedding_text: string;
+  }>(sql`
+    SELECT to_jsonb(c) - 'embedding' AS row_json, c.embedding::text AS embedding_text
+    FROM retrieval_chunks c
+    WHERE c.embedding_model <> ${incoming.model}
+       OR c.embedding_revision IS DISTINCT FROM ${incoming.revision}
+    ORDER BY c.chunk_id
+  `);
+  const now = new Date();
+  const directory = resolve(backupDir);
+  await mkdir(directory, { recursive: true });
+  const path = join(directory, rebuildBackupFileName(now));
+  const payload = {
+    createdAt: now.toISOString(),
+    incoming: { model: incoming.model, revision: incoming.revision },
+    rows: result.rows.map((row) => ({ ...row.row_json, embedding: row.embedding_text })),
+  };
+  await writeFile(path, `${JSON.stringify(payload)}\n`, "utf8");
+  return path;
 }
 
 /**

@@ -74,7 +74,11 @@ async function ShareData({
     token: share.token,
     title: share.title,
     createdAt: share.createdAt,
-    transcript: share.transcript.map((entry) => ({ role: entry.role, text: entry.text })),
+    transcript: share.transcript.map((entry) => ({
+      role: entry.role,
+      text: entry.text,
+      ...(typeof entry.blocked === "boolean" ? { blocked: entry.blocked } : {}),
+    })),
   };
   return (
     <SharedConversationPage

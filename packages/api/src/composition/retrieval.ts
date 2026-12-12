@@ -22,7 +22,15 @@ import { HttpNeo4jClient } from "../adapters/retrieval/neo4j-http";
  * without a stale singleton. Every dependency is a port; the service itself
  * never imports an adapter.
  */
-export function createRetrievalServiceFromEnv(): RetrievalService {
+export function createRetrievalServiceFromEnv(options?: {
+  /**
+   * Token-budget override for the composed context. Omit for the service
+   * default (4000); pass `null` only from offline evaluation that must measure
+   * a fixed chunk limit uncapped by tokens. `requireRerank` fail-closed when
+   * no reranker is configured is enforced by the service constructor.
+   */
+  readonly contextTokenBudget?: number | null;
+}): RetrievalService {
   const config = readRetrievalRuntimeConfig();
   const graph = config.graph
     ? createNeo4jGraphRetrieval({
@@ -50,6 +58,7 @@ export function createRetrievalServiceFromEnv(): RetrievalService {
     aliases: postgresRetrievalIndex,
     graph,
     requireRerank: config.requireRerank,
+    contextTokenBudget: options?.contextTokenBudget,
     dedupe: config.dedupe,
     queryVariants: config.queryVariants,
     fusion: config.fusion,

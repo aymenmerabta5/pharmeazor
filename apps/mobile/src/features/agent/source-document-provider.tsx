@@ -35,9 +35,18 @@ export function SourceDocumentProvider({
         versions={workflow.versions}
         downloadingChunkId={workflow.downloadingChunkId}
         notice={workflow.notice}
+        pdfUri={workflow.pdfUri}
+        pdfState={workflow.pdfState}
+        extractedText={workflow.extractedText}
+        extractedState={workflow.extractedState}
+        annotations={workflow.annotations}
+        preferExtractedText={workflow.preferExtractedText}
+        extractedOverrideText={workflow.extractedOverrideText}
+        extractedOverrideState={workflow.extractedOverrideState}
         onClose={workflow.close}
         onRetryDocument={workflow.retryDocument}
         onDownload={workflow.download}
+        onShowExtractedText={workflow.showExtractedText}
       />
     </SourceDocumentContext.Provider>
   );

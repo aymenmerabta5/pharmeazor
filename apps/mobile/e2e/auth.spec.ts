@@ -17,7 +17,9 @@ test.describe("sign in", () => {
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expect(page.getByText("Continue to your workspace.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Google" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Apple" })).toBeVisible();
     await expect(page.getByRole("button", { name: "GitHub" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
@@ -79,6 +81,9 @@ test.describe("sign up", () => {
 
     await expect(page.getByRole("heading", { name: "Create account" })).toBeVisible();
     await expect(page.getByText("Create an account and make this workspace yours.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Google" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Apple" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "GitHub" })).toBeVisible();
     await expect(page.getByLabel("Name")).toBeVisible();
     await expect(page.getByLabel("Email")).toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toBeVisible();

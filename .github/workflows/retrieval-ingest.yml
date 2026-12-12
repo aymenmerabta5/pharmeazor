@@ -1,0 +1,102 @@
+name: Retrieval ingest
+
+# Scheduled, idempotent corpus ingest. The ingest worker itself is the
+# safety contract (fail-closed embedding-space guard, mandatory
+# RETRIEVAL_EMBEDDING_REVISION for HTTP embedding); this workflow only
+# decides whether it may run at all. When the required secrets are absent
+# the guard exits 0 with a notice and NO ingest step runs — a green
+# scheduled run then means "skipped", never "ingested".
+#
+# Pruning is never the scheduled default: scheduled runs always pass
+# --no-prune. A manual dispatch prunes only when its `prune` input is
+# explicitly true; otherwise it also passes --no-prune.
+
+on:
+  workflow_dispatch:
+    inputs:
+      prune:
+        description: "Prune documents absent from the manifest (scheduled runs never prune)"
+        type: boolean
+        default: false
+        required: false
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+
+permissions:
+  contents: read
+
+# One ingest at a time; a queued run waits instead of cancelling a rebuild.
+concurrency:
+  group: retrieval-ingest
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: 1.4.5
+
+jobs:
+  ingest:
+    name: Retrieval ingest
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RETRIEVAL_EMBEDDING_URL: ${{ secrets.RETRIEVAL_EMBEDDING_URL }}
+      RETRIEVAL_EMBEDDING_REVISION: ${{ secrets.RETRIEVAL_EMBEDDING_REVISION }}
+      RETRIEVAL_EMBEDDING_MODEL: ${{ vars.RETRIEVAL_EMBEDDING_MODEL }}
+      RETRIEVAL_CORPUS_ROOT: ${{ vars.RETRIEVAL_CORPUS_ROOT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check required ingest configuration
+        id: guard
+        run: |
+          missing=""
+          for name in DATABASE_URL RETRIEVAL_EMBEDDING_URL RETRIEVAL_EMBEDDING_REVISION; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Retrieval ingest skipped: required configuration missing:$missing. Ingest did NOT run."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: steps.guard.outputs.enabled == 'true'
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install frozen dependencies
+        if: steps.guard.outputs.enabled == 'true'
+        run: bun install --frozen-lockfile
+      - name: Write ingest environment file
+        if: steps.guard.outputs.enabled == 'true'
+        run: |
+          {
+            printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
+            printf 'RETRIEVAL_EMBEDDING_URL=%s\n' "$RETRIEVAL_EMBEDDING_URL"
+            printf 'RETRIEVAL_EMBEDDING_REVISION=%s\n' "$RETRIEVAL_EMBEDDING_REVISION"
+            if [ -n "$RETRIEVAL_EMBEDDING_MODEL" ]; then
+              printf 'RETRIEVAL_EMBEDDING_MODEL=%s\n' "$RETRIEVAL_EMBEDDING_MODEL"
+            fi
+            if [ -n "$RETRIEVAL_CORPUS_ROOT" ]; then
+              printf 'RETRIEVAL_CORPUS_ROOT=%s\n' "$RETRIEVAL_CORPUS_ROOT"
+            fi
+          } > .env.local
+      - name: Ensure retrieval schema
+        if: steps.guard.outputs.enabled == 'true'
+        run: bun run retrieval:ensure-schema
+      - name: Ingest corpus
+        if: steps.guard.outputs.enabled == 'true'
+        # Full, unfiltered run. Scheduled runs always pass --no-prune;
+        # a manual dispatch prunes only when its `prune` input is true.
+        # The embedding-space guard fails closed on a model/revision
+        # mismatch unless --rebuild is passed explicitly.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PRUNE_INPUT: ${{ inputs.prune }}
+        run: |
+          args=""
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$PRUNE_INPUT" != "true" ]; then
+            args="--no-prune"
+          fi
+          bun run retrieval:ingest $args

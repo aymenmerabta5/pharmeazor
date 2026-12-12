@@ -10,10 +10,16 @@ export function SettingsField({
   field,
   label,
   secureTextEntry = false,
+  placeholder,
+  maxLength,
+  disabled = false,
 }: {
   field: FieldState;
   label: string;
   secureTextEntry?: boolean;
+  placeholder?: string;
+  maxLength?: number;
+  disabled?: boolean;
 }): React.JSX.Element {
   return (
     <NativeFormField
@@ -24,6 +30,9 @@ export function SettingsField({
       errors={field.state.meta.errors}
       secureTextEntry={secureTextEntry}
       autoCapitalize={secureTextEntry ? "none" : "sentences"}
+      placeholder={placeholder}
+      maxLength={maxLength}
+      disabled={disabled}
     />
   );
 }

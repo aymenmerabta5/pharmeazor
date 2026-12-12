@@ -46,8 +46,8 @@ const GROQ_CONFIG: AgentModelConfig = {
 
 const OPENROUTER_CONFIG: AgentModelConfig = {
   provider: "openrouter",
-  modelId: "openrouter/free",
-  contextWindowTokens: 200_000,
+  modelId: "google/gemma-4-31b-it:free",
+  contextWindowTokens: 262_144,
 };
 
 describe("Eve agent model provider", () => {
@@ -64,20 +64,40 @@ describe("Eve agent model provider", () => {
     expect(resolveAgentModelConfig()).toEqual(GROQ_CONFIG);
   });
 
-  it("selects the OpenRouter free router when configured", () => {
+  it("selects the pinned OpenRouter model when configured", () => {
     process.env.AGENT_MODEL_PROVIDER = "openrouter";
     expect(resolveAgentModelConfig()).toEqual(OPENROUTER_CONFIG);
   });
 
-  it("honours an explicit model id and context window", () => {
+  it("honours an allowlisted explicit model id and context window", () => {
     process.env.AGENT_MODEL_PROVIDER = "openrouter";
-    process.env.AGENT_MODEL_ID = "meta-llama/llama-3.3-70b-instruct:free";
+    process.env.AGENT_MODEL_ID = "nvidia/nemotron-3.5-super-vl:free";
     process.env.AGENT_MODEL_CONTEXT_WINDOW = "32768";
     expect(resolveAgentModelConfig()).toEqual({
       provider: "openrouter",
-      modelId: "meta-llama/llama-3.3-70b-instruct:free",
+      modelId: "nvidia/nemotron-3.5-super-vl:free",
       contextWindowTokens: 32_768,
     });
+  });
+
+  it("uses the selected allowlisted model's known context window by default", () => {
+    process.env.AGENT_MODEL_PROVIDER = "openrouter";
+    process.env.AGENT_MODEL_ID = "nvidia/nemotron-3.5-super-vl:free";
+    expect(resolveAgentModelConfig().contextWindowTokens).toBe(1_000_000);
+  });
+
+  it("rejects model ids outside the selected provider's allowlist", () => {
+    process.env.AGENT_MODEL_PROVIDER = "openrouter";
+    process.env.AGENT_MODEL_ID = "openrouter/free";
+    expect(() => resolveAgentModelConfig()).toThrow(
+      /not allowlisted for AGENT_MODEL_PROVIDER=openrouter/,
+    );
+
+    process.env.AGENT_MODEL_PROVIDER = "groq";
+    process.env.AGENT_MODEL_ID = "google/gemma-4-31b-it:free";
+    expect(() => resolveAgentModelConfig()).toThrow(
+      /not allowlisted for AGENT_MODEL_PROVIDER=groq/,
+    );
   });
 
   it("rejects an unknown provider", () => {
@@ -126,6 +146,6 @@ describe("Eve agent model provider", () => {
     delete process.env.OPENROUTER_API_KEY;
     const model = createAgentModel(OPENROUTER_CONFIG);
     expect(model.provider).toBe("openrouter");
-    expect(model.modelId).toBe("openrouter/free");
+    expect(model.modelId).toBe("google/gemma-4-31b-it:free");
   });
 });

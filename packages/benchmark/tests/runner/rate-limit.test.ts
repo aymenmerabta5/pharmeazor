@@ -9,6 +9,7 @@ import {
   scaleRateLimits,
   type RateLimitConfig,
 } from "../../src/config/generation";
+import { estimatePromptTokens } from "../../src/runner/chat";
 
 const config: RateLimitConfig = {
   max_requests_per_minute: 30,
@@ -52,6 +53,22 @@ describe("createRateLimiter daily caps", () => {
     now = Date.UTC(2026, 0, 2, 0, 0, 1);
     expect(limiter.requestsToday()).toBe(0);
     expect(() => limiter.assertDailyCapacity(100)).not.toThrow();
+  });
+});
+
+describe("estimate ceiling wiring", () => {
+  it("uses target_max_tokens_per_call from the rate-limit config as the single-source ceiling", () => {
+    expect(RATE_LIMITS_FREE_TIER.target_max_tokens_per_call).toBe(4000);
+    expect(estimatePromptTokens("x".repeat(40_000), "", 2048)).toBe(
+      RATE_LIMITS_FREE_TIER.target_max_tokens_per_call,
+    );
+    expect(estimatePromptTokens("abcd", "", 100)).toBe(101);
+  });
+
+  it("does not scale the per-call ceiling with the key ring", () => {
+    expect(scaleRateLimits(config, 6).target_max_tokens_per_call).toBe(
+      config.target_max_tokens_per_call,
+    );
   });
 });
 

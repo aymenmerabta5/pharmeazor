@@ -128,7 +128,8 @@ describe("mobile agent evidence", () => {
 
     expect(evidence?.unknownCitations).toEqual([INVENTED]);
     expect(evidence?.searchCount).toBe(0);
-    expect(evidence?.unsupportedNumbers).toEqual([]);
+    // The numeric check is always on, even when no tool ran.
+    expect(evidence?.unsupportedNumbers).toEqual(["270"]);
   });
 
   test("accepts a number the retrieved passage states", () => {

@@ -18,8 +18,14 @@ const originalFetch = globalThis.fetch;
 const originalSecret = process.env.EVE_INTERNAL_AUTH_SECRET;
 const originalOrigin = process.env.BETTER_AUTH_URL;
 
-function context(auth: Record<string, unknown>, sessionId = "session_test"): ToolContext {
-  return { session: { id: sessionId, auth } } as unknown as ToolContext;
+function context(
+  auth: Record<string, unknown>,
+  sessionId = "session_test",
+  turnId?: string,
+): ToolContext {
+  return {
+    session: { id: sessionId, auth, ...(turnId ? { turn: { id: turnId } } : {}) },
+  } as unknown as ToolContext;
 }
 
 function signedIn(principalId = "user_test_0001"): ToolContext {
@@ -213,5 +219,96 @@ describe("search_medical_corpus tool", () => {
       context({ current: { principalId: "user_cache" } }, "session_other"),
     );
     expect(calls).toBe(3);
+  });
+
+  it("allows at most two cache-miss corpus searches per turn, then returns a budget stub", async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return jsonResponse(successPayload());
+    }) as typeof fetch;
+
+    const auth = { current: { principalId: "user_budget" } };
+    const turn1 = () => context(auth, "session_budget", "turn_budget_1");
+
+    const first = await tool.execute({ query: "paracetamol dose" }, turn1());
+    expect(first.budgetExhausted).toBe(false);
+    expect(first.searchesUsedThisTurn).toBe(1);
+    expect(first.maxSearchesPerTurn).toBe(2);
+
+    // A cache hit runs no corpus search and does not consume the budget.
+    const cached = await tool.execute({ query: "paracetamol dose" }, turn1());
+    expect(cached.fromCache).toBe(true);
+    expect(cached.searchesUsedThisTurn).toBe(1);
+    expect(calls).toBe(1);
+
+    const second = await tool.execute({ query: "paracetamol contraindications" }, turn1());
+    expect(second.budgetExhausted).toBe(false);
+    expect(second.searchesUsedThisTurn).toBe(2);
+    expect(second.guidance).toContain("last corpus search allowed");
+    expect(calls).toBe(2);
+
+    // Third distinct search in the same turn: no fetch, explicit stub.
+    const third = await tool.execute({ query: "paracetamol interactions" }, turn1());
+    expect(third.budgetExhausted).toBe(true);
+    expect(third.searchesUsedThisTurn).toBe(2);
+    expect(third.chunks).toEqual([]);
+    expect(third.authorityOverlaps).toEqual([]);
+    expect(third.guidance).toContain("budget exhausted");
+    expect(third.guidance).toContain("already retrieved");
+    expect(third.guidance).toContain("abstain");
+    expect(calls).toBe(2);
+  });
+
+  it("resets the per-turn search budget on a new turn", async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return jsonResponse(successPayload());
+    }) as typeof fetch;
+
+    const auth = { current: { principalId: "user_budget_reset" } };
+    await tool.execute(
+      { query: "amoxicillin dose" },
+      context(auth, "session_budget_reset", "turn_a"),
+    );
+    await tool.execute(
+      { query: "amoxicillin warnings" },
+      context(auth, "session_budget_reset", "turn_a"),
+    );
+    const blocked = await tool.execute(
+      { query: "amoxicillin interactions" },
+      context(auth, "session_budget_reset", "turn_a"),
+    );
+    expect(blocked.budgetExhausted).toBe(true);
+    expect(calls).toBe(2);
+
+    const nextTurn = await tool.execute(
+      { query: "amoxicillin interactions" },
+      context(auth, "session_budget_reset", "turn_b"),
+    );
+    expect(nextTurn.budgetExhausted).toBe(false);
+    expect(nextTurn.searchesUsedThisTurn).toBe(1);
+    expect(nextTurn.chunks).toHaveLength(1);
+    expect(calls).toBe(3);
+  });
+
+  it("still serves a cache hit after the turn budget is exhausted", async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return jsonResponse(successPayload());
+    }) as typeof fetch;
+
+    const auth = { current: { principalId: "user_budget_cache" } };
+    const turn = () => context(auth, "session_budget_cache", "turn_cache");
+    await tool.execute({ query: "ibuprofen dose" }, turn());
+    await tool.execute({ query: "ibuprofen warnings" }, turn());
+    // Repeating an already-seen query is a cache hit, not a new corpus search.
+    const repeated = await tool.execute({ query: "ibuprofen dose" }, turn());
+    expect(repeated.budgetExhausted).toBe(false);
+    expect(repeated.fromCache).toBe(true);
+    expect(repeated.chunks).toHaveLength(1);
+    expect(calls).toBe(2);
   });
 });

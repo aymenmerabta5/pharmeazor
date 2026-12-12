@@ -1,14 +1,22 @@
 import { describe, expect, it } from "bun:test";
 import {
+  annotationItemCount,
   compareDocumentSides,
   diffDocumentLines,
   findPassageAnchor,
+  isSavedAnnotationBundle,
+  parseAnnotationLayer,
   parseDocumentVersions,
   parseServedAs,
   passageAnchorQuote,
+  passageRevealQuotes,
+  pdfInlineStrategy,
+  plainPassageText,
+  revealPassageInSearch,
   servedAsFromResponse,
   shortHash,
   sourceDocumentPresentation,
+  type SavedAnnotationBundle,
 } from "../src/features/agent/document-viewer";
 import { documentActionGroups } from "../src/features/agent/source-groups";
 
@@ -230,5 +238,112 @@ describe("sourceDocumentPresentation", () => {
       primaryDownload: null,
       secondaryDownload: null,
     });
+  });
+});
+
+describe("plainPassageText and passageRevealQuotes", () => {
+  it("strips Markdown structure and keeps the words", () => {
+    expect(plainPassageText("# Titre\n\nLa **dose** est de `270 mg`.\n- Contre-indications")).toBe(
+      "Titre La dose est de 270 mg. Contre-indications",
+    );
+    expect(plainPassageText("Voir [la notice](https://example.test/x) ici")).toBe(
+      "Voir la notice ici",
+    );
+  });
+
+  it("tries the plain quote before the raw one, longest first, without duplicates", () => {
+    const quotes = passageRevealQuotes("**Dose** orale : 270 mg.");
+    expect(quotes[0]).toBe("Dose orale : 270 mg.");
+    expect(quotes).toContain("**Dose** orale : 270 mg.");
+    expect(new Set(quotes).size).toBe(quotes.length);
+  });
+
+  it("cuts long passages at the shared lengths", () => {
+    const passage = `${"mot ".repeat(300)}fin`;
+    const quotes = passageRevealQuotes(passage);
+    expect(quotes[0]?.length).toBeLessThanOrEqual(480);
+    expect(quotes.some((quote) => quote.length <= 200)).toBe(true);
+  });
+});
+
+describe("revealPassageInSearch", () => {
+  it("stops at the first hit and reports the attempts", async () => {
+    const searched: string[] = [];
+    const result = await revealPassageInSearch(
+      {
+        search: ({ text }) => {
+          searched.push(text);
+          return Promise.resolve(null);
+        },
+        // Only the raw Markdown quote (the second attempt) "matches".
+        goToHit: (index) => index === 0 && searched.some((text) => text.includes("**")),
+      },
+      "**Dose** orale : 270 mg.",
+    );
+    expect(result.revealed).toBe(true);
+    expect(result.attempts).toEqual(searched);
+    expect(result.attempts).toHaveLength(2);
+    expect(result.quote).toContain("**");
+  });
+
+  it("reports every attempt when nothing matches, and nothing without a search", async () => {
+    const miss = await revealPassageInSearch(
+      { search: () => Promise.resolve(null), goToHit: () => false },
+      "phrase absente du document",
+    );
+    expect(miss.revealed).toBe(false);
+    expect(miss.quote).toBeNull();
+    expect(miss.attempts.length).toBeGreaterThan(0);
+    expect(await revealPassageInSearch(null, "texte")).toEqual({
+      revealed: false,
+      quote: null,
+      attempts: [],
+    });
+  });
+});
+
+describe("pdfInlineStrategy", () => {
+  it("renders the PDF in a WebView where the platform can, extracted text where it cannot", () => {
+    expect(pdfInlineStrategy("ios")).toBe("webview");
+    expect(pdfInlineStrategy("web")).toBe("webview");
+    expect(pdfInlineStrategy("android")).toBe("extracted-text");
+    expect(pdfInlineStrategy("windows")).toBe("extracted-text");
+  });
+});
+
+const SAVED_BUNDLE: SavedAnnotationBundle = {
+  format: "embedpdf/annotations",
+  version: 1,
+  pages: [{ id: "page-1" }],
+  items: [{ id: "a" }, { id: "b" }],
+  resources: { ink: "AQID" },
+};
+
+describe("annotation layer", () => {
+  it("accepts a well-formed bundle and counts its items", () => {
+    expect(isSavedAnnotationBundle(SAVED_BUNDLE)).toBe(true);
+    expect(annotationItemCount(SAVED_BUNDLE)).toBe(2);
+  });
+
+  it("rejects wrong formats, non-array pages and non-base64 resources", () => {
+    expect(isSavedAnnotationBundle({ ...SAVED_BUNDLE, format: "other" })).toBe(false);
+    expect(isSavedAnnotationBundle({ ...SAVED_BUNDLE, version: 2 })).toBe(false);
+    expect(isSavedAnnotationBundle({ ...SAVED_BUNDLE, items: null })).toBe(false);
+    expect(isSavedAnnotationBundle({ ...SAVED_BUNDLE, resources: { ink: "not base64!" } })).toBe(
+      false,
+    );
+    expect(isSavedAnnotationBundle(null)).toBe(false);
+    expect(isSavedAnnotationBundle("bundle")).toBe(false);
+  });
+
+  it("reads the layer envelope and treats stale or missing layers as absent", () => {
+    expect(parseAnnotationLayer({ layer: { bundle: SAVED_BUNDLE } })).toEqual(SAVED_BUNDLE);
+    expect(parseAnnotationLayer({ layer: { stale: true, bundle: SAVED_BUNDLE } })).toBeNull();
+    expect(parseAnnotationLayer({ layer: null })).toBeNull();
+    expect(parseAnnotationLayer({})).toBeNull();
+    expect(parseAnnotationLayer(null)).toBeNull();
+    expect(
+      parseAnnotationLayer({ layer: { bundle: { format: "embedpdf/annotations" } } }),
+    ).toBeNull();
   });
 });

@@ -6,7 +6,10 @@
  * semantic blocks, and it validates that tree again before a surface renders
  * it. A block is a statement about the answer - a section, an interaction
  * alert, a register identity, a source list - never a generic HTML or Markdown
- * escape hatch, so an injected string stays data inside a block.
+ * escape hatch, so an injected string stays data inside a block. An answer
+ * that failed those gates composes its grounding alert and a withheld
+ * placeholder in place of every model-authored body: no section body, source
+ * line or limit text from the model is ever presented as fact.
  *
  * The catalog description is renderer-neutral: the web surface builds it with
  * `@json-render/react` and the mobile surface with
@@ -28,6 +31,7 @@ export const AGENT_UI_BLOCK_TYPES = [
   "AnswerStack",
   "AnswerSection",
   "GroundingAlert",
+  "WithheldNotice",
   "InteractionAlert",
   "InteractionAbsence",
   "MedicineIdentity",
@@ -112,8 +116,12 @@ const conflictSchema = z.object({
   sectionCodes: z.array(z.string().max(80)).max(12),
   conflictType: z.enum(["authority", "complementary", "freshness", "numeric", "opinion"]),
   entries: z.array(conflictEntrySchema).min(2).max(8),
-  preferredChunkId: z.string().min(1).max(400),
-  preferredSourceName: z.string().min(1).max(300),
+  // Null on a same-level tie: no chunk is preferred and none may be invented.
+  // The tie fields default so a spec built before they existed still validates.
+  preferredChunkId: z.string().min(1).max(400).nullable(),
+  preferredSourceName: z.string().min(1).max(300).nullable(),
+  sameLevelTie: z.boolean().default(false),
+  tiedChunkIds: z.array(z.string().min(1).max(400)).max(8).default([]),
   preferredAuthorityLevel: z.number().int().min(0).max(99),
   numericDivergence: z.array(z.string().max(120)).max(12),
   numbersCompared: z.boolean(),
@@ -180,6 +188,12 @@ export const AGENT_UI_CATALOG = {
       }),
       slots: [],
       description: "The answer cites or states something the retrieved evidence does not contain.",
+    },
+    WithheldNotice: {
+      props: z.object({}),
+      slots: [],
+      description:
+        "The answer body is withheld because it is not grounded; no answer section is shown.",
     },
     InteractionAlert: {
       props: z.object({
@@ -455,15 +469,22 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
 
   const evidence = input.evidence;
   const streaming = input.streaming === true;
+  // A blocked answer is never shown as fact: the alert explains the defect and
+  // a withheld placeholder replaces every model-authored body (preamble and
+  // the (a)-(d) sections, including the model's own source lines). Blocks that
+  // carry no model prose - an interaction or register tool row - still render,
+  // exactly as the safety fallback below keeps them.
+  const blocked = evidence !== null && evidenceHasBlock(evidence);
 
-  if (evidence && evidenceHasBlock(evidence)) {
+  if (blocked) {
     add("grounding", "GroundingAlert", {
       unknownCitations: [...evidence.unknownCitations],
       unsupportedNumbers: [...evidence.unsupportedNumbers],
     });
+    add("withheld", "WithheldNotice", {});
   }
 
-  if (parsed.preamble) {
+  if (!blocked && parsed.preamble) {
     add("section-body", "AnswerSection", {
       section: "body",
       body: parsed.preamble,
@@ -471,14 +492,16 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
     });
   }
 
-  for (const letter of ["a", "b"] as const) {
-    const body = parsed.sections.get(letter);
-    if (!body) continue;
-    add(`section-${letter}`, "AnswerSection", {
-      section: SECTION_KEYS[letter],
-      body,
-      streaming,
-    });
+  if (!blocked) {
+    for (const letter of ["a", "b"] as const) {
+      const body = parsed.sections.get(letter);
+      if (!body) continue;
+      add(`section-${letter}`, "AnswerSection", {
+        section: SECTION_KEYS[letter],
+        body,
+        streaming,
+      });
+    }
   }
 
   for (const [index, lookup] of (evidence?.interactionLookups ?? []).entries()) {
@@ -502,7 +525,7 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
   }
 
   const conflicts = evidence?.conflicts ?? input.conflicts ?? [];
-  if (conflicts.length > 0) {
+  if (!blocked && conflicts.length > 0) {
     add("conflicts", "SourceConflictList", {
       conflicts: conflicts.map((conflict) => ({
         key: conflict.key,
@@ -517,6 +540,8 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
         })),
         preferredChunkId: conflict.preferredChunkId,
         preferredSourceName: conflict.preferredSourceName,
+        sameLevelTie: conflict.sameLevelTie,
+        tiedChunkIds: [...conflict.tiedChunkIds],
         preferredAuthorityLevel: conflict.preferredAuthorityLevel,
         numericDivergence: [...conflict.numericDivergence],
         numbersCompared: conflict.numbersCompared,
@@ -529,7 +554,7 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
   const sourcesBody = parsed.sections.get("c");
   const unknownCitations = evidence?.unknownCitations ?? [];
 
-  if (documents.length > 0 || links.length > 0) {
+  if (!blocked && (documents.length > 0 || links.length > 0)) {
     add("sources", "SourceList", {
       documents: documents.map((document) => ({
         chunkId: document.chunkId,
@@ -559,7 +584,7 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
       graphBuildId: evidence?.graphBuildId ?? null,
       thesaurusEdition: evidence?.thesaurusEdition ?? null,
     });
-  } else if (sourcesBody) {
+  } else if (!blocked && sourcesBody) {
     // Without a structured source list, the model's own (c) lines are still
     // the only provenance the reader has; keep them verbatim.
     add("section-c", "AnswerSection", {
@@ -570,8 +595,8 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
   }
 
   if (
-    unknownCitations.length > 0 ||
-    (documents.length === 0 && links.length === 0 && !sourcesBody)
+    !blocked &&
+    (unknownCitations.length > 0 || (documents.length === 0 && links.length === 0 && !sourcesBody))
   ) {
     add("source-gap", "SourceGapNotice", {
       unknownCitations: [...unknownCitations],
@@ -580,7 +605,7 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
   }
 
   const limits = parsed.sections.get("d");
-  if (limits) {
+  if (!blocked && limits) {
     add("section-d", "AnswerSection", {
       section: SECTION_KEYS.d,
       body: limits,
@@ -588,7 +613,7 @@ export function buildAgentAnswerSpec(input: AgentAnswerSpecInput): AgentUiSpec |
     });
   }
 
-  add("limit", "LimitNotice", {});
+  if (!blocked) add("limit", "LimitNotice", {});
 
   elements["stack"] = { type: "AnswerStack", props: {}, children };
   return { root: "stack", elements };
@@ -617,6 +642,10 @@ export function buildAgentSafetySpec(evidence: AgentEvidence | null): AgentUiSpe
       unknownCitations: [...evidence.unknownCitations],
       unsupportedNumbers: [...evidence.unsupportedNumbers],
     });
+    // The prose fallback must not resurrect a blocked body either: the
+    // placeholder rides along so a surface that renders only these safety
+    // blocks still shows that the answer itself was withheld.
+    add("withheld", "WithheldNotice", {});
   }
 
   for (const [index, lookup] of evidence.interactionLookups.entries()) {

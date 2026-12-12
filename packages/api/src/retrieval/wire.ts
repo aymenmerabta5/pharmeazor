@@ -62,7 +62,20 @@ export function toRetrievalWireResponse(
       contentTruncated: false,
     })),
     authorityPolicy: result.authorityPolicy,
-    authorityOverlaps: result.authorityOverlaps,
+    authorityOverlaps: result.authorityOverlaps.map((overlap) => ({
+      medicineIds: overlap.medicineIds,
+      sectionCodes: overlap.sectionCodes,
+      claimScope: overlap.claimScope,
+      entries: overlap.entries,
+      preferredChunkId: overlap.preferredChunkId,
+      sameLevelTie: overlap.sameLevelTie,
+      tiedChunkIds: overlap.tiedChunkIds,
+      preferredAuthorityLevel: overlap.preferredAuthorityLevel,
+      authorityGap: overlap.authorityGap,
+      numericDivergence: overlap.numericDivergence,
+      numbersCompared: overlap.numbersCompared,
+      conflictType: overlap.conflictType,
+    })),
     diagnostics: {
       embeddingModel: result.diagnostics.embeddingModel,
       rerankerModel: result.diagnostics.rerankerModel,
@@ -77,6 +90,27 @@ export function toRetrievalWireResponse(
       returnedChunks: result.diagnostics.returnedChunks,
       droppedForInjection: result.diagnostics.droppedForInjection,
       elapsedMs: result.diagnostics.elapsedMs,
+      ...(result.diagnostics.estimatedContextTokens !== undefined
+        ? { estimatedContextTokens: result.diagnostics.estimatedContextTokens }
+        : {}),
+      ...(result.diagnostics.contextTokenBudget !== undefined
+        ? { contextTokenBudget: result.diagnostics.contextTokenBudget }
+        : {}),
+      ...(result.diagnostics.droppedForTokenBudget !== undefined
+        ? { droppedForTokenBudget: result.diagnostics.droppedForTokenBudget }
+        : {}),
+      ...(result.diagnostics.authorityOverlapTotal !== undefined
+        ? { authorityOverlapTotal: result.diagnostics.authorityOverlapTotal }
+        : {}),
+      ...(result.diagnostics.authorityOverlapTruncated !== undefined
+        ? { authorityOverlapTruncated: result.diagnostics.authorityOverlapTruncated }
+        : {}),
+      ...(result.diagnostics.authorityOverlapLimit !== undefined
+        ? { authorityOverlapLimit: result.diagnostics.authorityOverlapLimit }
+        : {}),
+      ...(result.diagnostics.authorityOverlapPoolSize !== undefined
+        ? { authorityOverlapPoolSize: result.diagnostics.authorityOverlapPoolSize }
+        : {}),
       expandedTerms: extra.expandedTerms ?? result.diagnostics.expandedTerms ?? [],
       ambiguousAliases: extra.ambiguousAliases ?? result.diagnostics.ambiguousAliases ?? [],
     },

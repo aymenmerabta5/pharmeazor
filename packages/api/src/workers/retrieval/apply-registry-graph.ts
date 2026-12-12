@@ -16,11 +16,12 @@
  */
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   GRAPH_EDGE_TYPES,
   GRAPH_NODE_LABELS,
   GRAPH_SCHEMA_VERSION,
+  computeBuildId,
   validateGraphBatch,
   type GraphBatch,
   type GraphEdge,
@@ -158,6 +159,11 @@ async function main(): Promise<void> {
   const manifestText = await readFile(join(options.dir, "manifest.json"), "utf8");
   const manifest = JSON.parse(manifestText) as Manifest;
   if (manifest.schemaVersion !== 1) throw new Error("Unsupported registry-graph manifest");
+  // The manifest names a file in its own directory, never a path: a forged
+  // manifest must not be able to aim the reader outside the artifact dir.
+  if (!manifest.artifact || basename(manifest.artifact) !== manifest.artifact) {
+    throw new Error(`Manifest artifact is not a plain filename: ${manifest.artifact}`);
+  }
   const artifactText = await readFile(join(options.dir, manifest.artifact), "utf8");
   const artifactSha256 = createHash("sha256").update(artifactText, "utf8").digest("hex");
   if (artifactSha256 !== manifest.artifactSha256) {
@@ -169,11 +175,22 @@ async function main(): Promise<void> {
   if (artifact.schemaVersion !== GRAPH_SCHEMA_VERSION) {
     throw new Error(`Artifact schema ${artifact.schemaVersion} is not ${GRAPH_SCHEMA_VERSION}`);
   }
-  if (artifact.buildId !== manifest.buildId) {
-    throw new Error("Artifact buildId does not match the manifest");
-  }
   const batch: GraphBatch = { nodes: artifact.nodes, edges: artifact.edges };
-  const validation = validateGraphBatch(batch);
+  // Recompute from content-addressed nodes/edges and compare against both
+  // recorded ids: matching the manifest file alone proves nothing if the
+  // artifact body was edited and its buildId field left unchanged.
+  const recomputedBuildId = computeBuildId(batch, artifact.schemaVersion);
+  if (recomputedBuildId !== artifact.buildId) {
+    throw new Error(
+      `Artifact buildId ${artifact.buildId} does not match recomputed ${recomputedBuildId}`,
+    );
+  }
+  if (recomputedBuildId !== manifest.buildId) {
+    throw new Error(
+      `Manifest buildId ${manifest.buildId} does not match recomputed ${recomputedBuildId}`,
+    );
+  }
+  const validation = validateGraphBatch(batch, { exactLifecycle: true });
   if (!validation.ok) {
     throw new Error(
       `Artifact has ${validation.errors.length} validation error(s): ${validation.errors

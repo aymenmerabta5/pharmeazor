@@ -12,7 +12,9 @@ import { CONFLICT_TYPE_KEYS } from "./agent-source-conflicts";
  * same medicine and section at different authority levels. The reader sees both
  * sources, which one the authority policy retains, and the values that differ -
  * never only the winner. This is a display of the service's decision, not a new
- * decision: the preferred chunk comes from `preferredChunkId`.
+ * decision: the preferred chunk comes from `preferredChunkId`. On a same-level
+ * tie that id is null and no source is retained: the tied sources are labelled
+ * as tied and no winner is invented here.
  */
 export function AgentConflicts({
   overlaps,
@@ -25,7 +27,7 @@ export function AgentConflicts({
     <section className="mt-6 space-y-3" aria-label={t("sourceConflictTitle")}>
       {overlaps.map((overlap) => (
         <div
-          key={`${overlap.preferredChunkId}:${[...overlap.sectionCodes].sort().join(",")}`}
+          key={`${overlap.preferredChunkId ?? overlap.tiedChunkIds.join("|")}:${[...overlap.sectionCodes].sort().join(",")}`}
           className="rounded-lg border border-warning/30 bg-warning/5 px-3.5 py-3"
         >
           <p className="flex items-center gap-2 text-xs font-semibold text-warning">
@@ -43,9 +45,13 @@ export function AgentConflicts({
                   {t("sourceConflictAuthority", { level: entry.authorityLevel })}
                 </span>
                 <span className="text-muted-foreground">
-                  {entry.chunkId === overlap.preferredChunkId
-                    ? t("sourceConflictRetained")
-                    : t("sourceConflictFlagged")}
+                  {overlap.preferredChunkId === null
+                    ? overlap.tiedChunkIds.includes(entry.chunkId)
+                      ? t("sourceConflictTied")
+                      : t("sourceConflictFlagged")
+                    : entry.chunkId === overlap.preferredChunkId
+                      ? t("sourceConflictRetained")
+                      : t("sourceConflictFlagged")}
                 </span>
               </li>
             ))}

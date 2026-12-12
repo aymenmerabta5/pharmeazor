@@ -19,7 +19,9 @@ import { sha256 } from "./hash";
  *   different text, so it is not a content identity.
  * - `chunkUid` is the stable identity: a hash of the document identity, the
  *   section anchor and the raw chunk text. It changes when the text or the
- *   section changes, and stays the same when the chunk only moves.
+ *   section changes, and stays the same when the chunk only moves or when a
+ *   revision elsewhere in the document changes the whole-document hash (that
+ *   hash is kept separately as a snapshot field, never as identity).
  * - `contextKey` hashes the artifact plus the raw chunk text. It is the key a
  *   model-written context note is stored under, so a note survives as long as
  *   the chunk text does.
@@ -36,9 +38,11 @@ export interface ChunkSourceDocument {
    */
   readonly partId?: string;
   /**
-   * Hash of the cleaned source document. Part of the document identity: two
-   * versions of the same artifact are different documents even when their
-   * chunk text happens to match.
+   * Hash of the cleaned source document. Snapshot/version provenance only:
+   * it is carried onto the draft as `documentContentSha256` so a revision can
+   * be detected, but it is NOT part of `documentUidFor`/`chunkUid` identity.
+   * Baking it into identity meant any edit anywhere in a document minted new
+   * identities for every unchanged chunk (chunk-identity-v2 behaviour).
    */
   readonly contentSha256?: string;
   readonly title: string;
@@ -86,8 +90,17 @@ export interface ChunkDraft {
   readonly contentHash: string;
   /** Hash of `artifactId + content`; the key a model note is stored under. */
   readonly contextKey: string;
+  /** Estimate over `contextualizedContent` (note + content): the indexed text. */
   readonly tokenEstimate: number;
   readonly injectionRisk: boolean;
+  /**
+   * Whole-document snapshot hash the chunk was cut from, when the caller
+   * supplied one. Version provenance only; changing it alone (a revision
+   * elsewhere in the document) must not change `chunkUid`/`documentUid`.
+   * Optional because the precomputed-artifact path synthesizes drafts
+   * without re-chunking and may not know a cleaned-document hash.
+   */
+  readonly documentContentSha256?: string | null;
 }
 
 export interface ChunkingOptions {
@@ -117,8 +130,18 @@ const DEFAULT_MAX_TOKENS = 1_024;
 const DEFAULT_OVERLAP_TOKENS = 100;
 const DEFAULT_CHARS_PER_TOKEN = 2.4;
 
-/** Bump when the document/chunk identity recipe changes. */
-export const CHUNK_IDENTITY_VERSION = "chunk-identity-v2" as const;
+/**
+ * Bump when the document/chunk identity recipe changes.
+ *
+ * v3: `documentUidFor` no longer mixes in the whole-document
+ * `contentSha256`, so an unchanged chunk keeps its `chunkUid` when a
+ * revision lands elsewhere in the document. The snapshot hash is still
+ * carried separately (`documentContentSha256`). Stored rows and the
+ * `retrieval_chunk_id_map` written under v2 need a backfill/re-ingest to
+ * pick up v3 identities; the legacy positional `chunkId` is unchanged, so
+ * citations keep resolving through the map during the transition.
+ */
+export const CHUNK_IDENTITY_VERSION = "chunk-identity-v3" as const;
 
 /**
  * Version markers for helpers shared with the graph profile. Bump the relevant
@@ -216,20 +239,23 @@ export function contextKeyFor(artifactId: string, content: string): string {
 }
 
 /**
- * Document identity. It includes the source, the document, the part and the
- * cleaned-document hash, so a revised document is a different document even
- * when a chunk's text is unchanged.
+ * Document identity. It includes the source, the document and the part —
+ * deliberately NOT the cleaned-document hash. A revision elsewhere in the
+ * document changes `contentSha256` but must not mint a new identity for
+ * chunks whose section and text are unchanged; the hash is snapshot
+ * provenance (see `documentContentSha256` on the draft), not identity.
  */
 export function documentUidFor(document: ChunkSourceDocument): string {
   return sha256(
-    [
-      "document-uid-v1",
-      document.sourceId,
-      document.documentId,
-      document.partId ?? "",
-      document.contentSha256 ?? "",
-    ].join("\u0000"),
+    ["document-uid-v2", document.sourceId, document.documentId, document.partId ?? ""].join(
+      "\u0000",
+    ),
   );
+}
+
+/** Snapshot hash a chunk was cut from, kept apart from identity (see above). */
+export function documentSnapshotSha256For(document: ChunkSourceDocument): string | null {
+  return document.contentSha256 ?? null;
 }
 
 /**
@@ -271,6 +297,55 @@ export function chunkMarkdownDocument(
     charsPerToken,
   );
   const documentUid = documentUidFor(document);
+  const documentContentSha256 = documentSnapshotSha256For(document);
+
+  /**
+   * Split one group while reserving budget for the note that will be
+   * prepended. The indexed text is `note + content`, so a chunk sized to
+   * `maxTokens` on content alone overshoots the ceiling by the note.
+   * v1 chunk targets (800/1,024) are unchanged: the reserve is subtracted
+   * inside the split, and re-estimated from the actual notes of the parts
+   * just produced (a long v1 summary shrinks the content around it; the
+   * loop stops when parts stop changing, because a note longer than the
+   * ceiling on its own cannot be fixed by shrinking content to nothing).
+   */
+  function splitGroupReservingNote(group: Group, sectionPath: string): string[] {
+    const noteForPart = (part: string): string =>
+      options.contextNotes?.get(contextKeyFor(document.artifactId, part)) ??
+      buildDefaultContextNote(document, sectionPath, part);
+    let reserveTokens = estimateTokens(
+      buildDefaultContextNote(document, sectionPath, ""),
+      charsPerToken,
+    );
+    let previousSignature = "";
+    let parts: string[] = [];
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const effectiveTarget = Math.max(50, targetTokens - reserveTokens);
+      const effectiveMax = Math.max(effectiveTarget, maxTokens - reserveTokens);
+      const effectiveOverlap = Math.min(overlapTokens, Math.max(0, effectiveTarget - 1));
+      parts = splitGroup(group, effectiveTarget, effectiveMax, effectiveOverlap, charsPerToken);
+      const signature = parts.join("\u0000");
+      if (signature === previousSignature) break;
+      previousSignature = signature;
+      let neededReserve = reserveTokens;
+      let exceeded = false;
+      for (const part of parts) {
+        const note = noteForPart(part);
+        const total = estimateTokens(`${note}\n\n${part}`, charsPerToken);
+        if (total > maxTokens) {
+          exceeded = true;
+          neededReserve = Math.max(
+            neededReserve,
+            estimateTokens(note, charsPerToken) + (total - maxTokens),
+          );
+        }
+      }
+      if (!exceeded || neededReserve <= reserveTokens) break;
+      reserveTokens = neededReserve;
+    }
+    return parts;
+  }
+
   const occurrences = new Map<string, number>();
   const duplicateCounts = new Map<string, number>();
   const chunks: ChunkDraft[] = [];
@@ -290,7 +365,7 @@ export function chunkMarkdownDocument(
     if (codes.size > 1) {
       throw new Error(`Chunk group ${sectionPath} mixes sections ${[...codes].join(", ")}`);
     }
-    const parts = splitGroup(group, targetTokens, maxTokens, overlapTokens, charsPerToken);
+    const parts = splitGroupReservingNote(group, sectionPath);
 
     for (let ordinal = 0; ordinal < parts.length; ordinal += 1) {
       const content = parts[ordinal]!;
@@ -323,8 +398,9 @@ export function chunkMarkdownDocument(
         contextualizedContent,
         contentHash: sha256(contextualizedContent),
         contextKey,
-        tokenEstimate: estimateTokens(content, charsPerToken),
+        tokenEstimate: estimateTokens(contextualizedContent, charsPerToken),
         injectionRisk: detectRetrievalInjection(content),
+        documentContentSha256,
       });
     }
   }

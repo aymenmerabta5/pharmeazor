@@ -19,7 +19,29 @@ export interface ViewerCopy {
   readonly downloadOriginal: string;
   readonly downloadExtracted: string;
   readonly downloadGeneric: string;
-  readonly pdfNotice: string;
+  readonly passageNotFound: string;
+  readonly pdfTextFallback: string;
+  readonly pdfLoadFailed: string;
+  readonly annotationsNote: string;
+  readonly annotationsSave: string;
+  readonly annotationsSaving: string;
+  readonly annotationsSaved: string;
+  readonly annotationsSaveFailed: string;
+  readonly annotationsCount: string;
+  readonly annotationsPendingSync: string;
+  readonly annotate: string;
+  readonly annotateHint: string;
+  readonly annotationsTitle: string;
+  readonly annotationNewTitle: string;
+  readonly annotationEditTitle: string;
+  readonly annotationNoteLabel: string;
+  readonly annotationNotePlaceholder: string;
+  readonly annotationHighlight: string;
+  readonly annotationDelete: string;
+  readonly annotationEditAction: string;
+  readonly annotationEmpty: string;
+  readonly annotationOpenInText: string;
+  readonly annotationInvalid: string;
   readonly unsupported: string;
   readonly versions: string;
   readonly versionsEmpty: string;
@@ -57,7 +79,30 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     downloadOriginal: "Download original",
     downloadExtracted: "Download extracted text",
     downloadGeneric: "Download",
-    pdfNotice: "PDF preview is not available here. Download the document to read it.",
+    passageNotFound:
+      "This passage could not be located in the PDF. The document is open at its start.",
+    pdfTextFallback: "PDF preview is not available here. Showing the extracted text.",
+    pdfLoadFailed: "The PDF could not be displayed here. Download it to read it.",
+    annotationsNote: "Notes, highlights and drawings stay in this session unless you save them.",
+    annotationsSave: "Save annotations",
+    annotationsSaving: "Saving…",
+    annotationsSaved: "Annotations saved.",
+    annotationsSaveFailed: "The annotations could not be saved.",
+    annotationsCount: "{count} saved annotations",
+    annotationsPendingSync: "Saved on this device — not synced yet.",
+    annotate: "Annotate",
+    annotateHint: "Tap a paragraph to annotate it.",
+    annotationsTitle: "Your annotations",
+    annotationNewTitle: "Add annotation",
+    annotationEditTitle: "Edit annotation",
+    annotationNoteLabel: "Note",
+    annotationNotePlaceholder: "Write a note…",
+    annotationHighlight: "Highlight",
+    annotationDelete: "Delete annotation",
+    annotationEditAction: "Edit",
+    annotationEmpty: "No annotations yet.",
+    annotationOpenInText: "Read as text",
+    annotationInvalid: "Add a highlight, a note, or both.",
     unsupported: "This document type cannot be previewed. Download it to read it.",
     versions: "Versions",
     versionsEmpty: "No earlier version is archived for this document.",
@@ -93,7 +138,31 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     downloadOriginal: "Télécharger l’original",
     downloadExtracted: "Télécharger le texte extrait",
     downloadGeneric: "Télécharger",
-    pdfNotice: "L’aperçu PDF n’est pas disponible ici. Téléchargez le document pour le lire.",
+    passageNotFound:
+      "Ce passage n’a pas pu être localisé dans le PDF. Le document est ouvert au début.",
+    pdfTextFallback: "L’aperçu PDF n’est pas disponible ici. Affichage du texte extrait.",
+    pdfLoadFailed: "Le PDF n’a pas pu être affiché ici. Téléchargez-le pour le lire.",
+    annotationsNote:
+      "Les notes, surlignages et dessins restent dans cette session sauf si vous les enregistrez.",
+    annotationsSave: "Enregistrer les annotations",
+    annotationsSaving: "Enregistrement…",
+    annotationsSaved: "Annotations enregistrées.",
+    annotationsSaveFailed: "Les annotations n'ont pas pu être enregistrées.",
+    annotationsCount: "{count} annotations enregistrées",
+    annotationsPendingSync: "Enregistré sur cet appareil — pas encore synchronisé.",
+    annotate: "Annoter",
+    annotateHint: "Touchez un paragraphe pour l’annoter.",
+    annotationsTitle: "Vos annotations",
+    annotationNewTitle: "Ajouter une annotation",
+    annotationEditTitle: "Modifier l’annotation",
+    annotationNoteLabel: "Note",
+    annotationNotePlaceholder: "Écrivez une note…",
+    annotationHighlight: "Surligner",
+    annotationDelete: "Supprimer l’annotation",
+    annotationEditAction: "Modifier",
+    annotationEmpty: "Aucune annotation pour le moment.",
+    annotationOpenInText: "Lire en texte",
+    annotationInvalid: "Ajoutez un surlignage, une note, ou les deux.",
     unsupported: "Ce type de document ne peut pas être prévisualisé. Téléchargez-le pour le lire.",
     versions: "Versions",
     versionsEmpty: "Aucune version antérieure n’est archivée pour ce document.",
@@ -131,7 +200,29 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     downloadOriginal: "تنزيل الملف الأصلي",
     downloadExtracted: "تنزيل النص المستخرج",
     downloadGeneric: "تنزيل",
-    pdfNotice: "لا تتوفر معاينة PDF هنا. نزّل المستند لقراءته.",
+    passageNotFound: "تعذّر العثور على هذا المقطع في ملف PDF. المستند مفتوح من بدايته.",
+    pdfTextFallback: "لا تتوفر معاينة PDF هنا. يتم عرض النص المستخرج.",
+    pdfLoadFailed: "تعذّر عرض ملف PDF هنا. نزّله لقراءته.",
+    annotationsNote: "تبقى الملاحظات والتظليلات والرسومات ضمن هذه الجلسة ما لم تحفظها.",
+    annotationsSave: "حفظ الملاحظات",
+    annotationsSaving: "جارٍ الحفظ…",
+    annotationsSaved: "تم حفظ الملاحظات.",
+    annotationsSaveFailed: "تعذر حفظ الملاحظات.",
+    annotationsCount: "{count} ملاحظات محفوظة",
+    annotationsPendingSync: "حُفظ على هذا الجهاز — لم تتم المزامنة بعد.",
+    annotate: "علّق",
+    annotateHint: "اضغط على فقرة للتعليق عليها.",
+    annotationsTitle: "ملاحظاتك",
+    annotationNewTitle: "إضافة ملاحظة",
+    annotationEditTitle: "تعديل الملاحظة",
+    annotationNoteLabel: "ملاحظة",
+    annotationNotePlaceholder: "اكتب ملاحظة…",
+    annotationHighlight: "تمييز",
+    annotationDelete: "حذف الملاحظة",
+    annotationEditAction: "تعديل",
+    annotationEmpty: "لا توجد ملاحظات بعد.",
+    annotationOpenInText: "القراءة كنص",
+    annotationInvalid: "أضف تمييزًا أو ملاحظة أو كليهما.",
     unsupported: "لا يمكن معاينة هذا النوع من المستندات. نزّله لقراءته.",
     versions: "النسخ",
     versionsEmpty: "لا توجد نسخة سابقة مؤرشفة لهذا المستند.",

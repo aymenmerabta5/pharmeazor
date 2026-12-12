@@ -10,6 +10,7 @@ import {
   type AgentEvidence,
   type AgentUiSpec,
 } from "@repo/contracts";
+import { answerWithheldCopy } from "../src/features/agent/answer-withheld-copy";
 import { agentAnswerSpec } from "../src/features/agent/generative/spec";
 
 const CHUNK_ID = "MED001__SRC_ANPP_RCP__DOC001__smpc#dosage-0#0";
@@ -229,6 +230,15 @@ describe("extractAnswerLinks", () => {
   });
 });
 
+describe("answerWithheldCopy", () => {
+  it("localizes the placeholder and falls back to English", () => {
+    expect(answerWithheldCopy("en")).toContain("not shown");
+    expect(answerWithheldCopy("fr-FR")).not.toBe(answerWithheldCopy("en"));
+    expect(answerWithheldCopy("ar-EG")).not.toBe(answerWithheldCopy("en"));
+    expect(answerWithheldCopy("de")).toBe(answerWithheldCopy("en"));
+  });
+});
+
 describe("buildAgentAnswerSpec", () => {
   it("returns null for an empty answer", () => {
     expect(buildAgentAnswerSpec({ text: "   ", evidence: null })).toBeNull();
@@ -388,13 +398,81 @@ describe("buildAgentAnswerSpec", () => {
       unknownCitations: [INVENTED_ID],
       unsupportedNumbers: ["500"],
     });
+    // The alert is not a label on a readable answer: the body is withheld.
+    expect(childTypes(full!)).toEqual(["GroundingAlert", "WithheldNotice"]);
+    expect(JSON.stringify(full)).not.toContain("500 mg");
 
     const safety = buildAgentSafetySpec(blocked);
-    expect(childTypes(safety!)).toEqual(["GroundingAlert"]);
+    expect(childTypes(safety!)).toEqual(["GroundingAlert", "WithheldNotice"]);
     expect(findType(safety!, "GroundingAlert")).toMatchObject({
       unknownCitations: [INVENTED_ID],
       unsupportedNumbers: ["500"],
     });
+  });
+
+  it("withholds every model-authored body when the evidence blocks the answer", () => {
+    const blocked = evidence({
+      unknownCitations: [INVENTED_ID],
+      unsupportedNumbers: ["999"],
+      interactionLookups: [interactionLookup()],
+      registryLookups: [registryLookup()],
+    });
+    const spec = buildAgentAnswerSpec({
+      text: [
+        "PREAMBLE_SECRET",
+        "**(a) Short answer.** ANSWER_SECRET 999 mg.",
+        "**(b) Explanation.** EXPLANATION_SECRET.",
+        "**(c) Sources.** SOURCES_SECRET.",
+        "**(d) Confidence and limits.** LIMITS_SECRET.",
+      ].join("\n"),
+      evidence: blocked,
+      links: [{ label: "x", url: "https://example.test/secret", host: "example.test" }],
+    });
+
+    expect(spec).not.toBeNull();
+    // Only the alert, the placeholder and the independent tool safety rows:
+    // no preamble, no (a)-(d) section, no source list or model source lines.
+    expect(childTypes(spec!)).toEqual([
+      "GroundingAlert",
+      "WithheldNotice",
+      "InteractionAlert",
+      "MedicineIdentity",
+    ]);
+    const serialized = JSON.stringify(spec);
+    for (const secret of [
+      "PREAMBLE_SECRET",
+      "ANSWER_SECRET",
+      "EXPLANATION_SECRET",
+      "SOURCES_SECRET",
+      "LIMITS_SECRET",
+      "example.test/secret",
+    ]) {
+      expect(serialized).not.toContain(secret);
+    }
+    expect(validateAgentAnswerSpec(spec!, blocked)).toEqual({ ok: true, issues: [] });
+
+    // A blocked answer with no tool rows is exactly alert + placeholder.
+    const bare = buildAgentAnswerSpec({
+      text: "**(a) Short answer.** 999 mg.",
+      evidence: evidence({ documents: [], unsupportedNumbers: ["999"] }),
+    });
+    expect(childTypes(bare!)).toEqual(["GroundingAlert", "WithheldNotice"]);
+  });
+
+  it("keeps a valid answer's sections untouched by the withheld path", () => {
+    const text = [
+      "**(a) Short answer.** 270 mg.",
+      "**(b) Explanation.** For an 18 kg child.",
+      "**(c) Sources.** [chunk-1] ANPP SmPC.",
+      "**(d) Confidence and limits.** High.",
+    ].join("\n");
+    const spec = buildAgentAnswerSpec({ text, evidence: evidence() });
+
+    expect(childTypes(spec!)).not.toContain("WithheldNotice");
+    expect(childTypes(spec!)).not.toContain("GroundingAlert");
+    expect(JSON.stringify(spec)).toContain("270 mg");
+    // The (a)-(d) presence logic reads the text and is unaffected by blocking.
+    expect(missingImposedSections(text)).toEqual([]);
   });
 
   it("keeps an injected string as a section body, never as a block type", () => {
@@ -546,5 +624,19 @@ describe("agentAnswerSpec gate", () => {
   it("returns null when the catalog bounds reject the tree", () => {
     const text = `**(a) Short answer.** ${"x".repeat(25_000)}`;
     expect(agentAnswerSpec({ text, evidence: null })).toBeNull();
+  });
+
+  it("renders a blocked answer as alert plus withheld placeholder only", () => {
+    const spec = agentAnswerSpec({
+      text: "**(a) Short answer.** WITHHELD_BODY_SECRET 999 mg.",
+      evidence: evidence({ documents: [], unsupportedNumbers: ["999"] }),
+    });
+
+    expect(spec).not.toBeNull();
+    const serialized = JSON.stringify(spec);
+    expect(serialized).toContain("WithheldNotice");
+    expect(serialized).toContain("GroundingAlert");
+    expect(serialized).not.toContain("WITHHELD_BODY_SECRET");
+    expect(serialized).not.toContain("999 mg");
   });
 });

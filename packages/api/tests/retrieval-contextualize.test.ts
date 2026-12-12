@@ -95,8 +95,45 @@ describe("context note validation", () => {
     const result = validate({ model: null, promptVersion: "v1", promptSha256: "nope" });
     expect(result.ok).toBe(false);
     expect(result.errors).toContain("note has no model provenance");
-    expect(result.errors).toContain("note prompt_version v1 is not context-note-v2.1");
+    expect(result.errors).toContain(
+      "note prompt_version v1 is not context-summary-v1 or context-note-v2.1",
+    );
     expect(result.errors).toContain("note has no valid prompt_sha256");
+  });
+
+  it("accepts a long v1 summary over the v2 360-character ceiling", () => {
+    // The shipped v1 summaries run to ~3,000 characters and measured
+    // better than the short-note profile; the 360 cap is v2.1-only.
+    const result = validate({
+      promptVersion: "context-summary-v1",
+      note: `${VALID_NOTE} ${"pour cette spécialité ".repeat(14)}`,
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("still rejects a v2.1 note over 360 characters", () => {
+    const result = validate({
+      promptVersion: "context-note-v2.1",
+      note: `${VALID_NOTE} ${"pour cette spécialité ".repeat(14)}`,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.errors.some((error) => error.includes("maximum 360"))).toBe(true);
+  });
+
+  it("rejects a v1 summary over the sanity ceiling and under its floor", () => {
+    const tooLong = validate({
+      promptVersion: "context-summary-v1",
+      note: `${VALID_NOTE} ${"complément ".repeat(400)}`,
+    });
+    expect(tooLong.ok).toBe(false);
+    expect(tooLong.errors.some((error) => error.includes("maximum 4096"))).toBe(true);
+    const tooShort = validate({
+      promptVersion: "context-summary-v1",
+      note: "Rubrique 4.8 du RCP.",
+    });
+    expect(tooShort.ok).toBe(false);
+    expect(tooShort.errors.some((error) => error.includes("minimum 80"))).toBe(true);
   });
 
   it("rejects a language mismatch between the note row and the document", () => {

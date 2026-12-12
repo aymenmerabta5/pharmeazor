@@ -49,10 +49,12 @@ export function AgentSourceConflicts({
             <Text className="text-xs leading-5 text-muted-foreground">
               {conflict.sectionCodes.join(", ")}
               {" · "}
-              {t("sourceConflictBody", {
-                source: conflict.preferredSourceName,
-                level: conflict.preferredAuthorityLevel,
-              })}
+              {conflict.preferredChunkId === null || conflict.preferredSourceName === null
+                ? t("sourceConflictTied")
+                : t("sourceConflictBody", {
+                    source: conflict.preferredSourceName,
+                    level: conflict.preferredAuthorityLevel,
+                  })}
             </Text>
             {conflict.numericDivergence.length > 0 ? (
               <Text className="text-xs leading-5 text-muted-foreground">

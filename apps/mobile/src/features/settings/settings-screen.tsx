@@ -18,6 +18,7 @@ import { useIdentitySessions } from "./use-identity-sessions";
 import { SessionsView } from "./components/sessions-view";
 import { DangerZoneCard } from "@/features/account-deletion/account-deletion";
 import { QuotaCard } from "./quota-card";
+import { PasskeyCard } from "./passkey-card";
 
 export function SettingsScreen(): React.JSX.Element {
   const identity = useSettingsIdentityQuery();
@@ -95,11 +96,9 @@ function SettingsPanels({ user }: { user: SettingsUser }): React.JSX.Element {
         </View>
         <ProfileSection key={user.id} user={user} />
         <QuotaCard />
-        {/* Passkeys are web-only for now: identityPasskeyCapability.status is
-            "unsupported" on Expo because the pinned Better Auth passkey client
-            is browser WebAuthn-only and no audited native binding is installed. */}
         <PasswordSection />
         <TwoFactorSection />
+        <PasskeyCard />
         <SessionsSection />
         <DangerZoneCard />
       </View>

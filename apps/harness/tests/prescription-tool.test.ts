@@ -150,6 +150,7 @@ describe("review_prescription tool", () => {
     expect(tool.description).toContain("No listed interaction is NOT safety");
     expect(tool.description).toContain("never pick one silently");
     expect(tool.description).toContain("FICTIONAL");
+    expect(tool.description).toContain("configured model provider");
     expect(typeof tool.execute).toBe("function");
   });
 

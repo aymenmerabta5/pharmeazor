@@ -89,6 +89,73 @@ function hasName(value: string): boolean {
   return /\p{L}{2}/u.test(value);
 }
 
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/u;
+// ASCII digits plus Arabic-Indic (U+0660-0669) and Extended Arabic-Indic
+// (U+06F0-06F9) digits, so a phone-like run or date written with those digits
+// is rejected exactly like its ASCII form. Name detection is deliberately not
+// broadened: a person's name in Arabic script remains a documented residual.
+const DATE_RE =
+  /(?<![0-9\u0660-\u0669\u06f0-\u06f9])[0-9\u0660-\u0669\u06f0-\u06f9]{1,2}([./-])[0-9\u0660-\u0669\u06f0-\u06f9]{1,2}\1[0-9\u0660-\u0669\u06f0-\u06f9]{2,4}(?![0-9\u0660-\u0669\u06f0-\u06f9])|(?<![0-9\u0660-\u0669\u06f0-\u06f9])[0-9\u0660-\u0669\u06f0-\u06f9]{4}-[0-9\u0660-\u0669\u06f0-\u06f9]{2}-[0-9\u0660-\u0669\u06f0-\u06f9]{2}(?![0-9\u0660-\u0669\u06f0-\u06f9])/u;
+const DIGIT_RUN_RE =
+  /[0-9\u0660-\u0669\u06f0-\u06f9][0-9\u0660-\u0669\u06f0-\u06f9\s()./-]*[0-9\u0660-\u0669\u06f0-\u06f9]/gu;
+
+/**
+ * Obvious identifiers embedded in a medicine line: an email address, a date,
+ * or a phone-like run of at least eight digits (separators allowed). Header
+ * lines are already dropped before this runs, so a date here belongs to the
+ * medicine line itself. Such a line is rejected whole instead of being
+ * sanitised token by token: a pasted prescription must not carry real
+ * patient identifiers into the review (or onward to the model provider).
+ */
+function hasObviousIdentifier(line: string): boolean {
+  if (EMAIL_RE.test(line) || DATE_RE.test(line)) return true;
+  for (const match of line.matchAll(DIGIT_RUN_RE)) {
+    const digits = match[0].replace(/[^0-9\u0660-\u0669\u06f0-\u06f9]/gu, "");
+    if (digits.length >= 8) return true;
+  }
+  return false;
+}
+
+const DOSAGE_WORD_RE =
+  /\d|comprim|g[ée]lule|sachets?|suppositoires?|ampoules?|flacons?|gouttes?|injections?|fois|jours?|matin|midi|soir|coucher|repas/iu;
+const DOSAGE_CONNECTORS = new Set([
+  "le",
+  "la",
+  "au",
+  "aux",
+  "par",
+  "et",
+  "à",
+  "a",
+  "the",
+  "at",
+  "in",
+]);
+
+/**
+ * The dosage-instruction span of a line tail: from the first dosage
+ * instruction token, through following dosage words only. Anything after
+ * that span (a pasted note, a trailing remark) never reaches the output.
+ */
+function dosageSpan(tail: string): string {
+  // Token scan rather than DOSAGE_INSTRUCTION.exec: that pattern's trailing
+  // `\b` never matches after `comprimé` (é is not an ASCII word character),
+  // so an exec-based span would start at `soir`/`3x/jour` and drop the unit.
+  const kept: string[] = [];
+  let started = false;
+  for (const token of tail.split(/\s+/u).filter(Boolean)) {
+    const word = token.replace(/^[.,;:()]+|[.,;:()]+$/gu, "");
+    if (!word) break;
+    if (DOSAGE_WORD_RE.test(word) || DOSAGE_CONNECTORS.has(word.toLowerCase())) {
+      kept.push(token);
+      started = true;
+      continue;
+    }
+    if (started) break;
+  }
+  return kept.join(" ").trim().slice(0, 120);
+}
+
 /**
  * Read a pasted prescription into bounded mentions.
  *
@@ -129,6 +196,18 @@ export function parsePrescription(text: string): ParsedPrescription {
     if (HEADER_LINE.test(line)) continue;
     if (DURATION_LINE.test(line)) continue;
     if (!/\p{L}/u.test(line)) continue;
+    if (hasObviousIdentifier(line)) {
+      // The line content is never echoed back: the issue carries only the
+      // physical line number, so the identifier cannot leak through it.
+      issues.push({
+        code: "identifier_in_line",
+        message:
+          `Line ${position + 1} contains an apparent identifier (email, phone number or date); ` +
+          "remove it and paste fictional or de-identified text only.",
+        limit: null,
+      });
+      continue;
+    }
 
     const cut = instructionStart(line);
     const name = cleanName(line.slice(0, cut));
@@ -140,14 +219,19 @@ export function parsePrescription(text: string): ParsedPrescription {
       .replace(/\s+/gu, " ")
       .trim();
     const parsed = parseNameQuery(name);
+    const dosage = dosageSpan(tail);
 
     mentions.push({
       index: mentions.length,
       line: position + 1,
-      raw: line,
+      // The contract still carries a `raw` field, but it no longer holds the
+      // full pasted line: it is only the truncated dosage-instruction span
+      // (empty when the line had none), so nothing beyond the medicine name
+      // and its instruction can reach model/tool output through a mention.
+      raw: dosage,
       name,
       strength: parsed.strength,
-      dosage: tail.length > 0 ? tail.slice(0, 120) : null,
+      dosage: dosage.length > 0 ? dosage : null,
     });
   }
 

@@ -5,10 +5,12 @@ import { mobileRouteHeaders, resolveMobileApiBaseUrl } from "@/lib/api-base-url"
 import { currentQueryAuthGeneration, subscribeQueryAuthGeneration } from "@/lib/query-client";
 import { useAuth } from "@/hooks/use-auth";
 import {
+  parseAnnotationLayer,
   parseDocumentVersions,
   servedAsFromResponse,
   type DocumentVersionsView,
   type MobileDocumentKind,
+  type SavedAnnotationBundle,
   type SourceServedForm,
 } from "./document-viewer";
 
@@ -80,9 +82,10 @@ async function routeHeaders(): Promise<Record<string, string>> {
  * Read the document behind a passage for in-app display.
  *
  * Only the chunk id is sent; the server resolves the artifact, the document and
- * the stored object. Text is read as text. A PDF is not buffered: the native
- * surface has no PDF renderer, so the body is cancelled and the viewer offers
- * the authenticated download instead.
+ * the stored object. Text is read as text. A PDF body is cancelled here: the
+ * inline surface resolves its own URI (`resolveInlinePdfUri` in
+ * `source-document.ts`) once this read has classified the document, so the
+ * bytes are never buffered just to learn the file name and served form.
  */
 export async function readSourceDocument(
   chunkId: string,
@@ -132,4 +135,77 @@ export async function readDocumentVersions(
   );
   if (!response.ok) throw new SourceDocumentRequestError(response.status);
   return parseDocumentVersions(await response.json());
+}
+
+/**
+ * Read the extracted Markdown of the document behind a passage.
+ *
+ * The Android inline PDF surface shows this text where the platform WebView
+ * cannot render the PDF itself; the passage highlight then works exactly like
+ * the text viewer's. Only the chunk id is sent, like every document read.
+ */
+export async function readExtractedSourceDocument(
+  chunkId: string,
+  signal: AbortSignal,
+): Promise<string> {
+  const response = await fetch(
+    `${resolveMobileApiBaseUrl()}/api/agent/documents?chunk=${encodeURIComponent(chunkId)}&variant=extracted`,
+    {
+      signal,
+      headers: { ...(await routeHeaders()), Accept: "text/*" },
+    },
+  );
+  if (!response.ok) throw new SourceDocumentRequestError(response.status);
+  return response.text();
+}
+
+/**
+ * Read the saved annotation layer of one document, if this user has one.
+ *
+ * The same route the web viewer reads: the server resolves the artifact from
+ * the chunk id and scopes the row to the caller. A missing, stale or malformed
+ * layer is treated as absent (`parseAnnotationLayer`), never half-restored.
+ * The native surface validates and counts the bundle; it has no EmbedPDF
+ * editing surface to restore marks into.
+ */
+export async function readAnnotationLayer(
+  chunkId: string,
+  signal: AbortSignal,
+): Promise<SavedAnnotationBundle | null> {
+  const response = await fetch(
+    `${resolveMobileApiBaseUrl()}/api/agent/documents/annotations?chunk=${encodeURIComponent(chunkId)}`,
+    { signal, headers: await routeHeaders() },
+  );
+  if (!response.ok) throw new SourceDocumentRequestError(response.status);
+  return parseAnnotationLayer(await response.json());
+}
+
+/**
+ * Persist the annotation layer of one source document for the signed-in user.
+ *
+ * The same route the web viewer writes. Returns the item count the server
+ * stored. The native surface has no editing marks of its own, so it re-saves
+ * the loaded layer unchanged; the caller reports saved or failed from this
+ * result, never optimistically.
+ */
+export async function saveAnnotationLayer(input: {
+  readonly chunkId: string;
+  readonly bundle: SavedAnnotationBundle;
+}): Promise<number> {
+  const headers = await routeHeaders();
+  headers["Content-Type"] = "application/json";
+  const response = await fetch(`${resolveMobileApiBaseUrl()}/api/agent/documents/annotations`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(input),
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new SourceDocumentRequestError(response.status);
+  const body: unknown = await response.json();
+  return typeof body === "object" &&
+    body !== null &&
+    typeof (body as Record<string, unknown>).items === "number"
+    ? ((body as Record<string, unknown>).items as number)
+    : 0;
 }

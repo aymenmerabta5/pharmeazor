@@ -1,20 +1,19 @@
-import type * as React from "react";
+import * as React from "react";
 import { FlatList, View } from "react-native";
-import { Link } from "expo-router";
-import { Text } from "@/components/ui/text";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { AgentSuggestion, ChatMessage } from "../model";
 import { SourceDocumentProvider } from "../source-document-provider";
 import { AgentAccountBar } from "./agent-account-bar";
 import { AgentConversation } from "./agent-conversation";
+import { AgentConversationToolbar } from "./agent-conversation-toolbar";
 import { AgentEmpty } from "./agent-empty";
 import { AgentPlanError } from "./agent-plan-error";
+import { AgentSignInCard } from "./agent-sign-in-card";
 import { AgentShareBar } from "./agent-share-bar";
-import { AgentShareDialog } from "./agent-share-dialog";
+import { AgentViewDialogs } from "./agent-view-dialogs";
 import { AgentSkeleton } from "./agent-skeleton";
 import { AgentUpgrade } from "./agent-upgrade";
 import type { AgentShare } from "../use-agent-share";
+import type { AgentConversationController } from "../use-agent-conversation";
 import type { ScrollToEndHandler } from "../use-scroll-to-end";
 import type { NamespaceTranslate } from "@/lib/i18n";
 
@@ -47,6 +46,9 @@ export interface AgentViewProps {
   onCopyAnswer(message: ChatMessage): Promise<void>;
   onRetryAnswer(): void;
   share: AgentShare;
+  history: AgentConversationController["history"];
+  onResumeConversation(id: string): void;
+  onNewConversation(): void;
   t: NamespaceTranslate<"agent">;
 }
 
@@ -72,28 +74,14 @@ export function AgentView({
   onCopyAnswer,
   onRetryAnswer,
   share,
+  history,
+  onResumeConversation,
+  onNewConversation,
   t,
 }: AgentViewProps): React.JSX.Element {
+  const [historyOpen, setHistoryOpen] = React.useState(false);
   if (isPending || (isAuthenticated && planPending)) return <AgentSkeleton />;
-  if (!isAuthenticated) {
-    return (
-      <View className="flex-1 justify-center bg-background p-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("signInTitle")}</CardTitle>
-            <CardDescription>{t("signInDescription")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link href="/auth/sign-in" asChild>
-              <Button>
-                <Text>{t("signIn")}</Text>
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </View>
-    );
-  }
+  if (!isAuthenticated) return <AgentSignInCard t={t} />;
   return (
     <View className="flex-1 bg-background">
       <AgentAccountBar
@@ -110,6 +98,14 @@ export function AgentView({
         <AgentUpgrade onManagePlan={onManagePlan} t={t} />
       ) : (
         <>
+          <AgentConversationToolbar
+            t={t}
+            onHistoryPress={() => {
+              setHistoryOpen(true);
+              void history.refresh();
+            }}
+            onNewConversation={onNewConversation}
+          />
           {/* Link management stays reachable before the first answer; only the
               conversation itself needs the source-document provider. */}
           <AgentShareBar share={share} t={t} />
@@ -137,7 +133,15 @@ export function AgentView({
       {subscribed ? (
         <View className="border-t border-border bg-background px-4 pb-3 pt-3">{composer}</View>
       ) : null}
-      <AgentShareDialog share={share} t={t} />
+      <AgentViewDialogs
+        share={share}
+        historyOpen={historyOpen}
+        onHistoryOpenChange={setHistoryOpen}
+        history={history}
+        onResumeConversation={onResumeConversation}
+        onNewConversation={onNewConversation}
+        t={t}
+      />
     </View>
   );
 }

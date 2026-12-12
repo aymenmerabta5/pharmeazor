@@ -107,7 +107,8 @@ const MAX_ATTEMPTS = 4;
 const BASE_BACKOFF_MS = 2_000;
 const MAX_BACKOFF_MS = 60_000;
 const BACKOFF_JITTER_MS = 250;
-const ESTIMATE_CEILING_TOKENS = 4000;
+// The estimate ceiling lives in RATE_LIMITS_FREE_TIER.target_max_tokens_per_call
+// (config/generation.ts) so the admission ceiling has a single source.
 /**
  * Wall-clock budget for one question, including retries and backoff.
  *
@@ -157,7 +158,7 @@ export function estimatePromptTokens(
   maxOutputTokens: number,
 ): number {
   const inputTokens = Math.ceil((systemPrompt.length + userMessage.length) / 4);
-  return Math.min(inputTokens + maxOutputTokens, ESTIMATE_CEILING_TOKENS);
+  return Math.min(inputTokens + maxOutputTokens, RATE_LIMITS_FREE_TIER.target_max_tokens_per_call);
 }
 
 function sameSelection(a: readonly string[], b: readonly string[]): boolean {
@@ -347,7 +348,7 @@ export async function runChatBenchmark(input: ChatBenchmarkInput): Promise<ChatR
       observedCompletionCalls > 0
         ? Math.ceil(observedCompletionTokens / observedCompletionCalls)
         : input.generation.max_output_tokens;
-    return Math.min(inputTokens + completion, ESTIMATE_CEILING_TOKENS);
+    return Math.min(inputTokens + completion, RATE_LIMITS_FREE_TIER.target_max_tokens_per_call);
   };
 
   emit({ position: 0, current_question_id: "", phase: "started" });

@@ -123,7 +123,54 @@ export interface AliasPort {
  * satisfied by a nearest-neighbour search over prose.
  */
 export interface RegistryPort {
-  lookupProducts(input: RegistryLookupInput): Promise<RegistryPage>;
+  lookupProducts(input: RegistryLookupPageInput): Promise<RegistryPage>;
+  /**
+   * Bounded slim name index for candidate generation.
+   *
+   * Returns only the fields name resolution needs (registration number,
+   * brand / substance in display and folded form, dosage, form, status and
+   * the ATC code when present), capped server-side. The caller resolves the
+   * query over the full index with the staged deterministic resolver and
+   * then loads full rows for the resolved registration numbers; the index
+   * itself is never ranked by SQL similarity.
+   */
+  listNameIndex(input: RegistryNameIndexInput): Promise<RegistryNameIndexPage>;
+}
+
+/** A register lookup plus its page offset. The page size stays server-capped. */
+export interface RegistryLookupPageInput extends RegistryLookupInput {
+  readonly offset: number;
+}
+
+/** One slim register row for name-index candidate generation. */
+export interface RegistryNameIndexEntry {
+  readonly registrationNumber: string;
+  readonly brand: string;
+  /** Accent- and case-folded brand (`brand_norm`). */
+  readonly brandNorm: string;
+  readonly dci: string | null;
+  /** Accent- and case-folded substance (`dci_norm`), when present. */
+  readonly dciNorm: string | null;
+  /** ATC code of the substance, when the register carries one. */
+  readonly dciCode: string | null;
+  readonly dosage: string | null;
+  readonly form: string | null;
+  /** `registered`, `withdrawn`, `non_renewed`, or `unknown`. */
+  readonly registrationStatus: string;
+}
+
+export interface RegistryNameIndexInput {
+  readonly includeWithdrawn: boolean;
+  /** Server-bounded row cap; the adapter reads one extra row for `truncated`. */
+  readonly limit: number;
+}
+
+export interface RegistryNameIndexPage {
+  readonly entries: readonly RegistryNameIndexEntry[];
+  /** Rows in the index before the cap, when the adapter can count them. */
+  readonly total: number;
+  /** True when the register held more index rows than the cap returned. */
+  readonly truncated: boolean;
 }
 
 /**

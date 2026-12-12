@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Link } from "expo-router";
 import { ScrollView, View, type TextInput } from "react-native";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,6 @@ import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { AdminScreenState } from "../screen";
-import { useAdminPaymentsHandoff } from "../use-admin-payments-handoff";
 import { AdminAccessCard } from "./admin-access-card";
 import { AdminSkeleton } from "./admin-skeleton";
 import { AdminUsersCard } from "./admin-users-card";
@@ -30,7 +30,6 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
   const billing = useSurfaceTranslations("billing");
   const { identity, users, operations } = state;
   const createNameInput = React.useRef<TextInput>(null);
-  const paymentsHandoff = useAdminPaymentsHandoff();
   const { sessionPending, hasSession, applicationPending, isAdmin } = identity;
   const { error } = operations;
   const loadMore = React.useCallback(() => {
@@ -87,19 +86,11 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
               : null}
           </Text>
           <View className="flex-row flex-wrap items-center gap-2 pt-1">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={paymentsHandoff.pending}
-              onPress={paymentsHandoff.open}
-            >
-              <Text>{billing("manualQueue")}</Text>
-            </Button>
-            {paymentsHandoff.error ? (
-              <Text accessibilityRole="alert" className="text-xs text-destructive">
-                {billing("manualWebUnavailable")}
-              </Text>
-            ) : null}
+            <Link href="/admin-payments" asChild>
+              <Button variant="outline" size="sm">
+                <Text>{billing("manualQueue")}</Text>
+              </Button>
+            </Link>
           </View>
         </View>
         {updateError ? (

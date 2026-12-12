@@ -25,6 +25,8 @@ export interface RegistryClientRequest {
   readonly query: string;
   readonly kind?: "auto" | "brand" | "substance" | "registration";
   readonly limit?: number;
+  /** Zero-based row offset; the server page size stays capped per request. */
+  readonly offset?: number;
   readonly includeWithdrawn?: boolean;
 }
 
@@ -40,7 +42,41 @@ export async function lookupProductRegister(
       query: input.query,
       ...(input.kind === undefined ? {} : { kind: input.kind }),
       ...(input.limit === undefined ? {} : { limit: input.limit }),
+      ...(input.offset === undefined ? {} : { offset: input.offset }),
       ...(input.includeWithdrawn === undefined ? {} : { includeWithdrawn: input.includeWithdrawn }),
+    },
+  });
+
+  return parseRetrievalRegistryResponse(payload);
+}
+
+export interface RegistryNameIndexClientRequest {
+  readonly includeWithdrawn?: boolean;
+  /** Server-bounded; omit to take the server name-index cap. */
+  readonly limit?: number;
+}
+
+/**
+ * Fetch the bounded slim register name index used for candidate generation.
+ *
+ * The index rides the same route and wire shape as a product lookup (slim
+ * entries arrive as products with the full-row-only fields null) so the two
+ * sides cannot drift. Callers resolve over the full index locally and load
+ * full rows by registration number afterwards; the index rows themselves are
+ * never presented as full register rows.
+ */
+export async function fetchRegistryNameIndex(
+  principalId: string,
+  input: RegistryNameIndexClientRequest = {},
+): Promise<RegistryClientResult> {
+  const payload = await signedInternalPost({
+    path: REGISTRY_PATH,
+    label: "Product register name index",
+    principalId,
+    payload: {
+      nameIndex: true,
+      ...(input.includeWithdrawn === undefined ? {} : { includeWithdrawn: input.includeWithdrawn }),
+      ...(input.limit === undefined ? {} : { limit: input.limit }),
     },
   });
 

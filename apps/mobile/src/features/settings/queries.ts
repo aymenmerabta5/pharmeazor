@@ -1,5 +1,5 @@
 "use client";
-import { identityClient } from "@/lib/auth-client";
+import { identityClient, identityPasskeyClient } from "@/lib/auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   authScopedQueryKey,
@@ -11,7 +11,11 @@ import { orpc } from "@/lib/orpc";
 import { useMeQuery } from "@/hooks/use-me";
 import type { AgentQuotaSnapshot } from "@repo/contracts";
 import { mobileRouteHeaders, resolveMobileApiBaseUrl } from "@/lib/api-base-url";
-import type { IdentitySessionInitialData, IdentitySessionsInitialState } from "./model";
+import type {
+  IdentitySessionInitialData,
+  IdentitySessionsInitialState,
+  PasskeySummary,
+} from "./model";
 
 export function useSettingsIdentityQuery() {
   const session = identityClient.useSession();
@@ -75,6 +79,38 @@ async function fetchAgentQuota(): Promise<AgentQuotaSnapshot> {
   });
   if (!response.ok) throw new Error("quota_request_failed");
   return (await response.json()) as AgentQuotaSnapshot;
+}
+
+export function passkeyListQueryKey(scope: QueryAuthScope) {
+  return authScopedQueryKey({ ...scope, tenantId: null, teamId: null }, ["identity", "passkeys"]);
+}
+
+/**
+ * Plain passkey-list adapter: the one network call behind `usePasskeyListQuery`.
+ * List needs no WebAuthn ceremony, so it goes through the auth client's own
+ * fetch (the Expo cookie store) via `identityPasskeyClient`.
+ */
+export async function fetchPasskeyList(
+  options: { signal?: AbortSignal } = {},
+): Promise<PasskeySummary[]> {
+  const result = await identityPasskeyClient.list(options);
+  if (result.error) throw new Error("Passkeys could not be loaded", { cause: result.error });
+  return (result.data ?? []) as PasskeySummary[];
+}
+
+export function usePasskeyListQuery() {
+  const queryClient = useQueryClient();
+  const scope = currentQueryAuthScope(queryClient);
+  return useQuery({
+    queryKey: scope ? passkeyListQueryKey(scope) : (["auth", "anonymous", "passkeys"] as const),
+    enabled: Boolean(scope),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      signal.throwIfAborted();
+      const result = await fetchPasskeyList({ signal });
+      signal.throwIfAborted();
+      return result;
+    },
+  });
 }
 
 export function useAgentQuotaQuery() {

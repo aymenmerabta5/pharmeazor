@@ -18,13 +18,22 @@
  * - R-12: two or more published claims that disagree (same medicine,
  *   section, claim scope and field, different values) are reported as V-07
  *   `conflict`. Every claim is kept with its source, authority level, row
- *   identity, observation state and provenance. No winner is selected and no
- *   source-precedence rule is applied: the implemented `findAuthorityOverlaps`
- *   helper is deliberately not reused here because it requires different
- *   authority levels and returns a preferred chunk, and ranking sources is
- *   not part of the adopted rule. Only the comparability conditions are
- *   reused: a section of `""` or `"other"` is not a claim, and the claim
- *   scope comes from the caller or the `claimScopeForSource` mapping. That
+ *   identity, observation state and provenance. No winner is selected
+ *   (`winner: null`, `resolution: null`) and the verdict stays V-07. As the
+ *   adopted R-12 qualifier anticipated, a cross-level group also records
+ *   `preferredByPolicy`: the claimId of the sole claim at the lowest
+ *   authority level, i.e. what the implemented precedence policy would
+ *   prefer. It is a policy qualifier only — never a winner, never a
+ *   resolution, and the lower-authority claim is always retained beside it.
+ *   It is `null` for a same-level group, and when the lowest level is tied,
+ *   because precedence ranks levels, not equals. Blocked reviews carry
+ *   `preferredByPolicy: null`: an unverifiable disagreement gets no policy
+ *   preference either. The implemented `findAuthorityOverlaps` helper is
+ *   deliberately not reused here because it operates on retrieval chunks
+ *   and returns a preferred chunk for retrieval hints; this audit ranks
+ *   nothing. Only the comparability conditions are reused: a section of
+ *   `""` or `"other"` is not a claim, and the claim scope comes from the
+ *   caller or the `claimScopeForSource` mapping. That
  *   vocabulary is defined once in `@repo/contracts`
  *   (`retrieval-claim-scope.ts`) and shared with the retrieval authority
  *   policy, so this validator and the service never carry two versions of
@@ -210,6 +219,13 @@ export interface EvidenceConflict {
   readonly winner: null;
   /** No resolution policy is applied. */
   readonly resolution: null;
+  /**
+   * ClaimId of the sole claim at the lowest authority level in a
+   * cross-level group — what authority precedence would prefer. `null` for
+   * a same-level group or a tied lowest level. A qualifier, not a winner:
+   * every claim remains reported.
+   */
+  readonly preferredByPolicy: string | null;
   readonly message: string;
 }
 
@@ -233,6 +249,8 @@ export interface EvidenceConflictReview {
   readonly winner: null;
   /** No resolution policy is applied. */
   readonly resolution: null;
+  /** Always `null`: a blocked disagreement carries no policy preference. */
+  readonly preferredByPolicy: null;
   /** The issues that blocked the V-07 verdict. */
   readonly blockers: readonly EvidenceAuditIssue[];
   readonly message: string;
@@ -770,6 +788,29 @@ function groupBlockers(group: readonly ClaimDraft[]): EvidenceAuditIssue[] {
   return blockers;
 }
 
+/**
+ * The R-12 `preferredByPolicy` qualifier for a verified conflict group: the
+ * claimId of the sole claim at the lowest authority level, when the group
+ * spans more than one level. `null` when every claim shares one level, when
+ * the lowest level is tied between claims, or when that sole claim has no
+ * claimId. This names a policy preference only; it selects no winner and
+ * removes no claim.
+ */
+function preferredByPolicyFor(group: readonly ClaimDraft[]): string | null {
+  const levels = new Set<number>();
+  let lowest: number | null = null;
+  for (const draft of group) {
+    const level = draft.audit.input.source?.authorityLevel;
+    if (!finiteNumber(level)) continue;
+    levels.add(level);
+    if (lowest === null || level < lowest) lowest = level;
+  }
+  if (lowest === null || levels.size < 2) return null;
+  const candidates = group.filter((draft) => draft.audit.input.source?.authorityLevel === lowest);
+  if (candidates.length !== 1) return null;
+  return candidates[0]?.audit.claimId ?? null;
+}
+
 interface DetectedConflicts {
   readonly conflicts: readonly EvidenceConflict[];
   readonly reviews: readonly EvidenceConflictReview[];
@@ -803,6 +844,7 @@ function detectConflicts(drafts: readonly ClaimDraft[]): DetectedConflicts {
 
     if (group.every((draft) => draft.conflictEligible)) {
       const conflictId = conflictSubject(claim, sample.scope, "conflict:");
+      const preferredByPolicy = preferredByPolicyFor(group);
       conflicts.push({
         conflictId,
         medicineId: claim.medicineId,
@@ -814,7 +856,12 @@ function detectConflicts(drafts: readonly ClaimDraft[]): DetectedConflicts {
         verdict: "conflict",
         winner: null,
         resolution: null,
-        message: `${claims.length} published claims disagree on ${claim.medicineId} ${claim.sectionCode}/${claim.field} (${values.join(", ")}). Every claim is reported with its source and provenance; no winner was selected.`,
+        preferredByPolicy,
+        message:
+          `${claims.length} published claims disagree on ${claim.medicineId} ${claim.sectionCode}/${claim.field} (${values.join(", ")}). Every claim is reported with its source and provenance; no winner was selected.` +
+          (preferredByPolicy === null
+            ? ""
+            : ` Authority precedence would prefer claim ${preferredByPolicy} by policy (preferredByPolicy); it is not a winner and every claim remains reported.`),
       });
       for (const draft of group) {
         const ids = conflictIdsByClaim.get(draft.index) ?? [];
@@ -837,6 +884,7 @@ function detectConflicts(drafts: readonly ClaimDraft[]): DetectedConflicts {
       verdict: null,
       winner: null,
       resolution: null,
+      preferredByPolicy: null,
       blockers,
       message: `${claims.length} published claims disagree on ${claim.medicineId} ${claim.sectionCode}/${claim.field} (${values.join(", ")}), but the R-08/R-12 evidence requirements are not met. No conflict verdict was assigned; every claim is retained.`,
     });

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useCopy } from "@/hooks/use-copy";
-import { useSurfaceTranslations } from "@/lib/translations";
+import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
 import {
   absoluteShareUrl,
   AgentShareRequestError,
@@ -21,6 +21,18 @@ export interface AgentShareNotice {
   readonly message: string;
 }
 
+const SHARE_SANITIZATION_UNAVAILABLE_CODES = new Set([
+  "share_sanitization_unavailable",
+  "sanitization_unavailable",
+  "fork_sanitization_unavailable",
+]);
+
+function isShareSanitizationUnavailable(error: unknown): boolean {
+  return (
+    error instanceof AgentShareRequestError && SHARE_SANITIZATION_UNAVAILABLE_CODES.has(error.code)
+  );
+}
+
 /**
  * Owns the mobile share workflow: the snapshot request, the link manager and
  * revocation.
@@ -33,6 +45,7 @@ export function useAgentShare(input: {
   readonly messages: readonly ChatMessage[];
 }) {
   const t = useSurfaceTranslations("agent");
+  const locale = useSurfaceLocale();
   const { copy } = useCopy();
   const [open, setOpen] = React.useState(false);
   const [sharing, setSharing] = React.useState(false);
@@ -98,14 +111,14 @@ export function useAgentShare(input: {
   /** Build the preview; nothing leaves the device until the person confirms. */
   const requestShare = React.useCallback(() => {
     if (!input.eveSessionId || sharing) return;
-    const transcript = shareTranscript(messages.current);
+    const transcript = shareTranscript(messages.current, locale);
     if (transcript.length === 0) {
       setNotice({ kind: "error", message: t("shareFailed") });
       return;
     }
     setNotice(null);
     setPreview(transcript);
-  }, [input.eveSessionId, sharing, t]);
+  }, [input.eveSessionId, locale, sharing, t]);
 
   const cancelShare = React.useCallback(() => setPreview(null), []);
 
@@ -127,8 +140,9 @@ export function useAgentShare(input: {
     } catch (shareError) {
       setNotice({
         kind: "error",
-        message:
-          shareError instanceof AgentShareRequestError && shareError.status === 401
+        message: isShareSanitizationUnavailable(shareError)
+          ? t("shareSanitizationUnavailable")
+          : shareError instanceof AgentShareRequestError && shareError.status === 401
             ? t("signInDescription")
             : t("shareFailed"),
       });
