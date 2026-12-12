@@ -16,6 +16,7 @@ import { resolve } from "node:path";
 import {
   GRAPH_EDGE_ENDPOINTS,
   GRAPH_SCHEMA_VERSION,
+  graphApprovalExpiryIssue,
   type GraphPopulationApproval,
 } from "@repo/modules/retrieval";
 
@@ -153,6 +154,11 @@ RETURN r.approvalSha256 AS approvalSha256, r.status AS status`,
       "The approval artifact does not match the import run approval hash",
     );
   }
+  // An approval can be recorded and then expire while the run waits to be
+  // published; the import gate alone is not enough because publication is a
+  // separate, later authorization step.
+  const expiryIssue = graphApprovalExpiryIssue(options.approval);
+  if (expiryIssue) return blocked(options, runStatus, recordedHash, expiryIssue);
 
   if (options.dryRun) {
     const counts = await readPublishedCounts(options.client, options.runId);

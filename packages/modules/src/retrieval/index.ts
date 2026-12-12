@@ -185,6 +185,7 @@ export {
   GRAPH_POPULATION_MODEL_VERSION,
   GRAPH_POPULATION_NODE_LABELS,
   GRAPH_POPULATION_RELATIONSHIP_TYPES,
+  graphApprovalExpiryIssue,
   graphEntityLabels,
   graphEvidenceId,
   relationshipMapping,
