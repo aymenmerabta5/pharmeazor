@@ -1,5 +1,5 @@
 import * as React from "react";
-import { AccessibilityInfo, Pressable, View } from "react-native";
+import { AccessibilityInfo, Platform, Pressable, View } from "react-native";
 import { cn } from "@/lib/utils";
 import { Text } from "./text";
 import { DialogContext, useDialogContext } from "./dialog-context";
@@ -32,7 +32,8 @@ export function Dialog({
   const close = React.useCallback(() => {
     setOpen(false);
     const trigger = triggerRef.current;
-    if (trigger) {
+    // `sendAccessibilityEvent` is native-only; react-native-web omits it.
+    if (trigger && Platform.OS !== "web") {
       requestAnimationFrame(() => AccessibilityInfo.sendAccessibilityEvent(trigger, "focus"));
     }
   }, [setOpen]);

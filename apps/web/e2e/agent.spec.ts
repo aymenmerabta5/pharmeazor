@@ -111,8 +111,13 @@ test.describe("subscriber", () => {
         await expect(savedConversations.first()).toHaveAttribute("href", /^\/agent\?c=/);
         return;
       }
-      await historyButton.click({ timeout: 2_000 });
-      await expect(page.getByRole("heading", { name: "Recent conversations" })).toBeVisible();
+      // A previous retry may already have opened the sheet; the trigger then
+      // sits behind the overlay and clicking it again times out.
+      const historyPanel = page.getByRole("heading", { name: "Recent conversations" });
+      if (!(await historyPanel.isVisible())) {
+        await historyButton.click({ timeout: 2_000 });
+      }
+      await expect(historyPanel).toBeVisible();
       await expect(page.getByText("No conversations yet")).toBeVisible();
       await expect(page.getByText("Ask a question and it will appear here.")).toBeVisible();
     }).toPass({ timeout: 45_000 });
