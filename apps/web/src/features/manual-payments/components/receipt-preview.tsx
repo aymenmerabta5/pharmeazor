@@ -1,7 +1,7 @@
 "use client";
 import type * as React from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { ReceiptPreviewState } from "../types";
 
@@ -19,17 +19,23 @@ export function ManualReceiptView({ state }: { state: ReceiptPreviewState }): Re
               className="max-h-96 max-w-full rounded-lg object-contain"
             />
           ) : (
-            <p className="text-sm text-muted-foreground">{t("manualPdfHelp")}</p>
+            <>
+              <iframe
+                src={preview.url}
+                title={t("manualReceiptPreview")}
+                className="h-96 w-full rounded-lg border bg-muted"
+              />
+              <p className="text-sm text-muted-foreground">{t("manualPdfHelp")}</p>
+            </>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button
-              render={<a href={preview.url} download={preview.name} />}
-              nativeButton={false}
-              variant="outline"
-              size="sm"
+            <a
+              href={preview.url}
+              download={preview.name}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               {t("manualDownload")}
-            </Button>
+            </a>
             <Button type="button" variant="ghost" size="sm" onClick={close}>
               {t("manualCloseReceipt")}
             </Button>

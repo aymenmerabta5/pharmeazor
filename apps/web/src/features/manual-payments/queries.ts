@@ -53,6 +53,8 @@ export function useManualReviewQueue(canReview: boolean) {
       : ["auth", "anonymous", "manual-review"],
     enabled: Boolean(scope) && canReview && typeof window !== "undefined",
     staleTime: 15_000,
+    // The review page has no manual refresh control; poll while it is open.
+    refetchInterval: 30_000,
   });
 }
 export function useManualReceipt(id: string, instanceId: string, requested: boolean) {

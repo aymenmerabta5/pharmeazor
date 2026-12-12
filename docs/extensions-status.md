@@ -10,12 +10,12 @@
 
 ## Status
 
-| Extension                       | Status                                      | Evidence / pointer                                                                                                                                                   |
-| ------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Revue d'ordonnance              | Delivered: agent tool, no dedicated UI view | `review_prescription` tool: bounded intake, register resolution with visible ambiguity, pairwise Thesaurus alerts with pages. See `docs/prescription-review.md`.     |
-| Fiche conseil au comptoir       | Delivered: agent tool, unit-tested          | `counseling_sheet` tool, `packages/modules/src/retrieval/counseling/` (French output, caps and length bounds), 24 + 8 focused tests. See `docs/counseling-sheet.md`. |
-| Suivi des versions d'une notice | Delivered (panel, route, demo)              | `packages/api/src/retrieval/document-versions-http.ts`, the web/mobile versions panel, `packages/api/tests/document-versions-flow.test.ts`; runbook below.           |
-| Autres classes thérapeutiques   | Not implemented: requires new collection    | The collected corpus, register projection and R2 manifest are all scoped to the same 40 medicines in 3 classes (evidence below).                                     |
+| Extension                       | Status                                               | Evidence / pointer                                                                                                                                                        |
+| ------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Revue d'ordonnance              | Delivered: agent tool, no dedicated UI view          | `review_prescription` tool: bounded intake, register resolution with visible ambiguity, pairwise Thesaurus alerts with pages. See `docs/prescription-review.md`.          |
+| Fiche conseil au comptoir       | Delivered: agent tool, unit-tested                   | `counseling_sheet` tool, `packages/modules/src/retrieval/counseling/` (French output, caps and length bounds), 24 + 8 focused tests. See `docs/counseling-sheet.md`.      |
+| Suivi des versions d'une notice | Delivered (panel, route, demo, side-by-side compare) | `packages/api/src/retrieval/document-versions-http.ts`, the web/mobile versions panel and comparison, `packages/api/tests/document-versions-flow.test.ts`; runbook below. |
+| Autres classes thérapeutiques   | Not implemented: requires new collection             | The collected corpus, register projection and R2 manifest are all scoped to the same 40 medicines in 3 classes (evidence below).                                          |
 
 ## Suivi des versions d'une notice
 
@@ -29,11 +29,16 @@ What exists:
   /api/agent/documents/versions?chunk=<chunk-id>`
   (`packages/api/src/retrieval/document-versions-http.ts`).
 - UI: the versions panel in the source-document sheet on web and mobile, with
-  an on-demand line diff of each archived snapshot against the live document.
+  an on-demand line diff of each archived snapshot against the live document,
+  and a side-by-side comparison of any two snapshots (including the live
+  document). Each side shows the archived Markdown, its dates and its hash; the
+  line counts are the measured diff.
 - Limits: no committed multi-version notice exists (the collection is closed),
   so the panel honestly shows "No earlier version is archived" until a changed
-  document is re-imported. Side-by-side comparison of two arbitrary versions and
-  an as-of query are not delivered.
+  document is re-imported. An as-of query is not delivered: the archive stores
+  supersession time but no validity interval, so reconstructing "what was served
+  on date X" would be a guess. The comparison therefore shows stored snapshots,
+  not an as-of view.
 
 ### Reproducible demo without a database
 
@@ -84,7 +89,8 @@ psql "$DATABASE_URL" -c "select version_id, content_sha256, superseded_by_sha256
 
 # 5. Open the panel: bun run dev, http://localhost:3000, sign in, ask a question
 #    that returns a passage of that document, open the source document and expand
-#    "Versions", then the diff.
+#    "Versions". The panel lists the archive; choose two snapshots in "Compare
+#    two versions" for the side-by-side view, or open a row's before/after diff.
 bun run dev
 ```
 

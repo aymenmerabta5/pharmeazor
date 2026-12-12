@@ -33,6 +33,7 @@ export function ProviderSection({
       {selectedProviders.map((provider) => {
         const checkoutProvider: CheckoutProviderName = provider.id;
         const planId = planSelection.planIdFor(checkoutProvider);
+        const plan = snapshot.plans.find((entry) => entry.id === planId) ?? null;
         return (
           <ProviderCard
             key={provider.id}
@@ -64,7 +65,7 @@ export function ProviderSection({
                     provider={provider.id}
                     disabled={actions.isPending}
                     submit={actions.submit}
-                    planId={planId}
+                    plan={plan}
                   />
                 ) : (
                   <Text className="text-xs text-muted-foreground">{t("adminPaymentLinks")}</Text>

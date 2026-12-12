@@ -42,6 +42,7 @@ const APPROVAL: GraphPopulationApproval = {
 
 class FakeClient implements Neo4jClient {
   readonly statements: Neo4jStatement[] = [];
+  readonly queries: string[] = [];
 
   constructor(
     private readonly approvalSha256: string | null,
@@ -54,6 +55,7 @@ class FakeClient implements Neo4jClient {
   }
 
   async query(statement: string): Promise<readonly Readonly<Record<string, unknown>>[]> {
+    this.queries.push(statement);
     if (statement.includes("ImportRun")) {
       if (this.approvalSha256 === null) return [];
       return [{ approvalSha256: this.approvalSha256, status: this.status }];
@@ -135,5 +137,56 @@ describe("graph publication", () => {
     for (const statement of client.statements) {
       expect(statement.parameters).toMatchObject({ schemaVersion: "kg-v1" });
     }
+  });
+
+  it("scopes relationship and attachment publication to the run that imported them", async () => {
+    // Entities are merged by cluster id across runs, so an endpoint match alone
+    // would also select edges left behind by an earlier import. The approval
+    // covers this run's edges, so publication must match on their own run id.
+    const client = new FakeClient(approvalHash(APPROVAL));
+    await publishGraphRun({
+      runId: "gimp_1",
+      approval: APPROVAL,
+      client,
+      dryRun: false,
+    });
+    const statements = [...client.statements.map((entry) => entry.statement), ...client.queries];
+    const relationshipStatements = statements.filter((statement) => statement.includes("[r"));
+    const attachmentStatements = statements.filter((statement) =>
+      statement.includes("[he:HAS_EVIDENCE]"),
+    );
+
+    expect(relationshipStatements).toHaveLength(2);
+    expect(attachmentStatements).toHaveLength(2);
+    for (const statement of relationshipStatements) {
+      expect(statement).toContain("r.importRunId = $runId");
+    }
+    for (const statement of attachmentStatements) {
+      expect(statement).toContain("he.importRunId = $runId");
+    }
+  });
+
+  it("blocks an expired or malformed approval before publishing", async () => {
+    const expired = { ...APPROVAL, expiresAt: "2020-01-01T00:00:00.000Z" };
+    const expiredClient = new FakeClient(approvalHash(expired));
+    const expiredReport = await publishGraphRun({
+      runId: "gimp_1",
+      approval: expired,
+      client: expiredClient,
+      dryRun: false,
+    });
+    expect(expiredReport.status).toBe("blocked");
+    expect(expiredReport.reason).toContain("expired");
+    expect(expiredClient.statements).toHaveLength(0);
+
+    const malformed = { ...APPROVAL, expiresAt: "not-a-date" };
+    const malformedReport = await publishGraphRun({
+      runId: "gimp_1",
+      approval: malformed,
+      client: new FakeClient(approvalHash(malformed)),
+      dryRun: false,
+    });
+    expect(malformedReport.status).toBe("blocked");
+    expect(malformedReport.reason).toContain("ISO date");
   });
 });

@@ -747,6 +747,32 @@ export function lastUserText(messages: readonly AgentMessageLike[]): string | nu
   return text || null;
 }
 
+/**
+ * The localized message for an Eve transport error.
+ *
+ * Eve errors carry a stable snake_case `code` and an HTTP `status`. The raw
+ * message is transport detail, so the alert explains the known cases and keeps
+ * the text behind a disclosure instead of putting it in front of the reader.
+ */
+export function agentErrorMessageKey(error: unknown): SurfaceMessageKey<"agent"> {
+  const record = asRecord(error);
+  const code = typeof record?.code === "string" ? record.code : null;
+  const status = typeof record?.status === "number" ? record.status : null;
+  if (code === "eve_quota_exceeded") return "sharedConversationQuota";
+  if (code === "eve_rate_limited" || code === "eve_concurrency_limited") {
+    return "sharedConversationRate";
+  }
+  if (code === "eve_entitlement_required" || code === "eve_entitlement_unsupported") {
+    return "sharedConversationPlan";
+  }
+  if (status === 402 || status === 501) return "sharedConversationPlan";
+  if (status === 429) return "sharedConversationRate";
+  if (status === 401 || code === "unauthorized" || code === "session_expired") {
+    return "signInTitle";
+  }
+  return "requestError";
+}
+
 /** The first user question, shortened for the conversation history entry. */
 export function conversationTitle(
   messages: readonly AgentMessageLike[],

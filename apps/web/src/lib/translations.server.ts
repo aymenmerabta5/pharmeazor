@@ -1401,6 +1401,7 @@ export interface SurfaceMessageKeys {
     | "manualOptionalNote"
     | "manualPdfHelp"
     | "manualPending"
+    | "manualPendingTopup"
     | "manualQueue"
     | "manualQueueDescription"
     | "manualQueueEmpty"

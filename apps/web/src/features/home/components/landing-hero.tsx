@@ -39,7 +39,7 @@ export function LandingHero({ signedIn }: { signedIn: boolean }): React.JSX.Elem
           <motion.div variants={landingRise} className="ph-landing-hero-actions">
             <Link href="/pricing" className="ph-landing-button ph-landing-button-primary">
               {t("heroPrimary")}
-              <ArrowRight className="size-4" aria-hidden />
+              <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
             </Link>
             <Link
               href={signedIn ? "/settings" : "/auth/sign-in"}

@@ -29,7 +29,7 @@ route-explained pregnancy threshold) and they were removed rather than reused.
 | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `manifest.json`             | Schema version, review status, thresholds, declared record counts.                                            |
 | `annotation-template.jsonl` | One unlabelled row showing every required field. It is not a record.                                          |
-| `annotations.jsonl`         | The record: eleven machine-assisted entries pending pharmacist review.                                        |
+| `annotations.jsonl`         | The record: eleven machine-assisted entries; clinical sign-off is not pursued.                                |
 | `record-specs.json`         | The record specs (quote markers, comparability fields, rationale) the builder turns into `annotations.jsonl`. |
 | `README.md`                 | This workflow.                                                                                                |
 

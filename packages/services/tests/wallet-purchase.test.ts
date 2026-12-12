@@ -8,7 +8,7 @@ type WalletRepositoryPort = billing.WalletRepositoryPort;
 
 const REQUEST_KEY = "AAAAAAAAAAAAAAAAAAAAAA";
 
-function createLifecycle(periodEnd = new Date("2026-04-10T12:00:00.000Z")) {
+function createLifecycle(periodEnd = new Date("2026-04-10T12:00:00.000Z"), events: string[] = []) {
   const grants: Array<Record<string, unknown>> = [];
   const lifecycle: SubscriptionLifecyclePort = {
     async claim() {
@@ -19,6 +19,9 @@ function createLifecycle(periodEnd = new Date("2026-04-10T12:00:00.000Z")) {
     },
     async grantPaidPeriod(input) {
       grants.push(input as unknown as Record<string, unknown>);
+      input.deferCancellation?.(async () => {
+        events.push("cancel");
+      });
       return {
         outcome: "applied",
         subscription: {
@@ -110,9 +113,30 @@ describe("wallet purchase", () => {
     expect(grants).toHaveLength(1);
     expect(grants[0]?.provider).toBe("manual");
     expect(grants[0]?.providerSubscriptionId).toBe(`wallet-${REQUEST_KEY}`);
+    // The plan resolved before the transaction is handed to the grant.
+    expect(grants[0]?.plan).toMatchObject({ id: "pro", interval: "month", intervalCount: 1 });
     expect(result.value.periodEnd).toBe("2026-04-10T12:00:00.000Z");
     expect(result.value.balanceMinor).toBe(90_000);
     expect(result.value.duplicate).toBe(false);
+  });
+
+  it("cancels a superseded rail only after the purchase commits", async () => {
+    const events: string[] = [];
+    const { lifecycle } = createLifecycle(new Date("2026-04-10T12:00:00.000Z"), events);
+    const { repository } = createWallet({
+      async purchase(_command, grant) {
+        const periodEnd = await grant({ select() {}, insert() {}, update() {} });
+        events.push("committed");
+        return { balanceMinor: 0, duplicate: false, periodEnd };
+      },
+    });
+    const result = await billing.purchasePlanWithBalanceService(
+      { ownerId: "user-1", planId: "pro", requestKey: REQUEST_KEY },
+      { repository, planCatalog: createCatalog(), lifecycle },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(events).toEqual(["committed", "cancel"]);
   });
 
   it("rejects a request key that cannot be replayed safely", async () => {

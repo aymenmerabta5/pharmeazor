@@ -43,8 +43,9 @@ test.describe("pricing", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Verified answers, sized to your pharmacy" }),
     ).toBeVisible();
-    await expect(page.getByRole("radio", { name: "Monthly" })).toHaveAttribute(
-      "aria-checked",
+    const toggle = page.getByRole("group", { name: "Billing" });
+    await expect(toggle.getByRole("button", { name: "Monthly" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
 
@@ -67,12 +68,15 @@ test.describe("pricing", () => {
   test("the yearly toggle switches the period shown on every card", async ({ page }) => {
     await page.goto("/pricing");
 
-    await page.getByRole("radio", { name: /^Yearly/ }).click();
+    // The theme toggle stays disabled until the header hydrates, so it marks
+    // readiness before the interval toggle can receive a click.
+    await expect(page.getByRole("button", { name: "Toggle theme" })).toBeEnabled();
 
-    await expect(page.getByRole("radio", { name: /^Yearly/ })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    const toggle = page.getByRole("group", { name: "Billing" });
+    const yearly = toggle.getByRole("button", { name: /^Yearly/ });
+    await yearly.click();
+
+    await expect(yearly).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByText("Billed once a year. Two months are on us.")).toBeVisible();
     for (const name of ["Basic", "Standard", "Pro"]) {
       await expect(planCard(page, name)).toContainText("/ year");
@@ -86,9 +90,9 @@ test.describe("pricing", () => {
       await page.goto("/pricing");
 
       const pro = planCard(page, "Pro");
-      // The badge and the CTA both say "Current plan".
-      await expect(pro.getByText("Current plan", { exact: true })).toHaveCount(2);
-      await expect(pro.getByRole("link", { name: "Current plan" })).toHaveAttribute(
+      // The badge marks the plan and the CTA manages it.
+      await expect(pro.getByText("Current plan", { exact: true })).toHaveCount(1);
+      await expect(pro.getByRole("link", { name: "Manage plan" })).toHaveAttribute(
         "href",
         "/settings/billing",
       );
@@ -124,8 +128,7 @@ test.describe("account billing", () => {
       await expect(
         page.getByText("No automatic renewal. Buy another period when this one ends."),
       ).toBeVisible();
-      // The UI kit renders this navigation as an anchor with the button role.
-      await expect(page.getByRole("button", { name: "Manage plan" })).toHaveAttribute(
+      await expect(page.getByRole("link", { name: "Manage plan" })).toHaveAttribute(
         "href",
         "/pricing",
       );
@@ -161,7 +164,7 @@ test.describe("account billing", () => {
       await expect(
         page.getByText("Choose a plan, or use your balance to start one."),
       ).toBeVisible();
-      const browse = page.getByRole("button", { name: "Browse plans" });
+      const browse = page.getByRole("link", { name: "Browse plans" });
       await expect(browse.first()).toHaveAttribute("href", "/pricing");
     });
 
@@ -170,10 +173,14 @@ test.describe("account billing", () => {
 
       const amountField = page.getByLabel("Amount transferred (DZD)");
       const unavailable = page.getByText(/Manual payments are not ready/);
-      await expect(amountField.or(unavailable)).toBeVisible();
+      // One top-up may wait for review at a time: an earlier run can leave a
+      // pending payment that replaces the form with the waiting notice.
+      const waiting = page.getByText(/is waiting for review/);
+      await expect(amountField.or(unavailable).or(waiting)).toBeVisible();
       // CI disables the manual rail (MANUAL_PAYMENTS_ENABLED is false by
       // default), so there is no form to exercise there.
       test.skip(await unavailable.isVisible(), "manual payments are disabled in this environment");
+      test.skip(await waiting.isVisible(), "a previous run left a top-up pending review");
 
       const reference = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       await amountField.fill("2500");
@@ -185,12 +192,9 @@ test.describe("account billing", () => {
       });
       await page.getByRole("button", { name: "Submit receipt" }).click();
 
-      // The submission is a real pending row: it is never approved here.
-      await expect(
-        page.getByText(
-          "Receipt submitted. Your payment is pending review; your balance has not changed.",
-        ),
-      ).toBeVisible({ timeout: 20_000 });
+      // The submission is a real pending row: it is never approved here. The
+      // form gives way to the waiting notice once the history sees it.
+      await expect(page.getByText(/is waiting for review/)).toBeVisible({ timeout: 20_000 });
       const historyItem = page.locator("li").filter({ hasText: reference });
       await expect(historyItem).toBeVisible();
       await expect(historyItem.getByText("Pending review")).toBeVisible();
@@ -205,7 +209,8 @@ test.describe("admin payment review", () => {
     await page.goto("/admin/payments");
 
     await expect(page.getByRole("heading", { name: "Payment review" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Refresh" })).toBeVisible();
+    // The queue refreshes itself; there is no manual refresh control.
+    await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(0);
 
     // A pending transfer may or may not exist (the manual rail is disabled in
     // CI), so the queue is asserted through its two real outcomes.

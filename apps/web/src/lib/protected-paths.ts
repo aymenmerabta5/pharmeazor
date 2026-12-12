@@ -10,7 +10,6 @@
 export const PROTECTED_PATHS = [
   "/agent",
   "/dashboard",
-  "/onboarding",
   "/checkout",
   "/profile",
   "/admin",
@@ -18,13 +17,13 @@ export const PROTECTED_PATHS = [
 ] as const;
 
 /** Routes that render an authentication screen. */
-export const AUTH_PATHS = ["/login", "/auth"] as const;
+export const AUTH_PATHS = ["/auth"] as const;
 
 /** The public pages a payment rail returns the customer to. */
 export const PUBLIC_BILLING_PATHS: readonly string[] = ["/checkout/success", "/checkout/cancel"];
 
 /** Routes that stay reachable while maintenance mode is on. */
-export const MAINTENANCE_EXEMPT_PATHS = ["/login", "/auth", "/verify", "/maintenance"] as const;
+export const MAINTENANCE_EXEMPT_PATHS = ["/auth", "/maintenance"] as const;
 
 function matchesPath(path: string, base: string): boolean {
   if (path === base) return true;

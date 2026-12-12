@@ -20,7 +20,7 @@ export function LandingFooter({ signedIn }: { signedIn: boolean }): React.JSX.El
           <Link href={signedIn ? "/settings" : "/auth/sign-in"}>
             {signedIn ? t("footerAccount") : t("footerSignIn")}
           </Link>
-          <Link href="/settings/billing">{t("footerBilling")}</Link>
+          <Link href={signedIn ? "/settings/billing" : "/pricing"}>{t("footerBilling")}</Link>
         </nav>
         <p className="ph-landing-footer-rights">{t("footerRights")}</p>
       </div>

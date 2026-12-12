@@ -1,17 +1,17 @@
 /**
  * Viewer copy that the generated agent catalog does not carry.
  *
- * The i18n catalogs are generator-owned, so the viewer keeps a small EN/FR/AR
- * table of its own. Layout stays direction-safe: the surfaces use logical
- * spacing and the document text keeps `writingDirection: "auto"`.
+ * The i18n catalogs are generator-owned, so strings with no catalog key keep a
+ * small EN/FR/AR table here. Anything the catalog already owns (`common.retry`,
+ * `common.close`) is read through `useTranslations` at the render site instead
+ * of being duplicated in this table. Layout stays direction-safe: the surfaces
+ * use logical spacing and the document text keeps `writingDirection: "auto"`.
  */
 export interface ViewerCopy {
   readonly document: string;
   readonly viewDocument: string;
-  readonly close: string;
   readonly loading: string;
   readonly error: string;
-  readonly retry: string;
   readonly extracted: string;
   readonly originalLabel: string;
   readonly extractedLabel: string;
@@ -25,7 +25,6 @@ export interface ViewerCopy {
   readonly versionsEmpty: string;
   readonly versionsLoading: string;
   readonly versionsError: string;
-  readonly versionsRetry: string;
   readonly versionsCurrent: string;
   readonly versionsSuperseded: string;
   readonly versionsPublished: string;
@@ -35,16 +34,22 @@ export interface ViewerCopy {
   readonly versionsTruncated: string;
   readonly versionsDiffTruncated: string;
   readonly versionsCoarse: string;
+  readonly versionsCompare: string;
+  readonly versionsCompareFrom: string;
+  readonly versionsCompareTo: string;
+  readonly versionsCompareHint: string;
+  readonly versionsCompareCycle: string;
+  readonly versionsCompareTruncated: string;
+  readonly versionsAdded: string;
+  readonly versionsRemoved: string;
 }
 
 const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
   en: {
     document: "Source document",
     viewDocument: "View document",
-    close: "Close",
     loading: "Loading document…",
     error: "The document could not be loaded.",
-    retry: "Try again",
     extracted: "The original document is unavailable. Showing the extracted text.",
     originalLabel: "Original file",
     extractedLabel: "Extracted text",
@@ -58,7 +63,6 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsEmpty: "No earlier version is archived for this document.",
     versionsLoading: "Loading the version history…",
     versionsError: "The version history could not be loaded.",
-    versionsRetry: "Try again",
     versionsCurrent: "Current document",
     versionsSuperseded: "Superseded",
     versionsPublished: "Published",
@@ -68,14 +72,20 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsTruncated: "Only the most recent versions are shown.",
     versionsDiffTruncated: "The diff is cut for display.",
     versionsCoarse: "The documents are large; unchanged lines in the middle are not aligned.",
+    versionsCompare: "Compare two versions",
+    versionsCompareFrom: "From",
+    versionsCompareTo: "To",
+    versionsCompareHint: "The columns show the archived text; the counts are a line diff.",
+    versionsCompareCycle: "Tap to choose another snapshot.",
+    versionsCompareTruncated: "Only the first lines of each side are shown.",
+    versionsAdded: "{count} added",
+    versionsRemoved: "{count} removed",
   },
   fr: {
     document: "Document source",
     viewDocument: "Voir le document",
-    close: "Fermer",
     loading: "Chargement du document…",
     error: "Le document n’a pas pu être chargé.",
-    retry: "Réessayer",
     extracted: "Le document original est indisponible. Affichage du texte extrait.",
     originalLabel: "Fichier original",
     extractedLabel: "Texte extrait",
@@ -89,7 +99,6 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsEmpty: "Aucune version antérieure n’est archivée pour ce document.",
     versionsLoading: "Chargement de l’historique…",
     versionsError: "L’historique des versions n’a pas pu être chargé.",
-    versionsRetry: "Réessayer",
     versionsCurrent: "Document actuel",
     versionsSuperseded: "Remplacée",
     versionsPublished: "Publiée",
@@ -100,14 +109,21 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsDiffTruncated: "Le diff est tronqué pour l’affichage.",
     versionsCoarse:
       "Les documents sont volumineux ; les lignes inchangées au milieu ne sont pas alignées.",
+    versionsCompare: "Comparer deux versions",
+    versionsCompareFrom: "De",
+    versionsCompareTo: "À",
+    versionsCompareHint:
+      "Les colonnes affichent le texte archivé ; les comptes proviennent d’un diff ligne à ligne.",
+    versionsCompareCycle: "Touchez pour choisir une autre version.",
+    versionsCompareTruncated: "Seules les premières lignes de chaque côté sont affichées.",
+    versionsAdded: "{count} ajoutées",
+    versionsRemoved: "{count} supprimées",
   },
   ar: {
     document: "المستند المصدر",
     viewDocument: "عرض المستند",
-    close: "إغلاق",
     loading: "جارٍ تحميل المستند…",
     error: "تعذّر تحميل المستند.",
-    retry: "إعادة المحاولة",
     extracted: "المستند الأصلي غير متاح. يتم عرض النص المستخرج.",
     originalLabel: "الملف الأصلي",
     extractedLabel: "النص المستخرج",
@@ -121,7 +137,6 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsEmpty: "لا توجد نسخة سابقة مؤرشفة لهذا المستند.",
     versionsLoading: "جارٍ تحميل سجل النسخ…",
     versionsError: "تعذّر تحميل سجل النسخ.",
-    versionsRetry: "إعادة المحاولة",
     versionsCurrent: "المستند الحالي",
     versionsSuperseded: "استُبدلت",
     versionsPublished: "نُشرت",
@@ -131,6 +146,14 @@ const COPY: Readonly<Record<"en" | "fr" | "ar", ViewerCopy>> = {
     versionsTruncated: "تُعرض أحدث النسخ فقط.",
     versionsDiffTruncated: "اختُصر الفرق للعرض.",
     versionsCoarse: "المستندان كبيران؛ الأسطر غير المتغيرة في الوسط غير محاذاة.",
+    versionsCompare: "مقارنة نسختين",
+    versionsCompareFrom: "من",
+    versionsCompareTo: "إلى",
+    versionsCompareHint: "يعرض العمودان النص المؤرشف؛ والأعداد ناتجة عن فرق سطري.",
+    versionsCompareCycle: "اضغط لاختيار نسخة أخرى.",
+    versionsCompareTruncated: "تُعرض الأسطر الأولى فقط من كل جانب.",
+    versionsAdded: "أُضيف {count}",
+    versionsRemoved: "حُذف {count}",
   },
 };
 

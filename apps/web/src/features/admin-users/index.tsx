@@ -1,6 +1,7 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { CreateUserForm } from "./components/create-user-form";
 import { AdminUserFilters } from "./components/filters";
@@ -40,17 +41,15 @@ export function AdminUsersFeature({ initialData }: AdminUsersFeatureProps): Reac
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start">
-          <Button className="w-auto" render={<a href="/admin/users/create" />} nativeButton={false}>
+          <Link href="/admin/users/create" className={buttonVariants({ className: "w-auto" })}>
             {translate("list.create")}
-          </Button>
-          <Button
-            className="w-auto"
-            variant="outline"
-            render={<a href="/admin/payments" />}
-            nativeButton={false}
+          </Link>
+          <Link
+            href="/admin/payments"
+            className={buttonVariants({ variant: "outline", className: "w-auto" })}
           >
             {billing("manualQueue")}
-          </Button>
+          </Link>
         </div>
       </header>
 

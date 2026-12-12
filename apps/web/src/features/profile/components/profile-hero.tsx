@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 
 /**
@@ -64,14 +64,10 @@ export function ProfileHero({
             </div>
           </div>
         </div>
-        <Button
-          className="w-full sm:w-auto"
-          render={<Link href="/settings" />}
-          nativeButton={false}
-        >
+        <Link className={buttonVariants({ className: "w-full sm:w-auto" })} href="/settings">
           <Pencil aria-hidden />
           {t("editProfile")}
-        </Button>
+        </Link>
       </div>
     </section>
   );

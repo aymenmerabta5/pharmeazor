@@ -6,6 +6,7 @@ import { BrandWordmark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { AppMenu } from "@/features/app-shell/app-menu";
+import { useHeaderIdentity } from "@/features/app-shell/queries";
 import { useTranslations } from "@/lib/i18n";
 
 /**
@@ -19,6 +20,8 @@ import { useTranslations } from "@/lib/i18n";
  */
 export function MarketingScreen(): React.JSX.Element {
   const t = useTranslations("landing");
+  const tabs = useTranslations("tabs");
+  const { user, isPending } = useHeaderIdentity();
   const insets = useSafeAreaInsets();
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -31,7 +34,7 @@ export function MarketingScreen(): React.JSX.Element {
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-8 px-5 pb-10 pt-8"
+        contentContainerClassName="gap-8 px-5 pt-8"
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
       >
         <View className="gap-4">
@@ -50,16 +53,26 @@ export function MarketingScreen(): React.JSX.Element {
           </Text>
           <Text className="text-base leading-7 text-muted-foreground">{t("subtitle")}</Text>
           <View className="gap-3 pt-3">
-            <Link href="/auth/sign-up" asChild>
-              <Button size="lg" className="w-full">
-                {t("signUp")}
-              </Button>
-            </Link>
-            <Link href="/auth/sign-in" asChild>
-              <Button variant="outline" size="lg" className="w-full">
-                {t("signIn")}
-              </Button>
-            </Link>
+            {isPending ? null : user ? (
+              <Link href="/home" asChild>
+                <Button size="lg" className="w-full">
+                  {tabs("home")}
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link href="/auth/sign-up" asChild>
+                  <Button size="lg" className="w-full">
+                    {t("signUp")}
+                  </Button>
+                </Link>
+                <Link href="/auth/sign-in" asChild>
+                  <Button variant="outline" size="lg" className="w-full">
+                    {t("signIn")}
+                  </Button>
+                </Link>
+              </>
+            )}
           </View>
         </View>
 

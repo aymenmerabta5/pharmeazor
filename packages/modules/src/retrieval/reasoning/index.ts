@@ -56,6 +56,7 @@ export {
 } from "./fallback";
 export {
   conflictSummary,
+  reasoningTracePath,
   validateReasoningOutput,
   verifiedCitations,
   type ReasoningOutputFailureReason,

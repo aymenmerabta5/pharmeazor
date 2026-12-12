@@ -1,16 +1,17 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type * as React from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Marker,
   MarkerContent,
   MessageScroller,
+  MessageScrollerButton,
   MessageScrollerContent,
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/chat";
+import { isPinnedToBottom } from "@/components/ui/chat/scroller-model";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
 import { messageEvidence } from "../evidence";
@@ -23,6 +24,7 @@ import {
 import { AgentChatHeader } from "./agent-chat-header";
 import { AgentComposer } from "./agent-composer";
 import { AgentDropZone } from "./agent-drop-zone";
+import { AgentErrorAlert } from "./agent-error-alert";
 import { AgentShareDialog } from "./agent-share-dialog";
 import { AgentTurn } from "./agent-turn";
 import { AgentUserMessage } from "./agent-user-message";
@@ -33,6 +35,10 @@ export function AgentChat({
   conversation: ReturnType<typeof useAgentConversation>;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
+  // Only the viewport scroll position decides whether "jump to latest" is
+  // offered: a reader who scrolled up is reading history, not following the
+  // stream.
+  const [pinnedToBottom, setPinnedToBottom] = useState(true);
   const display = conversationDisplayText(conversation.messages);
   const { texts, lastAssistantId, streamingTrace, reasoningTurnIds } = display;
   // One pass over the transcript per render: a finished answer's evidence is
@@ -62,10 +68,21 @@ export function AgentChat({
         />
         <MessageScrollerProvider autoScroll>
           <MessageScroller className="min-h-0 flex-1">
-            <MessageScrollerViewport className="agent-scrollbar pt-4">
+            <MessageScrollerViewport
+              className="agent-scrollbar pt-4"
+              onScroll={(event) => {
+                const viewport = event.currentTarget;
+                setPinnedToBottom(
+                  isPinnedToBottom({
+                    scrollTop: viewport.scrollTop,
+                    scrollHeight: viewport.scrollHeight,
+                    clientHeight: viewport.clientHeight,
+                  }),
+                );
+              }}
+            >
               <MessageScrollerContent
                 role="log"
-                aria-live="polite"
                 aria-label={t("conversationLabel")}
                 className="gap-10 p-0 pb-8"
               >
@@ -78,14 +95,22 @@ export function AgentChat({
                     ? messageTrace(message).filter((entry) => entry.type !== "reasoning")
                     : messageTrace(message);
                   if (!text && trace.length === 0) return null;
+                  const streaming = message.metadata?.status === "streaming";
                   return (
-                    <MessageScrollerItem key={message.id} id={message.id} messageId={message.id}>
+                    <MessageScrollerItem
+                      key={message.id}
+                      id={message.id}
+                      messageId={message.id}
+                      // The polite log holds token updates while the answer is
+                      // busy and announces it once when it completes.
+                      aria-busy={streaming || undefined}
+                    >
                       <AgentTurn
                         text={text}
                         trace={trace}
                         evidence={evidenceByMessage.get(message.id) ?? null}
                         overlaps={messageAuthorityOverlaps(message)}
-                        streaming={message.metadata?.status === "streaming"}
+                        streaming={streaming}
                         isLast={message.id === lastAssistantId}
                         busy={conversation.busy}
                         onAsk={conversation.ask}
@@ -95,23 +120,19 @@ export function AgentChat({
                   );
                 })}
                 {conversation.streaming && !streamingTrace ? (
-                  <MessageScrollerItem messageId="streaming">
+                  <MessageScrollerItem messageId="streaming" aria-busy>
                     <Marker>
-                      <MarkerContent className="shimmer">{t("streaming")}</MarkerContent>
+                      <MarkerContent className="ph-shimmer">{t("streaming")}</MarkerContent>
                     </Marker>
                   </MessageScrollerItem>
                 ) : null}
               </MessageScrollerContent>
             </MessageScrollerViewport>
+            {pinnedToBottom ? null : <MessageScrollerButton />}
           </MessageScroller>
         </MessageScrollerProvider>
         {conversation.error ? (
-          <Alert variant="destructive" className="mt-3">
-            <AlertTitle>{t("requestError")}</AlertTitle>
-            <AlertDescription className="break-all text-xs">
-              {String(conversation.error)}
-            </AlertDescription>
-          </Alert>
+          <AgentErrorAlert error={conversation.error} className="mt-3" />
         ) : null}
         <div className="shrink-0 pt-3">
           <AgentComposer

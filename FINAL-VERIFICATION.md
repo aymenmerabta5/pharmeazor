@@ -12,11 +12,15 @@ green because the change looks correct.
 - Next.js 16.4.6 with Turbopack; Eve 1.0.1.
 - PostgreSQL 18.7 + pgvector and Neo4j 5.26.34 run from
   `docker-compose.yml`; `.env.local` points at the local Neo4j on port 7475.
-- Registry artifact: `kg-v1`, build id
+- Live registry projection on 2026-12-12: build id
+  `ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`
+  (3,156 nodes / 12,676 edges), verified by `bun run retrieval:graph:verify`
+  with 0 lifecycle violations and `RouteOfAdministration` 0. The H2 replay used
+  the fetched `kg-v1` artifact
   `d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a`,
-  SHA-256
-  `42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd`
-  (3,187 nodes / 14,869 edges), materialized by `bun run retrieval:fetch:graph`.
+  SHA-256 `42a2dd6b9a4479a285b14a210f31d0b324f3cc7b58779786d88c06062a59fbbd`
+  (3,187 nodes / 14,869 edges), materialized by `bun run retrieval:fetch:graph`;
+  the two build ids are not the same artifact.
 - Upstream merge: `origin/main` at `872f5c0`, merged as `27b1576`. The merge
   brought the re-pinned artifact, authority-overlap UI/contracts, the W5/W6
   plan, `docs/VERSIONS.md`, and the RS-06 fix.
@@ -295,12 +299,12 @@ suite-wide `pass^3`.
 
 ## 8. Not run
 
-| Item                                       | Why                                                                                                                                                                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run install:verified`                 | No dependency was added or changed in H2; rerunning it would mutate the installed graph without measuring a change. The existing install is the one the gates used.                                           |
-| `bun run dev` / `bun run start:production` | Long-running runtime gates. The web production build and the harness build cover compile-time integration; a supervised runtime smoke test needs the Docker daemon, database, and model endpoint.             |
-| Live `eve eval` and `pass^3`               | Partial: the 2 stub-free evals pass locally (`out-of-scope-refusal` 3/3); the stub-based evals are blocked because Eve 1.0.1 allows tool stubs only for a caller granted `allowToolStubs` (e.g. Vercel OIDC). |
-| Defense rehearsal                          | `docs/DEFENSE.md` is written; the live rehearsal is a human activity, not a repository gate.                                                                                                                  |
+| Item                         | Why                                                                                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run install:verified`   | No dependency was added or changed in H2; rerunning it would mutate the installed graph without measuring a change. The existing install is the one the gates used.                                                    |
+| `bun run start:production`   | Long-running production supervisor. `bun run dev` ran on 2026-12-12 after the readiness fix: `[ghostinit] development processes ready`, `/api/health` 200, smoke 5/5 (see §11). The production supervisor was not run. |
+| Live `eve eval` and `pass^3` | Partial: the 2 stub-free evals pass locally (`out-of-scope-refusal` 3/3); the stub-based evals are blocked because Eve 1.0.1 allows tool stubs only for a caller granted `allowToolStubs` (e.g. Vercel OIDC).          |
+| Defense rehearsal            | `docs/DEFENSE.md` is written; the live rehearsal is a human activity, not a repository gate.                                                                                                                           |
 
 ## 9. Verdict
 
@@ -345,3 +349,41 @@ chain, scenario and scorer gates were not re-run for this addendum: the change
 touches the presentation projection and mobile rendering, not the corpus,
 embeddings, graph artifact, resolver or scorer. Their recorded results above
 remain the evidence for those layers.
+
+## 11. Closure — trace relations, version comparison, submission
+
+On 2026-12-11 the tree gained the validated reasoning path (`path` in
+`packages/contracts/src/reasoning.ts`), the relation projection in
+`packages/contracts/src/agent-evidence.ts`, grouped relation views in the web
+and mobile traces, side-by-side document-version comparison in both apps, the
+Week-5 acceptance matrix, and the exported defence deck. The gates below were
+re-run on that tree:
+
+| Gate             | Command                                                                                               | Result   | Evidence                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck        | `bun run lint:all` (typecheck stage)                                                                  | **PASS** | 23/23 tasks; web 910, mobile 568, modules 203 files                                                                       |
+| Workspace format | `bun run format:check`                                                                                | **PASS** | 25/25 tasks                                                                                                               |
+| Root format      | `bun x oxfmt --check .`                                                                               | **PASS** | 2,004 files                                                                                                               |
+| Lint             | `bun run lint:all`                                                                                    | **PASS** | 23/23 tasks; import, RTL, animation, server-only and ownership checks pass                                                |
+| Tests            | `bun run test`                                                                                        | **PASS** | 11/11 tasks; web 175, mobile 70, modules 471, api 391, benchmark 291+1 skip, harness 180                                  |
+| Build            | `bun run build`                                                                                       | **PASS** | 2/2 app builds (web and mobile) plus the harness build; two dynamic-fs tracing warnings in unchanged source-document code |
+| Architecture     | `bunx --bun ghostinit@0.1.0 check --json`                                                             | **PASS** | success; 0 blockers, 0 high, 1 pre-existing MEDIUM (`playwright` in a mobile e2e artifact script)                         |
+| Generated state  | `bunx --bun ghostinit@0.1.0 sync --check --json`                                                      | **PASS** | `inSync: true`                                                                                                            |
+| Deck export      | `bun x --bun @marp-team/marp-cli@4.5.1 docs/DEFENSE-SLIDES.md --pptx -o docs/Pharmeazor-defence.pptx` | **PASS** | 15 slides; ZIP integrity test clean; page-image PPTX (~3.9 MB)                                                            |
+
+The targeted version and trace suites also passed:
+`apps/web/tests/agent-document-versions.test.ts` and
+`apps/mobile/tests/agent-document-viewer.test.ts` (34 tests),
+`packages/modules/tests/reasoning-trace-path.test.ts` (4),
+`packages/modules/tests/agent-evidence-relations.test.ts` (5), and
+`apps/harness/tests/reasoning-client.test.ts` (path parser cases).
+
+Not run in this pass: the live `/agent` walkthrough, browser screenshots, the
+production deployment, and the timed defence rehearsal. A later 2026-12-12 run
+brought up Docker, PostgreSQL, Neo4j and the TEI embedding server: `bun run dev`
+reaches ready with Next on 3000 and Eve on 4274, `/api/health` returns 200, the
+Playwright smoke suite passes 5/5, seed accounts sign in, `retrieval:demo-tools`
+returns real register and Thesaurus rows, and a live hybrid call returned five
+cited chunks with the graph arm applied. The CPU reranker was stopped, so that
+call kept fusion order. These remain owner actions where noted;
+`docs/ACCEPTANCE-W5-W6.md` carries the same split.

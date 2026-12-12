@@ -1,10 +1,11 @@
 import * as React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Text } from "@/components/ui/text";
-import { usePlatformI18n } from "@/lib/i18n";
+import { usePlatformI18n, useTranslations } from "@/lib/i18n";
 import { shortHash } from "../document-viewer";
 import type { DocumentVersionsState } from "../use-source-document";
 import { viewerCopy } from "../viewer-copy";
+import { VersionCompare } from "./agent-version-compare";
 import { VersionEntry } from "./agent-version-entry";
 
 /**
@@ -20,6 +21,7 @@ export function AgentVersionsPanel({
   versions: DocumentVersionsState;
 }): React.JSX.Element | null {
   const { locale } = usePlatformI18n();
+  const common = useTranslations("common");
   const copy = viewerCopy(locale);
   const [expanded, setExpanded] = React.useState(false);
   const history = versions.versions;
@@ -49,30 +51,36 @@ export function AgentVersionsPanel({
               <Pressable
                 accessibilityRole="button"
                 onPress={versions.retry}
-                className="min-h-9 justify-center active:opacity-70"
+                className="min-h-11 justify-center active:opacity-70"
               >
-                <Text className="text-xs font-medium text-primary">{copy.versionsRetry}</Text>
+                <Text className="text-xs font-medium text-primary">{common("retry")}</Text>
               </Pressable>
             </View>
           ) : history ? (
             <>
-              <Text className="mb-2 text-[11px] leading-4 text-muted-foreground">
+              <Text
+                accessibilityLabel={`${copy.versionsCurrent} · ${copy.versionsHash}: ${history.current.contentSha256}`}
+                className="mb-2 text-[11px] leading-4 text-muted-foreground"
+              >
                 {copy.versionsCurrent} · {copy.versionsHash}:{" "}
                 {shortHash(history.current.contentSha256)}
               </Text>
               {history.versions.length === 0 ? (
                 <Text className="text-xs text-muted-foreground">{copy.versionsEmpty}</Text>
               ) : (
-                <View className="gap-2">
-                  {history.versions.map((version) => (
-                    <VersionEntry
-                      key={version.versionId}
-                      version={version}
-                      current={history.current}
-                      copy={copy}
-                    />
-                  ))}
-                </View>
+                <>
+                  <VersionCompare versions={history} copy={copy} />
+                  <View className="gap-2">
+                    {history.versions.map((version) => (
+                      <VersionEntry
+                        key={version.versionId}
+                        version={version}
+                        current={history.current}
+                        copy={copy}
+                      />
+                    ))}
+                  </View>
+                </>
               )}
               {history.truncated ? (
                 <Text className="mt-2 text-[11px] text-muted-foreground">

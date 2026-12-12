@@ -27,8 +27,8 @@ function DownloadAction({
       onPress={onPress}
       className={
         primary
-          ? "min-h-9 justify-center rounded-md bg-primary px-3 active:opacity-70"
-          : "min-h-9 justify-center rounded-md border border-border px-3 active:opacity-70"
+          ? "min-h-11 justify-center rounded-md bg-primary px-3 active:opacity-70"
+          : "min-h-11 justify-center rounded-md border border-border px-3 active:opacity-70"
       }
     >
       <Text

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { HeaderUserMenu } from "./header-user-menu";
 import type { WorkspaceIdentity } from "./workspace-identity";
 import { ThemeToggle } from "./theme-toggle";
@@ -38,7 +38,7 @@ export function HeaderActions({
         <LocaleSwitcher className="w-20 shrink-0 sm:w-28" />
         <ThemeToggle />
         {identity.status === "pending" ? (
-          <div className="size-9 motion-safe:animate-pulse rounded-full bg-muted" aria-hidden />
+          <div className="size-8 motion-safe:animate-pulse rounded-full bg-muted" aria-hidden />
         ) : identity.status === "authenticated" ? (
           <div className="flex items-center gap-2">
             <HeaderUserMenu user={identity.user} onNavigate={onNavigate} onSignOut={onSignOut} />
@@ -59,18 +59,19 @@ export function HeaderActions({
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <Button
-              className="hidden sm:inline-flex"
-              variant="ghost"
-              size="sm"
-              render={<Link href="/auth/sign-in" />}
-              nativeButton={false}
+            <Link
+              className={buttonVariants({
+                variant: "ghost",
+                size: "sm",
+                className: "hidden sm:inline-flex",
+              })}
+              href="/auth/sign-in"
             >
               {t("signIn")}
-            </Button>
-            <Button size="sm" render={<Link href="/auth/sign-up" />} nativeButton={false}>
+            </Link>
+            <Link className={buttonVariants({ size: "sm" })} href="/auth/sign-up">
               {t("signUp")}
-            </Button>
+            </Link>
           </div>
         )}
       </div>

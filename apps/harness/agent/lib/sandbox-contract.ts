@@ -82,3 +82,18 @@ export const SANDBOX_MAX_PAGES_LIMIT = 2_000;
 
 /** The longest document path the tool accepts. */
 export const SANDBOX_MAX_PATH_CHARACTERS = 4_096;
+
+/**
+ * Where Eve stages the files that reach the agent, relative to the workspace.
+ *
+ * Every file attached to a user message is copied here as
+ * `<hash>/<original name>` before the first model step, and the agent can open
+ * it with `read_file` or `bash`. See Eve's sandbox "Inbound attachments".
+ */
+export const SANDBOX_ATTACHMENTS_DIRECTORY = ".eve/attachments";
+
+/** The workspace directory the uploaded files are mirrored into. */
+export const SANDBOX_UPLOADS_DIRECTORY = "pharmeazor_uploads";
+
+/** The manifest that lists every mirrored upload with its checksum and size. */
+export const SANDBOX_UPLOADS_MANIFEST = `${SANDBOX_UPLOADS_DIRECTORY}/manifest.jsonl`;

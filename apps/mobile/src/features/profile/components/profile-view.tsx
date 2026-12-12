@@ -23,6 +23,7 @@ export function ProfileView({
   kicker,
   title,
   description,
+  editProfileLabel,
   quickLinksTitle,
   links,
   accountTitle,
@@ -40,6 +41,7 @@ export function ProfileView({
   kicker: string;
   title: string;
   description: string;
+  editProfileLabel: string;
   quickLinksTitle: string;
   links: readonly ProfileLink[];
   accountTitle: string;
@@ -66,7 +68,13 @@ export function ProfileView({
         <Text className="text-sm leading-6 text-muted-foreground">{description}</Text>
       </View>
 
-      <ProfileIdentityCard name={name} email={email} initials={initials} roleLabel={roleLabel} />
+      <ProfileIdentityCard
+        name={name}
+        email={email}
+        initials={initials}
+        roleLabel={roleLabel}
+        editProfileLabel={editProfileLabel}
+      />
 
       <ProfileQuickLinksCard title={quickLinksTitle} links={links} />
 

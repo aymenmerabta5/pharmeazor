@@ -1,23 +1,34 @@
 import * as React from "react";
 import { AccessibilityInfo, BackHandler, Modal, Pressable, View } from "react-native";
+import { X } from "lucide-react-native";
+import { useResolveClassNames } from "uniwind";
 import { cn } from "@/lib/utils";
+import { usePlatformI18n, useTranslations } from "@/lib/i18n";
 import { useDialogContext } from "./dialog-context";
 
 export interface DialogContentProps extends React.ComponentProps<typeof View> {
   accessibilityLabel?: string;
+  closeLabel?: string;
   children?: React.ReactNode;
   className?: string;
+  showCloseButton?: boolean;
 }
 
 export function DialogContent({
   accessibilityLabel = "Dialog",
+  closeLabel,
   className,
   children,
+  showCloseButton = true,
   ...props
 }: DialogContentProps): React.JSX.Element | null {
   const context = useDialogContext();
+  const { direction } = usePlatformI18n();
+  const common = useTranslations("common");
+  const resolvedCloseLabel = closeLabel ?? common("close");
   const [reduceMotion, setReduceMotion] = React.useState(false);
   const contentRef = React.useRef<View | null>(null);
+  const closeIconColor = useResolveClassNames("text-muted-foreground").color;
   const { close, open } = context;
 
   React.useEffect(() => {
@@ -55,10 +66,10 @@ export function DialogContent({
       onRequestClose={close}
       onShow={focusContent}
     >
-      <View className="flex-1 items-center justify-center p-4">
+      <View style={{ direction }} className="flex-1 items-center justify-center p-4">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Close dialog"
+          accessibilityLabel={resolvedCloseLabel}
           onPress={close}
           className="absolute inset-0 bg-scrim"
         />
@@ -70,11 +81,22 @@ export function DialogContent({
           accessibilityViewIsModal
           onAccessibilityEscape={close}
           className={cn(
-            "w-full max-w-lg rounded-lg border border-border bg-popover p-6 shadow-modal",
+            "w-full max-w-lg rounded-xl border border-border bg-popover p-6 shadow-modal",
             className,
           )}
         >
           {children}
+          {showCloseButton ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={resolvedCloseLabel}
+              hitSlop={12}
+              onPress={close}
+              className="absolute end-4 top-4 size-8 items-center justify-center rounded-md active:bg-muted"
+            >
+              <X aria-hidden size={16} color={closeIconColor} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Modal>

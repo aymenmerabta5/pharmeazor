@@ -5,10 +5,12 @@ import type { AgentSend } from "./use-agent-conversation";
  * Sends a question that arrived from the home screen exactly once.
  *
  * The same prompt can return when the user taps the same suggestion again, but
- * that is a new mount and deserves a new answer. Within one mount the ref
- * prevents a re-render or a changed `send` identity from sending it twice.
- * Nothing is sent until the authenticated scope is ready, because an anonymous
- * run would be dropped and the prompt would be lost.
+ * that is a new request and deserves a new answer. The sent marker is cleared
+ * as soon as the prompt is consumed, so a repeated suggestion is not mistaken
+ * for the previous one, while a re-render or a changed `send` identity within
+ * the same handoff still cannot send it twice. Nothing is sent until the
+ * authenticated scope is ready, because an anonymous run would be dropped and
+ * the prompt would be lost.
  *
  * `onConsumed` runs before the send so the route can drop the parameter. The
  * assistant tab stays mounted while the user visits other tabs; without that
@@ -25,7 +27,11 @@ export function useInitialAgentPrompt(
 
   useEffect(() => {
     const prompt = initialPrompt?.trim();
-    if (!prompt || !enabled || pending || sent.current === prompt) return;
+    if (!prompt) {
+      sent.current = null;
+      return;
+    }
+    if (!enabled || pending || sent.current === prompt) return;
     sent.current = prompt;
     onConsumed?.();
     void send(prompt);

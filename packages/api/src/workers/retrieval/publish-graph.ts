@@ -16,6 +16,7 @@ import { resolve } from "node:path";
 import {
   GRAPH_EDGE_ENDPOINTS,
   GRAPH_SCHEMA_VERSION,
+  graphApprovalExpiryIssue,
   type GraphPopulationApproval,
 } from "@repo/modules/retrieval";
 
@@ -57,6 +58,7 @@ SET e.publicationState = 'published',
     e.schemaVersion = $schemaVersion`;
 
 const PUBLISH_RELATIONSHIPS = `MATCH (:GraphEntity {importRunId: $runId})-[r]->(:GraphEntity {importRunId: $runId})
+WHERE r.importRunId = $runId
 SET r.publicationState = 'published',
     r.reviewState = 'approved',
     r.observationState = 'promoted',
@@ -69,6 +71,7 @@ SET ev.publicationState = 'published',
     ev.schemaVersion = $schemaVersion`;
 
 const PUBLISH_ATTACHMENTS = `MATCH (:GraphEntity {importRunId: $runId})-[he:HAS_EVIDENCE]->(:Evidence {importRunId: $runId})
+WHERE he.importRunId = $runId
 SET he.publicationState = 'published',
     he.reviewState = 'approved',
     he.observationState = 'promoted',
@@ -81,7 +84,8 @@ WHERE e.publicationState = 'published'
 RETURN count(e) AS count`;
 
 const PUBLISHED_RELATIONSHIPS = `MATCH (:GraphEntity {importRunId: $runId})-[r]->(:GraphEntity {importRunId: $runId})
-WHERE r.publicationState = 'published'
+WHERE r.importRunId = $runId
+  AND r.publicationState = 'published'
   AND r.reviewState = 'approved'
   AND r.observationState = 'promoted'
 RETURN count(r) AS count`;
@@ -93,7 +97,8 @@ WHERE ev.publicationState = 'published'
 RETURN count(ev) AS count`;
 
 const PUBLISHED_ATTACHMENTS = `MATCH (:GraphEntity {importRunId: $runId})-[he:HAS_EVIDENCE]->(:Evidence {importRunId: $runId})
-WHERE he.publicationState = 'published'
+WHERE he.importRunId = $runId
+  AND he.publicationState = 'published'
   AND he.reviewState = 'approved'
   AND he.observationState = 'promoted'
 RETURN count(he) AS count`;
@@ -149,6 +154,11 @@ RETURN r.approvalSha256 AS approvalSha256, r.status AS status`,
       "The approval artifact does not match the import run approval hash",
     );
   }
+  // An approval can be recorded and then expire while the run waits to be
+  // published; the import gate alone is not enough because publication is a
+  // separate, later authorization step.
+  const expiryIssue = graphApprovalExpiryIssue(options.approval);
+  if (expiryIssue) return blocked(options, runStatus, recordedHash, expiryIssue);
 
   if (options.dryRun) {
     const counts = await readPublishedCounts(options.client, options.runId);

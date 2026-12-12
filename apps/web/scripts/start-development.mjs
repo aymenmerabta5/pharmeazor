@@ -19,6 +19,11 @@ const LOOPBACK_HOST = "127.0.0.1";
 const GRACE_MS = 20_000;
 const FORCED_MS = 5_000;
 const POLL_MS = 50;
+// Eve's development server compiles the agent before it binds its port. That
+// cold build takes tens of seconds on a CPU-contended machine, and it runs
+// beside Next.js, so the readiness budget must cover more than one compile.
+// GHOSTINIT_STARTUP_TIMEOUT_MS still overrides this per machine.
+const DEFAULT_STARTUP_TIMEOUT_MS = 120_000;
 const SCOPE_ENV = "GHOSTINIT_PROCESS_SCOPE_ID";
 const WINDOWS_JOB_LAUNCHER_ARG = "--ghostinit-windows-job-launcher";
 const WINDOWS_JOB_ADMISSION = "ghostinit:windows-job-assigned";
@@ -250,7 +255,7 @@ function signalProcessGroup(groupPid, signal) {
 
 function startupTimeoutMs() {
   const source = process.env.GHOSTINIT_STARTUP_TIMEOUT_MS?.trim();
-  if (!source) return 30_000;
+  if (!source) return DEFAULT_STARTUP_TIMEOUT_MS;
   if (!/^\d+$/.test(source)) {
     throw new Error("GHOSTINIT_STARTUP_TIMEOUT_MS must be between 1000 and 300000");
   }
@@ -262,7 +267,8 @@ function startupTimeoutMs() {
 }
 
 async function waitForTcpPort(port, label) {
-  const deadline = Date.now() + startupTimeoutMs();
+  const budgetMs = startupTimeoutMs();
+  const deadline = Date.now() + budgetMs;
   while (Date.now() < deadline) {
     const ready = await new Promise((resolve) => {
       const socket = createConnection({ host: LOOPBACK_HOST, port });
@@ -280,7 +286,16 @@ async function waitForTcpPort(port, label) {
     if (ready) return;
     await sleep(100);
   }
-  throw new Error(label + " did not listen on " + LOOPBACK_HOST + ":" + String(port));
+  throw new Error(
+    label +
+      " did not listen on " +
+      LOOPBACK_HOST +
+      ":" +
+      String(port) +
+      " within " +
+      String(Math.round(budgetMs / 1000)) +
+      "s (raise GHOSTINIT_STARTUP_TIMEOUT_MS if the machine is slower)",
+  );
 }
 
 async function waitForChildExit(child, timeoutMs) {

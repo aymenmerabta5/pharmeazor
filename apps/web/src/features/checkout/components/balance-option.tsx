@@ -3,7 +3,7 @@ import type * as React from "react";
 import Link from "next/link";
 import { Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatBillingPriceAmount } from "@/lib/billing-money";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
@@ -67,13 +67,9 @@ export function CheckoutBalanceOption({
             <p className="text-sm leading-6">
               {t("balanceShort", { amount: money(balance.shortfallMinor) })}
             </p>
-            <Button
-              variant="outline"
-              render={<Link href="/settings/billing#topup" />}
-              nativeButton={false}
-            >
+            <Link href="/settings/billing#topup" className={buttonVariants({ variant: "outline" })}>
               {t("topUpBalance")}
-            </Button>
+            </Link>
           </div>
         )}
       </CardContent>

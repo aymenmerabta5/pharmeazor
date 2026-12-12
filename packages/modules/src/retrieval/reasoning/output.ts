@@ -1,4 +1,4 @@
-import type { ReasoningCitation, ReasoningPayload } from "@repo/contracts";
+import type { ReasoningCitation, ReasoningPayload, ReasoningTracePath } from "@repo/contracts";
 import {
   normalizeNumericDigits,
   numericClaimSet,
@@ -15,6 +15,7 @@ import type {
   ValidatedEvidenceBundle,
 } from "./types";
 import { allEvidenceBlockers } from "./evidence";
+import { REASONING_MAX_DEPTH, type ReasoningPathValidation } from "./path-validation";
 import type { ReasoningModelOutput } from "./schema";
 import { canonicalHttpUrl, canonicalHttpUrls, urlsInText } from "./url";
 
@@ -540,9 +541,24 @@ function citationTokensInText(text: string): string[] {
   return tokens;
 }
 
-function nodeLabel(node: GraphNodeFact): string {
+function nodeLabel(node: {
+  readonly label: string;
+  readonly properties: Readonly<Record<string, unknown>>;
+}): string {
   const properties = node.properties;
-  for (const key of ["brand", "name", "label", "dci", "code", "key", "documentId", "medicineId"]) {
+  // Specific fields first; `label` is the canonical node label and carries no
+  // entity name, so it is the last resort rather than the second choice.
+  for (const key of [
+    "brand",
+    "name",
+    "dci",
+    "title",
+    "code",
+    "key",
+    "documentId",
+    "medicineId",
+    "label",
+  ]) {
     const value = properties[key];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
@@ -625,6 +641,44 @@ export function conflictSummary(bundle: ValidatedEvidenceBundle): ReasoningPaylo
       authorityLevel: value.authorityLevel,
       rowReference: value.rowReference,
     })),
+  };
+}
+
+/**
+ * Project the deterministic rule engine's validated path onto the wire.
+ *
+ * Only a path the engine marked valid is exposed, and only when it actually
+ * traverses an edge: a single-node "path" is an absence finding, not a
+ * relation a trace should draw. The endpoint labels are the same reader-facing
+ * labels the citations use, so the trace and the citation list agree.
+ */
+export function reasoningTracePath(
+  validation: ReasoningPathValidation | null | undefined,
+): ReasoningTracePath | null {
+  if (!validation || !validation.valid) return null;
+  const steps = validation.steps.slice(0, REASONING_MAX_DEPTH);
+  if (steps.length === 0) return null;
+  const nodes = validation.path.nodes.slice(0, steps.length + 1).map((node) => ({
+    id: node.id,
+    label: nodeLabel(node),
+    kind: node.label,
+  }));
+  if (nodes.length !== steps.length + 1) return null;
+  const relations = steps.map((step) => ({
+    type: step.edge.type,
+    from: step.from.id,
+    to: step.to.id,
+    fromLabel: nodeLabel(step.from),
+    toLabel: nodeLabel(step.to),
+    direction: step.direction,
+  }));
+  return {
+    nodes,
+    relations,
+    depth: steps.length,
+    maxDepth: validation.maxDepth,
+    schemaVersion: validation.schemaVersion,
+    depthPolicy: validation.depthPolicy,
   };
 }
 
@@ -1554,6 +1608,7 @@ export function validateReasoningOutput(
       .slice(0, 30)
       .map((entry) => entry.slice(0, 2_000)),
     conflict,
+    path: reasoningTracePath(bundle.conclusion?.pathValidation),
     confidence: output.confidence,
     source: "model",
     fallbackReason: null,

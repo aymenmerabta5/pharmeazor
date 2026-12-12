@@ -15,7 +15,11 @@ export function WorkspaceScreen(): React.JSX.Element {
   const selection = useWorkspaceSelection();
   const { organizationId, teamId, permissions } = selection.queries;
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic">
+    <ScrollView
+      className="flex-1 bg-background"
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+    >
       <View className="w-full max-w-[960px] self-center gap-6 p-5">
         <View className="gap-1">
           <Text className="text-sm font-medium text-primary">{t("kicker")}</Text>
@@ -24,11 +28,6 @@ export function WorkspaceScreen(): React.JSX.Element {
           </Text>
           <Text className="text-sm leading-6 text-muted-foreground">{t("mobileDescription")}</Text>
         </View>
-        {permissions.isPending ? (
-          <Text accessibilityRole="progressbar" className="text-sm text-muted-foreground">
-            {t("checkingPermissions")}
-          </Text>
-        ) : null}
         {permissions.hasError ? (
           <Alert variant="destructive" accessibilityRole="alert">
             <AlertDescription>{t("permissionsUnavailableDescription")}</AlertDescription>

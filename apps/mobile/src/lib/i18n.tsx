@@ -1,7 +1,7 @@
 import * as React from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Localization from "expo-localization";
-import { I18nManager, View } from "react-native";
+import { View } from "react-native";
 import { Button } from "@/components/ui/button";
 import {
   isLocale,
@@ -38,12 +38,6 @@ function deviceLocale(): Locale {
   return isLocale(language) ? language : "en";
 }
 
-function applyNativeDirection(locale: Locale): void {
-  const rtl = localeDirection[locale] === "rtl";
-  I18nManager.allowRTL(true);
-  if (I18nManager.isRTL !== rtl) I18nManager.forceRTL(rtl);
-}
-
 /**
  * Locale provider.
  *
@@ -51,6 +45,13 @@ function applyNativeDirection(locale: Locale): void {
  * French or Arabic device never flashes English or an LTR layout.
  * `expo-splash-screen` is not a dependency here, so the hold is a plain
  * background view rather than an explicit splash-screen release.
+ *
+ * Direction is applied through the root view's `direction` style, which Yoga
+ * honors on native and which maps to CSS on web, alongside the logical
+ * start/end utilities used throughout the app. `I18nManager.forceRTL` is
+ * deliberately not called: React Native only applies it after an app reload,
+ * so invoking it mid-session would change nothing while implying the native
+ * layout had flipped. There is no restart notice to pair it with.
  */
 export function PlatformI18nProvider({
   children,
@@ -66,7 +67,6 @@ export function PlatformI18nProvider({
       const next = isLocale(stored) ? stored : deviceLocale();
       await loadLocaleMessages(next).catch(() => undefined);
       if (!active) return;
-      applyNativeDirection(next);
       setLocaleState(next);
     })();
     return () => {
@@ -76,7 +76,6 @@ export function PlatformI18nProvider({
 
   const setLocale = React.useCallback(async (nextLocale: Locale): Promise<void> => {
     await loadLocaleMessages(nextLocale).catch(() => undefined);
-    applyNativeDirection(nextLocale);
     setLocaleState(nextLocale);
     await AsyncStorage.setItem(STORAGE_KEY, nextLocale).catch(() => undefined);
   }, []);

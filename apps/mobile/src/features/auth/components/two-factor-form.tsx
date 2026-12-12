@@ -53,7 +53,6 @@ export function TwoFactorForm({
             editable={false}
             secureTextEntry={!revealed}
             selectTextOnFocus={revealed}
-            className="h-11 rounded-md px-3 text-sm"
           />
           <Button
             variant="ghost"
@@ -86,7 +85,6 @@ export function TwoFactorForm({
                   keyboardType={state.useBackupCode ? "default" : "number-pad"}
                   maxLength={state.useBackupCode ? undefined : 6}
                   autoCapitalize="none"
-                  inputClassName="h-11 rounded-md px-3 text-sm"
                 />
               )}
             </form.Field>

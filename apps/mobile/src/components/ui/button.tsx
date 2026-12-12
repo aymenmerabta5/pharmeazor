@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Text, TextClassContext } from "./text";
 
 const buttonVariants = tv({
-  base: "inline-flex flex-row items-center justify-center rounded-full gap-2 border border-transparent focus:border-ring",
+  base: "inline-flex flex-row items-center justify-center rounded-md gap-2 border border-transparent shadow-control focus:border-ring",
   variants: {
     variant: {
       default: "bg-primary active:bg-primary/90",
@@ -18,7 +18,7 @@ const buttonVariants = tv({
     },
     size: {
       default: "h-11 px-5",
-      sm: "min-h-10 px-4",
+      sm: "min-h-11 px-4",
       lg: "h-12 px-7",
       icon: "size-11",
     },
@@ -63,6 +63,7 @@ export function Button({
   children,
   isLoading,
   disabled,
+  accessibilityRole,
   accessibilityState,
   ...props
 }: ButtonProps): React.JSX.Element {
@@ -72,7 +73,7 @@ export function Button({
     <TextClassContext.Provider value={cn(buttonTextVariants({ variant, size }), textClassName)}>
       <Pressable
         {...props}
-        accessibilityRole="button"
+        accessibilityRole={accessibilityRole ?? "button"}
         accessibilityState={{
           ...accessibilityState,
           busy: Boolean(isLoading),

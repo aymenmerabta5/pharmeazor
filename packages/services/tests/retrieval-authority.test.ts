@@ -159,6 +159,22 @@ describe("authority policy", () => {
     expect(overlaps[0]?.numericDivergence).toEqual(["1000 mg", "2 fois", "3 fois", "500 mg"]);
   });
 
+  it("reports only the numbers that appear on one side", () => {
+    const overlaps = findAuthorityOverlaps([
+      chunk("anpp-dose", ["MED031"], 1, {
+        sourceId: "ANPP_RCP",
+        content: "La dose est de 500 mg ou 1 g.",
+      }),
+      chunk("bdpm-dose", ["MED031"], 3, {
+        sourceId: "BDPM_FR",
+        content: "La dose est de 500 mg ou 2 g.",
+      }),
+    ]);
+
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]?.numericDivergence).toEqual(["1 g", "2 g"]);
+  });
+
   it("reports no numeric divergence when the numbers agree", () => {
     const overlaps = findAuthorityOverlaps([
       chunk("anpp-dose", ["MED031"], 1, {

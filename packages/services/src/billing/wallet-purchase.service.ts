@@ -97,6 +97,9 @@ export async function purchasePlanWithBalanceService(
     const plan = await deps.planCatalog.resolvePlan(input.planId);
     const amountMinor = walletPrice(await deps.planCatalog.listPrices(plan.id), plan.id);
     const paidAt = new Date();
+    // Cancelling a superseded provider subscription is network I/O and not
+    // part of the ledger transaction: run it only once the transaction commits.
+    const afterCommit: Array<() => Promise<void>> = [];
     const result = await deps.repository.purchase(
       {
         ownerId: input.ownerId,
@@ -116,6 +119,10 @@ export async function purchasePlanWithBalanceService(
           providerEventAt: paidAt,
           metadata: { walletRequestKey: input.requestKey, rail: "wallet" },
           executor: asBillingExecutor(executor),
+          // Already resolved above, outside the transaction: resolving again
+          // here would open a second pooled connection under the wallet lock.
+          plan,
+          deferCancellation: (task) => afterCommit.push(task),
         });
         if (outcome.outcome !== "applied") {
           throw new Error(
@@ -125,6 +132,7 @@ export async function purchasePlanWithBalanceService(
         return outcome.subscription.periodEnd.toISOString();
       },
     );
+    for (const task of afterCommit) await task();
     return ok({
       planId: plan.id,
       balanceMinor: result.balanceMinor,

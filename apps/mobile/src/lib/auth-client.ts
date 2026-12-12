@@ -3,12 +3,7 @@ import { expoClient } from "@better-auth/expo/client";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { adminClient, twoFactorClient, magicLinkClient } from "better-auth/client/plugins";
-import { env } from "@repo/config/expo";
-import { resolveTrustedApiUrl } from "../adapters/api-origin";
-
-function getBaseUrl(): string {
-  return resolveTrustedApiUrl([env.EXPO_PUBLIC_API_URL, env.EXPO_PUBLIC_APP_URL]);
-}
+import { resolveMobileApiOrigin } from "./mobile-api-origin";
 
 /**
  * Keychain options for the stored session cookie.
@@ -65,7 +60,7 @@ const secureStorage: Pick<
       };
 
 export const authClient = createAuthClient({
-  baseURL: getBaseUrl(),
+  baseURL: resolveMobileApiOrigin(),
   plugins: [
     twoFactorClient(),
     magicLinkClient(),

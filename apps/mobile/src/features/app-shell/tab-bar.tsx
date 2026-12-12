@@ -35,7 +35,7 @@ export function TabBar({ bottomInset = 0 }: { bottomInset?: number }): React.JSX
     >
       <View className="flex-row items-stretch gap-1">
         {TABS.map((tab) => {
-          const active = pathname === tab.href;
+          const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
           return (
             <Pressable
               key={tab.href}

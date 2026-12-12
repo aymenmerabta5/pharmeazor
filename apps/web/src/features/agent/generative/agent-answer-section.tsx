@@ -29,9 +29,9 @@ export function AgentAnswerSection({
   return (
     <section>
       {heading ? (
-        <h3 className="mb-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <h2 className="mb-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           {t(heading)}
-        </h3>
+        </h2>
       ) : null}
       <AgentMarkdown text={props.body} streaming={props.streaming} />
     </section>

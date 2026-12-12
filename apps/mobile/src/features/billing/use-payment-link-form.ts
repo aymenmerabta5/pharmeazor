@@ -28,9 +28,11 @@ export function usePaymentLinkForm(
     },
   });
   // The default values of a form are only applied while it is untouched, so
-  // a plan chosen after the name was typed would never reach the form.
+  // a plan chosen after the name was typed would never reach the form. An
+  // empty value is synced too: a stale id must never be submitted after the
+  // shared plan selection stops pricing this rail.
   useEffect(() => {
-    if (copy.planId) void form.setFieldValue("planId", copy.planId);
+    void form.setFieldValue("planId", copy.planId);
   }, [copy.planId, form]);
   return form;
 }

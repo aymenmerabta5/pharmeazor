@@ -78,9 +78,7 @@ export function DialogHeader({
   className,
   ...props
 }: React.ComponentProps<typeof View> & { className?: string }): React.JSX.Element {
-  return (
-    <View className={cn("flex flex-col gap-1.5 text-center sm:text-start", className)} {...props} />
-  );
+  return <View className={cn("flex flex-col gap-2 pe-6 text-start", className)} {...props} />;
 }
 
 export function DialogTitle({
@@ -90,7 +88,7 @@ export function DialogTitle({
   return (
     <Text
       accessibilityRole="header"
-      className={cn("text-lg font-semibold leading-none", className)}
+      className={cn("text-xl font-semibold leading-snug tracking-tight", className)}
       {...props}
     />
   );
@@ -100,7 +98,7 @@ export function DialogDescription({
   className,
   ...props
 }: React.ComponentProps<typeof Text> & { className?: string }): React.JSX.Element {
-  return <Text className={cn("text-sm text-muted-foreground", className)} {...props} />;
+  return <Text className={cn("text-sm leading-6 text-muted-foreground", className)} {...props} />;
 }
 
 export function DialogFooter({

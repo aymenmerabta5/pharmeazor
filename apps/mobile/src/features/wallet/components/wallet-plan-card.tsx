@@ -1,5 +1,7 @@
 import type * as React from "react";
 import { View } from "react-native";
+import { Plus } from "lucide-react-native";
+import { useResolveClassNames } from "uniwind";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -40,6 +42,7 @@ export function WalletPlanCard({
   actionLabel: string;
   onAction: () => void;
 }): React.JSX.Element {
+  const mutedColor = useResolveClassNames("text-muted-foreground").color;
   return (
     <View className="gap-4 rounded-2xl border border-border/80 bg-card p-5">
       <View className="flex-row flex-wrap items-start justify-between gap-3">
@@ -72,9 +75,7 @@ export function WalletPlanCard({
       ) : (
         <View className="gap-3 rounded-lg border border-dashed border-border px-4 py-5">
           <View className="size-9 items-center justify-center rounded-lg bg-muted">
-            <Text aria-hidden className="text-base font-semibold text-muted-foreground">
-              +
-            </Text>
+            <Plus size={16} strokeWidth={2} color={mutedColor} />
           </View>
           <View className="gap-1">
             <Text className="text-sm font-medium text-foreground">{noPlanTitle}</Text>

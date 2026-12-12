@@ -10,7 +10,13 @@ import { AuthCaptchaField } from "./auth-captcha-field";
 import { NativeFormField as AuthTextField } from "@/components/form-fields/native-field";
 import type { SignInFormState } from "../types";
 
-export function SignInForm({ state }: { state: SignInFormState }): React.JSX.Element {
+export function SignInForm({
+  state,
+  resetSuccess = false,
+}: {
+  state: SignInFormState;
+  resetSuccess?: boolean;
+}): React.JSX.Element {
   const t = useSurfaceTranslations("auth");
   const { methods, form, captcha } = state;
   const error = state.error ?? methods.error;
@@ -37,6 +43,11 @@ export function SignInForm({ state }: { state: SignInFormState }): React.JSX.Ele
         </View>
       }
     >
+      {resetSuccess ? (
+        <Alert accessibilityRole="alert">
+          <AlertDescription>{t("signIn.resetSuccess")}</AlertDescription>
+        </Alert>
+      ) : null}
       {error ? (
         <Alert accessibilityRole="alert" variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -86,7 +97,6 @@ export function SignInForm({ state }: { state: SignInFormState }): React.JSX.Ele
                     disabled={pending || methods.pending}
                     keyboardType="email-address"
                     autoCapitalize="none"
-                    inputClassName="h-11 rounded-md px-3 text-sm"
                   />
                 )}
               </form.Field>
@@ -101,7 +111,6 @@ export function SignInForm({ state }: { state: SignInFormState }): React.JSX.Ele
                     disabled={pending || methods.pending}
                     secureTextEntry
                     maxLength={64}
-                    inputClassName="h-11 rounded-md px-3 text-sm"
                   />
                 )}
               </form.Field>

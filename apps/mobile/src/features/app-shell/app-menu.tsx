@@ -1,5 +1,7 @@
 import type * as React from "react";
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
+import { Menu } from "lucide-react-native";
+import { useResolveClassNames } from "uniwind";
 import { useTranslations } from "@/lib/i18n";
 import { AppMenuSheet } from "./components/app-menu-sheet";
 import { useAppMenu } from "./use-app-menu";
@@ -24,7 +26,7 @@ export function AppMenu(): React.JSX.Element {
         onPress={menu.openMenu}
         className="size-11 items-center justify-center rounded-full active:bg-accent"
       >
-        <MenuBars />
+        <MenuGlyph />
       </Pressable>
       <AppMenuSheet
         open={menu.open}
@@ -44,12 +46,7 @@ export function AppMenu(): React.JSX.Element {
   );
 }
 
-function MenuBars(): React.JSX.Element {
-  return (
-    <View accessible={false} className="w-5 gap-[5px]">
-      <View className="h-[2px] w-5 rounded-full bg-foreground" />
-      <View className="h-[2px] w-5 rounded-full bg-foreground" />
-      <View className="h-[2px] w-3 rounded-full bg-foreground" />
-    </View>
-  );
+function MenuGlyph(): React.JSX.Element {
+  const color = useResolveClassNames("text-foreground").color;
+  return <Menu size={20} strokeWidth={1.8} color={color} />;
 }

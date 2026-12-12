@@ -31,7 +31,7 @@ export function Header(): React.JSX.Element {
           {isPending ? (
             <Skeleton accessibilityLabel={t("userMenu")} className="size-11 rounded-full" />
           ) : isAuthed ? (
-            <Link href="/settings" asChild>
+            <Link href="/profile" asChild>
               <Button size="icon" variant="secondary" accessibilityLabel={t("userMenu")}>
                 <Text className="text-[11px] font-bold">{initials}</Text>
               </Button>
@@ -53,11 +53,6 @@ export function Header(): React.JSX.Element {
           <Link href="/agent" asChild>
             <Button variant="ghost" size="sm">
               <Text>{t("agent")}</Text>
-            </Button>
-          </Link>
-          <Link href="/billing" asChild>
-            <Button variant="ghost" size="sm">
-              <Text>{t("billing")}</Text>
             </Button>
           </Link>
           <Link href="/settings" asChild>

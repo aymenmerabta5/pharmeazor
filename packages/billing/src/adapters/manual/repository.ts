@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { db, users, manualPayments, manualCreditLedger } from "@repo/database";
 import { deleteFile, getFile, putFile } from "@repo/storage";
 import {
@@ -16,6 +16,8 @@ import {
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type QueryConnection = Pick<Transaction, "select">;
 type PaymentRow = typeof manualPayments.$inferSelect;
+/** Storage writes time out after 30s, so a reservation this old is abandoned. */
+const STALE_UPLOAD_MS = 15 * 60_000;
 
 async function requireActor(connection: QueryConnection, id: string, admin = false) {
   const [actor] = await connection
@@ -83,7 +85,9 @@ async function balance(connection: QueryConnection, id: string): Promise<number>
  * Reserve the receipt row before writing the blob.
  *
  * A top-up is stored before it is reviewed, so the reservation, the receipt
- * hash, and the request key are one transaction.
+ * hash, and the request key are one transaction. Only one top-up may be open at
+ * a time: an abandoned upload reservation older than the storage timeout is
+ * discarded first so it cannot block the account forever.
  */
 async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Promise<PaymentRow> {
   const receiptHash = hash(input.receipt.data);
@@ -97,7 +101,8 @@ async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Pr
       input.receipt.originalName,
     ]),
   );
-  return await db.transaction(async (transaction) => {
+  const staleBefore = new Date(Date.now() - STALE_UPLOAD_MS);
+  const { row, abandonedReceiptKeys } = await db.transaction(async (transaction) => {
     await requireActor(transaction, id);
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${"manual-owner:" + id}, 0))`,
@@ -113,7 +118,7 @@ async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Pr
           "CONFLICT",
           "Submission key was already used for a different payment",
         );
-      return existing;
+      return { row: existing, abandonedReceiptKeys: [] as string[] };
     }
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${"manual-receipt:" + receiptHash}, 0))`,
@@ -132,9 +137,19 @@ async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Pr
         duplicateReceipt.status === "uploading" &&
         duplicateReceipt.requestFingerprint === fingerprint
       )
-        return duplicateReceipt;
+        return { row: duplicateReceipt, abandonedReceiptKeys: [] as string[] };
       throw new ManualPaymentError("CONFLICT", "This receipt has already been submitted");
     }
+    const abandoned = await transaction
+      .delete(manualPayments)
+      .where(
+        and(
+          eq(manualPayments.ownerId, id),
+          eq(manualPayments.status, "uploading"),
+          lt(manualPayments.createdAt, staleBefore),
+        ),
+      )
+      .returning({ receiptKey: manualPayments.receiptKey });
     const owned = await transaction
       .select({ status: manualPayments.status })
       .from(manualPayments)
@@ -145,7 +160,10 @@ async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Pr
       owned.filter((row) => row.status === "pending" || row.status === "uploading").length >=
         MAX_MANUAL_PENDING
     ) {
-      throw new ManualPaymentError("LIMIT_EXCEEDED", "Manual payment submission limit reached");
+      throw new ManualPaymentError(
+        "LIMIT_EXCEEDED",
+        "Wait for your pending top-up to be approved or rejected before sending another",
+      );
     }
     const [row] = await transaction
       .insert(manualPayments)
@@ -165,8 +183,11 @@ async function reserve(id: string, input: ValidatedManualPaymentSubmitInput): Pr
       })
       .returning();
     if (!row) throw new Error("Manual payment reservation was not committed");
-    return row;
+    return { row, abandonedReceiptKeys: abandoned.map((entry) => entry.receiptKey) };
   });
+  for (const receiptKey of abandonedReceiptKeys)
+    await deleteFile(receiptKey, AbortSignal.timeout(30_000)).catch(() => undefined);
+  return row;
 }
 
 /** Durable reservations retain the blob key before I/O. Retrying the same payload resumes a crashed upload. */

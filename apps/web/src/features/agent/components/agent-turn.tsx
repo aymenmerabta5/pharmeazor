@@ -1,10 +1,10 @@
 "use client";
 import type * as React from "react";
-import { Plus } from "lucide-react";
 import type { RetrievalWireOverlap } from "@repo/contracts";
 import type { AgentEvidence } from "../evidence";
 import type { AgentTraceEntry } from "../model";
 import { AgentAnswer } from "./agent-answer";
+import { AgentBrandMark } from "./agent-brand-mark";
 import { AgentTrace } from "./agent-trace";
 
 /**
@@ -36,14 +36,11 @@ export function AgentTurn({
 }): React.JSX.Element {
   return (
     <div className="flex gap-3 sm:gap-4">
-      <span
-        aria-hidden
-        className="mt-1 hidden size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground sm:flex"
-      >
-        <Plus className="size-4" strokeWidth={2.4} />
+      <span className="mt-1 hidden shrink-0 sm:block">
+        <AgentBrandMark className="size-9 rounded-full" />
       </span>
       <div className="min-w-0 flex-1">
-        <AgentTrace entries={trace} streaming={streaming} />
+        <AgentTrace entries={trace} relations={evidence?.relations ?? []} streaming={streaming} />
         <AgentAnswer
           text={text}
           evidence={evidence}

@@ -31,6 +31,15 @@ describe("theme preference model", () => {
     expect(resolveThemeScheme("light", "dark")).toBe("light");
   });
 
+  it("resolves every preference against every device scheme", () => {
+    for (const scheme of ["light", "dark"] as const) {
+      expect(resolveThemeScheme("system", scheme)).toBe(scheme);
+      // An explicit preference ignores what the device reports.
+      expect(resolveThemeScheme("light", scheme)).toBe("light");
+      expect(resolveThemeScheme("dark", scheme)).toBe("dark");
+    }
+  });
+
   it("sets no root class for the system preference", () => {
     expect(themeClassNames("system", "dark")).toEqual({ light: false, dark: false });
     expect(themeClassNames("system", "light")).toEqual({ light: false, dark: false });

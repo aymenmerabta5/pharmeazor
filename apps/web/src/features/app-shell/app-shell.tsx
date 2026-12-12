@@ -21,6 +21,9 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
 
   return (
     <div className="min-h-dvh">
+      <a className="skip-link sr-only focus:not-sr-only" href="#main-content">
+        Skip to main content
+      </a>
       {workspace ? <WorkspaceSidebar {...navigationProps} /> : null}
       <div className={workspace ? "min-w-0 lg:ps-[232px]" : "min-w-0"}>
         <Header
@@ -35,7 +38,9 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
             mobileMenu={workspace ? undefined : <MobileMenu />}
           />
         </Header>
-        {children}
+        <div id="main-content" tabIndex={-1}>
+          {children}
+        </div>
       </div>
     </div>
   );

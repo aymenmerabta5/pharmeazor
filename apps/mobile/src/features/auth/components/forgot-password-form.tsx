@@ -53,7 +53,6 @@ export function ForgotPasswordForm({
                   disabled={pending}
                   keyboardType="email-address"
                   autoCapitalize="none"
-                  inputClassName="h-11 rounded-md px-3 text-sm"
                 />
               )}
             </form.Field>

@@ -6,7 +6,12 @@ import { orpc } from "@/lib/orpc";
 const ADMIN_USERS_PAGE_SIZE = 50;
 
 export function useAdminIdentity() {
-  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const {
+    data: session,
+    isPending: sessionPending,
+    error: sessionError,
+    refetch: refetchSession,
+  } = authClient.useSession();
   const application = useMeQuery(Boolean(session?.user));
   const role = application.data?.user?.role ?? "user";
   return {
@@ -14,6 +19,11 @@ export function useAdminIdentity() {
     hasSession: Boolean(session?.user),
     applicationPending: application.isPending,
     isAdmin: role === "admin" || role === "superAdmin",
+    // A failed identity read is not the same as a non-administrator.
+    error: sessionError ?? application.error ?? null,
+    retry: async () => {
+      await Promise.all([refetchSession(), application.refetch()]);
+    },
   };
 }
 

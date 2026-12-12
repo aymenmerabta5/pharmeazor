@@ -11,6 +11,7 @@ import { formatBillingSubscriptionStatus } from "@/features/billing/status-label
 import { ManualMobilePayments } from "@/features/manual-payments/screen";
 import { useManualPayments } from "@/features/manual-payments/use-manual-payments";
 import { WalletView } from "./components/wallet-view";
+import { WalletSkeleton } from "./components/wallet-skeleton";
 import {
   formatWalletAmount,
   formatWalletDate,
@@ -37,6 +38,9 @@ export function WalletScreen(): React.JSX.Element {
     snapshot.refresh();
     payments.refresh();
   }
+
+  // First load only: a refresh keeps the current wallet on screen.
+  if (snapshot.isPending) return <WalletSkeleton />;
 
   return (
     <WalletView

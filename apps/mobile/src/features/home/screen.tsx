@@ -1,5 +1,7 @@
 import type * as React from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { usePlatformI18n, useTranslations } from "@/lib/i18n";
 import { HomeHero } from "./components/home-hero";
@@ -26,11 +28,25 @@ const TOOL_KEYS = [
  */
 export function HomeScreen(): React.JSX.Element {
   const t = useTranslations("welcome");
+  const errors = useTranslations("errors");
+  const common = useTranslations("common");
   const { direction } = usePlatformI18n();
-  const { user, isPending } = useHomeIdentity();
+  const { user, isPending, error, retry } = useHomeIdentity();
   const { form, ask } = useHomePrompt();
 
   if (isPending) return <HomeSkeleton />;
+  if (error)
+    return (
+      <View className="flex-1 items-center justify-center gap-3 bg-background p-6">
+        <Alert accessibilityRole="alert" variant="destructive">
+          <AlertTitle>{errors("genericTitle")}</AlertTitle>
+          <AlertDescription>{errors("genericDescription")}</AlertDescription>
+        </Alert>
+        <Button onPress={() => void retry()}>
+          <Text>{common("retry")}</Text>
+        </Button>
+      </View>
+    );
 
   const firstName = user?.name?.trim().split(/\s+/)[0] ?? "";
   const suggestions = SUGGESTION_KEYS.map((key) => ({

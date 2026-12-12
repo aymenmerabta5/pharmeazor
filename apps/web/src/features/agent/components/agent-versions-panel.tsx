@@ -6,6 +6,7 @@ import { useSurfaceLocale } from "@/lib/translations";
 import type { DocumentVersionsController } from "../use-document-versions";
 import { shortHash } from "../document-versions";
 import { viewerCopy } from "../viewer-copy";
+import { VersionCompare } from "./agent-version-compare";
 import { VersionEntry } from "./agent-version-entry";
 
 /**
@@ -68,16 +69,19 @@ export function AgentVersionsPanel({
               {versions.versions.length === 0 ? (
                 <p className="text-xs text-muted-foreground">{copy.versionsEmpty}</p>
               ) : (
-                <ul className="space-y-2">
-                  {versions.versions.map((version) => (
-                    <VersionEntry
-                      key={version.versionId}
-                      version={version}
-                      current={versions.current}
-                      copy={copy}
-                    />
-                  ))}
-                </ul>
+                <>
+                  <VersionCompare versions={versions} copy={copy} />
+                  <ul className="space-y-2">
+                    {versions.versions.map((version) => (
+                      <VersionEntry
+                        key={version.versionId}
+                        version={version}
+                        current={versions.current}
+                        copy={copy}
+                      />
+                    ))}
+                  </ul>
+                </>
               )}
               {versions.truncated ? (
                 <p className="mt-2 text-[0.6875rem] text-muted-foreground">

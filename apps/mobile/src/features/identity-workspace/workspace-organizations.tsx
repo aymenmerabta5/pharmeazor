@@ -13,7 +13,7 @@ export function WorkspaceOrganizations({
   return (
     <View className="gap-3">
       <OrganizationsCard model={model} />
-      <WorkspaceError error={model.error} />
+      <WorkspaceError error={model.error} recovery={model.readRecovery} />
     </View>
   );
 }

@@ -88,7 +88,7 @@ export function AgentSourceRow({
             accessibilityRole="button"
             accessibilityState={{ expanded }}
             onPress={() => setExpanded((value) => !value)}
-            className="mt-1 min-h-9 justify-center self-start active:opacity-70"
+            className="mt-1 min-h-11 justify-center self-start active:opacity-70"
           >
             <Text className="text-[11px] font-medium text-primary">{t("sourcePassage")}</Text>
           </Pressable>

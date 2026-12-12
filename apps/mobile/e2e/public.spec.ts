@@ -52,8 +52,11 @@ test.describe("app menu", () => {
     const menu = page.getByRole("dialog", { name: "Menu" });
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("link", { name: "Home" })).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Assistant" })).toBeVisible();
-    await expect(menu.getByRole("link", { name: "Billing" })).toBeVisible();
+    // Signed-out visitors are only offered destinations that need no account.
+    await expect(menu.getByRole("link", { name: "Assistant" })).toHaveCount(0);
+    await expect(menu.getByRole("link", { name: "Billing" })).toHaveCount(0);
+    await expect(menu.getByRole("button", { name: "Appearance" })).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Language" })).toBeVisible();
     await expect(menu.getByRole("button", { name: "Sign in" })).toBeVisible();
     await expect(menu.getByRole("button", { name: "Create account" })).toBeVisible();
 
@@ -117,15 +120,29 @@ test.describe("app menu", () => {
     await expect(root).not.toHaveClass(/\bdark\b/);
   });
 
-  test("a protected destination from the menu sends an anonymous visitor home", async ({
-    page,
-  }) => {
+  test("the signed-out menu omits every protected destination", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Open menu" }).click();
-    await page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: "Billing" }).click();
+    const menu = page.getByRole("dialog", { name: "Menu" });
 
-    await expect(page).toHaveURL(/localhost:8081\/$/);
-    await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
+    // Only the public entry point is offered; the workspace rows and the
+    // account-only routes stay out of the menu until someone signs in.
+    await expect(menu.getByRole("link", { name: "Home" })).toBeVisible();
+    for (const destination of [
+      "Assistant",
+      "Billing",
+      "Dashboard",
+      "Agent",
+      "Workspace",
+      "Wallet",
+      "Admin",
+    ]) {
+      await expect(menu.getByRole("link", { name: destination })).toHaveCount(0);
+    }
+
+    // The public destination still navigates and closes the menu.
+    await menu.getByRole("link", { name: "Home" }).click();
+    await expect(menu).toBeHidden();
   });
 });
 
@@ -139,7 +156,7 @@ test.describe("not found", () => {
     ).toBeVisible();
 
     await page.getByRole("link", { name: "Back to home" }).click();
-    await expect(page).toHaveURL(/localhost:8081\/$/);
+    await expect(page).toHaveURL(/localhost:19000\/$/);
     await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
   });
 });

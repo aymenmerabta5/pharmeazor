@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { View } from "react-native";
 import type { AgentUiSectionKey } from "@repo/contracts";
+import { Markdown } from "@/components/ui/markdown";
 import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 
@@ -17,7 +18,7 @@ const HEADING_KEYS = {
  *
  * The heading comes from the surface's catalog, not from the model's label, so
  * the four parts read the same in every answer and every language. The body is
- * data; the mobile surface has no Markdown renderer and shows it verbatim.
+ * data, rendered as Markdown; it never chooses its own heading or layout.
  */
 export function AgentAnswerSection({
   props,
@@ -33,7 +34,7 @@ export function AgentAnswerSection({
           {t(heading)}
         </Text>
       ) : null}
-      <Text className="text-[15px] leading-6 text-foreground">{props.body}</Text>
+      <Markdown text={props.body} />
     </View>
   );
 }

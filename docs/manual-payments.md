@@ -21,7 +21,7 @@ Apply the schema with your migration workflow (`bun run db:push` for local devel
 1. The customer picks a plan on `/pricing` and continues to `/checkout?plan=<id>`.
 2. "Pay by transfer" sends them to `/settings/billing#topup`.
 3. They enter the amount they transferred (100 to 1,000,000 DZD) and upload a PNG, JPEG, or PDF receipt up to 5 MiB, with an optional method and transfer reference.
-4. The receipt is pending. The balance does not change yet.
+4. The receipt is pending. The balance does not change yet, and a second top-up cannot be submitted until this one is approved or rejected.
 5. An administrator reviews it at `/admin/payments`. Only approval credits the wallet.
 6. The customer returns to `/checkout?plan=<id>` and pays from the balance. The purchase debits the ledger and creates a `manual` subscription with `autoRenew: false` that ends one period later.
 
@@ -34,7 +34,7 @@ The plan price is always resolved on the server from the plan's manual DZD price
 ## Limits
 
 - Amounts are stored as integer minor units: 100 equals 1 DZD. The minimum top-up is 100 DZD and the maximum is 1,000,000 DZD.
-- An account may have up to 10 pending submissions and 1,000 retained receipts.
+- An account may have one pending submission at a time; another top-up is accepted only after the pending one is approved or rejected. Up to 1,000 receipts are retained.
 - Receipts must be PNG, JPEG, or PDF and no larger than 5 MiB.
 
 ## Review policy

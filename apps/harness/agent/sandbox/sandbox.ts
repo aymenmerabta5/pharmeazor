@@ -8,6 +8,7 @@ import {
   SANDBOX_PYTHON,
   SANDBOX_PYTHON_DISTRIBUTIONS,
   SANDBOX_REQUIREMENTS_PATH,
+  SANDBOX_UPLOADS_DIRECTORY,
 } from "../lib/sandbox-contract.ts";
 
 /**
@@ -206,4 +207,10 @@ export const environment = process.env.VERCEL?.trim()
   ? VercelSandbox.environment({ prepare: prepareHostedPythonRuntime })
   : DockerSandbox.dockerfile({ prepare: verifyPythonRuntime });
 
-export default defineSandbox(() => environment.open({ networkPolicy: "deny-all" }));
+export default defineSandbox(async () => {
+  const sandbox = await environment.open({ networkPolicy: "deny-all" });
+  // The upload mirror runs on every turn; creating the directory here keeps it
+  // present (and named in the workspace listing) before the first upload.
+  await runOrThrow(sandbox, `mkdir -p ${SANDBOX_UPLOADS_DIRECTORY}`);
+  return sandbox;
+});

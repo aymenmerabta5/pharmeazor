@@ -88,13 +88,14 @@ export const designSystemContract = {
   },
   spacing: {
     unitRem: 0.25,
-    controlHeightRem: 2.5,
+    controlHeightRem: 2.75,
     topBarHeightRem: 4,
     sidebarWidthRem: 14.5,
     contentMaxRem: 72,
   },
   radius: {
-    baseRem: 0.75,
+    // Matches --radius: 1rem in theme.css; controls use md, surfaces lg, status sm.
+    baseRem: 1,
     control: "md",
     surface: "lg",
     status: "sm",
@@ -161,7 +162,7 @@ export const designSystemContract = {
     default: "comfortable",
     bodySize: "text-[0.9375rem]",
     metadataSize: "xs",
-    controlHeight: "h-10",
+    controlHeight: "h-11",
   },
   motion: {
     fastMs: 150,

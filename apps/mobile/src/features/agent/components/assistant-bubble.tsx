@@ -2,6 +2,7 @@ import * as React from "react";
 import { View } from "react-native";
 import { agentEvidenceConflicts, extractAnswerLinks } from "@repo/contracts";
 import { JSONUIProvider, Renderer } from "@json-render/react-native";
+import { Markdown } from "@/components/ui/markdown";
 import { Text } from "@/components/ui/text";
 import type { NamespaceTranslate } from "@/lib/i18n";
 import { agentAnswerRegistry } from "../generative/registry";
@@ -73,7 +74,12 @@ export const AssistantBubble = React.memo(function AssistantBubble({
   return (
     <View className="self-start">
       <View className="min-w-0">
-        <AgentTrace trace={message.trace ?? []} streaming={streaming} t={t} />
+        <AgentTrace
+          trace={message.trace ?? []}
+          relations={message.evidence?.relations ?? []}
+          streaming={streaming}
+          t={t}
+        />
         {spec ? (
           <JSONUIProvider registry={agentAnswerRegistry}>
             <Renderer spec={spec} registry={agentAnswerRegistry} includeStandard={false} />
@@ -91,9 +97,7 @@ export const AssistantBubble = React.memo(function AssistantBubble({
             ) : (
               <AgentGroundingBanner evidence={message.evidence ?? null} t={t} />
             )}
-            {message.text ? (
-              <Text className="text-[15px] leading-6 text-foreground">{message.text}</Text>
-            ) : null}
+            {message.text ? <Markdown text={message.text} /> : null}
             {/* The evidence panel already lists its measured overlaps; use the
                 wire overlaps only when a turn has no evidence panel. */}
             {message.evidence ? null : <AgentConflicts overlaps={overlaps} t={t} />}

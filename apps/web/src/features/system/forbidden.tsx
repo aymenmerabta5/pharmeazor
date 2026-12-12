@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { getSurfaceTranslations } from "@/lib/translations.server";
 
@@ -16,13 +16,9 @@ async function ForbiddenContent(): Promise<React.JSX.Element> {
           <CardDescription className="max-w-[60ch]">{t("forbidden.description")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Button
-            render={<Link href="/" />}
-            nativeButton={false}
-            aria-label={t("forbidden.backHome")}
-          >
+          <Link className={buttonVariants()} href="/" aria-label={t("forbidden.backHome")}>
             {t("forbidden.backHome")}
-          </Button>
+          </Link>
         </CardContent>
       </Card>
     </main>

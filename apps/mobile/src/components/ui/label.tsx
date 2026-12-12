@@ -8,9 +8,6 @@ export interface LabelProps extends React.ComponentProps<typeof Text> {
 
 export function Label({ className, ...props }: LabelProps): React.JSX.Element {
   return (
-    <Text
-      className={cn("text-sm font-medium leading-none text-foreground", className)}
-      {...props}
-    />
+    <Text className={cn("text-sm font-medium leading-5 text-foreground", className)} {...props} />
   );
 }

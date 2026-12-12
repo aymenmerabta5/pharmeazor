@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Text } from "./text";
 
 const avatarVariants = tv({
-  base: "relative flex shrink-0 overflow-hidden rounded-full",
+  base: "relative flex shrink-0 overflow-hidden rounded-full border border-border",
   variants: {
     size: {
       default: "size-10",
@@ -48,11 +48,11 @@ export function AvatarFallback({
 }: AvatarFallbackProps): React.JSX.Element {
   return (
     <View
-      className={cn("flex size-full items-center justify-center rounded-full bg-muted", className)}
+      className={cn("flex size-full items-center justify-center rounded-full bg-accent", className)}
       {...props}
     >
       {typeof children === "string" ? (
-        <Text className={cn("text-muted-foreground text-sm font-medium", textClassName)}>
+        <Text className={cn("text-accent-foreground text-sm font-semibold", textClassName)}>
           {children}
         </Text>
       ) : (

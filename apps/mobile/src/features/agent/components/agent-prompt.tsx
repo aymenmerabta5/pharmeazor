@@ -1,5 +1,7 @@
 import type * as React from "react";
 import { View } from "react-native";
+import { ArrowUp } from "lucide-react-native";
+import { useResolveClassNames } from "uniwind";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
@@ -9,9 +11,9 @@ import type { AgentPromptForm } from "../use-agent-prompt";
 /**
  * The assistant composer.
  *
- * A rounded field and a 40 px send control sit in one row above the keyboard.
- * The visible label belongs to the empty state, so the input carries its label
- * for assistive technology instead of repeating it over the field.
+ * A rounded field and a 44 px (size-11) send control sit in one row above the
+ * keyboard. The visible label belongs to the empty state, so the input carries
+ * its label for assistive technology instead of repeating it over the field.
  */
 export function AgentPromptView({
   form,
@@ -22,7 +24,6 @@ export function AgentPromptView({
   submitLabel,
   stopLabel,
   onStop,
-  rtl,
 }: {
   form: AgentPromptForm;
   pending: boolean;
@@ -32,8 +33,8 @@ export function AgentPromptView({
   submitLabel: string;
   stopLabel: string;
   onStop(): void;
-  rtl: boolean;
 }): React.JSX.Element {
+  const arrowColor = useResolveClassNames("text-primary-foreground").color;
   return (
     <form.Field name="message">
       {(field) => {
@@ -71,12 +72,7 @@ export function AgentPromptView({
                       onPress={() => void form.handleSubmit()}
                       className="size-11 rounded-xl"
                     >
-                      <Text
-                        className="text-lg font-semibold text-primary-foreground"
-                        style={{ transform: [{ rotate: rtl ? "-45deg" : "45deg" }] }}
-                      >
-                        ↑
-                      </Text>
+                      <ArrowUp size={20} strokeWidth={2.2} color={arrowColor} />
                     </Button>
                   )}
                 </form.Subscribe>

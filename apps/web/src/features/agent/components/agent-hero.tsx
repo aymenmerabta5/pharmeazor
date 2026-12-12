@@ -1,11 +1,11 @@
 "use client";
 import type * as React from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
 import { AgentBrandMark } from "./agent-brand-mark";
 import { AgentComposer } from "./agent-composer";
 import { AgentDropZone } from "./agent-drop-zone";
+import { AgentErrorAlert } from "./agent-error-alert";
 import { AgentSuggestionGrid } from "./agent-suggestion-grid";
 
 export function AgentHero({
@@ -40,12 +40,7 @@ export function AgentHero({
             />
           </div>
           {conversation.error ? (
-            <Alert variant="destructive" className="mt-4">
-              <AlertTitle>{t("requestError")}</AlertTitle>
-              <AlertDescription className="break-all text-xs">
-                {String(conversation.error)}
-              </AlertDescription>
-            </Alert>
+            <AgentErrorAlert error={conversation.error} className="mt-4" />
           ) : null}
           <div className="mt-6 w-full">
             <AgentSuggestionGrid onSelect={conversation.draftSuggestion} />

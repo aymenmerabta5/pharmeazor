@@ -4,11 +4,13 @@ This page records the source disagreements found in the local corpus, the
 source retained for each one, and why. It is the companion of
 `tooling/rules/eval/disagreements/annotations.jsonl`.
 
-> **Status: machine-assisted, pending pharmacist review.** The annotations
-> were produced with a scan-and-verify tool, not by a pharmacist. Nothing here
-> claims that a pharmacist agreed with a retained source. The manifest says
-> `machine_annotated_pending_pharmacist_review`; the verifier's verdict for
-> this state is `PASS_PENDING_PHARMACIST_REVIEW`, never `PASS`.
+> **Status: machine-assisted; clinical sign-off is not pursued.** The
+> annotations were produced with a scan-and-verify tool, not by a pharmacist.
+> Nothing here claims that a pharmacist agreed with a retained source. The
+> manifest keeps the identity string
+> `machine_annotated_pending_pharmacist_review`, and the verifier's verdict for
+> this state is `PASS_PENDING_PHARMACIST_REVIEW`, never `PASS`. The annotation
+> status is preserved as data; it is not a promise that a review will happen.
 
 ## Method
 
@@ -98,7 +100,9 @@ pending pharmacist review: the machine-assisted record is valid, but no pharmaci
 The cleaning corpus is a generated, gitignored artifact, so re-running the verifier
 against a regenerated tree can report quote/offset mismatches even though the annotations
 are unchanged; the recorded output above is the run made against the matching corpus.
-The annotations remain machine-assisted and pending pharmacist review.
+The annotations remain machine-assisted. The `pending pharmacist review` lines in
+that recorded output are the verifier's own verdict strings, preserved verbatim;
+clinical sign-off is not pursued in this submission.
 
 The rules test suite (`bun test tooling/rules/scripts/verify-source-disagreements.test.ts`)
 runs 29 tests: the committed record is re-verified against the corpus, and

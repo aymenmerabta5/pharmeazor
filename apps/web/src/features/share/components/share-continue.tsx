@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { ShareComposer } from "./share-composer";
@@ -18,8 +19,10 @@ export function ShareContinue({
   canContinue: boolean;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("agent");
+  const pathname = usePathname();
+  // Signing in from a share must return to this conversation, not the agent.
   const href = !signedIn
-    ? "/auth/sign-in"
+    ? `/auth/sign-in?redirect=${encodeURIComponent(pathname)}`
     : verificationRequired
       ? "/auth/verify-email"
       : "/pricing";

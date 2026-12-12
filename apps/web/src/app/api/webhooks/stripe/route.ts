@@ -150,8 +150,10 @@ async function resolveStripeSubscriptionTarget(input: {
       `Stripe subscription ${input.providerSubscriptionId} does not identify a customer`,
     );
   }
-  const planId =
-    existing?.planId ||
+  // The event's plan wins over the stored row: a provider can change the plan
+  // in place on the same subscription (the Stripe portal), and the row must
+  // follow it instead of pinning the plan the customer left.
+  const hintedPlanId =
     input.planId?.trim() ||
     (input.providerPriceId
       ? await billingPlanCatalog.resolvePlanIdByProviderPrice({
@@ -159,6 +161,15 @@ async function resolveStripeSubscriptionTarget(input: {
           providerPriceId: input.providerPriceId,
         })
       : null);
+  if (existing && hintedPlanId && hintedPlanId !== existing.planId) {
+    await subscriptionLifecycle.moveToPlan?.({
+      userId: existing.userId,
+      fromPlanId: existing.planId,
+      toPlanId: hintedPlanId,
+      providerSubscriptionId: input.providerSubscriptionId,
+    });
+  }
+  const planId = hintedPlanId ?? existing?.planId ?? null;
   if (!planId) {
     throw new Error(`Stripe subscription ${input.providerSubscriptionId} does not identify a plan`);
   }

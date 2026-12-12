@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -94,9 +95,9 @@ export function AdminUsersResults({ admin, translate }: AdminUsersResultsProps):
                 {translate("list.clearSearch")}
               </Button>
             ) : (
-              <Button render={<a href="/admin/users/create" />} nativeButton={false}>
+              <Link href="/admin/users/create" className={buttonVariants()}>
                 {translate("list.create")}
-              </Button>
+              </Link>
             )}
           </EmptyContent>
         </Empty>

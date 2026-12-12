@@ -1,8 +1,9 @@
 import { identityClient } from "@/lib/auth-client";
 import type { IdentityOAuthProvider } from "@/lib/auth-model";
+import { POST_AUTH_LANDING } from "./use-auth-navigation";
 
 export function signInWithOAuth(provider: IdentityOAuthProvider) {
-  return identityClient.signInWithOAuth({ provider, callbackURL: "/agent" });
+  return identityClient.signInWithOAuth({ provider, callbackURL: POST_AUTH_LANDING });
 }
 
 export function signInWithEmail(input: { email: string; password: string; captchaToken?: string }) {
@@ -35,12 +36,16 @@ export function resetPassword(input: { newPassword: string; token: string }) {
   return identityClient.resetPassword(input);
 }
 export function requestMagicLink(email: string, captchaToken?: string) {
-  return identityClient.requestMagicLink({ email, callbackURL: "/agent", captchaToken });
+  return identityClient.requestMagicLink({
+    email,
+    callbackURL: POST_AUTH_LANDING,
+    captchaToken,
+  });
 }
 export function requestEmailVerification(email: string, captchaToken?: string) {
   return identityClient.requestEmailVerification({
     email,
-    callbackURL: "/agent",
+    callbackURL: POST_AUTH_LANDING,
     captchaToken,
   });
 }

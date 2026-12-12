@@ -53,7 +53,11 @@ export function SettingsScreen(): React.JSX.Element {
 function SettingsPanels({ user }: { user: SettingsUser }): React.JSX.Element {
   const t = useSurfaceTranslations("settings");
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic">
+    <ScrollView
+      className="flex-1 bg-background"
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+    >
       <View className="w-full max-w-[760px] self-center gap-5 p-5">
         <View className="gap-1">
           <Text className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
@@ -64,10 +68,20 @@ function SettingsPanels({ user }: { user: SettingsUser }): React.JSX.Element {
           </Text>
           <Text className="text-sm leading-6 text-muted-foreground">{t("description")}</Text>
         </View>
-        <View className="flex-row flex-wrap gap-1 border-b border-border/70 pb-3">
-          <Button size="sm" variant="secondary" accessibilityState={{ selected: true }}>
-            <Text>{t("title")}</Text>
-          </Button>
+        <View
+          accessibilityRole="tablist"
+          className="flex-row flex-wrap items-center gap-1 border-b border-border/70 pb-3"
+        >
+          <View
+            accessible
+            accessibilityRole="tab"
+            accessibilityState={{ selected: true }}
+            className="h-10 justify-center rounded-md bg-secondary px-4"
+          >
+            <Text className="text-[13px] font-semibold text-secondary-foreground">
+              {t("title")}
+            </Text>
+          </View>
           <Link href="/billing" asChild>
             <Button size="sm" variant="ghost">
               <Text>{t("billing")}</Text>
@@ -81,20 +95,11 @@ function SettingsPanels({ user }: { user: SettingsUser }): React.JSX.Element {
         </View>
         <ProfileSection key={user.id} user={user} />
         <QuotaCard />
+        {/* Passkeys are web-only for now: identityPasskeyCapability.status is
+            "unsupported" on Expo because the pinned Better Auth passkey client
+            is browser WebAuthn-only and no audited native binding is installed. */}
         <PasswordSection />
         <TwoFactorSection />
-        <View className="flex-row gap-2">
-          <Link href="/auth/forgot-password" asChild>
-            <Button variant="outline">
-              <Text>{t("native.forgotPassword")}</Text>
-            </Button>
-          </Link>
-          <Link href="/2fa" asChild>
-            <Button variant="outline">
-              <Text>{t("twoFactor.title")}</Text>
-            </Button>
-          </Link>
-        </View>
         <SessionsSection />
         <DangerZoneCard />
       </View>

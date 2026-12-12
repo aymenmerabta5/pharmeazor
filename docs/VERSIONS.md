@@ -3,7 +3,9 @@
 One row per layer of the PHARMEAZOR pipeline. A version belongs to the artifact
 it names; never edit a generated version by hand, refresh it with the command in
 the last column. Recorded 2026-12-10 from the live databases and the pinned
-artifacts; the clean-corpus row was refreshed 2026-12-11.
+artifacts; the clean-corpus row was refreshed 2026-12-11, the document version
+comparison was added 2026-12-11, and the interaction and live graph rows were
+refreshed 2026-12-12.
 
 | Layer                               | Identity                                                                                                                                                                                                                                                                                                                                                                                                                      | Status   | Refresh                                                                                                       |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
@@ -16,8 +18,8 @@ artifacts; the clean-corpus row was refreshed 2026-12-11.
 | Retrieval index `pharmeazor_v2`     | 528 documents, 20,332 chunks, 20,332 `halfvec(1024)` vectors, 1,851,252 BM25 postings, 5 sources; `embedding_revision` NULL; no alias rows; **measurement only, never served**                                                                                                                                                                                                                                                | measured | `bun run retrieval:report:v2`; see `packages/benchmark/data/v2/experiments/chunk-identity-v2/README.md`       |
 | Name resolution eval                | 51 cases; verdict 100%, top-1 100%, top-3 recall 96.1%, precision 99.3%, exact set 100%, 0 silent, 0 false; `tooling/rules/eval/names/results/names-2026-12-10.json`                                                                                                                                                                                                                                                          | ok       | `bun run names:verify && bun run names:measure -- --assert`                                                   |
 | Reasoning chains                    | 7 chain scenarios; gold sets equal the independent closure against `d13453fd…`                                                                                                                                                                                                                                                                                                                                                | ok       | `bun run reasoning:chains:verify`                                                                             |
-| Interaction table                   | ANSM Thesaurus, September 2023 edition; parsed from the three official ANSM PDFs (referential SHA-256 `0db64c85…`, parser `thesaurus-parser-v1`); 1,697 pairs, 2,086 class memberships, 18 medicines matched; 2 entries skipped for an unreadable level; stored in the application database `pharmeazor` on 2026-12-10                                                                                                        | ok       | `python tooling/cleaning-lab/thesaurus.py … && bun run retrieval:import-interactions`                         |
-| Graph artifact                      | build `d13453fd874c7d97866a40dfd9033b5d2e39b947802441cff3e9df61d6238b3a`, SHA-256 `42a2dd6b9a44…`; 3,187 nodes, 14,869 edges; schema `kg-v1`; applied to Neo4j and verified (`ok=true`, 0 mismatches); published in R2                                                                                                                                                                                                        | ok       | `bun run retrieval:graph:build && bun run retrieval:graph:apply -- --apply && bun run retrieval:graph:verify` |
+| Interaction table                   | ANSM Thesaurus, September 2023 edition; parsed from the three official ANSM PDFs (referential SHA-256 `0db64c85…`, parser `thesaurus-parser-v1`); 1,697 pairs, 2,086 class memberships, 18 medicines matched; 2 entries skipped for an unreadable level; stored in the application database `pharmeazor` on 2026-12-10 and re-imported 2026-12-12 after `retrieval:ensure-schema` recreated the table                         | ok       | `python tooling/cleaning-lab/thesaurus.py … && bun run retrieval:import-interactions`                         |
+| Graph artifact                      | build `ea87ae0091f2b43683b493c47c1259e752814fd3bcafd41458a9122b46aa5b70`; 3,156 nodes, 12,676 edges; schema `kg-v1`; verified 2026-12-12 (`ok=true`, 0 lifecycle violations, `RouteOfAdministration` 0). The fetched eval pin `d13453fd…` (3,187 nodes / 14,869 edges, SHA-256 `42a2dd6b9a44…`) is a different build and is recorded under Reasoning scenarios.                                                               | ok       | `bun run retrieval:graph:build && bun run retrieval:graph:apply -- --apply && bun run retrieval:graph:verify` |
 | Graph answer provenance             | the published build id is read from the matched entities, carried through retrieval diagnostics, the retrieval wire, and agent evidence, and rendered in the web and mobile source panel; a graph arm that matched nothing reports no build id instead of a guess                                                                                                                                                             | ok       | `bun run typecheck`; `bun run test`                                                                           |
 | Graph fetch                         | `bun run retrieval:fetch:graph` validates the SHA-256 and build id against `tooling/rules/eval/reasoning-scenarios/manifest.json` before replacing the file, then derives the sibling `manifest.json` from the validated artifact                                                                                                                                                                                             | ok       | `bun run retrieval:fetch:graph -- --validate-only`                                                            |
 | Reasoning scenarios                 | protocol `reasoning-scenarios-v2`; artifact pin `d13453fd…`; verifier PASS (48 facts, 486 properties, 0 failures); score 12/12 scenarios, 13/13 labels (`results/score-2026-12-09.json`)                                                                                                                                                                                                                                      | ok       | `bun run reasoning:scenarios:verify && bun run reasoning:scenarios:score`                                     |
@@ -35,6 +37,28 @@ the section-aware chunker gains 8.67 pp evidence@10 (V2-det 51.33% vs V1-det
 42.67%); replacing V1's model notes with the deterministic note on the same
 chunks costs 20.00 pp. The regression is the contextualization note profile, not
 the chunker.
+
+## Document version surfaces
+
+`retrieval_document_versions` archives the outgoing row whenever a document's
+content changes, keyed by `(artifact_id, content_sha256)`. The authenticated
+versions route returns the live document plus at most 20 archived snapshots,
+newest first, each with its stored `contentMarkdown`, dates and hash chain.
+
+The web and mobile source panels render two reads over that response:
+
+- a before/after line diff of one archived snapshot against the live document;
+- a side-by-side comparison of any two snapshots, including the live document,
+  showing the stored Markdown of each side and the measured added/removed line
+  counts.
+
+As-of reconstruction is not implemented. The archive records supersession time
+but no validity interval, so "what the corpus served on date X" cannot be
+derived without guessing; the panel shows stored snapshots instead. The pure
+comparison model is tested in `apps/web/tests/agent-document-versions.test.ts`
+and `apps/mobile/tests/agent-document-viewer.test.ts`; neither app has a
+committed multi-version notice, so the live panel still shows the empty history
+until a changed document is re-imported.
 
 ## Known gaps
 

@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { formatRetrievalDate } from "@repo/contracts";
+import { Text } from "@/components/ui/text";
 import {
   diffDocumentLines,
   shortHash,
@@ -40,7 +41,12 @@ export function VersionEntry({
       <Text className="mt-1 text-[11px] leading-4 text-muted-foreground">
         {copy.versionsPublished} {formatRetrievalDate(version.publicationDate)}
       </Text>
-      <Text className="mt-1 text-[11px] leading-4 text-muted-foreground">
+      <Text
+        accessibilityLabel={`${copy.versionsHash}: ${version.contentSha256}${
+          version.supersededBySha256 ? ` → ${version.supersededBySha256}` : ""
+        }${version.truncated ? ` · ${copy.versionsDiffTruncated}` : ""}`}
+        className="mt-1 text-[11px] leading-4 text-muted-foreground"
+      >
         {copy.versionsHash}: {shortHash(version.contentSha256)}
         {version.supersededBySha256 ? ` → ${shortHash(version.supersededBySha256)}` : ""}
         {version.truncated ? ` · ${copy.versionsDiffTruncated}` : ""}
@@ -49,7 +55,7 @@ export function VersionEntry({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((value) => !value)}
-        className="mt-2 min-h-9 justify-center self-start active:opacity-70"
+        className="mt-2 min-h-11 justify-center self-start active:opacity-70"
       >
         <Text className="text-[11px] font-medium text-primary">{copy.versionsDiff}</Text>
       </Pressable>

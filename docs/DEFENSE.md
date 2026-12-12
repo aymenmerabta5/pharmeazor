@@ -127,17 +127,18 @@ Name the gaps before the jury does:
 - The production reasoning adapter now calls the shared name resolver; the
   fixture itself still needs a human spot check.
 - The document-version panel is delivered on web and mobile (archived versions
-  with dates, hashes and a before/after diff against the live document); a
-  side-by-side comparison of two arbitrary versions and an as-of query are not.
-  The source-disagreement record and the 20-notice extraction P/R/F1 are
-  delivered as machine-assisted annotations, pending pharmacist review. The
-  sources panel and its mobile parity are delivered, as is the json-render
-  answer surface.
+  with dates, hashes, a before/after diff against the live document, and a
+  side-by-side comparison of any two snapshots); an as-of query is not
+  delivered because the archive carries no validity interval. The
+  source-disagreement record and the 20-notice extraction P/R/F1 are delivered
+  as machine-assisted annotations; clinical sign-off is not pursued in this
+  submission. The sources panel and its mobile parity are delivered, as are the
+  json-render answer surface and the trace relation list.
 
 Then the next step, in order: human spot-check the name fixture; extend the
-live eval scope to the stub-based evals; obtain pharmacist review of the
-disagreement annotations and the 20-notice extraction labels; build the
-side-by-side/as-of version view.
+live eval scope to the stub-based evals; and, only if a validity interval is
+added to the archive, design an as-of view. Clinical review of the annotations
+is not planned for this submission and is not a hidden pending action.
 
 ### 11:00–12:00 — Questions
 
@@ -219,17 +220,18 @@ would be worse than reporting the partial scope.
 
 **What is the biggest technical weakness?**
 Three, in order: the candidate graph is not publishable yet (the 30-relation
-audit found 40% extraction precision and confidently wrong links), the name
-fixture is not pharmacist-reviewed, and eight of the ten trajectory evals are
-unmeasured because they stub tools. Each has a named next step.
+audit found 40% extraction precision and confidently wrong links), eight of the
+ten trajectory evals are unmeasured because they stub tools, and the benchmark
+is a single-reviewer adjudication. Each has a named next step.
 
 **What is not delivered?**
-The side-by-side/as-of document-version view, pharmacist review of the
-annotated disagreements and extraction labels, and a suite-wide live agent
-score (eight stub-based evals remain unmeasured). The version panel, the 11
-machine-assisted disagreement annotations, the 20-notice extraction
-P/R/F1, the sources panel with its mobile parity and the json-render answer
-surface are delivered.
+An as-of document-version view (the archive has no validity interval),
+pharmacist/clinical sign-off of the annotated disagreements and extraction
+labels (explicitly out of scope, not a pending action), and a suite-wide live
+agent score (eight stub-based evals remain unmeasured). The version panel with
+side-by-side comparison, the 11 machine-assisted disagreement annotations, the
+20-notice extraction P/R/F1, the sources panel with its mobile parity, the trace
+relation list and the json-render answer surface are delivered.
 `docs/SUBMISSION.md` lists each remaining item with the reason.
 
 ## 4. Claim discipline
@@ -238,6 +240,8 @@ Use these phrasings:
 
 - "Measured against the pinned `d13453fd...` artifact" — not "validated".
 - "Source-derived fixture" — not "gold standard" or "clinically labelled".
+- "Machine-annotated; clinical sign-off not pursued" — not "pending pharmacist
+  review".
 - "M1 prototype for pharmacy staff" — not "clinical decision support".
 - "The suite is ready; the no-stub evals ran" — not "the agent passes".
 - "The candidate graph is not publishable" — do not show it as a product.
@@ -273,6 +277,9 @@ Never say:
       `docs/name-resolution-evaluation.md`, and `docs/AGENT-EVALS.md` are open
       in tabs.
 - [ ] `FINAL-VERIFICATION.md` is open for the gate question.
+- [ ] `docs/ACCEPTANCE-W5-W6.md` is open for the requirement status.
+- [ ] `docs/Pharmeazor-defence.pptx` is committed and opens; re-export with
+      `bun x --bun @marp-team/marp-cli@4.5.1 docs/DEFENSE-SLIDES.md --pptx -o docs/Pharmeazor-defence.pptx`.
 - [ ] Terminal font is readable from the back of the room; commands are pasted,
       not typed from memory.
 - [ ] The four-part answer format is visible in
@@ -290,5 +297,5 @@ Never say:
 | Name baseline 72.5% / 76.6% / 74.4%           | same                                                                               |
 | Agent suite, `pass^k`, limits, approval       | `docs/AGENT-EVALS.md`; `apps/harness/evals/`                                       |
 | Gate replay and unrun checks                  | `FINAL-VERIFICATION.md`                                                            |
-| Requirement map                               | `docs/SUBMISSION.md`                                                               |
+| Requirement map and acceptance                | `docs/SUBMISSION.md`; `docs/ACCEPTANCE-W5-W6.md`                                   |
 | Engineering log                               | `JOURNAL.md`                                                                       |

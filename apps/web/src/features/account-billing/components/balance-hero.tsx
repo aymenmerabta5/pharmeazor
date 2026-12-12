@@ -2,7 +2,7 @@
 import type * as React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { formatBillingPriceAmount } from "@/lib/billing-money";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
 
@@ -36,13 +36,13 @@ export function BalanceHero({ balanceMinor }: { balanceMinor: number }): React.J
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button render={<Link href="#topup" />} nativeButton={false}>
+          <Link href="#topup" className={buttonVariants()}>
             {t("topUp")}
-          </Button>
-          <Button variant="outline" render={<Link href="/pricing" />} nativeButton={false}>
+          </Link>
+          <Link href="/pricing" className={buttonVariants({ variant: "outline" })}>
             {t("browsePlans")}
-            <ArrowUpRight className="size-4" aria-hidden />
-          </Button>
+            <ArrowUpRight className="size-4 rtl:-rotate-90" aria-hidden />
+          </Link>
         </div>
       </div>
     </section>

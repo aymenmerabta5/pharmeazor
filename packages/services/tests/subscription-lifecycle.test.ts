@@ -48,6 +48,35 @@ function createRepository() {
     async findByProviderReference() {
       return null;
     },
+    async moveToPlan(input) {
+      const fromKey = key(input.userId, input.fromPlanId);
+      const toKey = key(input.userId, input.toPlanId);
+      const source = rows.get(fromKey);
+      if (!source) return;
+      if (rows.has(toKey)) {
+        rows.set(fromKey, { ...source, status: "canceled", autoRenew: false });
+        return;
+      }
+      rows.delete(fromKey);
+      rows.set(toKey, { ...source, planId: input.toPlanId });
+    },
+    async listOtherLiveRails(input) {
+      return [...rows.values()]
+        .filter(
+          (row) =>
+            row.userId === input.userId &&
+            row.planId !== input.planId &&
+            typeof row.providerSubscriptionId === "string" &&
+            row.providerSubscriptionId !== input.providerSubscriptionId &&
+            row.status !== "canceled" &&
+            row.status !== "expired" &&
+            row.status !== "incomplete_expired",
+        )
+        .map((row) => ({
+          provider: row.provider,
+          providerSubscriptionId: row.providerSubscriptionId as string,
+        }));
+    },
   };
   return { repository, rows };
 }
@@ -367,6 +396,75 @@ describe("subscription lifecycle", () => {
     expect(rows.get("user-8:pro")?.providerSubscriptionId).toBe("sub-1");
     // The rail the customer left must not keep charging them.
     expect(cancelled).toEqual([{ provider: "chargily", providerSubscriptionId: "checkout-1" }]);
+  });
+
+  it("moves the row to a plan the provider changed to", async () => {
+    const { repository, rows } = createRepository();
+    const lifecycle = billing.createSubscriptionLifecycle({ repository, planCatalog });
+    await lifecycle.grantPaidPeriod({
+      userId: "user-12",
+      planId: "pro",
+      provider: "stripe",
+      providerSubscriptionId: "sub-1",
+      paidAt: new Date("2026-03-10T12:00:00.000Z"),
+    });
+    // The Stripe portal changed the plan on the same subscription.
+    await lifecycle.moveToPlan?.({
+      userId: "user-12",
+      fromPlanId: "pro",
+      toPlanId: "standard",
+      providerSubscriptionId: "sub-1",
+    });
+    expect(rows.get("user-12:pro")).toBeUndefined();
+    expect(rows.get("user-12:standard")?.providerSubscriptionId).toBe("sub-1");
+    // Later events resolve under the new plan, not the one left behind.
+    const claim = await lifecycle.claim({ userId: "user-12", planId: "standard" });
+    expect(claim?.providerSubscriptionId).toBe("sub-1");
+  });
+
+  it("stops the previous plan's rail when the customer buys another plan", async () => {
+    const { repository } = createRepository();
+    const cancelled: Array<{ provider: string; providerSubscriptionId: string }> = [];
+    const catalog: BillingPlanCatalogPort = {
+      ...planCatalog,
+      async resolvePlan(planId) {
+        if (planId !== "pro" && planId !== "standard") throw new Error(`unknown plan ${planId}`);
+        return {
+          id: planId,
+          name: planId,
+          description: null,
+          tier: 10,
+          interval: "month" as const,
+          intervalCount: 1,
+        };
+      },
+    };
+    const lifecycle = billing.createSubscriptionLifecycle({
+      repository,
+      planCatalog: catalog,
+      canceller: {
+        async cancel(input) {
+          cancelled.push(input);
+        },
+      },
+    });
+    await lifecycle.grantPaidPeriod({
+      userId: "user-11",
+      planId: "pro",
+      provider: "stripe",
+      providerSubscriptionId: "sub-old",
+      paidAt: new Date("2026-03-10T12:00:00.000Z"),
+    });
+    // A different plan row tracks its own provider subscription; buying it
+    // must stop the first one instead of leaving it charging.
+    await lifecycle.grantPaidPeriod({
+      userId: "user-11",
+      planId: "standard",
+      provider: "chargily",
+      providerSubscriptionId: "checkout-new",
+      paidAt: new Date("2026-04-10T12:00:00.000Z"),
+    });
+    expect(cancelled).toEqual([{ provider: "stripe", providerSubscriptionId: "sub-old" }]);
   });
 
   it("adds the length of a purchase to the coverage it is bought on top of", async () => {

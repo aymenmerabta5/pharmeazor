@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { usePlatformI18n, useTranslations } from "@/lib/i18n";
+import { useTranslations } from "@/lib/i18n";
 import { useAgentPrompt } from "./use-agent-prompt";
 import { AgentPromptView } from "./components/agent-prompt";
 import type { AgentSend } from "./use-agent-conversation";
@@ -14,7 +14,6 @@ export function AgentPrompt({
   onStop: () => void;
 }): React.JSX.Element {
   const t = useTranslations("agent");
-  const { direction } = usePlatformI18n();
   const form = useAgentPrompt(send, t("requestError"));
   return (
     <AgentPromptView
@@ -26,7 +25,6 @@ export function AgentPrompt({
       submitLabel={t("send")}
       stopLabel={t("stop")}
       onStop={onStop}
-      rtl={direction === "rtl"}
     />
   );
 }

@@ -11,7 +11,11 @@ export interface TextProps extends RNTextProps {
 export const Text = React.forwardRef<RNText, TextProps>(({ className, ...props }, ref) => {
   const ctxClass = React.useContext(TextClassContext);
   return (
-    <RNText ref={ref} className={cn("text-foreground text-base", ctxClass, className)} {...props} />
+    <RNText
+      ref={ref}
+      className={cn("text-foreground text-[0.9375rem] leading-6", ctxClass, className)}
+      {...props}
+    />
   );
 });
 Text.displayName = "Text";

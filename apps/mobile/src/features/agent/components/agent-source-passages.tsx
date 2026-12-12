@@ -35,7 +35,7 @@ export function AgentSourcePassages({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((open) => !open)}
-        className="mt-2 flex-row items-center gap-1.5 self-start rounded-lg border border-border/70 px-2.5 py-1.5 active:bg-secondary/60"
+        className="mt-2 min-h-11 flex-row items-center gap-1.5 self-start rounded-lg border border-border/70 px-2.5 py-1.5 active:bg-secondary/60"
       >
         <View
           accessible={false}

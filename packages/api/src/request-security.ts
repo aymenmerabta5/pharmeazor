@@ -11,6 +11,7 @@ const CONFIGURED_ORIGIN_ENV_KEYS = [
 ] as const;
 const NATIVE_CSRF_CLIENTS = new Set(["expo", "desktop"]);
 const BEARER_AUTHORIZATION = /^Bearer [A-Za-z0-9._~+/-]+=*$/i;
+const DEVELOPMENT_LOOPBACK_ORIGIN = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/;
 
 function configuredHttpOrigin(value: string | undefined): string | null {
   if (!value) return null;
@@ -79,6 +80,20 @@ function hasNativeCsrfSignal(request: Request): boolean {
 }
 
 /**
+ * A loopback browser origin on a development host.
+ *
+ * The Expo web target runs on its own Metro port while the API answers on
+ * `BETTER_AUTH_URL`, so the browser sends that sibling origin with
+ * `Sec-Fetch-Site: same-site`. Only outside production, and only for loopback
+ * hosts, is that origin treated like a configured one: a deployed origin
+ * never matches, and a hostile site cannot forge the Origin header.
+ */
+function isDevelopmentLoopbackOrigin(origin: string | null): boolean {
+  if (!origin || process.env.NODE_ENV === "production") return false;
+  return DEVELOPMENT_LOOPBACK_ORIGIN.test(origin);
+}
+
+/**
  * Reject unsafe browser requests before authentication or body deserialization.
  *
  * The native marker is a non-simple CSRF signal, never authentication. It is
@@ -109,12 +124,22 @@ export function rejectUnsafeOrpcRequest(request: Request): Response | null {
   if (hasCookie) {
     // Cookie mutations are same-origin only when browser metadata is present.
     // In particular, "same-site" is not equivalent to "same-origin": lax
-    // cookies can be sent by a hostile sibling subdomain.
-    if (fetchSiteHeader !== null && fetchSite !== "same-origin") {
+    // cookies can be sent by a hostile sibling subdomain. A loopback
+    // development origin is the one exception, and only outside production.
+    if (
+      fetchSiteHeader !== null &&
+      fetchSite !== "same-origin" &&
+      !isDevelopmentLoopbackOrigin(origin)
+    ) {
       return forbiddenOrpcRequest();
     }
 
-    if (origin !== null && trustedHttpOrigins(request).has(origin)) return null;
+    if (
+      origin !== null &&
+      (trustedHttpOrigins(request).has(origin) || isDevelopmentLoopbackOrigin(origin))
+    ) {
+      return null;
+    }
 
     // React Native and packaged Electron do not consistently expose a usable
     // Origin. Their generated clients attach this non-simple header. There is

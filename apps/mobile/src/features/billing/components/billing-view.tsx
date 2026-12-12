@@ -38,7 +38,7 @@ export function BillingView({
   t,
 }: BillingViewProps): React.JSX.Element {
   return (
-    <ScrollView className="flex-1 bg-background">
+    <ScrollView className="flex-1 bg-background" keyboardShouldPersistTaps="handled">
       <View className="w-full max-w-[960px] self-center gap-6 p-5">
         <View className="flex-row items-start justify-between gap-3">
           <View className="min-w-0 flex-1 gap-2">

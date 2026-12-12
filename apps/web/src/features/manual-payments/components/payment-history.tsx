@@ -3,7 +3,7 @@ import type * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
-import { formatManualAmount, type ManualPayment } from "../model";
+import { formatManualAmount, formatManualDateTime, type ManualPayment } from "../model";
 
 export function ManualPaymentHistory({
   items,
@@ -35,7 +35,7 @@ export function ManualPaymentHistory({
               <span className="text-sm text-muted-foreground">
                 <bdi>{item.method}</bdi> ·{" "}
                 <time dateTime={item.createdAt}>
-                  <bdi>{new Date(item.createdAt).toLocaleString(locale)}</bdi>
+                  <bdi>{formatManualDateTime(item.createdAt, locale)}</bdi>
                 </time>
               </span>
               {item.reference ? (

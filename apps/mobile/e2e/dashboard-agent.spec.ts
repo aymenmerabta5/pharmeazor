@@ -13,7 +13,7 @@ test.describe("access redirects", () => {
   for (const route of ["/dashboard", "/agent", "/billing", "/settings", "/admin"]) {
     test(`anonymous ${route} redirects to the landing screen`, async ({ page }) => {
       await page.goto(route);
-      await expect(page).toHaveURL(/localhost:8081\/$/, { timeout: 45_000 });
+      await expect(page).toHaveURL(/localhost:19000\/$/, { timeout: 45_000 });
       await expect(page.getByRole("heading", { name: /Verify medicines/ })).toBeVisible();
     });
   }
@@ -53,11 +53,19 @@ test.describe("dashboard as admin", () => {
     await expect(
       page.getByText("Users, subscriptions, revenue, and assistant usage across the platform."),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "7 days" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "30 days" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "90 days" })).toBeVisible();
+    const range7 = page.getByRole("tab", { name: "7 days" });
+    const range30 = page.getByRole("tab", { name: "30 days" });
+    await expect(range7).toBeVisible();
+    await expect(range30).toBeVisible();
+    await expect(page.getByRole("tab", { name: "90 days" })).toBeVisible();
     await expect(page.getByText("Total users")).toBeVisible();
     await expect(page.getByText("Subscriptions by status")).toBeVisible();
+    // The overview opens on the 30-day range; switching moves the selection.
+    await expect(range30).toHaveClass(/ui-selected/);
+    await expect(range7).not.toHaveClass(/ui-selected/);
+    await range7.click();
+    await expect(range7).toHaveClass(/ui-selected/);
+    await expect(range30).not.toHaveClass(/ui-selected/);
   });
 });
 

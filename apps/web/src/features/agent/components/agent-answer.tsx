@@ -106,17 +106,21 @@ export function AgentAnswer({
         >
           <Copy className="size-4" aria-hidden />
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-8 rounded-lg"
-          aria-label={t("retryAnswer")}
-          disabled={busy}
-          onClick={onRetry}
-        >
-          <RefreshCw className="size-4" aria-hidden />
-        </Button>
+        {/* Retry re-sends the newest question, so it only belongs to the
+            answer that question produced. */}
+        {isLast ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 rounded-lg"
+            aria-label={t("retryAnswer")}
+            disabled={busy}
+            onClick={onRetry}
+          >
+            <RefreshCw className="size-4" aria-hidden />
+          </Button>
+        ) : null}
       </div>
       {isLast && !busy ? <AgentFollowUps onAsk={onAsk} /> : null}
     </AgentDocumentViewerProvider>

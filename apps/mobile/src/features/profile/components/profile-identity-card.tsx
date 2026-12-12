@@ -1,19 +1,23 @@
 import type * as React from "react";
 import { View } from "react-native";
+import { Link } from "expo-router";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 
-/** Who is signed in: monogram, name, email and role. */
+/** Who is signed in: monogram, name, email, role and the profile action. */
 export function ProfileIdentityCard({
   name,
   email,
   initials,
   roleLabel,
+  editProfileLabel,
 }: {
   name: string | null;
   email: string | null;
   initials: string;
   roleLabel: string;
+  editProfileLabel: string;
 }): React.JSX.Element {
   return (
     <View className="overflow-hidden rounded-3xl border border-primary/25 bg-card p-5">
@@ -35,6 +39,11 @@ export function ProfileIdentityCard({
           </View>
         </View>
       </View>
+      <Link href="/settings" asChild>
+        <Button variant="outline" size="sm" className="mt-4 self-start">
+          <Text>{editProfileLabel}</Text>
+        </Button>
+      </Link>
     </View>
   );
 }

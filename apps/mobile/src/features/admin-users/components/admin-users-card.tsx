@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import type { AdminScreenState } from "../screen";
+import { AdminUserCard } from "./user-card";
 
 /** The user directory: search, load states and the empty result. */
 export function AdminUsersCard({
@@ -19,7 +20,7 @@ export function AdminUsersCard({
   nameInputRef: React.RefObject<TextInput | null>;
 }): React.JSX.Element {
   const t = useTranslations("adminUsers");
-  const { users, search } = state;
+  const { users, search, operations } = state;
   return (
     <Card>
       <CardHeader>
@@ -102,6 +103,14 @@ export function AdminUsersCard({
             )}
           </search.Subscribe>
         ) : null}
+        {users.users.map((user) => (
+          <AdminUserCard
+            key={user.id}
+            user={user}
+            pending={operations.pending}
+            operations={operations}
+          />
+        ))}
       </CardContent>
     </Card>
   );

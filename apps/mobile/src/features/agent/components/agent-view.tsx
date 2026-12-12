@@ -108,25 +108,31 @@ export function AgentView({
         <AgentPlanError onRetry={onRetryPlan} t={t} />
       ) : !subscribed ? (
         <AgentUpgrade onManagePlan={onManagePlan} t={t} />
-      ) : messages.length === 0 ? (
-        <AgentEmpty suggestions={suggestions} onSuggestion={onAsk} error={error} t={t} />
       ) : (
-        <SourceDocumentProvider>
+        <>
+          {/* Link management stays reachable before the first answer; only the
+              conversation itself needs the source-document provider. */}
           <AgentShareBar share={share} t={t} />
-          <AgentConversation
-            messages={messages}
-            pending={pending}
-            error={error}
-            scrollRef={scrollRef}
-            onScroll={onScroll}
-            copiedAnswerId={copiedAnswerId}
-            copyFailedAnswerId={copyFailedAnswerId}
-            onCopyAnswer={onCopyAnswer}
-            onRetryAnswer={onRetryAnswer}
-            onAsk={onAsk}
-            t={t}
-          />
-        </SourceDocumentProvider>
+          {messages.length === 0 ? (
+            <AgentEmpty suggestions={suggestions} onSuggestion={onAsk} error={error} t={t} />
+          ) : (
+            <SourceDocumentProvider>
+              <AgentConversation
+                messages={messages}
+                pending={pending}
+                error={error}
+                scrollRef={scrollRef}
+                onScroll={onScroll}
+                copiedAnswerId={copiedAnswerId}
+                copyFailedAnswerId={copyFailedAnswerId}
+                onCopyAnswer={onCopyAnswer}
+                onRetryAnswer={onRetryAnswer}
+                onAsk={onAsk}
+                t={t}
+              />
+            </SourceDocumentProvider>
+          )}
+        </>
       )}
       {subscribed ? (
         <View className="border-t border-border bg-background px-4 pb-3 pt-3">{composer}</View>
