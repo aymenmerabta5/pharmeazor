@@ -72,16 +72,18 @@ test.describe("admin users", () => {
     const adminRow = page.getByRole("row", { name: /admin@pharmeazor\.local/ });
     await expect(adminRow).toBeVisible();
     await expect(adminRow.getByText("admin@pharmeazor.local")).toBeVisible();
-    await expect(adminRow.getByText(copy("roles.admin", "Administrator"))).toBeVisible();
-    await expect(adminRow.getByText(copy("status.active", "Active"))).toBeVisible();
+    await expect(adminRow.getByRole("cell").nth(1)).toHaveText(
+      copy("roles.admin", "Administrator"),
+    );
+    await expect(adminRow.getByRole("cell").nth(2)).toHaveText(copy("status.active", "Active"));
 
     await search.fill("guest@pharmeazor.local");
     await searchButton.click();
     const guestRow = page.getByRole("row", { name: /guest@pharmeazor\.local/ });
     await expect(guestRow).toBeVisible();
     await expect(guestRow.getByText("guest@pharmeazor.local")).toBeVisible();
-    await expect(guestRow.getByText(copy("roles.user", "User"))).toBeVisible();
-    await expect(guestRow.getByText(copy("status.active", "Active"))).toBeVisible();
+    await expect(guestRow.getByRole("cell").nth(1)).toHaveText(copy("roles.user", "User"));
+    await expect(guestRow.getByRole("cell").nth(2)).toHaveText(copy("status.active", "Active"));
 
     await page.getByRole("button", { name: copy("filters.clear", "Clear") }).click();
     await expect(search).toHaveValue("");
@@ -151,8 +153,8 @@ test.describe("admin user creation", () => {
     const row = page.getByRole("row").filter({ hasText: email });
     await expect(row).toBeVisible();
     await expect(row.getByText(name)).toBeVisible();
-    await expect(row.getByText(copy("roles.user", "User"))).toBeVisible();
-    await expect(row.getByText(copy("status.active", "Active"))).toBeVisible();
+    await expect(row.getByRole("cell").nth(1)).toHaveText(copy("roles.user", "User"));
+    await expect(row.getByRole("cell").nth(2)).toHaveText(copy("status.active", "Active"));
 
     // There is no delete control, so the disposable account is suspended
     // instead: it exercises the ban flow and cannot be signed into afterwards.
@@ -165,7 +167,7 @@ test.describe("admin user creation", () => {
     await dialog
       .getByRole("button", { name: copy("dialogs.suspendAccount", "Suspend account") })
       .click();
-    await expect(row.getByText(copy("status.suspended", "Suspended"))).toBeVisible();
+    await expect(row.getByRole("cell").nth(2)).toHaveText(copy("status.suspended", "Suspended"));
   });
 });
 
