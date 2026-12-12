@@ -7,7 +7,6 @@ import type {
   AdminOverviewPlanCount,
   AdminOverviewStatusCount,
 } from "@repo/contracts";
-import { isAdminRole } from "@repo/auth/roles";
 import { formatBillingPriceAmount } from "@/lib/billing-money";
 
 /**
@@ -289,14 +288,23 @@ export function dashboardRole(role: unknown): string {
 export type DashboardRoleLabelKey = "identity.roleUser" | "identity.roleAdmin";
 
 /**
+ * The shared administrator vocabulary, kept local so presentation code does
+ * not import the auth server layer. A super administrator reads as an
+ * administrator here exactly as on mobile.
+ */
+export function isDashboardAdminRole(role: unknown): boolean {
+  const value = dashboardRole(role);
+  return value === "admin" || value === "superAdmin";
+}
+
+/**
  * Translation key for the role badge, or null for a role the catalog does not
- * name. `isAdminRole` is the shared administrator vocabulary, so a super
- * administrator reads as an administrator here exactly as on mobile.
+ * name.
  */
 export function dashboardRoleLabelKey(role: unknown): DashboardRoleLabelKey | null {
   const value = dashboardRole(role);
   if (value === "user") return "identity.roleUser";
-  if (isAdminRole(value)) return "identity.roleAdmin";
+  if (isDashboardAdminRole(value)) return "identity.roleAdmin";
   return null;
 }
 

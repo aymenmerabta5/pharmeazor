@@ -1,12 +1,11 @@
 "use client";
 import type * as React from "react";
 import Link from "next/link";
-import { isAdminRole } from "@repo/auth/roles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSurfaceTranslations } from "@/lib/translations";
 import { DashboardIdentityStatus } from "./identity-state";
-import { dashboardRole, dashboardRoleLabelKey } from "../model";
+import { dashboardRole, dashboardRoleLabelKey, isDashboardAdminRole } from "../model";
 import type { DashboardIdentityState } from "../types";
 
 export function IdentityCard({ user, pending, error }: DashboardIdentityState): React.JSX.Element {
@@ -56,7 +55,7 @@ export function IdentityCard({ user, pending, error }: DashboardIdentityState): 
           <Button size="sm" render={<Link href="/settings" />} nativeButton={false}>
             {t("identity.editProfile")}
           </Button>
-          {isAdminRole(role) ? (
+          {isDashboardAdminRole(role) ? (
             <Button
               variant="outline"
               size="sm"
