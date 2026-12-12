@@ -8,6 +8,12 @@ export interface AgentConversationSnapshot {
   readonly messages: readonly ChatMessage[];
 }
 
+/** A hydrated window and the scope it belongs to, so a late read cannot cross scopes. */
+export interface RestoredAgentConversation {
+  readonly scope: string;
+  readonly snapshot: AgentConversationSnapshot;
+}
+
 const STORAGE_PREFIX = "pharmeazor:agent-conversation:v1:";
 const CONVERSATION_SEPARATOR = ":conversation:";
 /**
@@ -215,8 +221,11 @@ export function saveAgentConversationFor(
  * copy, so a send during the read is never rolled back. The resolved snapshot
  * is what the caller should render.
  */
-export function hydrateAgentConversation(scope: string): Promise<AgentConversationSnapshot> {
-  return hydrateSlot(agentConversationStorageKey(scope, null));
+export function hydrateAgentConversation(scope: string): Promise<RestoredAgentConversation> {
+  return hydrateSlot(agentConversationStorageKey(scope, null)).then((snapshot) => ({
+    scope,
+    snapshot,
+  }));
 }
 
 /** Read one conversation's persisted window once. */

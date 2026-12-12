@@ -3,7 +3,7 @@ import { expoClient } from "@better-auth/expo/client";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { adminClient, twoFactorClient, magicLinkClient } from "better-auth/client/plugins";
-import { resolveMobileApiOrigin } from "./mobile-api-origin";
+import { resolveMobileApiOrigin } from "../adapters/mobile-api-origin";
 import {
   authenticatePasskeyCeremony,
   registerPasskeyCeremony,

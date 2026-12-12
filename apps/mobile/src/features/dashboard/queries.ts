@@ -5,7 +5,12 @@ import { mobileRouteHeaders, resolveMobileApiBaseUrl } from "@/lib/api-base-url"
 
 export function useDashboardIdentity() {
   const { data: session, isPending, error, refetch } = authClient.useSession();
-  return { user: session?.user, isPending, error: error ?? null, retry: refetch };
+  return {
+    user: session?.user,
+    isPending,
+    error: error ?? null,
+    retry: () => void refetch(),
+  };
 }
 
 /**

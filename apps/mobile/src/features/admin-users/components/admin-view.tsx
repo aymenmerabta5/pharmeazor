@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useTranslations } from "@/lib/i18n";
 import { useSurfaceTranslations } from "@/lib/translations";
-import { useRouter, type Href } from "expo-router";
 import type { AdminScreenState } from "../screen";
 import { AdminAccessCard } from "./admin-access-card";
 import { AdminSkeleton } from "./admin-skeleton";
@@ -28,9 +27,8 @@ function formatCount(
 export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Element {
   const t = useTranslations("adminUsers");
   const billing = useSurfaceTranslations("billing");
-  const { identity, users, operations } = state;
+  const { identity, users, operations, paymentsHandoff } = state;
   const createNameInput = React.useRef<TextInput>(null);
-  const router = useRouter();
   const { sessionPending, hasSession, applicationPending, isAdmin } = identity;
   const { error } = operations;
   const loadMore = React.useCallback(() => {
@@ -90,10 +88,16 @@ export function AdminView({ state }: { state: AdminScreenState }): React.JSX.Ele
             <Button
               variant="outline"
               size="sm"
-              onPress={() => router.push("/admin-payments" as Href)}
+              disabled={paymentsHandoff.pending}
+              onPress={paymentsHandoff.open}
             >
               <Text>{billing("manualQueue")}</Text>
             </Button>
+            {paymentsHandoff.error ? (
+              <Text accessibilityRole="alert" className="text-xs text-destructive">
+                {billing("manualWebUnavailable")}
+              </Text>
+            ) : null}
           </View>
         </View>
         {updateError ? (

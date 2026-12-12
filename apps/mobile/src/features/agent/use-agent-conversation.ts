@@ -118,11 +118,11 @@ export function useAgentConversation(
   });
   useEffect(() => {
     let active = true;
-    void hydrateAgentConversation(scope).then((snapshot) => {
+    void hydrateAgentConversation(scope).then((restored) => {
       if (!active || touched.current) return;
-      sequence.current = Math.max(sequence.current, highestMessageId(snapshot.messages));
-      session.current = snapshot.session;
-      dispatch({ kind: "restore", scope, snapshot });
+      sequence.current = Math.max(sequence.current, highestMessageId(restored.snapshot.messages));
+      session.current = restored.snapshot.session;
+      dispatch({ kind: "restore", scope: restored.scope, snapshot: restored.snapshot });
     });
     return () => {
       active = false;

@@ -2,7 +2,7 @@ import * as React from "react";
 import { View, ScrollView } from "react-native";
 import { Link } from "expo-router";
 import { useDashboardIdentity } from "./queries";
-import { authUserRole, dashboardInitials, isAdminUser } from "./model";
+import { authUserRole, dashboardIdentityState, dashboardInitials, isAdminUser } from "./model";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Text } from "@/components/ui/text";
@@ -19,11 +19,12 @@ export function DashboardScreen(): React.JSX.Element {
   const commonT = useTranslations("common");
   const navigationT = useTranslations("navigation");
   const { user, isPending, error, retry } = useDashboardIdentity();
+  const identityState = dashboardIdentityState({ user, isPending, error });
 
-  if (isPending) return <DashboardSkeleton />;
+  if (identityState === "loading") return <DashboardSkeleton />;
 
   // A failed identity read is not a signed-out visitor.
-  if (error) {
+  if (identityState === "error") {
     return (
       <View className="flex-1 items-center justify-center bg-background p-6">
         <Alert variant="destructive" accessibilityRole="alert" className="w-full max-w-md">

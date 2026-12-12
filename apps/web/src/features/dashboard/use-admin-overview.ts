@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
 import { useDashboardOverview } from "./queries";
 import { useOverviewStatusLabel } from "./use-overview-status-label";
-import { buildStatusSeries, type DashboardStatusPoint } from "./model";
+import { buildStatusSeries, overviewFailureState, type DashboardStatusPoint } from "./model";
 
 export interface AdminOverviewWorkflow {
   readonly overview: AdminOverview | null;
@@ -12,6 +12,7 @@ export interface AdminOverviewWorkflow {
   readonly statusPoints: readonly DashboardStatusPoint[];
   readonly pending: boolean;
   readonly failed: boolean;
+  readonly refreshFailed: boolean;
   readonly onDaysChange: (days: AdminOverviewDays) => void;
   readonly onRetry: () => void;
 }
@@ -20,8 +21,9 @@ export interface AdminOverviewWorkflow {
  * Owns the reporting range, its query, and the status vocabulary.
  *
  * The server snapshot seeds the first render, so switching to 30 days never
- * refetches data the page already has. Composition renders the result; it does
- * not hold the range itself.
+ * refetches data the page already has. A failed first load blocks the section;
+ * a failed refresh keeps the cached snapshot visible and reports the failure
+ * beside it. Composition renders the result; it does not hold the range itself.
  */
 export function useAdminOverview(initialOverview: AdminOverview | null): AdminOverviewWorkflow {
   const statusLabel = useOverviewStatusLabel();
@@ -30,12 +32,17 @@ export function useAdminOverview(initialOverview: AdminOverview | null): AdminOv
     initialOverview && initialOverview.days === days ? initialOverview : undefined;
   const query = useDashboardOverview(days, initialData);
   const overview = query.data ?? null;
+  const failure = overviewFailureState({
+    isError: query.isError,
+    hasOverview: overview !== null,
+  });
   return {
     overview,
     days,
     statusPoints: overview ? buildStatusSeries(overview, statusLabel) : [],
     pending: query.isPending,
-    failed: query.isError && !overview,
+    failed: failure === "blocking",
+    refreshFailed: failure === "refresh",
     onDaysChange: setDays,
     onRetry: () => void query.refetch(),
   };

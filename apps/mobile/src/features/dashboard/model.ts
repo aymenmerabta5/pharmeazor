@@ -146,3 +146,36 @@ export function relativeHeight(value: number, max: number): number {
 export function modelLabel(model: { provider: string; model: string }): string {
   return model.provider + " · " + model.model;
 }
+
+export type DashboardIdentityState = "loading" | "error" | "unauthenticated" | "authenticated";
+
+/**
+ * Tell a failed session request apart from a signed-out visitor.
+ *
+ * A network or server failure leaves no user and no pending request, exactly
+ * like a signed-out visitor; the error is what separates them, and it decides
+ * whether the screen offers a retry or a sign-in link.
+ */
+export function dashboardIdentityState(input: {
+  readonly user: unknown;
+  readonly isPending: boolean;
+  readonly error: unknown;
+}): DashboardIdentityState {
+  if (input.isPending) return "loading";
+  if (input.user) return "authenticated";
+  return input.error ? "error" : "unauthenticated";
+}
+
+export type OverviewFailure = "none" | "blocking" | "refresh";
+
+/**
+ * A failed first load blocks the section; a failed refetch over cached data does
+ * not, so the panels stay visible and the failure is announced beside them.
+ */
+export function overviewFailureState(input: {
+  readonly isError: boolean;
+  readonly hasOverview: boolean;
+}): OverviewFailure {
+  if (!input.isError) return "none";
+  return input.hasOverview ? "refresh" : "blocking";
+}

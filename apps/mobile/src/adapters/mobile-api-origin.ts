@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { env } from "@repo/config/expo";
-import { resolveTrustedApiUrl, withDevelopmentHost } from "../adapters/api-origin";
+import { resolveTrustedApiUrl, withDevelopmentHost } from "./api-origin";
 
 /**
  * The one API origin for the mobile app's auth, API and document transports.

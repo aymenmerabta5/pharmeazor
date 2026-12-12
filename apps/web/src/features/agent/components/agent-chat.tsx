@@ -14,13 +14,8 @@ import {
 import { isPinnedToBottom } from "@/components/ui/chat/scroller-model";
 import { useSurfaceTranslations } from "@/lib/translations";
 import type { useAgentConversation } from "../use-agent-conversation";
-import { messageEvidence } from "../evidence";
-import {
-  conversationDisplayText,
-  messageAuthorityOverlaps,
-  messageText,
-  messageTrace,
-} from "../model";
+import { buildMessageEvidence } from "../evidence-map";
+import { conversationDisplayText, messageAuthorityOverlaps, messageTrace } from "../model";
 import { AgentChatHeader } from "./agent-chat-header";
 import { AgentComposer } from "./agent-composer";
 import { AgentDropZone } from "./agent-drop-zone";
@@ -44,16 +39,10 @@ export function AgentChat({
   // One pass over the transcript per render: a finished answer's evidence is
   // the same for every message that precedes it, so computing it inside the
   // map would rescan the whole conversation once per row.
-  const evidenceByMessage = useMemo(() => {
-    const evidence = new Map<string, ReturnType<typeof messageEvidence>>();
-    for (const message of conversation.messages) {
-      if (message.role !== "assistant") continue;
-      const answer = texts.get(message.id) ?? messageText(message);
-      if (!answer) continue;
-      evidence.set(message.id, messageEvidence(conversation.messages, message.id, answer));
-    }
-    return evidence;
-  }, [conversation.messages, texts]);
+  const evidenceByMessage = useMemo(
+    () => buildMessageEvidence(conversation.messages, texts),
+    [conversation.messages, texts],
+  );
   return (
     <section className="flex min-h-0 flex-1 flex-col px-4 sm:px-6">
       <AgentDropZone
@@ -87,7 +76,9 @@ export function AgentChat({
                 className="gap-10 p-0 pb-8"
               >
                 {conversation.messages.map((message) => {
-                  const text = texts.get(message.id) ?? messageText(message);
+                  // `conversationDisplayText` sets an entry for every assistant
+                  // message, so the transcript never needs a second fallback.
+                  const text = texts.get(message.id) ?? "";
                   if (message.role === "user") {
                     return <AgentUserMessage key={message.id} message={message} />;
                   }

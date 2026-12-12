@@ -32,6 +32,7 @@ export function OverviewSection({
   statusPoints,
   pending,
   failed,
+  refreshFailed,
   onDaysChange,
   onRetry,
 }: {
@@ -41,6 +42,7 @@ export function OverviewSection({
   statusPoints: readonly DashboardStatusPoint[];
   pending: boolean;
   failed: boolean;
+  refreshFailed: boolean;
   onDaysChange: (days: AdminOverviewDays) => void;
   onRetry: () => void;
 }): React.JSX.Element {
@@ -82,6 +84,18 @@ export function OverviewSection({
           className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-5 py-4"
         >
           <p className="text-sm text-destructive">{t("overview.error")}</p>
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            {t("overview.retry")}
+          </Button>
+        </div>
+      ) : null}
+
+      {refreshFailed ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 px-5 py-3"
+        >
+          <p className="text-sm text-muted-foreground">{t("overview.error")}</p>
           <Button variant="outline" size="sm" onClick={onRetry}>
             {t("overview.retry")}
           </Button>
