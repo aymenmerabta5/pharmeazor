@@ -96,6 +96,9 @@ export async function POST(request: Request): Promise<Response> {
     logger.error(
       `[billing] balance purchase failed: ${error instanceof Error ? error.message : String(error)}`,
     );
-    return Response.json({ failure: balanceFailureCode(error) }, { headers: NO_STORE });
+    return Response.json(
+      { failure: balanceFailureCode(error) },
+      { status: 500, headers: NO_STORE },
+    );
   }
 }
