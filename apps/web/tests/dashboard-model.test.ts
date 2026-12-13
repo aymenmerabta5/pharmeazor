@@ -14,6 +14,7 @@ import {
   exactNumber,
   overviewFailureState,
   overviewRefreshState,
+  planLabel,
   quotaShare,
   relativeWidth,
   revenueKpi,
@@ -174,6 +175,43 @@ describe("revenue KPI", () => {
       secondary: [],
       allTime: total("DZD", 300),
     });
+  });
+});
+
+describe("plan labels", () => {
+  test("uses the plan name when available", () => {
+    expect(planLabel({ planId: "pro", planName: "Pro" })).toBe("Pro");
+  });
+
+  test("falls back to the plan id for an empty or whitespace name", () => {
+    expect(planLabel({ planId: "pro", planName: "" })).toBe("pro");
+    expect(planLabel({ planId: "pro", planName: "   " })).toBe("pro");
+  });
+
+  test("falls back to the plan id when the name is missing", () => {
+    expect(planLabel({ planId: "pro" })).toBe("pro");
+  });
+
+  test("the plan chart series carries the fallback", () => {
+    const series = buildPlanSeries(
+      overview({
+        subscriptions: {
+          total: 2,
+          active: 2,
+          expiringSoon: 0,
+          byStatus: [],
+          byPlan: [
+            { planId: "pro", planName: "Pro", count: 1 },
+            { planId: "custom", planName: "", count: 1 },
+          ],
+          quota: [],
+        },
+      }),
+    );
+    expect(series).toEqual([
+      { planId: "pro", planName: "Pro", count: 1 },
+      { planId: "custom", planName: "custom", count: 1 },
+    ]);
   });
 });
 

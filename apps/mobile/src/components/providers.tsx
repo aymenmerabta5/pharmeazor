@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { ToastProvider } from "@/components/ui/toast";
 import { useAuthenticatedLanding } from "@/features/app-shell/use-authenticated-landing";
+import { sessionRequestFailed } from "@/features/app-shell/model";
 import { RouteSkeleton } from "@/features/system/route-skeleton";
 
 const readCurrentApplication = () => orpcClient.me();
@@ -34,8 +35,14 @@ function AuthenticatedLanding({ isAuthenticated }: { isAuthenticated: boolean })
 function AppNavigation() {
   const t = useTranslations("navigation");
   const commonT = useTranslations("common");
+  const errorsT = useTranslations("errors");
   const billingT = useTranslations("billing");
-  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const {
+    data: session,
+    isPending: sessionPending,
+    error: sessionError,
+    refetch: refetchSession,
+  } = authClient.useSession();
   const queryClient = useMemo(() => makeNativeQueryClient(), []);
   const canonical = useCanonicalQueryAuthScope(
     queryClient,
@@ -44,6 +51,10 @@ function AppNavigation() {
     readCurrentApplication,
   );
   const isAuthenticated = canonical.scope !== null;
+  const sessionFailed = sessionRequestFailed({
+    hasSession: Boolean(session),
+    error: sessionError,
+  });
   const cacheScope =
     canonical.isPending || canonical.error ? null : nativeQueryCacheScope(canonical.scope);
   useOfflineSync(queryClient, cacheScope);
@@ -84,6 +95,25 @@ function AppNavigation() {
       <View className="flex-1 items-center justify-center gap-3 bg-background p-6">
         <Text accessibilityRole="alert">{commonT("error")}</Text>
         <Button onPress={canonical.retry}>
+          <Text>{commonT("retry")}</Text>
+        </Button>
+      </View>
+    );
+
+  // A session request that failed is not a sign-out: keep the visitor on a
+  // retryable error surface instead of letting the guard fall through to the
+  // public landing page. `isAuthenticated` stays false, so nothing protected
+  // is ever mounted from this branch.
+  if (sessionFailed)
+    return (
+      <View className="flex-1 items-center justify-center gap-3 bg-background p-6">
+        <Text accessibilityRole="alert" className="text-center text-lg font-semibold">
+          {errorsT("genericTitle")}
+        </Text>
+        <Text className="text-center text-sm text-muted-foreground">
+          {errorsT("genericDescription")}
+        </Text>
+        <Button onPress={() => void refetchSession()} disabled={sessionPending}>
           <Text>{commonT("retry")}</Text>
         </Button>
       </View>

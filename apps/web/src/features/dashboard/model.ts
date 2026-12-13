@@ -247,7 +247,7 @@ export function buildAiSeries(overview: AdminOverview, locale: string): Dashboar
 export function buildPlanSeries(overview: AdminOverview): DashboardPlanPoint[] {
   return overview.subscriptions.byPlan.map((plan) => ({
     planId: plan.planId,
-    planName: plan.planName,
+    planName: planLabel(plan),
     count: plan.count,
   }));
 }
@@ -285,8 +285,17 @@ export function aiUserLabel(user: AdminOverviewAiUser, anonymousLabel: string): 
   return user.name?.trim() || user.email?.trim() || anonymousLabel;
 }
 
-export function planLabel(plan: AdminOverviewPlanCount): string {
-  return plan.planName || plan.planId;
+/**
+ * Chart label for a plan.
+ *
+ * The register may hold an empty name for a custom plan; the id is the only
+ * identifier guaranteed to exist, so an absent or blank name falls back to it.
+ */
+export function planLabel(
+  plan: Pick<AdminOverviewPlanCount, "planId"> & { readonly planName?: string | null },
+): string {
+  const name = plan.planName?.trim();
+  return name ? name : plan.planId;
 }
 
 /** A bar's width as a percentage of the largest value in its series. */

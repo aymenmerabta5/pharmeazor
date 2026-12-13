@@ -77,6 +77,28 @@ test.describe("dashboard as admin", () => {
   });
 });
 
+test.describe("dashboard with a failing session request", () => {
+  test.use({ storageState: storageStatePath("guest") });
+
+  test("shows a retryable session error instead of signing the visitor out", async ({ page }) => {
+    const sessionRequest = (url: URL) => url.pathname === "/api/auth/get-session";
+    await page.route(sessionRequest, (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+    );
+
+    await page.goto("/dashboard");
+    await expect(page.getByText("Something went wrong")).toBeVisible();
+    await expect(page.getByText("An unexpected error occurred. You can try again.")).toBeVisible();
+    const retry = page.getByRole("button", { name: "Retry" });
+    await expect(retry).toBeVisible();
+
+    // The stored session is still valid; only the request failed.
+    await page.unroute(sessionRequest);
+    await retry.click();
+    await expect(page.getByText("guest@pharmeazor.local")).toBeVisible();
+  });
+});
+
 test.describe("assistant as guest", () => {
   test.use({ storageState: storageStatePath("guest") });
 
