@@ -39,6 +39,8 @@ test.describe("dashboard as guest", () => {
     await expect(page.getByRole("link", { name: "Manage billing" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     await expect(page.getByText("Workspace overview")).toHaveCount(0);
+    // A regular account never gets the administrator shortcut.
+    await expect(page.getByText("Admin", { exact: true })).toHaveCount(0);
   });
 });
 
@@ -50,6 +52,7 @@ test.describe("dashboard as admin", () => {
 
     await expect(page.getByText("Workspace overview")).toBeVisible();
     await expect(page.getByText("Administrator", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Admin", { exact: true })).toBeVisible();
     await expect(
       page.getByText("Users, subscriptions, revenue, and assistant usage across the platform."),
     ).toBeVisible();
@@ -60,10 +63,15 @@ test.describe("dashboard as admin", () => {
     await expect(page.getByRole("tab", { name: "90 days" })).toBeVisible();
     await expect(page.getByText("Total users")).toBeVisible();
     await expect(page.getByText("Subscriptions by status")).toBeVisible();
-    // The overview opens on the 30-day range; switching moves the selection.
+    // The overview opens on the 30-day range; switching moves the selection
+    // and drives the shared overview route with the new period.
     await expect(range30).toHaveClass(/ui-selected/);
     await expect(range7).not.toHaveClass(/ui-selected/);
+    const sevenDayRequest = page.waitForRequest((request) =>
+      request.url().includes("/api/admin/overview?days=7"),
+    );
     await range7.click();
+    await sevenDayRequest;
     await expect(range7).toHaveClass(/ui-selected/);
     await expect(range30).not.toHaveClass(/ui-selected/);
   });

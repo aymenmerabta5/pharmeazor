@@ -2,7 +2,7 @@ import * as React from "react";
 import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
 import { useDashboardOverview } from "./queries";
 import { useOverviewStatusLabel } from "./use-overview-status-label";
-import { overviewFailureState } from "./model";
+import { overviewFailureState, overviewRefreshState } from "./model";
 
 export interface AdminOverviewWorkflow {
   readonly overview: AdminOverview | undefined;
@@ -11,24 +11,39 @@ export interface AdminOverviewWorkflow {
   readonly pending: boolean;
   readonly failed: boolean;
   readonly refreshFailed: boolean;
+  readonly refreshing: boolean;
+  readonly canRefresh: boolean;
   readonly onDaysChange: (days: AdminOverviewDays) => void;
   readonly onRetry: () => void;
+  readonly onRefresh: () => void;
 }
 
 /**
  * Owns the reporting range, its query, and the status vocabulary.
  *
  * A failed first load blocks the section; a failed refresh keeps the cached
- * snapshot visible and reports the failure beside it.
+ * snapshot visible and reports the failure beside it. `enabled` lets the screen
+ * own the hook for the pull-to-refresh control without querying for a
+ * non-administrator.
  */
-export function useAdminOverview(): AdminOverviewWorkflow {
+export function useAdminOverview(options: { enabled?: boolean } = {}): AdminOverviewWorkflow {
   const statusLabel = useOverviewStatusLabel();
   const [days, setDays] = React.useState<AdminOverviewDays>(30);
-  const query = useDashboardOverview(days);
+  const query = useDashboardOverview(days, options.enabled ?? true);
   const failure = overviewFailureState({
     isError: query.isError,
     hasOverview: query.data !== undefined,
   });
+  const refresh = overviewRefreshState({
+    isFetching: query.isFetching,
+    isPending: query.isPending,
+  });
+  // One guarded refetch serves the retry banner and pull-to-refresh: an
+  // in-flight request is never cancelled and restarted by a second pull.
+  const refetch = (): void => {
+    if (!refresh.canRefresh) return;
+    void query.refetch();
+  };
   return {
     overview: query.data,
     days,
@@ -36,7 +51,10 @@ export function useAdminOverview(): AdminOverviewWorkflow {
     pending: query.isPending,
     failed: failure === "blocking",
     refreshFailed: failure === "refresh",
+    refreshing: refresh.refreshing,
+    canRefresh: refresh.canRefresh,
     onDaysChange: setDays,
-    onRetry: () => void query.refetch(),
+    onRetry: refetch,
+    onRefresh: refetch,
   };
 }

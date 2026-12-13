@@ -3,7 +3,7 @@
 import type * as React from "react";
 import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
 import { useSurfaceLocale, useSurfaceTranslations } from "@/lib/translations";
-import { compactNumber, currencyTotalLabel, exactNumber, usdAmount } from "../../model";
+import { compactNumber, currencyTotalLabel, exactNumber, revenueKpi, usdAmount } from "../../model";
 import { StatTile } from "./stat-tile";
 
 /** The twelve headline numbers above the charts. */
@@ -18,6 +18,7 @@ export function OverviewStats({
 }): React.JSX.Element {
   const t = useSurfaceTranslations("dashboard");
   const locale = useSurfaceLocale();
+  const revenue = revenueKpi(overview.revenue);
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <StatTile
@@ -53,20 +54,13 @@ export function OverviewStats({
       />
       <StatTile
         label={t("overview.revenue.inRange")}
-        value={
-          overview.revenue.inRange[0]
-            ? currencyTotalLabel(overview.revenue.inRange[0], locale)
-            : "—"
-        }
+        value={revenue.primary ? currencyTotalLabel(revenue.primary, locale) : "—"}
         hint={
-          overview.revenue.inRange.length > 1
-            ? overview.revenue.inRange
-                .slice(1)
-                .map((total) => currencyTotalLabel(total, locale))
-                .join(" · ")
-            : overview.revenue.allTime[0]
+          revenue.secondary.length > 0
+            ? revenue.secondary.map((total) => currencyTotalLabel(total, locale)).join(" · ")
+            : revenue.allTime
               ? t("overview.revenue.allTimeHint", {
-                  value: currencyTotalLabel(overview.revenue.allTime[0], locale),
+                  value: currencyTotalLabel(revenue.allTime, locale),
                 })
               : undefined
         }

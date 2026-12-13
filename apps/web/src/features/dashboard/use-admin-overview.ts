@@ -4,7 +4,12 @@ import { useState } from "react";
 import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
 import { useDashboardOverview } from "./queries";
 import { useOverviewStatusLabel } from "./use-overview-status-label";
-import { buildStatusSeries, overviewFailureState, type DashboardStatusPoint } from "./model";
+import {
+  buildStatusSeries,
+  overviewFailureState,
+  overviewRefreshState,
+  type DashboardStatusPoint,
+} from "./model";
 
 export interface AdminOverviewWorkflow {
   readonly overview: AdminOverview | null;
@@ -13,8 +18,11 @@ export interface AdminOverviewWorkflow {
   readonly pending: boolean;
   readonly failed: boolean;
   readonly refreshFailed: boolean;
+  readonly refreshing: boolean;
+  readonly canRefresh: boolean;
   readonly onDaysChange: (days: AdminOverviewDays) => void;
   readonly onRetry: () => void;
+  readonly onRefresh: () => void;
 }
 
 /**
@@ -36,6 +44,16 @@ export function useAdminOverview(initialOverview: AdminOverview | null): AdminOv
     isError: query.isError,
     hasOverview: overview !== null,
   });
+  const refresh = overviewRefreshState({
+    isFetching: query.isFetching,
+    isPending: query.isPending,
+  });
+  // One guarded refetch serves the retry banner and the manual refresh: an
+  // in-flight request is never cancelled and restarted by a second click.
+  const refetch = (): void => {
+    if (!refresh.canRefresh) return;
+    void query.refetch();
+  };
   return {
     overview,
     days,
@@ -43,7 +61,10 @@ export function useAdminOverview(initialOverview: AdminOverview | null): AdminOv
     pending: query.isPending,
     failed: failure === "blocking",
     refreshFailed: failure === "refresh",
+    refreshing: refresh.refreshing,
+    canRefresh: refresh.canRefresh,
     onDaysChange: setDays,
-    onRetry: () => void query.refetch(),
+    onRetry: refetch,
+    onRefresh: refetch,
   };
 }

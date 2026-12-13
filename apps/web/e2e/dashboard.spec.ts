@@ -154,3 +154,127 @@ test.describe("dashboard as admin", () => {
     ).toBeVisible();
   });
 });
+
+test.describe("dashboard as admin with a failing overview", () => {
+  test.use({ storageState: storageStatePath("admin") });
+
+  test("shows a blocking error and recovers after Retry", async ({ page }) => {
+    await page.goto("/dashboard");
+    await waitForHydration(page);
+    const range = page.getByRole("group", { name: "Reporting period" });
+    const sevenDayOverview = (url: URL) =>
+      url.pathname === "/api/admin/overview" && url.searchParams.get("days") === "7";
+
+    await page.route(sevenDayOverview, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Unable to load the overview" }),
+      }),
+    );
+
+    // The 30-day snapshot came from the server render; the 7-day read is the
+    // first client fetch and is the one that fails.
+    await range.getByRole("button", { name: "7 days" }).click();
+    const error = page.getByText("The overview could not be loaded.");
+    await expect(error).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+
+    await page.unroute(sevenDayOverview);
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(error).toHaveCount(0);
+    await expect(
+      page.getByText("New in period", { exact: true }).locator("..").getByText("7 days"),
+    ).toBeVisible();
+  });
+});
+
+test.describe("dashboard as super administrator", () => {
+  test.use({ storageState: storageStatePath("guest") });
+
+  test("renders the administrator badge and shortcut for a superAdmin session", async ({
+    page,
+  }) => {
+    // No superAdmin demo account is seeded, so the signed-in guest's `me`
+    // payload is upgraded in flight. The session itself stays the guest's;
+    // this exercises the dashboard's role rendering, not server authorization.
+    await page.route(
+      (url) => url.pathname === "/api/rpc/me",
+      async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as Record<string, unknown>;
+        const payload = (body.json ?? body) as { user?: Record<string, unknown> | null };
+        if (payload.user) payload.user.role = "superAdmin";
+        await route.fulfill({ status: response.status(), json: body });
+      },
+    );
+
+    await page.goto("/dashboard");
+    const profile = profileCard(page);
+    await expect(profile.getByText("Administrator", { exact: true })).toBeVisible();
+    await expect(profile.getByText("superAdmin", { exact: true })).toHaveCount(0);
+    await expect(profile.getByRole("button", { name: "Admin", exact: true })).toBeVisible();
+  });
+});
+
+test.describe("dashboard as admin refreshing the overview", () => {
+  test.use({ storageState: storageStatePath("admin") });
+
+  test("refreshes in place and never starts a duplicate request", async ({ page }) => {
+    await page.goto("/dashboard");
+    await waitForHydration(page);
+
+    let requests = 0;
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const overviewRequest = (url: URL) => url.pathname === "/api/admin/overview";
+    await page.route(overviewRequest, async (route) => {
+      requests += 1;
+      await gate;
+      await route.continue();
+    });
+
+    const refresh = page.getByRole("button", { name: "Refresh", exact: true });
+    await refresh.click();
+    await expect(refresh).toBeDisabled();
+    await expect(refresh).toHaveAttribute("aria-busy", "true");
+    // The cached panels stay on screen; only the control reports the request.
+    await expect(page.getByText("Total users")).toBeVisible();
+    expect(requests).toBe(1);
+
+    release();
+    await expect(refresh).toBeEnabled();
+    await expect(refresh).toHaveAttribute("aria-busy", "false");
+    expect(requests).toBe(1);
+    await page.unroute(overviewRequest);
+  });
+
+  test("keeps the panels and shows the non-blocking banner when the refresh fails", async ({
+    page,
+  }) => {
+    await page.goto("/dashboard");
+    await waitForHydration(page);
+    const overviewRequest = (url: URL) => url.pathname === "/api/admin/overview";
+    await page.route(overviewRequest, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Unable to load the overview" }),
+      }),
+    );
+
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    const error = page.getByText("The overview could not be loaded.");
+    await expect(error).toBeVisible();
+    // A failed refresh is not a failed first load: the snapshot stays.
+    await expect(page.getByText("Total users")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+
+    await page.unroute(overviewRequest);
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(error).toHaveCount(0);
+    await expect(page.getByText("Total users")).toBeVisible();
+  });
+});

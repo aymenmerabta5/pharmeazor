@@ -32,14 +32,15 @@ async function fetchDashboardOverview(days: AdminOverviewDays): Promise<AdminOve
   return (await response.json()) as AdminOverview;
 }
 
-export function dashboardOverviewQueryOptions(days: AdminOverviewDays) {
+export function dashboardOverviewQueryOptions(days: AdminOverviewDays, enabled = true) {
   return queryOptions({
     queryKey: ["dashboard", "overview", days] as const,
     queryFn: () => fetchDashboardOverview(days),
     staleTime: 60_000,
+    enabled,
   });
 }
 
-export function useDashboardOverview(days: AdminOverviewDays) {
-  return useQuery(dashboardOverviewQueryOptions(days));
+export function useDashboardOverview(days: AdminOverviewDays, enabled = true) {
+  return useQuery(dashboardOverviewQueryOptions(days, enabled));
 }

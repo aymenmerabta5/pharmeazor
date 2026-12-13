@@ -1,8 +1,10 @@
 import * as React from "react";
-import { View, ScrollView } from "react-native";
+import { View, ScrollView, RefreshControl } from "react-native";
 import { Link } from "expo-router";
+import { useResolveClassNames } from "uniwind";
 import { useDashboardIdentity } from "./queries";
 import { authUserRole, dashboardIdentityState, dashboardInitials, isAdminUser } from "./model";
+import { useAdminOverview } from "./use-admin-overview";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Text } from "@/components/ui/text";
@@ -20,6 +22,11 @@ export function DashboardScreen(): React.JSX.Element {
   const navigationT = useTranslations("navigation");
   const { user, isPending, error, retry } = useDashboardIdentity();
   const identityState = dashboardIdentityState({ user, isPending, error });
+  const admin = isAdminUser(user);
+  // The hook lives here so the ScrollView's pull-to-refresh and the overview
+  // panels share one query. A non-administrator never starts the request.
+  const overview = useAdminOverview({ enabled: admin });
+  const refreshColor = useResolveClassNames("text-primary").color;
 
   if (identityState === "loading") return <DashboardSkeleton />;
 
@@ -61,7 +68,6 @@ export function DashboardScreen(): React.JSX.Element {
   }
 
   const role = authUserRole(user);
-  const admin = isAdminUser(user);
   const roleLabel =
     role === "user"
       ? t("identity.roleUser")
@@ -74,7 +80,20 @@ export function DashboardScreen(): React.JSX.Element {
   const initials = dashboardInitials(user.name, user.email);
 
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic">
+    <ScrollView
+      className="flex-1 bg-background"
+      contentInsetAdjustmentBehavior="automatic"
+      refreshControl={
+        admin ? (
+          <RefreshControl
+            refreshing={overview.refreshing}
+            onRefresh={overview.onRefresh}
+            tintColor={typeof refreshColor === "string" ? refreshColor : undefined}
+            colors={typeof refreshColor === "string" ? [refreshColor] : undefined}
+          />
+        ) : undefined
+      }
+    >
       <View className="w-full max-w-[960px] gap-6 self-center p-5">
         <View className="gap-1">
           <Text accessibilityRole="header" className="text-2xl font-semibold tracking-tight">
@@ -111,7 +130,7 @@ export function DashboardScreen(): React.JSX.Element {
           </CardContent>
         </Card>
 
-        {admin ? <AdminOverview /> : null}
+        {admin ? <AdminOverview workflow={overview} /> : null}
       </View>
     </ScrollView>
   );

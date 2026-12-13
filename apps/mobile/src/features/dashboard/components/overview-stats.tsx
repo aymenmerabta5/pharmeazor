@@ -2,7 +2,7 @@ import * as React from "react";
 import { View } from "react-native";
 import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
 import { usePlatformI18n, useTranslations } from "@/lib/i18n";
-import { compactNumber, currencyAmountLabel, exactNumber, usdAmount } from "../model";
+import { compactNumber, currencyAmountLabel, exactNumber, revenueKpi, usdAmount } from "../model";
 import { StatTile } from "./stat-tile";
 
 /** The headline numbers above the charts. */
@@ -17,6 +17,7 @@ export function OverviewStats({
 }): React.JSX.Element {
   const t = useTranslations("dashboard");
   const { locale } = usePlatformI18n();
+  const revenue = revenueKpi(overview.revenue);
   return (
     <View className="flex-row flex-wrap gap-3">
       <StatTile
@@ -53,22 +54,24 @@ export function OverviewStats({
       <StatTile
         label={t("overview.revenue.inRange")}
         value={
-          overview.revenue.inRange[0]
-            ? currencyAmountLabel(
-                overview.revenue.inRange[0].amountMinor,
-                overview.revenue.inRange[0].currency,
-                locale,
-              )
+          revenue.primary
+            ? currencyAmountLabel(revenue.primary.amountMinor, revenue.primary.currency, locale)
             : "—"
         }
         hint={
-          overview.revenue.inRange[1]
-            ? currencyAmountLabel(
-                overview.revenue.inRange[1].amountMinor,
-                overview.revenue.inRange[1].currency,
-                locale,
-              )
-            : undefined
+          revenue.secondary.length > 0
+            ? revenue.secondary
+                .map((total) => currencyAmountLabel(total.amountMinor, total.currency, locale))
+                .join(" · ")
+            : revenue.allTime
+              ? t("overview.revenue.allTimeHint", {
+                  value: currencyAmountLabel(
+                    revenue.allTime.amountMinor,
+                    revenue.allTime.currency,
+                    locale,
+                  ),
+                })
+              : undefined
         }
       />
       <StatTile

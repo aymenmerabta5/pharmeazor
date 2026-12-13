@@ -1,3 +1,5 @@
+import type { AdminOverview, AdminOverviewCurrencyTotal } from "@repo/contracts";
+
 /** Two-letter monogram from a display name, falling back to the email. */
 export function dashboardInitials(name: unknown, email: unknown): string {
   const source =
@@ -77,6 +79,29 @@ export function currencyAmountLabel(amountMinor: number, currency: string, local
   } catch {
     return currency + " " + (amountMinor / 100).toFixed(2);
   }
+}
+
+export interface RevenueKpi {
+  readonly primary: AdminOverviewCurrencyTotal | null;
+  readonly secondary: readonly AdminOverviewCurrencyTotal[];
+  readonly allTime: AdminOverviewCurrencyTotal | null;
+}
+
+/**
+ * Select the Revenue KPI totals once for both surfaces.
+ *
+ * The server already sorts each currency total, so the first in-range total is
+ * the primary value. Every other in-range currency is shown beside it, and the
+ * all-time total is the hint only when there is no second in-range currency to
+ * show.
+ */
+export function revenueKpi(revenue: AdminOverview["revenue"]): RevenueKpi {
+  const [primary = null, ...secondary] = revenue.inRange;
+  return {
+    primary,
+    secondary,
+    allTime: secondary.length === 0 ? (revenue.allTime[0] ?? null) : null,
+  };
 }
 
 export function dayLabel(date: string, locale: string): string {
@@ -178,4 +203,27 @@ export function overviewFailureState(input: {
 }): OverviewFailure {
   if (!input.isError) return "none";
   return input.hasOverview ? "refresh" : "blocking";
+}
+
+export interface OverviewRefreshState {
+  /** A refetch over existing data: the panels stay, the native spinner shows. */
+  readonly refreshing: boolean;
+  /** False while any request is in flight, so a second refresh cannot start. */
+  readonly canRefresh: boolean;
+}
+
+/**
+ * Keep pull-to-refresh and the first load distinct.
+ *
+ * The first load is owned by the loading indicator, not by the refresh control,
+ * and a request already in flight must not be restarted by another pull.
+ */
+export function overviewRefreshState(input: {
+  readonly isFetching: boolean;
+  readonly isPending: boolean;
+}): OverviewRefreshState {
+  return {
+    refreshing: input.isFetching && !input.isPending,
+    canRefresh: !input.isFetching,
+  };
 }

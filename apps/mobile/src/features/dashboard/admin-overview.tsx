@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import { usePlatformI18n, useTranslations } from "@/lib/i18n";
-import { useAdminOverview } from "./use-admin-overview";
+import type { AdminOverviewWorkflow } from "./use-admin-overview";
 import { timeLabel } from "./model";
 import { AiUsagePanel } from "./components/ai-usage-panel";
 import { OverviewCharts } from "./components/overview-charts";
@@ -17,12 +17,16 @@ import { OverviewStats } from "./components/overview-stats";
 const RANGES: readonly AdminOverviewDays[] = [7, 30, 90];
 
 /** Feature container: composes the overview workflow into panels. */
-export function AdminOverview(): React.JSX.Element {
+export function AdminOverview({
+  workflow,
+}: {
+  workflow: AdminOverviewWorkflow;
+}): React.JSX.Element {
   const t = useTranslations("dashboard");
   const common = useTranslations("common");
   const { locale } = usePlatformI18n();
   const { overview, days, statusLabel, pending, failed, refreshFailed, onDaysChange, onRetry } =
-    useAdminOverview();
+    workflow;
   const indicatorColor = useResolveClassNames("text-muted-foreground").color;
   const rangeLabels: Record<AdminOverviewDays, string> = {
     7: t("overview.range7"),

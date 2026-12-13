@@ -211,6 +211,29 @@ export function buildRevenueSeries(
     }));
 }
 
+export interface RevenueKpi {
+  readonly primary: AdminOverviewCurrencyTotal | null;
+  readonly secondary: readonly AdminOverviewCurrencyTotal[];
+  readonly allTime: AdminOverviewCurrencyTotal | null;
+}
+
+/**
+ * Select the Revenue KPI totals once for both surfaces.
+ *
+ * The server already sorts each currency total, so the first in-range total is
+ * the primary value. Every other in-range currency is shown beside it, and the
+ * all-time total is the hint only when there is no second in-range currency to
+ * show.
+ */
+export function revenueKpi(revenue: AdminOverview["revenue"]): RevenueKpi {
+  const [primary = null, ...secondary] = revenue.inRange;
+  return {
+    primary,
+    secondary,
+    allTime: secondary.length === 0 ? (revenue.allTime[0] ?? null) : null,
+  };
+}
+
 export function buildAiSeries(overview: AdminOverview, locale: string): DashboardAiPoint[] {
   return overview.ai.daily.map((point) => ({
     date: point.date,
@@ -320,4 +343,27 @@ export function overviewFailureState(input: {
 }): OverviewFailure {
   if (!input.isError) return "none";
   return input.hasOverview ? "refresh" : "blocking";
+}
+
+export interface OverviewRefreshState {
+  /** A refetch over existing data: the panels stay, a small spinner shows. */
+  readonly refreshing: boolean;
+  /** False while any request is in flight, so a second refresh cannot start. */
+  readonly canRefresh: boolean;
+}
+
+/**
+ * Keep the manual refresh and the first load distinct.
+ *
+ * The first load is owned by the skeleton, not by the refresh control, and a
+ * request already in flight must not be restarted by another click.
+ */
+export function overviewRefreshState(input: {
+  readonly isFetching: boolean;
+  readonly isPending: boolean;
+}): OverviewRefreshState {
+  return {
+    refreshing: input.isFetching && !input.isPending,
+    canRefresh: !input.isFetching,
+  };
 }

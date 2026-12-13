@@ -1,6 +1,7 @@
 "use client";
 
 import type * as React from "react";
+import { RefreshCw } from "lucide-react";
 import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,8 +34,11 @@ export function OverviewSection({
   pending,
   failed,
   refreshFailed,
+  refreshing,
+  canRefresh,
   onDaysChange,
   onRetry,
+  onRefresh,
 }: {
   overview: AdminOverview | null;
   days: AdminOverviewDays;
@@ -43,10 +47,14 @@ export function OverviewSection({
   pending: boolean;
   failed: boolean;
   refreshFailed: boolean;
+  refreshing: boolean;
+  canRefresh: boolean;
   onDaysChange: (days: AdminOverviewDays) => void;
   onRetry: () => void;
+  onRefresh: () => void;
 }): React.JSX.Element {
   const t = useSurfaceTranslations("dashboard");
+  const billing = useSurfaceTranslations("billing");
   const locale = useSurfaceLocale();
 
   return (
@@ -68,12 +76,25 @@ export function OverviewSection({
             </p>
           ) : null}
         </div>
-        <RangeSwitcher
-          value={days}
-          onChange={onDaysChange}
-          label={t("overview.rangeLabel")}
-          rangeLabels={rangeLabels}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <RangeSwitcher
+            value={days}
+            onChange={onDaysChange}
+            label={t("overview.rangeLabel")}
+            rangeLabels={rangeLabels}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRefresh}
+            disabled={!canRefresh}
+            aria-busy={refreshing}
+          >
+            <RefreshCw className={refreshing ? "animate-spin" : undefined} aria-hidden />
+            {billing("refresh")}
+          </Button>
+        </div>
       </div>
 
       {pending ? <OverviewSkeleton /> : null}
