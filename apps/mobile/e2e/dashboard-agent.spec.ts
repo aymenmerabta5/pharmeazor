@@ -99,6 +99,62 @@ test.describe("dashboard with a failing session request", () => {
   });
 });
 
+test.describe("dashboard as admin with non-retryable overview errors", () => {
+  test.use({ storageState: storageStatePath("admin") });
+
+  const anyOverview = (url: URL) => url.pathname === "/api/admin/overview";
+
+  test("offers sign-in instead of Retry on 401", async ({ page }) => {
+    await page.route(anyOverview, (route) =>
+      route.fulfill({ status: 401, contentType: "application/json", body: "{}" }),
+    );
+    await page.goto("/dashboard");
+
+    await expect(page.getByText("The overview could not be loaded.")).toBeVisible();
+    await expect(page.getByText("Sign in", { exact: true })).toBeVisible();
+    await expect(page.getByText("Retry", { exact: true })).toHaveCount(0);
+  });
+
+  test("shows no action on 403", async ({ page }) => {
+    await page.route(anyOverview, (route) =>
+      route.fulfill({ status: 403, contentType: "application/json", body: "{}" }),
+    );
+    await page.goto("/dashboard");
+
+    await expect(page.getByText("The overview could not be loaded.")).toBeVisible();
+    await expect(page.getByText("Retry", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Sign in", { exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe("dashboard as admin with a malformed overview payload", () => {
+  test.use({ storageState: storageStatePath("admin") });
+
+  test("shows the error instead of crashing and recovers on Retry", async ({ page }) => {
+    let malformed = true;
+    await page.route(
+      (url: URL) => url.pathname === "/api/admin/overview",
+      async (route) => {
+        if (malformed) {
+          // HTTP 200 with a structurally invalid body: the parser rejects it
+          // before any chart reads a missing field.
+          await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+          return;
+        }
+        await route.continue();
+      },
+    );
+
+    await page.goto("/dashboard");
+    await expect(page.getByText("The overview could not be loaded.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+
+    malformed = false;
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("Total users")).toBeVisible();
+  });
+});
+
 test.describe("assistant as guest", () => {
   test.use({ storageState: storageStatePath("guest") });
 

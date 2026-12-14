@@ -278,3 +278,82 @@ test.describe("dashboard as admin refreshing the overview", () => {
     await expect(page.getByText("Total users")).toBeVisible();
   });
 });
+
+test.describe("dashboard as admin with a malformed overview payload", () => {
+  test.use({ storageState: storageStatePath("admin") });
+
+  test("shows the error instead of crashing and recovers on Retry", async ({ page }) => {
+    await page.goto("/dashboard");
+    await waitForHydration(page);
+    const sevenDayOverview = (url: URL) =>
+      url.pathname === "/api/admin/overview" && url.searchParams.get("days") === "7";
+    let malformed = true;
+    await page.route(sevenDayOverview, async (route) => {
+      if (malformed) {
+        // HTTP 200 with a structurally invalid body: the cast-free parser
+        // rejects it before any chart reads a missing field.
+        await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page
+      .getByRole("group", { name: "Reporting period" })
+      .getByRole("button", { name: "7 days" })
+      .click();
+    const error = page.getByText("The overview could not be loaded.");
+    await expect(error).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+    // The dashboard shell survives the bad payload.
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+
+    malformed = false;
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(error).toHaveCount(0);
+    await expect(
+      page.getByText("New in period", { exact: true }).locator("..").getByText("7 days"),
+    ).toBeVisible();
+  });
+});
+
+test.describe("dashboard as admin with non-retryable overview errors", () => {
+  test.use({ storageState: storageStatePath("admin") });
+
+  const sevenDayOverview = (url: URL) =>
+    url.pathname === "/api/admin/overview" && url.searchParams.get("days") === "7";
+
+  test("offers sign-in instead of Retry on 401", async ({ page }) => {
+    await page.goto("/dashboard");
+    await waitForHydration(page);
+    await page.route(sevenDayOverview, (route) =>
+      route.fulfill({ status: 401, contentType: "application/json", body: "{}" }),
+    );
+
+    await page
+      .getByRole("group", { name: "Reporting period" })
+      .getByRole("button", { name: "7 days" })
+      .click();
+    const alert = page.getByRole("alert").filter({ hasText: "The overview could not be loaded." });
+    await expect(alert).toBeVisible();
+    await expect(alert.getByText("Sign in")).toBeVisible();
+    await expect(alert.getByText("Retry")).toHaveCount(0);
+  });
+
+  test("shows no action on 403", async ({ page }) => {
+    await page.goto("/dashboard");
+    await waitForHydration(page);
+    await page.route(sevenDayOverview, (route) =>
+      route.fulfill({ status: 403, contentType: "application/json", body: "{}" }),
+    );
+
+    await page
+      .getByRole("group", { name: "Reporting period" })
+      .getByRole("button", { name: "7 days" })
+      .click();
+    const alert = page.getByRole("alert").filter({ hasText: "The overview could not be loaded." });
+    await expect(alert).toBeVisible();
+    await expect(alert.getByText("Retry")).toHaveCount(0);
+    await expect(alert.getByText("Sign in")).toHaveCount(0);
+  });
+});

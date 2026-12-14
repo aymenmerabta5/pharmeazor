@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
+import { parseAdminOverview, type AdminOverview, type AdminOverviewDays } from "@repo/contracts";
 import { identityClient } from "@/lib/auth-client";
 import { useQueryAuthSession } from "@/components/query-auth-boundary";
 
@@ -14,6 +14,17 @@ export interface DashboardIdentityUser {
 const subscribeToHydration = () => () => undefined;
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
+
+/** Overview HTTP failure that keeps the status for the dashboard's action. */
+export class DashboardOverviewRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super("The dashboard overview request failed.");
+    this.name = "DashboardOverviewRequestError";
+    this.status = status;
+  }
+}
 
 /**
  * The overview is served by a project-owned route rather than oRPC because the
@@ -33,9 +44,9 @@ export function dashboardOverviewQueryOptions(
         cache: "no-store",
       });
       if (!response.ok) {
-        throw new Error(response.status === 403 ? "overview_forbidden" : "overview_request_failed");
+        throw new DashboardOverviewRequestError(response.status);
       }
-      return (await response.json()) as AdminOverview;
+      return parseAdminOverview(await response.json());
     },
     initialData,
     staleTime: 60_000,

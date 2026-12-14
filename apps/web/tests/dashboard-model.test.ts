@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { AdminOverview } from "@repo/contracts";
+import { AdminOverviewPayloadError, parseAdminOverview, type AdminOverview } from "@repo/contracts";
 import {
   buildAiSeries,
   buildPlanSeries,
@@ -10,6 +10,7 @@ import {
   compactNumber,
   dashboardRole,
   dashboardRoleLabelKey,
+  dashboardErrorKind,
   dayLabel,
   exactNumber,
   overviewFailureState,
@@ -86,6 +87,18 @@ describe("overview refresh state", () => {
       refreshing: true,
       canRefresh: false,
     });
+  });
+});
+
+describe("dashboard error kinds", () => {
+  test("classifies each HTTP status into the dashboard's action", () => {
+    expect(dashboardErrorKind(401)).toBe("unauthorized");
+    expect(dashboardErrorKind(403)).toBe("forbidden");
+    expect(dashboardErrorKind(429)).toBe("rate_limited");
+    expect(dashboardErrorKind(503)).toBe("unavailable");
+    expect(dashboardErrorKind(500)).toBe("failed");
+    expect(dashboardErrorKind(404)).toBe("failed");
+    expect(dashboardErrorKind(null)).toBe("failed");
   });
 });
 
@@ -251,6 +264,29 @@ describe("supported locales", () => {
     expect(dayLabel("2026-12-09", "xx")).toBe(dayLabel("2026-12-09", "en"));
     expect(compactNumber(123_456, "xx")).toBe(compactNumber(123_456, "en"));
     expect(usdAmount(12.5, "xx")).toBe(usdAmount(12.5, "en"));
+  });
+});
+
+describe("admin overview payload", () => {
+  test("accepts a complete payload", () => {
+    const payload = overview();
+    expect(parseAdminOverview(payload)).toEqual(payload);
+  });
+
+  test("rejects an empty object", () => {
+    expect(() => parseAdminOverview({})).toThrow(AdminOverviewPayloadError);
+  });
+
+  test("rejects a payload with a missing nested array", () => {
+    const payload = { ...overview(), revenue: { allTime: [], inRange: [] } };
+    expect(() => parseAdminOverview(payload)).toThrow(AdminOverviewPayloadError);
+  });
+
+  test("rejects a wrong field type", () => {
+    const valid = overview();
+    expect(() => parseAdminOverview({ ...valid, users: { ...valid.users, total: "3" } })).toThrow(
+      AdminOverviewPayloadError,
+    );
   });
 });
 

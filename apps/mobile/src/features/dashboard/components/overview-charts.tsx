@@ -3,7 +3,7 @@ import { View } from "react-native";
 import type { AdminOverview } from "@repo/contracts";
 import { Text } from "@/components/ui/text";
 import { usePlatformI18n, useTranslations } from "@/lib/i18n";
-import { bucketSeries, currencyAmountLabel, dayLabel, type DatedValue } from "../model";
+import { bucketSeries, currencyAmountLabel, dayLabel, planLabel, type DatedValue } from "../model";
 import { OverviewBarChart } from "./overview-bar-chart";
 import { DistributionRows, OverviewPanel } from "./overview-panels";
 
@@ -40,7 +40,7 @@ export function OverviewCharts({
   }));
   const planRows = overview.subscriptions.byPlan.map((row) => ({
     key: row.planId,
-    label: row.planName || row.planId,
+    label: planLabel(row),
     value: row.count,
   }));
 

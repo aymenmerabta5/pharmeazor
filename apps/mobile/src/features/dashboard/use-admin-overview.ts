@@ -1,8 +1,13 @@
 import * as React from "react";
 import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
-import { useDashboardOverview } from "./queries";
+import { DashboardOverviewRequestError, useDashboardOverview } from "./queries";
 import { useOverviewStatusLabel } from "./use-overview-status-label";
-import { overviewFailureState, overviewRefreshState } from "./model";
+import {
+  dashboardErrorKind,
+  overviewFailureState,
+  overviewRefreshState,
+  type DashboardErrorKind,
+} from "./model";
 
 export interface AdminOverviewWorkflow {
   readonly overview: AdminOverview | undefined;
@@ -11,11 +16,19 @@ export interface AdminOverviewWorkflow {
   readonly pending: boolean;
   readonly failed: boolean;
   readonly refreshFailed: boolean;
+  readonly errorKind: DashboardErrorKind;
   readonly refreshing: boolean;
   readonly canRefresh: boolean;
   readonly onDaysChange: (days: AdminOverviewDays) => void;
   readonly onRetry: () => void;
   readonly onRefresh: () => void;
+}
+
+/** The HTTP status decides the action; anything else keeps the generic retry. */
+function overviewErrorKind(error: unknown): DashboardErrorKind {
+  return error instanceof DashboardOverviewRequestError
+    ? dashboardErrorKind(error.status)
+    : "failed";
 }
 
 /**
@@ -51,6 +64,7 @@ export function useAdminOverview(options: { enabled?: boolean } = {}): AdminOver
     pending: query.isPending,
     failed: failure === "blocking",
     refreshFailed: failure === "refresh",
+    errorKind: overviewErrorKind(query.error),
     refreshing: refresh.refreshing,
     canRefresh: refresh.canRefresh,
     onDaysChange: setDays,

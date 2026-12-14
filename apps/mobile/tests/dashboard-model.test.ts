@@ -5,11 +5,13 @@ import {
   compactNumber,
   currencyAmountLabel,
   dashboardIdentityState,
+  dashboardErrorKind,
   dayLabel,
   exactNumber,
   modelLabel,
   overviewFailureState,
   overviewRefreshState,
+  planLabel,
   quotaPercent,
   relativeHeight,
   revenueKpi,
@@ -63,6 +65,18 @@ describe("overview refresh state", () => {
       refreshing: true,
       canRefresh: false,
     });
+  });
+});
+
+describe("dashboard error kinds", () => {
+  test("classifies each HTTP status into the dashboard's action", () => {
+    expect(dashboardErrorKind(401)).toBe("unauthorized");
+    expect(dashboardErrorKind(403)).toBe("forbidden");
+    expect(dashboardErrorKind(429)).toBe("rate_limited");
+    expect(dashboardErrorKind(503)).toBe("unavailable");
+    expect(dashboardErrorKind(500)).toBe("failed");
+    expect(dashboardErrorKind(404)).toBe("failed");
+    expect(dashboardErrorKind(null)).toBe("failed");
   });
 });
 
@@ -135,6 +149,18 @@ describe("revenue KPI", () => {
       secondary: [],
       allTime: total("DZD", 300),
     });
+  });
+});
+
+describe("plan labels", () => {
+  test("falls back to the plan id for a whitespace-only name", () => {
+    expect(planLabel({ planId: "custom", planName: "   " })).toBe("custom");
+  });
+
+  test("keeps an available name and falls back for empty or missing ones", () => {
+    expect(planLabel({ planId: "pro", planName: "Pro" })).toBe("Pro");
+    expect(planLabel({ planId: "pro", planName: "" })).toBe("pro");
+    expect(planLabel({ planId: "pro" })).toBe("pro");
   });
 });
 

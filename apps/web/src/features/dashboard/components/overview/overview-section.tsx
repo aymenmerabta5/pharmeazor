@@ -12,10 +12,12 @@ import {
   buildRevenueSeries,
   buildUserSeries,
   timeLabel,
+  type DashboardErrorKind,
   type DashboardStatusPoint,
 } from "../../model";
 import { AiBreakdown } from "./ai-breakdown";
 import { AiChart } from "./ai-chart";
+import { OverviewErrorBanner } from "./overview-error";
 import { OverviewSkeleton } from "./overview-skeleton";
 import { OverviewStats } from "./overview-stats";
 import { PlansChart } from "./plans-chart";
@@ -34,6 +36,7 @@ export function OverviewSection({
   pending,
   failed,
   refreshFailed,
+  errorKind,
   refreshing,
   canRefresh,
   onDaysChange,
@@ -47,6 +50,7 @@ export function OverviewSection({
   pending: boolean;
   failed: boolean;
   refreshFailed: boolean;
+  errorKind: DashboardErrorKind;
   refreshing: boolean;
   canRefresh: boolean;
   onDaysChange: (days: AdminOverviewDays) => void;
@@ -100,27 +104,11 @@ export function OverviewSection({
       {pending ? <OverviewSkeleton /> : null}
 
       {failed ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-5 py-4"
-        >
-          <p className="text-sm text-destructive">{t("overview.error")}</p>
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            {t("overview.retry")}
-          </Button>
-        </div>
+        <OverviewErrorBanner errorKind={errorKind} tone="blocking" onRetry={onRetry} />
       ) : null}
 
       {refreshFailed ? (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 px-5 py-3"
-        >
-          <p className="text-sm text-muted-foreground">{t("overview.error")}</p>
-          <Button variant="outline" size="sm" onClick={onRetry}>
-            {t("overview.retry")}
-          </Button>
-        </div>
+        <OverviewErrorBanner errorKind={errorKind} tone="refresh" onRetry={onRetry} />
       ) : null}
 
       {overview ? (

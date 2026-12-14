@@ -1,7 +1,18 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { AdminOverview, AdminOverviewDays } from "@repo/contracts";
+import { parseAdminOverview, type AdminOverview, type AdminOverviewDays } from "@repo/contracts";
 import { authClient } from "@/lib/auth-client";
 import { mobileRouteHeaders, resolveMobileApiBaseUrl } from "@/lib/api-base-url";
+
+/** Overview HTTP failure that keeps the status for the dashboard's action. */
+export class DashboardOverviewRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super("The dashboard overview request failed.");
+    this.name = "DashboardOverviewRequestError";
+    this.status = status;
+  }
+}
 
 export function useDashboardIdentity() {
   const { data: session, isPending, error, refetch } = authClient.useSession();
@@ -27,9 +38,9 @@ async function fetchDashboardOverview(days: AdminOverviewDays): Promise<AdminOve
     cache: "no-store",
   });
   if (!response.ok) {
-    throw new Error(response.status === 403 ? "overview_forbidden" : "overview_request_failed");
+    throw new DashboardOverviewRequestError(response.status);
   }
-  return (await response.json()) as AdminOverview;
+  return parseAdminOverview(await response.json());
 }
 
 export function dashboardOverviewQueryOptions(days: AdminOverviewDays, enabled = true) {

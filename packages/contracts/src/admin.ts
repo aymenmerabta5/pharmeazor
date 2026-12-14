@@ -41,7 +41,9 @@ export interface AdminOverviewPlanCount {
   readonly count: number;
 }
 
-import type { AgentQuotaWindowUsage } from "./agent-quota";
+import { z } from "zod";
+
+import { AGENT_QUOTA_WINDOWS, type AgentQuotaWindowUsage } from "./agent-quota";
 
 /** One plan's assistant quota, with the usage of its active subscribers. */
 export interface AdminOverviewPlanQuota {
@@ -113,4 +115,147 @@ export interface AdminOverview {
     readonly daily: readonly AdminOverviewAiDay[];
     readonly topUsers: readonly AdminOverviewAiUser[];
   };
+}
+
+const adminOverviewCountPointSchema = z.object({
+  date: z.string(),
+  count: z.number(),
+});
+
+const adminOverviewCurrencyTotalSchema = z.object({
+  currency: z.string(),
+  amountMinor: z.number(),
+});
+
+const adminOverviewRevenueDaySchema = z.object({
+  date: z.string(),
+  currency: z.string(),
+  amountMinor: z.number(),
+});
+
+const adminOverviewStatusCountSchema = z.object({
+  status: z.string(),
+  count: z.number(),
+});
+
+const adminOverviewPlanCountSchema = z.object({
+  planId: z.string(),
+  planName: z.string(),
+  count: z.number(),
+});
+
+const adminOverviewPlanQuotaSchema = z.object({
+  planId: z.string(),
+  planName: z.string(),
+  subscribers: z.number(),
+  windows: z.array(
+    z.object({
+      window: z.enum(AGENT_QUOTA_WINDOWS),
+      tokenLimit: z.number().nullable(),
+      tokensUsed: z.number(),
+      callsUsed: z.number(),
+    }),
+  ),
+});
+
+const adminOverviewAiModelSchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+  calls: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  cachedInputTokens: z.number(),
+  estimatedCostUsd: z.number(),
+});
+
+const adminOverviewAiDaySchema = z.object({
+  date: z.string(),
+  calls: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  estimatedCostUsd: z.number(),
+});
+
+const adminOverviewAiUserSchema = z.object({
+  userId: z.string().nullable(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  calls: z.number(),
+  totalTokens: z.number(),
+  estimatedCostUsd: z.number(),
+});
+
+/**
+ * Runtime twin of `AdminOverview` for the untrusted HTTP response.
+ *
+ * Unknown keys are stripped, not rejected, so a server field added later does
+ * not break an older client. Every field the dashboard reads is required:
+ * a partial payload must fail here instead of crashing a chart.
+ */
+export const adminOverviewSchema = z.object({
+  generatedAt: z.string(),
+  days: z.union([z.literal(7), z.literal(30), z.literal(90)]),
+  users: z.object({
+    total: z.number(),
+    admins: z.number(),
+    banned: z.number(),
+    newInRange: z.number(),
+    activeSessions: z.number(),
+    daily: z.array(adminOverviewCountPointSchema),
+  }),
+  subscriptions: z.object({
+    total: z.number(),
+    active: z.number(),
+    expiringSoon: z.number(),
+    byStatus: z.array(adminOverviewStatusCountSchema),
+    byPlan: z.array(adminOverviewPlanCountSchema),
+    quota: z.array(adminOverviewPlanQuotaSchema),
+  }),
+  revenue: z.object({
+    allTime: z.array(adminOverviewCurrencyTotalSchema),
+    inRange: z.array(adminOverviewCurrencyTotalSchema),
+    daily: z.array(adminOverviewRevenueDaySchema),
+  }),
+  ai: z.object({
+    calls: z.number(),
+    inputTokens: z.number(),
+    outputTokens: z.number(),
+    cachedInputTokens: z.number(),
+    estimatedCostUsd: z.number(),
+    providerReportedCostUsd: z.number(),
+    byModel: z.array(adminOverviewAiModelSchema),
+    daily: z.array(adminOverviewAiDaySchema),
+    topUsers: z.array(adminOverviewAiUserSchema),
+  }),
+});
+
+/** Invalid overview payload; the dashboard's error/retry surface handles it. */
+export class AdminOverviewPayloadError extends Error {
+  readonly issues: readonly string[];
+
+  constructor(issues: readonly string[]) {
+    super("The administrator overview payload is invalid.");
+    this.name = "AdminOverviewPayloadError";
+    this.issues = issues;
+  }
+}
+
+/**
+ * Validate an overview response before it reaches the dashboard.
+ *
+ * The return annotation keeps the schema honest against `AdminOverview`: if the
+ * interface gains a required field that the schema does not validate, this
+ * function stops compiling.
+ */
+export function parseAdminOverview(value: unknown): AdminOverview {
+  const parsed = adminOverviewSchema.safeParse(value);
+  if (!parsed.success) {
+    throw new AdminOverviewPayloadError(
+      parsed.error.issues.slice(0, 8).map((issue) => {
+        const path = issue.path.length > 0 ? issue.path.join(".") : "<root>";
+        return `${path}: ${issue.message}`;
+      }),
+    );
+  }
+  return parsed.data;
 }

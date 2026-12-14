@@ -376,3 +376,32 @@ export function overviewRefreshState(input: {
     canRefresh: !input.isFetching,
   };
 }
+
+export type DashboardErrorKind =
+  | "unauthorized"
+  | "forbidden"
+  | "rate_limited"
+  | "unavailable"
+  | "failed";
+
+/**
+ * Classify an overview HTTP status into the action the dashboard can offer.
+ *
+ * The status is the only trusted signal: the route's body is English prose and
+ * is never shown. A 401 needs a new sign-in, a 403 is not fixed by retrying,
+ * 429/503 are retryable, and everything else keeps the generic retry.
+ */
+export function dashboardErrorKind(status: number | null): DashboardErrorKind {
+  switch (status) {
+    case 401:
+      return "unauthorized";
+    case 403:
+      return "forbidden";
+    case 429:
+      return "rate_limited";
+    case 503:
+      return "unavailable";
+    default:
+      return "failed";
+  }
+}
